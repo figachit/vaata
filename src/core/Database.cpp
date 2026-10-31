@@ -1,0 +1,115 @@
+#include "Database.h"
+
+#include <QDebug>
+#include <QSqlError>
+#include <QSqlRecord>
+
+namespace {
+
+const char *kSchema[] = {
+    R"(CREATE TABLE IF NOT EXISTS shows(
+        id INTEGER PRIMARY KEY,
+        key TEXT UNIQUE NOT NULL,
+        dir TEXT,
+        guess_title TEXT, guess_year INT,
+        title TEXT, sort_title TEXT, year INT,
+        overview TEXT, poster TEXT, fanart TEXT,
+        tmdb_id INT DEFAULT 0, rating REAL DEFAULT 0, genres TEXT,
+        meta_state INT DEFAULT 0, locked INT DEFAULT 0,
+        favorite INT DEFAULT 0, added_at INT DEFAULT 0))",
+    R"(CREATE TABLE IF NOT EXISTS seasons(
+        show_id INT NOT NULL, season INT NOT NULL,
+        title TEXT, poster TEXT, overview TEXT,
+        PRIMARY KEY(show_id, season)))",
+    R"(CREATE TABLE IF NOT EXISTS items(
+        id INTEGER PRIMARY KEY,
+        path TEXT UNIQUE NOT NULL,
+        kind TEXT NOT NULL,
+        show_id INT DEFAULT 0, season INT DEFAULT 0, episode INT DEFAULT 0, episode_end INT DEFAULT -1,
+        guess_title TEXT, guess_year INT,
+        title TEXT, sort_title TEXT, year INT,
+        overview TEXT, poster TEXT, fanart TEXT, still TEXT,
+        tmdb_id INT DEFAULT 0, runtime INT DEFAULT 0, rating REAL DEFAULT 0, genres TEXT, air_date TEXT,
+        size INT DEFAULT 0, mtime INT DEFAULT 0, added_at INT DEFAULT 0,
+        meta_state INT DEFAULT 0, locked INT DEFAULT 0, missing INT DEFAULT 0,
+        favorite INT DEFAULT 0, watched INT DEFAULT 0,
+        position REAL DEFAULT 0, duration REAL DEFAULT 0,
+        last_played INT DEFAULT 0, play_count INT DEFAULT 0,
+        sub_delay REAL DEFAULT 0, sid TEXT, aid TEXT, sub_file TEXT))",
+    "CREATE INDEX IF NOT EXISTS items_show ON items(show_id, season, episode)",
+    "CREATE INDEX IF NOT EXISTS items_kind ON items(kind, missing)",
+    "PRAGMA user_version = 1",
+};
+
+void bindAll(QSqlQuery &q, const QVariantList &binds)
+{
+    for (int i = 0; i < binds.size(); ++i)
+        q.bindValue(i, binds[i]);
+}
+
+QVariantMap toMap(const QSqlQuery &q)
+{
+    QVariantMap m;
+    const QSqlRecord r = q.record();
+    for (int i = 0; i < r.count(); ++i)
+        m.insert(r.fieldName(i), q.value(i));
+    return m;
+}
+
+} // namespace
+
+bool Database::open(const QString &path)
+{
+    m_db = QSqlDatabase::addDatabase("QSQLITE", "kinazal");
+    m_db.setDatabaseName(path);
+    if (!m_db.open()) {
+        qWarning() << "Cannot open database" << path << m_db.lastError().text();
+        return false;
+    }
+    exec("PRAGMA journal_mode = WAL");
+    exec("PRAGMA synchronous = NORMAL");
+    exec("PRAGMA foreign_keys = OFF");
+    migrate();
+    return true;
+}
+
+void Database::migrate()
+{
+    for (const char *stmt : kSchema)
+        exec(QString::fromUtf8(stmt));
+}
+
+QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)
+{
+    QSqlQuery q(m_db);
+    q.setForwardOnly(true);
+    if (!q.prepare(sql)) {
+        qWarning() << "SQL prepare failed:" << q.lastError().text() << sql;
+        return q;
+    }
+    bindAll(q, binds);
+    if (!q.exec())
+        qWarning() << "SQL exec failed:" << q.lastError().text() << sql;
+    return q;
+}
+
+QVariantList Database::rows(const QString &sql, const QVariantList &binds)
+{
+    QSqlQuery q = exec(sql, binds);
+    QVariantList out;
+    while (q.next())
+        out.append(toMap(q));
+    return out;
+}
+
+QVariantMap Database::row(const QString &sql, const QVariantList &binds)
+{
+    QSqlQuery q = exec(sql, binds);
+    return q.next() ? toMap(q) : QVariantMap();
+}
+
+QVariant Database::scalar(const QString &sql, const QVariantList &binds)
+{
+    QSqlQuery q = exec(sql, binds);
+    return q.next() ? q.value(0) : QVariant();
+}

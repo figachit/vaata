@@ -1,0 +1,84 @@
+cmake_minimum_required(VERSION 3.21)
+project(kinazal VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Sql Network Concurrent DBus OpenGL Test)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
+pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
+
+qt_standard_project_setup(REQUIRES 6.5)
+
+# Library code shared by the app and the tests.
+add_library(kinazal_core STATIC
+    src/core/FilenameParser.cpp
+    src/core/Scanner.cpp
+    src/core/NfoReader.cpp
+    src/core/Database.cpp
+    src/core/ImageCache.cpp
+    src/core/TmdbClient.cpp
+    src/core/Library.cpp
+    src/core/AppSettings.cpp
+)
+target_include_directories(kinazal_core PUBLIC src)
+target_link_libraries(kinazal_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent)
+
+qt_add_executable(kinazal
+    src/main.cpp
+    src/player/MpvItem.cpp
+    src/player/MpvNode.cpp
+    src/input/GamepadSdl.cpp
+    src/input/CecDevice.cpp
+    src/input/KeyInjector.cpp
+    src/subs/OpenSubtitlesClient.cpp
+    src/ScreenInhibitor.cpp
+)
+
+qt_add_qml_module(kinazal
+    URI Kinazal
+    VERSION 1.0
+    NO_RESOURCE_TARGET_PATH
+    QML_FILES
+        qml/Main.qml
+        qml/Theme.qml
+        qml/Home.qml
+        qml/Row.qml
+        qml/PosterCard.qml
+        qml/Hero.qml
+        qml/Details.qml
+        qml/Player.qml
+        qml/Osd.qml
+        qml/SidePanel.qml
+        qml/SubtitlePanel.qml
+        qml/AudioPanel.qml
+        qml/OnScreenKeyboard.qml
+        qml/Identify.qml
+        qml/Settings.qml
+        qml/Search.qml
+        qml/FolderPicker.qml
+        qml/Button.qml
+        qml/ConfirmDialog.qml
+        qml/Toast.qml
+)
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+
+target_link_libraries(kinazal PRIVATE kinazal_core Qt6::Quick Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
+if(SDL3_FOUND)
+    target_link_libraries(kinazal PRIVATE PkgConfig::SDL3)
+    target_compile_definitions(kinazal PRIVATE KINAZAL_HAVE_SDL3)
+endif()
+
+install(TARGETS kinazal RUNTIME DESTINATION bin)
+install(FILES packaging/org.kinazal.Kinazal.desktop DESTINATION share/applications)
+install(FILES packaging/org.kinazal.Kinazal.metainfo.xml DESTINATION share/metainfo)
+install(FILES packaging/org.kinazal.Kinazal.svg DESTINATION share/icons/hicolor/scalable/apps)
+
+enable_testing()
+foreach(t tst_filenameparser tst_scanner)
+    add_executable(${t} tests/${t}.cpp)
+    target_link_libraries(${t} PRIVATE kinazal_core Qt6::Test)
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()

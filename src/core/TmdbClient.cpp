@@ -1,0 +1,107 @@
+#include "TmdbClient.h"
+
+#include <QJsonDocument>
+#include <QNetworkReply>
+#include <QTimer>
+
+namespace {
+constexpr int kMaxInFlight = 4;
+const char *kBase = "https://api.themoviedb.org/3";
+}
+
+TmdbClient::TmdbClient(QNetworkAccessManager *nam, QObject *parent)
+    : QObject(parent)
+    , m_nam(nam)
+{
+}
+
+QString TmdbClient::imageUrl(const QString &path, const QString &size)
+{
+    if (path.isEmpty())
+        return {};
+    return QStringLiteral("https://image.tmdb.org/t/p/%1%2").arg(size, path);
+}
+
+void TmdbClient::get(const QString &path, QUrlQuery query, Callback cb)
+{
+    if (!isConfigured()) {
+        cb(false, {});
+        return;
+    }
+    m_queue.enqueue({path, query, std::move(cb)});
+    pump();
+}
+
+void TmdbClient::pump()
+{
+    while (m_inFlight < kMaxInFlight && !m_queue.isEmpty()) {
+        Pending p = m_queue.dequeue();
+        QUrlQuery q = p.query;
+        const bool bearer = m_key.size() > 40; // v4 tokens are long JWTs
+        if (!bearer)
+            q.addQueryItem("api_key", m_key);
+        if (!q.hasQueryItem("language"))
+            q.addQueryItem("language", m_lang);
+        QUrl url(QString::fromLatin1(kBase) + p.path);
+        url.setQuery(q);
+
+        QNetworkRequest req(url);
+        req.setRawHeader("Accept", "application/json");
+        if (bearer)
+            req.setRawHeader("Authorization", "Bearer " + m_key.toUtf8());
+        req.setTransferTimeout(15000);
+
+        ++m_inFlight;
+        QNetworkReply *reply = m_nam->get(req);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, p]() {
+            reply->deleteLater();
+            --m_inFlight;
+            const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            if (status == 429) {
+                // Rate limited: retry shortly.
+                QTimer::singleShot(1500, this, [this, p]() {
+                    m_queue.prepend(p);
+                    pump();
+                });
+            } else {
+                const QJsonObject json = QJsonDocument::fromJson(reply->readAll()).object();
+                const bool ok = reply->error() == QNetworkReply::NoError && !json.isEmpty();
+                p.cb(ok, json);
+            }
+            pump();
+        });
+    }
+}
+
+void TmdbClient::searchMovie(const QString &title, int year, Callback cb)
+{
+    QUrlQuery q;
+    q.addQueryItem("query", title);
+    if (year > 0)
+        q.addQueryItem("year", QString::number(year));
+    get("/search/movie", q, std::move(cb));
+}
+
+void TmdbClient::searchTv(const QString &title, int year, Callback cb)
+{
+    QUrlQuery q;
+    q.addQueryItem("query", title);
+    if (year > 0)
+        q.addQueryItem("first_air_date_year", QString::number(year));
+    get("/search/tv", q, std::move(cb));
+}
+
+void TmdbClient::movie(int id, Callback cb)
+{
+    get(QStringLiteral("/movie/%1").arg(id), {}, std::move(cb));
+}
+
+void TmdbClient::tv(int id, Callback cb)
+{
+    get(QStringLiteral("/tv/%1").arg(id), {}, std::move(cb));
+}
+
+void TmdbClient::season(int tvId, int season, Callback cb)
+{
+    get(QStringLiteral("/tv/%1/season/%2").arg(tvId).arg(season), {}, std::move(cb));
+}

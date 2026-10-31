@@ -1,0 +1,186 @@
+#include "Scanner.h"
+#include "FilenameParser.h"
+
+#include <QDir>
+#include <QFileInfo>
+#include <QRegularExpression>
+
+namespace {
+
+constexpr int kMaxDepth = 8;
+constexpr qint64 kSampleMaxSize = 300LL * 1024 * 1024;
+
+bool isSample(const QFileInfo &fi)
+{
+    static const QRegularExpression re(R"((^|[\s._\-\[\(])sample([\s._\-\]\)]|$))",
+                                       QRegularExpression::CaseInsensitiveOption);
+    return fi.size() < kSampleMaxSize && re.match(fi.completeBaseName()).hasMatch();
+}
+
+// "Breaking.Bad.S01.1080p.WEB" or "Show Name Season 2 Complete" style folders.
+int seasonPackNumber(const QString &folder)
+{
+    static const QRegularExpression re(
+        R"((?:^|[\s._\-\[])(?:s|season[\s._]?)(\d{1,2})(?:$|[\s._\-\]])(?!.*\be\d))",
+        QRegularExpression::CaseInsensitiveOption);
+    const auto m = re.match(folder);
+    return m.hasMatch() ? m.captured(1).toInt() : -1;
+}
+
+QString stripSeasonPack(const QString &folder)
+{
+    static const QRegularExpression re(R"([\s._\-\[](?:s|season[\s._]?)\d{1,2}(?:$|[\s._\-\]]).*$)",
+                                       QRegularExpression::CaseInsensitiveOption);
+    QString s = folder;
+    s.remove(re);
+    return s;
+}
+
+struct Walker {
+    LibraryRoot root;
+    QString rootPath;
+    QList<ScanEntry> out;
+
+    bool isRoot(const QString &dir) const { return QDir::cleanPath(dir) == rootPath; }
+
+    void addMovie(const QFileInfo &fi, qint64 size, const QString &displayPath)
+    {
+        ScanEntry e;
+        e.kind = ScanEntry::Movie;
+        e.path = displayPath;
+        e.size = size;
+        e.mtime = fi.lastModified().toSecsSinceEpoch();
+        ParsedName p = FilenameParser::parse(fi.isDir() ? fi.fileName() : fi.fileName());
+        const QString parentDir = fi.absolutePath();
+        if (!isRoot(parentDir) && !fi.isDir()) {
+            const ParsedName folder = FilenameParser::parse(QFileInfo(parentDir).fileName());
+            // Folder names are usually cleaner ("Heat (1995)/heat.1080p.mkv").
+            if (folder.year > 0 && (p.year == 0 || p.year == folder.year)) {
+                p.title = folder.title;
+                p.year = folder.year;
+            }
+        }
+        e.title = p.title;
+        e.year = p.year;
+        out.append(e);
+    }
+
+    void addEpisode(const QFileInfo &fi, const ParsedName &p, int folderSeason)
+    {
+        ScanEntry e;
+        e.kind = ScanEntry::Episode;
+        e.path = fi.absoluteFilePath();
+        e.size = fi.size();
+        e.mtime = fi.lastModified().toSecsSinceEpoch();
+        e.episode = qMax(0, p.episode);
+        e.episodeEnd = p.episodeEnd;
+        e.season = p.season >= 0 ? p.season : (folderSeason >= 0 ? folderSeason : 1);
+
+        // Find the show folder: climb out of "Season N" and season-pack folders.
+        QDir dir(fi.absolutePath());
+        QString showDir;
+        QString packTitle;
+        while (!isRoot(dir.absolutePath())) {
+            const QString name = dir.dirName();
+            const int s = FilenameParser::seasonFromFolder(name);
+            const int pack = s < 0 ? seasonPackNumber(name) : -1;
+            if (s < 0 && pack < 0) {
+                showDir = dir.absolutePath();
+                break;
+            }
+            if (pack >= 0 && packTitle.isEmpty())
+                packTitle = stripSeasonPack(name);
+            if (!dir.cdUp())
+                break;
+        }
+
+        if (!showDir.isEmpty()) {
+            const ParsedName sp = FilenameParser::parse(QFileInfo(showDir).fileName());
+            e.showDir = showDir;
+            e.showKey = showDir;
+            e.showTitle = sp.title;
+            e.showYear = sp.year;
+        } else if (!packTitle.isEmpty()) {
+            const ParsedName sp = FilenameParser::parse(packTitle);
+            e.showKey = rootPath + "#" + FilenameParser::normalized(sp.title);
+            e.showTitle = sp.title;
+            e.showYear = sp.year;
+        } else {
+            e.showTitle = p.title;
+            e.showKey = rootPath + "#" + FilenameParser::normalized(p.title);
+        }
+        // Episode title guess: anything after the SxxEyy marker is release junk
+        // most of the time, so leave it empty and let metadata fill it.
+        e.title.clear();
+        out.append(e);
+    }
+
+    void walk(const QString &dirPath, int depth)
+    {
+        if (depth > kMaxDepth)
+            return;
+        QDir dir(dirPath);
+
+        // Disc structures play as a single item.
+        if (!isRoot(dirPath) && (dir.exists("VIDEO_TS") || dir.exists("BDMV"))) {
+            if (root.kind != "tv")
+                addMovie(QFileInfo(dirPath), 0, dir.absolutePath());
+            return;
+        }
+
+        const int folderSeason = isRoot(dirPath) ? -1 : FilenameParser::seasonFromFolder(dir.dirName());
+        const auto files = dir.entryInfoList(QDir::Files | QDir::Readable, QDir::Name);
+        for (const QFileInfo &fi : files) {
+            if (!FilenameParser::isVideoFile(fi.fileName()) || isSample(fi))
+                continue;
+            const ParsedName p = FilenameParser::parse(fi.fileName());
+            bool episode = false;
+            if (root.kind == "tv")
+                episode = true;
+            else if (root.kind == "auto")
+                episode = (p.isEpisode() && (p.season >= 0 || !isRoot(dirPath))) || folderSeason >= 0;
+            if (episode)
+                addEpisode(fi, p, folderSeason);
+            else
+                addMovie(fi, fi.size(), fi.absoluteFilePath());
+        }
+
+        const auto dirs = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable, QDir::Name);
+        for (const QFileInfo &di : dirs) {
+            if (di.fileName().startsWith('.') || FilenameParser::isExtrasFolder(di.fileName()))
+                continue;
+            walk(di.absoluteFilePath(), depth + 1);
+        }
+    }
+};
+
+} // namespace
+
+namespace Scanner {
+
+QList<ScanEntry> scanRoot(const LibraryRoot &root)
+{
+    Walker w;
+    w.root = root;
+    w.rootPath = QDir::cleanPath(QFileInfo(root.path).absoluteFilePath());
+    if (QFileInfo(w.rootPath).isDir())
+        w.walk(w.rootPath, 0);
+
+    // TV roots: files without numbers get sequential episode numbers per show.
+    QHash<QString, int> counter;
+    for (ScanEntry &e : w.out) {
+        if (e.kind == ScanEntry::Episode && e.episode == 0)
+            e.episode = ++counter[e.showKey + QString::number(e.season)];
+    }
+    return w.out;
+}
+
+QList<ScanEntry> scan(const QList<LibraryRoot> &roots)
+{
+    QList<ScanEntry> all;
+    for (const LibraryRoot &r : roots)
+        all += scanRoot(r);
+    return all;
+}
+
+} // namespace Scanner

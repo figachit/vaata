@@ -1,0 +1,33 @@
+#pragma once
+
+#include <QList>
+#include <QString>
+
+struct LibraryRoot {
+    QString path;
+    QString kind = "auto"; // "auto", "movies" or "tv"
+};
+
+struct ScanEntry {
+    enum Kind { Movie, Episode };
+    Kind kind = Movie;
+    QString path;      // file (or disc folder) to play
+    qint64 size = 0;
+    qint64 mtime = 0;  // seconds since epoch
+    QString title;     // movie title, or episode title guess
+    int year = 0;
+    // Episodes only
+    QString showKey;   // stable grouping key (show folder path or root#title)
+    QString showTitle;
+    int showYear = 0;
+    QString showDir;   // empty when episodes sit loose in the root
+    int season = 1;
+    int episode = 0;
+    int episodeEnd = -1;
+};
+
+// Walks library roots on a worker thread. Pure filesystem logic, no DB.
+namespace Scanner {
+QList<ScanEntry> scan(const QList<LibraryRoot> &roots);
+QList<ScanEntry> scanRoot(const LibraryRoot &root);
+}

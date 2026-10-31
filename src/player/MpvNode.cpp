@@ -1,0 +1,143 @@
+#include "MpvNode.h"
+
+#include <QVariantList>
+#include <QVariantMap>
+#include <cstring>
+
+namespace MpvNode {
+
+QVariant toVariant(const mpv_node *node)
+{
+    switch (node->format) {
+    case MPV_FORMAT_STRING:
+        return QString::fromUtf8(node->u.string);
+    case MPV_FORMAT_FLAG:
+        return bool(node->u.flag);
+    case MPV_FORMAT_INT64:
+        return qlonglong(node->u.int64);
+    case MPV_FORMAT_DOUBLE:
+        return node->u.double_;
+    case MPV_FORMAT_NODE_ARRAY: {
+        QVariantList list;
+        const mpv_node_list *l = node->u.list;
+        for (int i = 0; i < l->num; ++i)
+            list.append(toVariant(&l->values[i]));
+        return list;
+    }
+    case MPV_FORMAT_NODE_MAP: {
+        QVariantMap map;
+        const mpv_node_list *l = node->u.list;
+        for (int i = 0; i < l->num; ++i)
+            map.insert(QString::fromUtf8(l->keys[i]), toVariant(&l->values[i]));
+        return map;
+    }
+    default:
+        return {};
+    }
+}
+
+Builder::Builder(const QVariant &v)
+{
+    set(&m_node, v);
+}
+
+Builder::~Builder()
+{
+    free(&m_node);
+}
+
+static char *dupString(const QVariant &v)
+{
+    const QByteArray b = v.toString().toUtf8();
+    char *s = new char[b.size() + 1];
+    std::memcpy(s, b.constData(), b.size() + 1);
+    return s;
+}
+
+void Builder::set(mpv_node *dst, const QVariant &src)
+{
+    switch (src.typeId()) {
+    case QMetaType::QString:
+        dst->format = MPV_FORMAT_STRING;
+        dst->u.string = dupString(src);
+        break;
+    case QMetaType::Bool:
+        dst->format = MPV_FORMAT_FLAG;
+        dst->u.flag = src.toBool() ? 1 : 0;
+        break;
+    case QMetaType::Int:
+    case QMetaType::LongLong:
+    case QMetaType::UInt:
+    case QMetaType::ULongLong:
+        dst->format = MPV_FORMAT_INT64;
+        dst->u.int64 = src.toLongLong();
+        break;
+    case QMetaType::Double:
+    case QMetaType::Float:
+        dst->format = MPV_FORMAT_DOUBLE;
+        dst->u.double_ = src.toDouble();
+        break;
+    case QMetaType::QVariantList:
+    case QMetaType::QStringList: {
+        const QVariantList list = src.toList();
+        dst->format = MPV_FORMAT_NODE_ARRAY;
+        auto *l = new mpv_node_list{};
+        l->num = int(list.size());
+        l->values = new mpv_node[list.size()];
+        l->keys = nullptr;
+        for (int i = 0; i < list.size(); ++i)
+            set(&l->values[i], list[i]);
+        dst->u.list = l;
+        break;
+    }
+    case QMetaType::QVariantMap: {
+        const QVariantMap map = src.toMap();
+        dst->format = MPV_FORMAT_NODE_MAP;
+        auto *l = new mpv_node_list{};
+        l->num = int(map.size());
+        l->values = new mpv_node[map.size()];
+        l->keys = new char *[map.size()];
+        int i = 0;
+        for (auto it = map.cbegin(); it != map.cend(); ++it, ++i) {
+            l->keys[i] = dupString(it.key());
+            set(&l->values[i], it.value());
+        }
+        dst->u.list = l;
+        break;
+    }
+    default:
+        if (src.canConvert<QString>()) {
+            dst->format = MPV_FORMAT_STRING;
+            dst->u.string = dupString(src);
+        } else {
+            dst->format = MPV_FORMAT_NONE;
+        }
+    }
+}
+
+void Builder::free(mpv_node *dst)
+{
+    switch (dst->format) {
+    case MPV_FORMAT_STRING:
+        delete[] dst->u.string;
+        break;
+    case MPV_FORMAT_NODE_ARRAY:
+    case MPV_FORMAT_NODE_MAP: {
+        mpv_node_list *l = dst->u.list;
+        for (int i = 0; i < l->num; ++i) {
+            if (l->keys)
+                delete[] l->keys[i];
+            free(&l->values[i]);
+        }
+        delete[] l->keys;
+        delete[] l->values;
+        delete l;
+        break;
+    }
+    default:
+        break;
+    }
+    dst->format = MPV_FORMAT_NONE;
+}
+
+} // namespace MpvNode

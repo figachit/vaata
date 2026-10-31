@@ -1,0 +1,65 @@
+#pragma once
+
+#include <QObject>
+#include <QSettings>
+#include <QVariant>
+
+#include "Scanner.h"
+
+// Persistent preferences, exposed to QML as the `settings` context property.
+#define KZ_SETTING(Type, name, Name, key, def)                                       \
+    Q_PROPERTY(Type name READ name WRITE set##Name NOTIFY name##Changed)             \
+public:                                                                              \
+    Type name() const { return m_s.value(key, def).value<Type>(); }                  \
+    void set##Name(const Type &v)                                                    \
+    {                                                                                \
+        if (name() == v) return;                                                     \
+        m_s.setValue(key, v);                                                        \
+        emit name##Changed();                                                        \
+    }                                                                                \
+    Q_SIGNAL void name##Changed();                                                   \
+private:
+
+class AppSettings : public QObject {
+    Q_OBJECT
+    // [{path: "/run/media/...", kind: "auto"}]
+    Q_PROPERTY(QVariantList roots READ roots WRITE setRoots NOTIFY rootsChanged)
+
+    KZ_SETTING(QString, tmdbKey, TmdbKey, "metadata/tmdbKey", QString())
+    KZ_SETTING(QString, metadataLanguage, MetadataLanguage, "metadata/language", QStringLiteral("en-US"))
+    KZ_SETTING(QString, subtitleLanguages, SubtitleLanguages, "playback/slang", QStringLiteral("en,eng"))
+    KZ_SETTING(QString, audioLanguages, AudioLanguages, "playback/alang", QString())
+    KZ_SETTING(bool, autoplayNext, AutoplayNext, "playback/autoplayNext", true)
+    KZ_SETTING(bool, nightMode, NightMode, "playback/nightMode", false)
+    KZ_SETTING(bool, skipIntro, SkipIntro, "playback/skipIntro", false)
+    KZ_SETTING(double, subScale, SubScale, "subs/scale", 1.0)
+    KZ_SETTING(int, subPos, SubPos, "subs/pos", 100)
+    KZ_SETTING(QString, subColor, SubColor, "subs/color", QStringLiteral("#FFFFFFFF"))
+    KZ_SETTING(int, subBackground, SubBackground, "subs/background", 0) // 0 outline, 1 shadow box, 2 none
+    KZ_SETTING(QString, osApiKey, OsApiKey, "opensubtitles/apiKey", QString())
+    KZ_SETTING(QString, osUser, OsUser, "opensubtitles/user", QString())
+    KZ_SETTING(QString, osPassword, OsPassword, "opensubtitles/password", QString())
+    KZ_SETTING(bool, cecEnabled, CecEnabled, "input/cec", true)
+    KZ_SETTING(bool, hideWatched, HideWatched, "ui/hideWatched", false)
+    KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
+
+public:
+    explicit AppSettings(QObject *parent = nullptr);
+
+    QVariantList roots() const;
+    void setRoots(const QVariantList &roots);
+    QList<LibraryRoot> libraryRoots() const;
+
+    // TMDB key from settings, falling back to $KINAZAL_TMDB_KEY.
+    QString effectiveTmdbKey() const;
+
+    Q_INVOKABLE void addRoot(const QString &path, const QString &kind);
+    Q_INVOKABLE void removeRoot(int index);
+    Q_INVOKABLE void setRootKind(int index, const QString &kind);
+
+signals:
+    void rootsChanged();
+
+private:
+    QSettings m_s;
+};
