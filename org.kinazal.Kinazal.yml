@@ -82,6 +82,16 @@ modules:
         commands:
           - autoreconf -fi
 
+  # Needed by mpv's X11 support, which provides the zero-copy VAAPI interop
+  # inside our OpenGL context (we run under Xwayland in gamescope).
+  - name: libXpresent
+    config-opts:
+      - --disable-static
+    sources:
+      - type: git
+        url: https://gitlab.freedesktop.org/xorg/lib/libxpresent.git
+        tag: libXpresent-1.0.1
+
   - name: libplacebo
     buildsystem: meson
     config-opts:
@@ -118,7 +128,7 @@ modules:
       - -Dlibbluray=enabled
       - -Dvaapi=enabled
       - -Degl=enabled
-      - -Dx11=disabled
+      - -Dx11=enabled
     sources:
       - type: git
         url: https://github.com/mpv-player/mpv.git

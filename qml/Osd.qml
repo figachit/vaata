@@ -18,6 +18,7 @@ Item {
     Behavior on opacity { NumberAnimation { duration: 180 } }
 
     function focusControls() { controls.currentIndex = 0; controls.forceActiveFocus() }
+    function releaseControls() { controls.focus = false }
 
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top }

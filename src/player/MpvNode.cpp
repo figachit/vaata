@@ -2,6 +2,7 @@
 
 #include <QVariantList>
 #include <QVariantMap>
+#include <cmath>
 #include <cstring>
 
 namespace MpvNode {
@@ -73,10 +74,19 @@ void Builder::set(mpv_node *dst, const QVariant &src)
         dst->u.int64 = src.toLongLong();
         break;
     case QMetaType::Double:
-    case QMetaType::Float:
-        dst->format = MPV_FORMAT_DOUBLE;
-        dst->u.double_ = src.toDouble();
+    case QMetaType::Float: {
+        // QML numbers are always doubles; integer properties (sid, chapter)
+        // reject doubles, while double properties accept int64.
+        const double d = src.toDouble();
+        if (d == std::floor(d) && std::abs(d) < 1e15) {
+            dst->format = MPV_FORMAT_INT64;
+            dst->u.int64 = int64_t(d);
+        } else {
+            dst->format = MPV_FORMAT_DOUBLE;
+            dst->u.double_ = d;
+        }
         break;
+    }
     case QMetaType::QVariantList:
     case QMetaType::QStringList: {
         const QVariantList list = src.toList();

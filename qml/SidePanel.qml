@@ -10,7 +10,10 @@ FocusScope {
     anchors { top: parent.top; bottom: parent.bottom }
     width: Math.min(Theme.px(440), parent.width * 0.36)
     x: open ? parent.width - width : parent.width
-    visible: x < parent.width
+    visible: open || x < parent.width
+    // Drop focus when closing, otherwise the parent FocusScope would hand
+    // focus straight back to us.
+    onOpenChanged: if (!open) focus = false
     Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
     Rectangle {

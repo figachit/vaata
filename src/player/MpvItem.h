@@ -64,7 +64,8 @@ public:
 
     mpv_handle *handle() const { return m_mpv; }
     mpv_render_context *renderContext() const { return m_gl; }
-    void setRenderContext(mpv_render_context *ctx) { m_gl = ctx; }
+    // Called on the render thread once the OpenGL render context exists.
+    void setRenderContext(mpv_render_context *ctx);
 
 signals:
     void positionChanged();
@@ -87,6 +88,7 @@ signals:
 private slots:
     void onMpvEvents();
     void doUpdate();
+    void onRenderReady();
 
 private:
     static void onWakeup(void *ctx);
@@ -95,6 +97,10 @@ private:
     mpv_handle *m_mpv = nullptr;
     mpv_render_context *m_gl = nullptr;
     mutable bool m_rendererCreated = false;
+    bool m_renderReady = false;
+    // loadFile() before the render context exists would fail to open the VO.
+    QString m_pendingPath;
+    double m_pendingStart = 0;
 
     double m_position = 0;
     double m_duration = 0;

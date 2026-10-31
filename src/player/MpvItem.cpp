@@ -102,7 +102,6 @@ private:
 MpvItem::MpvItem(QQuickItem *parent)
     : QQuickFramebufferObject(parent)
 {
-    setMirrorVertically(true);
 
     m_mpv = mpv_create();
     if (!m_mpv)
@@ -130,7 +129,6 @@ MpvItem::MpvItem(QQuickItem *parent)
     opt("tone-mapping", "auto");
     opt("target-colorspace-hint", "no");
     opt("screenshot-directory", "~~desktop/");
-    opt("msg-level", "all=warn");
 
     if (mpv_initialize(m_mpv) < 0)
         qFatal("Could not initialise mpv");
@@ -150,6 +148,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "hwdec-current", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv, 0, "video-codec", MPV_FORMAT_STRING);
 
+    mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("KINAZAL_MPV_DEBUG") ? "v" : "warn");
     mpv_set_wakeup_callback(m_mpv, MpvItem::onWakeup, this);
 }
 
@@ -192,6 +191,11 @@ void MpvItem::onMpvEvents()
         case MPV_EVENT_PROPERTY_CHANGE: {
             auto *p = static_cast<mpv_event_property *>(ev->data);
             handlePropertyChange(p->name, p->format, p->data);
+            break;
+        }
+        case MPV_EVENT_LOG_MESSAGE: {
+            auto *m = static_cast<mpv_event_log_message *>(ev->data);
+            qInfo().noquote() << "mpv[" << m->prefix << "]" << QString::fromUtf8(m->text).trimmed();
             break;
         }
         case MPV_EVENT_FILE_LOADED:
@@ -244,8 +248,30 @@ void MpvItem::setPaused(bool p)
     setProp("pause", p);
 }
 
+void MpvItem::setRenderContext(mpv_render_context *ctx)
+{
+    m_gl = ctx;
+    if (ctx)
+        QMetaObject::invokeMethod(this, "onRenderReady", Qt::QueuedConnection);
+}
+
+void MpvItem::onRenderReady()
+{
+    m_renderReady = true;
+    if (!m_pendingPath.isEmpty()) {
+        const QString path = std::exchange(m_pendingPath, QString());
+        loadFile(path, m_pendingStart);
+    }
+}
+
 void MpvItem::loadFile(const QString &path, double start)
 {
+    if (!m_renderReady) {
+        m_pendingPath = path;
+        m_pendingStart = start;
+        update(); // make sure the renderer gets created
+        return;
+    }
     setProp("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
     command({"loadfile", path, "replace"});
     setProp("pause", false);

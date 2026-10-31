@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QStandardPaths>
 #include <QTimer>
@@ -37,6 +38,17 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
             {"Space", Qt::Key_Space},
         };
         keys->tap(names.value(arg, Qt::Key_unknown));
+    } else if (cmd == "activate") {
+        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
+            w->requestActivate();
+    } else if (cmd == "focus") {
+        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
+        {
+            QStringList chain;
+            for (QQuickItem *i = w->activeFocusItem(); i; i = i->parentItem())
+                chain << QString::fromLatin1(i->metaObject()->className());
+            qInfo().noquote() << "focus:" << chain.join(" < ");
+        }
     } else if (cmd == "shot") {
         if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
             w->grabWindow().save(arg);

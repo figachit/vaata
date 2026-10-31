@@ -284,6 +284,9 @@ void Library::startMetadata()
         processMovie(v.toMap().value("id").toInt());
     for (const QVariant &v : shows)
         processShow(v.toMap().value("id").toInt());
+    // Local-only processing finishes synchronously.
+    if (m_metaPending == 0)
+        setStatus(QString());
 }
 
 void Library::setImage(const QString &table, int id, const QString &column, const QString &url)
@@ -576,7 +579,7 @@ void Library::refreshMetadata(const QString &type, int id)
         m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
         processShow(showId);
     }
-    setStatus(tr("Fetching metadata…"));
+    setStatus(m_metaPending > 0 ? tr("Fetching metadata…") : QString());
     scheduleChanged();
 }
 

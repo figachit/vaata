@@ -86,6 +86,7 @@ FocusScope {
     function openPanel(name) {
         panel = name
         osd.shown = false
+        osd.releaseControls()
         if (name === "subs") subPanel.show()
         else audioPanel.show()
     }
@@ -202,8 +203,8 @@ FocusScope {
             }
             osdTimer.restart()
         }
-        Keys.onUpPressed: { player.forceActiveFocus(); player.showOsd() }
-        Keys.onEscapePressed: { player.forceActiveFocus(); player.showOsd() }
+        Keys.onUpPressed: { osd.releaseControls(); player.forceActiveFocus(); player.showOsd() }
+        Keys.onEscapePressed: { osd.releaseControls(); player.forceActiveFocus(); player.showOsd() }
     }
 
     // Skip intro (Netflix style: the button takes A while visible).
