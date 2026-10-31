@@ -63,7 +63,11 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
 
 int main(int argc, char *argv[])
 {
-    // Hardware decoding interop needs EGL on X11 (gamescope runs us under Xwayland).
+    // In Gaming Mode run under Xwayland like other games: Steam's overlay and
+    // input focus handling expect X11 clients there.
+    if (qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "xcb");
+    // Hardware decoding interop needs EGL on X11.
     if (qEnvironmentVariableIsEmpty("QT_XCB_GL_INTEGRATION"))
         qputenv("QT_XCB_GL_INTEGRATION", "xcb_egl");
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");

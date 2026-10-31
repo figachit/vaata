@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="430">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5A524"/><stop offset="1" stop-color="#E5484D"/></linearGradient><radialGradient id="glow" cx="0.75" cy="0.3" r="0.8"><stop offset="0" stop-color="#2A1F12"/><stop offset="1" stop-color="#0B0D11"/></radialGradient></defs>
+<rect width="920" height="430" fill="url(#glow)"/>
+<g transform="translate(70 95) scale(1.9)">
+  <path d="M38 30v68M38 64l40-34M38 64l40 34" stroke="url(#g)" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <path d="M82 52l22 12-22 12z" fill="#F5A524"/>
+</g>
+<text x="360" y="250" font-family="Noto Sans, DejaVu Sans, sans-serif" font-weight="900" font-size="96" letter-spacing="10" fill="#F2F4F7" text-anchor="start">KINAZAL</text>
+</svg>

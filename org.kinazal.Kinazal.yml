@@ -92,6 +92,15 @@ modules:
         url: https://gitlab.freedesktop.org/xorg/lib/libxpresent.git
         tag: libXpresent-1.0.1
 
+  # Needed for mpv's drm feature, which enables zero-copy VAAPI
+  # (dmabuf interop) with the OpenGL render API.
+  - name: libdisplay-info
+    buildsystem: meson
+    sources:
+      - type: git
+        url: https://gitlab.freedesktop.org/emersion/libdisplay-info.git
+        tag: 0.2.0
+
   - name: libplacebo
     buildsystem: meson
     config-opts:
@@ -127,6 +136,7 @@ modules:
       - -Ddvdnav=enabled
       - -Dlibbluray=enabled
       - -Dvaapi=enabled
+      - -Ddrm=enabled
       - -Degl=enabled
       - -Dx11=enabled
     sources:

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F5A524"/><stop offset="1" stop-color="#E5484D"/></linearGradient><radialGradient id="glow" cx="0.75" cy="0.3" r="0.8"><stop offset="0" stop-color="#2A1F12"/><stop offset="1" stop-color="#0B0D11"/></radialGradient></defs>
+<rect width="600" height="900" fill="url(#glow)"/>
+<rect x="40" y="60" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="220" y="60" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="400" y="60" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="40" y="250" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="220" y="250" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="400" y="250" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="40" y="440" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="220" y="440" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="400" y="440" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="40" y="630" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="220" y="630" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<rect x="400" y="630" width="160" height="170" rx="10" fill="#FFFFFF" opacity="0.04"/>
+<g transform="translate(140 250) scale(2.5)">
+  <path d="M38 30v68M38 64l40-34M38 64l40 34" stroke="url(#g)" stroke-width="14" stroke-linecap="round" fill="none"/>
+  <path d="M82 52l22 12-22 12z" fill="#F5A524"/>
+</g>
+<text x="300" y="720" font-family="Noto Sans, DejaVu Sans, sans-serif" font-weight="900" font-size="86" letter-spacing="10" fill="#F2F4F7" text-anchor="middle">KINAZAL</text>
+<text x="300" y="780" font-family="Noto Sans, sans-serif" font-size="30" fill="#A3ACB9" text-anchor="middle">movies &amp; shows</text></svg>
