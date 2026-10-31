@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 
 FocusScope {
     id: home
@@ -21,10 +20,11 @@ FocusScope {
     // Rows appear asynchronously after the first scan; make sure something
     // inside the page always holds focus.
     function focusContent() {
-        if (rows.count > 0) rows.forceActiveFocus()
-        else addBtn.forceActiveFocus()
+        if (!home.activeFocus || topBar.activeFocus) return
+        if (rows.count > 0) { if (!rows.activeFocus) rows.forceActiveFocus() }
+        else if (!emptyState.activeFocus) addBtn.forceActiveFocus()
     }
-    onActiveFocusChanged: if (activeFocus && Window.activeFocusItem === home) Qt.callLater(focusContent)
+    onActiveFocusChanged: if (activeFocus) Qt.callLater(focusContent)
 
     ListModel { id: rowKeys }
 
@@ -94,7 +94,7 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         keyNavigationEnabled: true
         visible: count > 0
-        onCountChanged: if (home.activeFocus && !topBar.activeFocus) Qt.callLater(home.focusContent)
+        onCountChanged: Qt.callLater(home.focusContent)
 
         delegate: CardRow {
             required property int index

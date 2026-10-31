@@ -42,7 +42,6 @@ set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kinazal
     URI Kinazal
     VERSION 1.0
-    NO_RESOURCE_TARGET_PATH
     QML_FILES
         qml/Main.qml
         qml/Theme.qml

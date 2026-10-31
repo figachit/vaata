@@ -4,3 +4,4 @@ build-dir/
 repo/
 *.flatpak
 *.user
+.flatpak-build/

@@ -157,4 +157,5 @@ modules:
           - .flatpak-builder
           - build
           - build-dir
+          - .flatpak-build
           - repo

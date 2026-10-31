@@ -28,7 +28,7 @@ Rectangle {
         font.pixelSize: root.header ? Theme.fontSmall : Theme.fontBody
         font.weight: root.header || root.selected ? Font.DemiBold : Font.Normal
         font.capitalization: root.header ? Font.AllUppercase : Font.MixedCase
-        elide: Text.ElideRight
+        elide: Text.ElideMiddle
     }
     Text {
         visible: root.detail !== ""
