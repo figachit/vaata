@@ -7,7 +7,6 @@ FocusScope {
     property real startPosition: 0
     property var info: ({})
     property string panel: ""            // "", "subs", "audio"
-    property bool exitArmed: false
     property int repeatCount: 0
     property bool nextDismissed: false
     property string subFile: ""          // external subtitle chosen by the user
@@ -162,6 +161,25 @@ FocusScope {
         onChapterChanged: if (player.inIntro && settings.skipIntro) player.nextChapter()
     }
 
+    // Mouse: move to show the controls, click to pause (or close an open
+    // panel), double-click for fullscreen, wheel to seek.
+    MouseArea {
+        id: videoMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        onPositionChanged: if (player.panel === "") player.showOsd()
+        onClicked: {
+            if (player.panel === "subs") subPanel.close(true)
+            else if (player.panel === "audio") audioPanel.close()
+            else { mpv.togglePause(); player.showOsd() }
+        }
+        onDoubleClicked: {
+            mpv.togglePause()   // undo the first click's pause toggle
+            app.toggleFullScreen()
+        }
+        onWheel: (w) => player.seekBy(w.angleDelta.y > 0 ? 10 : -10)
+    }
+
     Timer { id: saveTimer; interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
     Timer {
@@ -169,7 +187,6 @@ FocusScope {
         interval: 3500
         onTriggered: if (!mpv.paused && !osd.controlsFocused) osd.shown = false
     }
-    Timer { id: exitArmTimer; interval: 2500; onTriggered: player.exitArmed = false }
 
     // Buffering / paused indicators
     Rectangle {
@@ -300,7 +317,7 @@ FocusScope {
         case Qt.Key_PageDown:
             if (mpv.chapters.length > 1) player.nextChapter(); else player.seekBy(60)
             player.showOsd(); break
-        case Qt.Key_Up: case Qt.Key_Down: case Qt.Key_Menu: case Qt.Key_Info:
+        case Qt.Key_Up: case Qt.Key_Down: case Qt.Key_Menu: case Qt.Key_Info: case Qt.Key_F10:
             player.showOsd()
             osd.focusControls()
             break
@@ -310,11 +327,8 @@ FocusScope {
         case Qt.Key_MediaPrevious: mpv.seek(0, true); player.showOsd(); break
         case Qt.Key_MediaStop: player.exit(); break
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
-            if (player.exitArmed) { player.exit(); break }
-            player.exitArmed = true
-            exitArmTimer.restart()
-            player.showOsd()
-            app.toast(qsTr("Press back again to stop"))
+            // Position is saved, so leaving is safe; the details page offers Resume.
+            player.exit()
             break
         default:
             return

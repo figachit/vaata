@@ -179,10 +179,17 @@ FocusScope {
             app.openSearch(); e.accepted = true; break
         case Qt.Key_Menu: case Qt.Key_F10:
             app.openSettings(); e.accepted = true; break
+        case Qt.Key_Backspace:
         case Qt.Key_Escape: case Qt.Key_Back:
             if (!rows.activeFocus && rows.count > 0) rows.forceActiveFocus()
             else app.confirmQuit()
             e.accepted = true; break
+        default:
+            var t = e.text
+            // Letters (any script) or digits start a search.
+            if (t.length === 1 && (t.toLowerCase() !== t.toUpperCase() || (t >= "0" && t <= "9"))) {
+                app.openSearch(t); e.accepted = true
+            }
         }
     }
 }

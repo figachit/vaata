@@ -1,14 +1,24 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
+#include <QSet>
 #include <QObject>
 #include <QTimer>
 
 // Every input source (gamepad, CEC remote) is translated into ordinary Qt key
 // events, so the QML UI only ever handles keys. Navigation keys get their own
 // auto-repeat while held.
+//
+// It also filters duplicates: in Desktop Mode Steam's controller layout sends
+// keyboard keys (B -> Esc, D-pad -> arrows) for the same button press we read
+// through SDL. A key from one source is dropped if the other source produced
+// the same key moments earlier.
 class KeyInjector : public QObject {
     Q_OBJECT
+    // "gamepad" (also CEC remotes) or "keyboard": whichever was used last.
+    // The UI picks button hints from it.
+    Q_PROPERTY(QString inputMode READ inputMode NOTIFY inputModeChanged)
 public:
     explicit KeyInjector(QObject *parent = nullptr);
 
@@ -19,9 +29,22 @@ public:
     // Emitted for any injected press so the UI can show source-specific hints.
     Q_SIGNAL void activity(const QString &source);
 
-    void tap(int key);
+    Q_INVOKABLE void tap(int key);
+
+    QString inputMode() const { return m_inputMode; }
+    Q_SIGNAL void inputModeChanged();
+
+protected:
+    bool eventFilter(QObject *obj, QEvent *event) override;
 
 private:
     void send(int key, bool press, bool autorepeat);
+    void setInputMode(const QString &mode);
+    QString m_inputMode = "gamepad";
     QHash<int, QTimer *> m_repeat;
+    QElapsedTimer m_clock;
+    QHash<int, qint64> m_lastInjected; // key -> ms timestamp of our last press
+    QHash<int, qint64> m_lastReal;     // key -> ms timestamp of last keyboard press
+    QSet<int> m_droppedReal;           // keys whose real press we swallowed
+    QSet<int> m_silent;                // gamepad presses we didn't forward
 };

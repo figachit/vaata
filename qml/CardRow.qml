@@ -60,8 +60,12 @@ FocusScope {
             card: root.items[index] || ({})
             landscape: root.landscape
             focused: ListView.isCurrentItem && root.activeFocus
+            hovered: cardMouse.containsMouse
             MouseArea {
+                id: cardMouse
                 anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     list.currentIndex = index
                     root.forceActiveFocus()

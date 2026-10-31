@@ -5,6 +5,7 @@ FocusScope {
     id: page
     property var results: []
     property string filter: "all"   // all, movies, shows
+    property string initialText: ""
 
     function refresh() {
         var all = library.search(kb.text)
@@ -15,7 +16,12 @@ FocusScope {
         results = all
     }
     onResultsChanged: Theme.syncKeys(resultKeys, results, Theme.cardKey)
-    Component.onCompleted: { refresh(); kb.forceActiveFocus() }
+    Component.onCompleted: {
+        kb.text = initialText
+        kb.typing = initialText !== ""
+        refresh()
+        kb.forceActiveFocus()
+    }
     Connections { target: library; function onRevisionChanged() { page.refresh() } }
     ListModel { id: resultKeys }
 
@@ -95,8 +101,15 @@ FocusScope {
                 anchors.centerIn: parent
                 card: page.results[index] || ({})
                 focused: GridView.isCurrentItem && grid.activeFocus
+                hovered: gridMouse.containsMouse
             }
-            MouseArea { anchors.fill: parent; onClicked: app.openCard(page.results[index]) }
+            MouseArea {
+                id: gridMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: app.openCard(page.results[index])
+            }
         }
         Keys.onReturnPressed: if (currentIndex >= 0) app.openCard(page.results[currentIndex])
         Keys.onUpPressed: (e) => {
@@ -106,6 +119,8 @@ FocusScope {
         Keys.onPressed: (e) => {
             var c = page.results[currentIndex]
             if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
+            else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
+            else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }
         }
     }
 

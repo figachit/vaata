@@ -62,6 +62,11 @@ SidePanel {
                 width: tabLabel.implicitWidth + Theme.px(24)
                 radius: height / 2
                 color: sel && tabFocus.activeFocus ? Theme.text : sel ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { panel.switchTab(index - panel.tab); panel.focusContent() }
+                }
                 Text {
                     id: tabLabel
                     anchors.centerIn: parent
@@ -110,6 +115,7 @@ SidePanel {
             detail: modelData.detail
             selected: String(modelData.id) === panel.mpv.sid || (modelData.id === "no" && (panel.mpv.sid === "no" || panel.mpv.sid === ""))
             current: ListView.isCurrentItem && trackList.activeFocus
+            onClicked: { trackList.forceActiveFocus(); trackList.currentIndex = index; trackList.activate() }
         }
         onCurrentIndexChanged: {
             if (!activeFocus || currentIndex < 0 || !panel.open) return
@@ -117,7 +123,8 @@ SidePanel {
             panel.mpv.setProp("sid", t.id === "no" ? "no" : t.id)
         }
         Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        Keys.onReturnPressed: panel.close(true)
+        function activate() { panel.close(true) }
+        Keys.onReturnPressed: activate()
     }
 
     // --- Style ---------------------------------------------------------------
@@ -174,11 +181,14 @@ SidePanel {
             value: panel.styleValue(modelData.key)
             adjustable: modelData.key !== "reset"
             current: ListView.isCurrentItem && styleList.activeFocus
+            onClicked: { styleList.forceActiveFocus(); styleList.currentIndex = index; styleList.activate() }
+            onAdjust: (dir) => { styleList.forceActiveFocus(); styleList.currentIndex = index; panel.adjust(panel.styleRows[index].key, dir, false) }
         }
         Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
         Keys.onLeftPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, -1, e.isAutoRepeat)
         Keys.onRightPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, 1, e.isAutoRepeat)
-        Keys.onReturnPressed: {
+        Keys.onReturnPressed: activate()
+        function activate() {
             if (panel.styleRows[currentIndex].key === "reset") {
                 mpv.setProp("sub-delay", 0)
                 settings.subScale = 1.0; settings.subPos = 100
@@ -236,9 +246,11 @@ SidePanel {
             detail: modelData.name
             value: modelData.downloads > 1000 ? Math.round(modelData.downloads / 1000) + "k" : modelData.downloads
             current: ListView.isCurrentItem && onlineList.activeFocus
+            onClicked: { onlineList.forceActiveFocus(); onlineList.currentIndex = index; onlineList.activate() }
         }
         Keys.onUpPressed: if (currentIndex <= 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        Keys.onReturnPressed: {
+        Keys.onReturnPressed: activate()
+        function activate() {
             var r = panel.onlineResults[currentIndex]
             if (r && !opensubs.busy) {
                 panel.onlineStatus = qsTr("Downloading…")

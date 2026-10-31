@@ -118,6 +118,8 @@ FocusScope {
             value: modelData.value ? modelData.value() : ""
             adjustable: modelData.adjustable === true
             current: ListView.isCurrentItem && list.activeFocus
+            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
+            onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; if (page.rows[index].adjust) page.rows[index].adjust(dir) }
         }
         function step(dir) {
             var i = currentIndex + dir
@@ -128,7 +130,8 @@ FocusScope {
         Keys.onDownPressed: step(1)
         Keys.onLeftPressed: { var r = page.rows[currentIndex]; if (r.adjust) r.adjust(-1) }
         Keys.onRightPressed: { var r = page.rows[currentIndex]; if (r.adjust) r.adjust(1) }
-        Keys.onReturnPressed: {
+        Keys.onReturnPressed: activate()
+        function activate() {
             var r = page.rows[currentIndex]
             if (r.action) r.action()
             else if (r.adjust) r.adjust(1)
@@ -206,5 +209,6 @@ FocusScope {
         Keys.onEscapePressed: finish(false)
     }
 
+    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
     Keys.onEscapePressed: app.back()
 }

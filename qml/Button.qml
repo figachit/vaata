@@ -17,6 +17,7 @@ FocusScope {
         anchors.fill: parent
         radius: height / 2
         color: root.activeFocus ? (root.primary ? Theme.accent : Theme.text)
+                                : mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.24)
                                 : (root.primary ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.10))
         border.width: root.checked && !root.activeFocus ? Theme.px(2) : 0
         border.color: Theme.accent
@@ -48,7 +49,10 @@ FocusScope {
     Keys.onReturnPressed: root.activated()
     Keys.onEnterPressed: root.activated()
     MouseArea {
+        id: mouse
         anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: { root.forceActiveFocus(); root.activated() }
     }
 }

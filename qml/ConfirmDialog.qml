@@ -29,7 +29,14 @@ FocusScope {
     }
 
     Rectangle { anchors.fill: parent; color: Theme.scrim }
-    MouseArea { anchors.fill: parent }
+    MouseArea {
+        anchors.fill: parent
+        onClicked: {
+            var c = root.onCancel
+            root.close()
+            if (c) c()
+        }
+    }
 
     Rectangle {
         anchors.centerIn: parent
@@ -37,6 +44,7 @@ FocusScope {
         height: col.implicitHeight + Theme.px(56)
         radius: Theme.radius * 2
         color: Theme.surface
+        MouseArea { anchors.fill: parent } // clicks on the box don't cancel
 
         Column {
             id: col

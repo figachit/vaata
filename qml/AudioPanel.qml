@@ -79,6 +79,8 @@ SidePanel {
             adjustable: modelData.kind === "speed" || modelData.kind === "delay"
             selected: modelData.kind === "track" && String(modelData.id) === panel.mpv.aid
             current: ListView.isCurrentItem && list.activeFocus
+            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
+            onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; panel.adjust(panel.rows[index], dir) }
         }
         function step(dir) {
             var i = currentIndex + dir
@@ -93,7 +95,8 @@ SidePanel {
         }
         Keys.onLeftPressed: panel.adjust(panel.rows[currentIndex], -1)
         Keys.onRightPressed: panel.adjust(panel.rows[currentIndex], 1)
-        Keys.onReturnPressed: {
+        Keys.onReturnPressed: activate()
+        function activate() {
             var r = panel.rows[currentIndex]
             if (r.kind === "track") panel.close()
             else panel.adjust(r, 1)

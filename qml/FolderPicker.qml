@@ -57,8 +57,10 @@ FocusScope {
             label: (modelData.kind === "use" ? "✓  " : modelData.kind === "up" ? "↑  " : "▸  ") + modelData.name
             detail: modelData.detail || ""
             current: ListView.isCurrentItem && list.activeFocus
+            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
         }
-        Keys.onReturnPressed: {
+        Keys.onReturnPressed: activate()
+        function activate() {
             var e = page.entries[currentIndex]
             if (!e) return
             if (e.kind === "use") {
@@ -77,6 +79,7 @@ FocusScope {
         hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
     }
 
+    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
     Keys.onEscapePressed: {
         if (path === "") app.back()
         else {

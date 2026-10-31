@@ -204,7 +204,7 @@ FocusScope {
                     font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                 }
-                MouseArea { anchors.fill: parent; onClicked: page.seasonIndex = index }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.seasonIndex = index }
             }
             Keys.onLeftPressed: if (page.seasonIndex > 0) { page.seasonIndex--; episodeList.currentIndex = 0 }
             Keys.onRightPressed: if (page.seasonIndex < count - 1) { page.seasonIndex++; episodeList.currentIndex = 0 }
@@ -238,7 +238,14 @@ FocusScope {
                 landscape: true
                 card: page.episodes[index] || ({})
                 focused: ListView.isCurrentItem && episodeList.activeFocus
-                MouseArea { anchors.fill: parent; onClicked: app.playItem(page.episodes[index].id) }
+                hovered: epMouse.containsMouse
+                MouseArea {
+                    id: epMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: app.playItem(page.episodes[index].id)
+                }
             }
             Keys.onUpPressed: seasonTabs.forceActiveFocus()
             Keys.onReturnPressed: if (currentIndex >= 0) app.playItem(page.episodes[currentIndex].id)
@@ -268,4 +275,5 @@ FocusScope {
 
     Keys.onEscapePressed: app.back()
     Keys.onBackPressed: app.back()
+    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { app.back(); e.accepted = true } }
 }

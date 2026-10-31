@@ -6,6 +6,7 @@ Item {
     id: root
     property var card: ({})
     property bool focused: false
+    property bool hovered: false
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
 
@@ -20,8 +21,8 @@ Item {
         id: frame
         width: root.artWidth
         height: root.artHeight
-        scale: root.focused ? 1.07 : 1.0
-        z: root.focused ? 2 : 0
+        scale: root.focused ? 1.07 : root.hovered ? 1.04 : 1.0
+        z: root.focused || root.hovered ? 2 : 0
         transformOrigin: Item.Center
         Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
@@ -108,7 +109,7 @@ Item {
             color: "transparent"
             border.width: Theme.px(3)
             border.color: Theme.text
-            opacity: root.focused ? 1 : 0
+            opacity: root.focused ? 1 : root.hovered ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
     }

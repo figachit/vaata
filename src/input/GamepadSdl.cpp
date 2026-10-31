@@ -76,6 +76,14 @@ GamepadSdl::~GamepadSdl()
 #endif
 }
 
+bool GamepadSdl::accepts(quint32 instanceId) const
+{
+    bool haveVirtual = false;
+    for (bool v : m_pads)
+        haveVirtual |= v;
+    return !haveVirtual || m_pads.value(instanceId, false);
+}
+
 void GamepadSdl::setAxisKey(int group, int key)
 {
     const int current = m_axisKey.value(group, 0);
@@ -97,6 +105,9 @@ void GamepadSdl::poll()
         case SDL_EVENT_GAMEPAD_ADDED: {
             if (SDL_Gamepad *pad = SDL_OpenGamepad(ev.gdevice.which)) {
                 ++m_count;
+                // Steam Input virtual gamepad: Valve vendor id, product 0x11ff.
+                m_pads.insert(ev.gdevice.which, SDL_GetGamepadVendor(pad) == 0x28de
+                                                    && SDL_GetGamepadProduct(pad) == 0x11ff);
                 m_name = QString::fromUtf8(SDL_GetGamepadName(pad));
                 switch (SDL_GetGamepadType(pad)) {
                 case SDL_GAMEPAD_TYPE_PS3: case SDL_GAMEPAD_TYPE_PS4: case SDL_GAMEPAD_TYPE_PS5:
@@ -114,22 +125,29 @@ void GamepadSdl::poll()
         case SDL_EVENT_GAMEPAD_REMOVED:
             if (SDL_Gamepad *pad = SDL_GetGamepadFromID(ev.gdevice.which))
                 SDL_CloseGamepad(pad);
+            m_pads.remove(ev.gdevice.which);
             m_count = qMax(0, m_count - 1);
             m_keys->releaseAll();
             m_axisKey.clear();
             emit connectedChanged();
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (!accepts(ev.gbutton.which))
+                break;
             if (const int key = keyForButton(ev.gbutton.button)) {
                 m_keys->press(key, isRepeatable(key));
                 emit m_keys->activity("gamepad");
             }
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (!accepts(ev.gbutton.which))
+                break;
             if (const int key = keyForButton(ev.gbutton.button))
                 m_keys->release(key);
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+            if (!accepts(ev.gaxis.which))
+                break;
             const int v = ev.gaxis.value;
             const int held = [&] {
                 switch (ev.gaxis.axis) {

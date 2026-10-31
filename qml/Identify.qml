@@ -127,7 +127,7 @@ FocusScope {
                     elide: Text.ElideRight
                 }
             }
-            MouseArea { anchors.fill: parent; onClicked: page.apply(index) }
+            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.apply(index) }
         }
         Keys.onLeftPressed: kb.forceActiveFocus()
         Keys.onReturnPressed: page.apply(currentIndex)

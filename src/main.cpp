@@ -3,6 +3,7 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -30,14 +31,49 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
     int delay = 250;
     if (cmd == "wait") {
         delay = arg.toInt();
-    } else if (cmd == "key") {
+    } else if (cmd == "key" || cmd == "pad" || cmd == "real" || cmd == "dup" || cmd == "dupr") {
         static const QHash<QString, int> names{
             {"Up", Qt::Key_Up}, {"Down", Qt::Key_Down}, {"Left", Qt::Key_Left}, {"Right", Qt::Key_Right},
             {"Return", Qt::Key_Return}, {"Escape", Qt::Key_Escape}, {"F1", Qt::Key_F1}, {"F2", Qt::Key_F2},
             {"F3", Qt::Key_F3}, {"Menu", Qt::Key_Menu}, {"PageUp", Qt::Key_PageUp}, {"PageDown", Qt::Key_PageDown},
-            {"Space", Qt::Key_Space},
+            {"Space", Qt::Key_Space}, {"F10", Qt::Key_F10}, {"Backspace", Qt::Key_Backspace},
         };
-        keys->tap(names.value(arg, Qt::Key_unknown));
+        // Single characters are typed as text ("real h").
+        const bool isChar = arg.size() == 1;
+        const int key = isChar ? int(arg.toUpper().at(0).unicode()) : names.value(arg, Qt::Key_unknown);
+        const QString text = isChar ? arg : QString();
+        auto *win = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
+        auto postReal = [&]() {
+            // A "real" keyboard event: non-zero native scan code.
+            for (auto type : {QEvent::KeyPress, QEvent::KeyRelease})
+                QCoreApplication::postEvent(win, new QKeyEvent(type, key, Qt::NoModifier, 9, 0, 0, text));
+        };
+        // dup: controller press and keyboard press at the same moment (Steam
+        // desktop layout); dupr: keyboard first.
+        if (cmd == "dup" || cmd == "dupr") {
+            if (cmd == "dupr") postReal();
+            keys->press(key, false);
+            if (cmd == "dup") postReal();
+            QTimer::singleShot(30, keys, [keys, key]() { keys->release(key); });
+        } else if (cmd == "key") {
+            keys->tap(key);
+        } else if (cmd == "pad") {
+            // Same path as a controller button (sets the gamepad input mode).
+            keys->press(key, false);
+            keys->release(key);
+        } else {
+            postReal();
+        }
+    } else if (cmd == "click" || cmd == "rclick" || cmd == "move") {
+        auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
+        const QPointF p(arg.section(' ', 0, 0).toDouble(), arg.section(' ', 1, 1).toDouble());
+        const Qt::MouseButton b = cmd == "rclick" ? Qt::RightButton : Qt::LeftButton;
+        if (cmd == "move") {
+            QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseMove, p, w->mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier));
+        } else {
+            QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseButtonPress, p, w->mapToGlobal(p), b, b, Qt::NoModifier));
+            QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseButtonRelease, p, w->mapToGlobal(p), b, Qt::NoButton, Qt::NoModifier));
+        }
     } else if (cmd == "activate") {
         if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
             w->requestActivate();
@@ -117,6 +153,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("library", &library);
     ctx->setContextProperty("gamepad", &gamepad);
     ctx->setContextProperty("cec", &cec);
+    ctx->setContextProperty("keyInjector", &keys);
     ctx->setContextProperty("inhibitor", &inhibitor);
     ctx->setContextProperty("opensubs", &opensubs);
     ctx->setContextProperty("startFullScreen", !cli.isSet(windowed));

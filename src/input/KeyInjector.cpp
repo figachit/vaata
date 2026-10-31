@@ -7,11 +7,50 @@
 namespace {
 constexpr int kRepeatDelayMs = 380;
 constexpr int kRepeatIntervalMs = 90;
+constexpr qint64 kDuplicateWindowMs = 150;
 }
 
 KeyInjector::KeyInjector(QObject *parent)
     : QObject(parent)
 {
+    m_clock.start();
+    qApp->installEventFilter(this);
+}
+
+bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
+{
+    if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
+        return QObject::eventFilter(obj, event);
+    auto *ke = static_cast<QKeyEvent *>(event);
+    // Our synthetic events carry no native scan code; real keyboards do.
+    if (ke->nativeScanCode() == 0)
+        return QObject::eventFilter(obj, event);
+    // Decide once, when the event reaches the window; a swallowed event never
+    // gets forwarded to the items.
+    if (!obj->isWindowType())
+        return QObject::eventFilter(obj, event);
+
+    const int key = ke->key();
+    if (event->type() == QEvent::KeyRelease)
+        return !ke->isAutoRepeat() ? m_droppedReal.remove(key) : m_droppedReal.contains(key);
+    const qint64 now = m_clock.elapsed();
+    if (ke->isAutoRepeat())
+        return m_droppedReal.contains(key);
+    if (now - m_lastInjected.value(key, -kDuplicateWindowMs - 1) <= kDuplicateWindowMs) {
+        m_droppedReal.insert(key);
+        return true;
+    }
+    m_lastReal.insert(key, now);
+    setInputMode("keyboard");
+    return false;
+}
+
+void KeyInjector::setInputMode(const QString &mode)
+{
+    if (m_inputMode != mode) {
+        m_inputMode = mode;
+        emit inputModeChanged();
+    }
 }
 
 void KeyInjector::send(int key, bool press, bool autorepeat)
@@ -36,6 +75,16 @@ void KeyInjector::press(int key, bool repeatable)
 {
     if (m_repeat.contains(key))
         return;
+    const qint64 now = m_clock.elapsed();
+    if (now - m_lastReal.value(key, -kDuplicateWindowMs - 1) <= kDuplicateWindowMs) {
+        // The keyboard path already delivered this press (Steam desktop layout).
+        // Track it as held without sending, so the release is swallowed too.
+        m_repeat.insert(key, nullptr);
+        m_silent.insert(key);
+        return;
+    }
+    m_lastInjected.insert(key, now);
+    setInputMode("gamepad");
     send(key, true, false);
     if (!repeatable) {
         m_repeat.insert(key, nullptr);
@@ -57,6 +106,8 @@ void KeyInjector::release(int key)
         return;
     if (QTimer *t = m_repeat.take(key))
         t->deleteLater();
+    if (m_silent.remove(key))
+        return;
     send(key, false, false);
 }
 

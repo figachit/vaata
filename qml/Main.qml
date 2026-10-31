@@ -20,7 +20,7 @@ Window {
             stack.push(detailsComp, { type: card.type, itemId: card.id })
     }
     function openDetails(type, id) { stack.push(detailsComp, { type: type, itemId: id }) }
-    function openSearch() { stack.push(searchComp) }
+    function openSearch(text) { stack.push(searchComp, { initialText: text || "" }) }
     function openSettings() { stack.push(settingsComp) }
     function openFolderPicker() { stack.push(folderComp) }
     function openIdentify(type, id, title, year) {
@@ -77,14 +77,26 @@ Window {
     ConfirmDialog { id: dialog }
     Toast { id: toastItem }
 
-    // Mouse cursor is only useful in desktop mode; hide it after inactivity.
-    MouseArea {
-        id: cursorArea
+    // Mouse: the cursor hides after a moment of inactivity (it's mostly the
+    // Deck trackpad), right-click or the mouse "back" button acts as Back.
+    // The overlay sits on top but only takes right/back clicks; left clicks
+    // and hover still reach the UI underneath.
+    Item {
         anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.NoButton
-        cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
-        onPositionChanged: cursorTimer.restart()
-        Timer { id: cursorTimer; interval: 2500 }
+        z: 10000
+        HoverHandler {
+            onPointChanged: cursorTimer.restart()
+            cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
+        }
+        TapHandler {
+            acceptedButtons: Qt.RightButton | Qt.BackButton
+            onTapped: keyInjector.tap(Qt.Key_Escape)
+        }
     }
+    Timer { id: cursorTimer; interval: 2500 }
+
+    function toggleFullScreen() {
+        app.visibility = app.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
+    }
+    Shortcut { sequences: ["F11"]; onActivated: app.toggleFullScreen() }
 }

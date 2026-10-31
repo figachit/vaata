@@ -2,6 +2,7 @@ import QtQuick
 
 // A focusable list row: label on the left, value on the right. Used in the
 // player panels and the settings page. Left/Right adjust when `adjustable`.
+// With a mouse: click activates, the ◀ ▶ arrows adjust.
 Rectangle {
     id: root
     property string label
@@ -11,10 +12,22 @@ Rectangle {
     property bool selected: false     // radio-style tick
     property bool adjustable: false
     property bool header: false
+    readonly property bool hovered: mouse.containsMouse
+    signal clicked()
+    signal adjust(int dir)
 
     height: header ? Theme.px(36) : (detail !== "" ? Theme.px(62) : Theme.px(48))
     radius: Theme.radius
-    color: current ? Theme.text : "transparent"
+    color: current ? Theme.text : hovered && !header ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        enabled: !root.header
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
+    }
 
     Text {
         anchors { left: parent.left; leftMargin: Theme.px(14); right: valueText.left; rightMargin: Theme.px(10)
@@ -43,10 +56,26 @@ Rectangle {
     Text {
         id: valueText
         anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-        text: root.adjustable && root.current ? "◀  " + root.value + "  ▶" : root.value
+        text: root.adjustable && (root.current || root.hovered) ? "◀  " + root.value + "  ▶" : root.value
         color: root.current ? Theme.bg : Theme.accent
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold
+    }
+
+    // Click targets over the ◀ / ▶ arrows.
+    MouseArea {
+        visible: root.adjustable && (root.current || root.hovered)
+        anchors { left: valueText.left; top: parent.top; bottom: parent.bottom }
+        width: Theme.px(30)
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.adjust(-1)
+    }
+    MouseArea {
+        visible: root.adjustable && (root.current || root.hovered)
+        anchors { right: valueText.right; top: parent.top; bottom: parent.bottom }
+        width: Theme.px(30)
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.adjust(1)
     }
 }

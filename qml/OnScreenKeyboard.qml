@@ -16,6 +16,8 @@ FocusScope {
 
     property int row: 1
     property int col: 0
+    // Set while the user types on a physical keyboard; Enter then submits.
+    property bool typing: false
 
     readonly property var layout: [
         "1234567890".split(""),
@@ -88,7 +90,8 @@ FocusScope {
                         }
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: { kb.row = keyRow.r; kb.col = index; kb.forceActiveFocus(); kb.press(modelData) }
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { kb.typing = false; kb.row = keyRow.r; kb.col = index; kb.forceActiveFocus(); kb.press(modelData) }
                         }
                     }
                 }
@@ -97,7 +100,12 @@ FocusScope {
     }
 
     Keys.onPressed: (e) => {
+        if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Backspace)
+            typing = false
         switch (e.key) {
+        case Qt.Key_Return: case Qt.Key_Enter:
+            if (typing) done(); else press(layout[row][col])
+            break
         case Qt.Key_Left: if (col === 0) exitLeft(); else col--; break
         case Qt.Key_Right: if (col === layout[row].length - 1) exitRight(); else col++; break
         case Qt.Key_Up:
@@ -108,12 +116,16 @@ FocusScope {
             if (row === layout.length - 1) exitDown()
             else { col = nearestCol(row, col, row + 1); row++ }
             break
-        case Qt.Key_Return: case Qt.Key_Enter: press(layout[row][col]); break
         case Qt.Key_Backspace: case Qt.Key_F2: text = text.slice(0, -1); break   // X deletes
         case Qt.Key_F1: text += " "; break                                          // Y types space
-        case Qt.Key_Menu: done(); break
+        case Qt.Key_Menu: case Qt.Key_F10: done(); break
         default:
-            if (e.text.length === 1 && e.text >= " " && e.modifiers !== Qt.ControlModifier) { text += e.text; break }
+            if (e.text.length === 1 && e.text >= " " && e.modifiers !== Qt.ControlModifier) {
+                text += e.text
+                typing = true
+                e.accepted = true
+                return
+            }
             e.accepted = false
             return
         }

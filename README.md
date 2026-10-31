@@ -37,13 +37,25 @@ so the read-only SteamOS system is not touched.
 | Gamepad | Remote (CEC) | Keyboard | Browsing | Playing |
 |---|---|---|---|---|
 | A | OK | Enter | Open / select | Play / pause |
-| B | Back / Exit | Esc | Back | Back (press twice to stop) |
+| B | Back / Exit | Esc | Back | Stop and go back (position is saved) |
 | D-pad / left stick | Arrows | Arrows | Move | ◀▶ seek 10 s (hold to speed up), ▲▼ quick menu |
 | Y | Red / Subtitle | F1, S | Search | Subtitle panel |
 | X | Green | F2, A | Favorite / toggle watched | Audio panel |
 | LB / RB | Channel − / + | PgUp / PgDn | Page / season | Previous / next chapter (or ±60 s) |
 | LT / RT | Rewind / FF | — | — | Seek ±30 s |
-| Start ☰ | Blue / Menu | Menu | Settings | Quick menu |
+| Start ☰ | Blue / Menu | Menu, F10 | Settings | Quick menu |
+
+**Mouse and keyboard** work everywhere too:
+- Click a poster, button or row to choose it. Right-click (or the mouse's Back button) goes back.
+- Adjustable rows show clickable ◀ ▶ arrows. In the player, move the mouse to show the controls,
+  click to pause, double-click for fullscreen and use the wheel to seek.
+- Start typing on the home screen to search. F11 toggles fullscreen, F10 opens Settings or the quick menu,
+  and Backspace goes back.
+- On-screen hints switch between controller buttons and key names, depending on what you used last.
+
+If one button press acts twice (a menu opens and closes again), Steam is sending keyboard keys
+alongside the gamepad. Kinazal filters these duplicates, and switching the Steam Input layout to plain
+*Gamepad* avoids them entirely.
 
 The quick menu (▲/▼ while playing) contains Pause, Subtitles, Audio, Next chapter, Next episode and Exit,
 so a remote with only arrows, OK and Back can reach everything.

@@ -32,6 +32,10 @@ signals:
 private:
     void poll();
     void setAxisKey(int axisGroup, int key);
+    // Steam exposes a virtual pad *and* the physical controller stays visible
+    // to SDL (hidraw). When the virtual one exists, use only that, otherwise
+    // every press arrives twice.
+    bool accepts(quint32 instanceId) const;
 
     KeyInjector *m_keys;
     QTimer m_timer;
@@ -40,4 +44,5 @@ private:
     QString m_name;
     QString m_style = "generic";
     QHash<int, int> m_axisKey; // axis group -> key currently held by that axis
+    QHash<quint32, bool> m_pads; // instance id -> is Steam virtual gamepad
 };
