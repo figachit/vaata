@@ -11,6 +11,7 @@ pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
 
 qt_standard_project_setup(REQUIRES 6.5)
+qt_policy(SET QTP0004 NEW)
 
 # Library code shared by the app and the tests.
 add_library(kinazal_core STATIC
@@ -37,6 +38,7 @@ qt_add_executable(kinazal
     src/ScreenInhibitor.cpp
 )
 
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kinazal
     URI Kinazal
     VERSION 1.0
@@ -45,7 +47,7 @@ qt_add_qml_module(kinazal
         qml/Main.qml
         qml/Theme.qml
         qml/Home.qml
-        qml/Row.qml
+        qml/CardRow.qml
         qml/PosterCard.qml
         qml/Hero.qml
         qml/Details.qml
@@ -62,10 +64,13 @@ qt_add_qml_module(kinazal
         qml/Button.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
+        qml/HintBar.qml
+        qml/SettingRow.qml
 )
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 
+target_include_directories(kinazal PRIVATE src/player)
 target_link_libraries(kinazal PRIVATE kinazal_core Qt6::Quick Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
+target_compile_definitions(kinazal PRIVATE KINAZAL_VERSION="${PROJECT_VERSION}")
 if(SDL3_FOUND)
     target_link_libraries(kinazal PRIVATE PkgConfig::SDL3)
     target_compile_definitions(kinazal PRIVATE KINAZAL_HAVE_SDL3)

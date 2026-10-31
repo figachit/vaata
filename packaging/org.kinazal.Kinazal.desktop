@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kinazal
+GenericName=Media Library
+Comment=Minimal movie and TV library for the couch
+Exec=kinazal
+Icon=org.kinazal.Kinazal
+Categories=AudioVideo;Video;Player;
+Keywords=movies;tv;video;player;library;

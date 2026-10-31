@@ -1,0 +1,210 @@
+import QtQuick
+
+FocusScope {
+    id: page
+
+    readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
+    readonly property var sorts: [{ k: "title", t: qsTr("Title") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Date added") }]
+    readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }]
+
+    function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
+    function cycle(list, value, dir) {
+        var i = list.indexOf(value)
+        return list[(i + dir + list.length) % list.length]
+    }
+    function onOff(b) { return b ? qsTr("On") : qsTr("Off") }
+    function masked(s) { return s ? "••••••" + s.slice(-4) : qsTr("Not set") }
+
+    readonly property var rows: {
+        var r = []
+        r.push({ header: true, label: qsTr("Library folders") })
+        var roots = settings.roots
+        for (var i = 0; i < roots.length; ++i) {
+            (function(idx, root) {
+                r.push({ label: root.path, value: function() { return page.kindLabel(root.kind) }, adjustable: true,
+                         detail: qsTr("A: change type · X: remove"),
+                         adjust: function(dir) {
+                             var ks = page.kinds.map(function(k) { return k.k })
+                             settings.setRootKind(idx, page.cycle(ks, root.kind, dir))
+                         },
+                         remove: function() {
+                             dialog.open(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
+                                 { text: qsTr("Remove"), action: function() { settings.removeRoot(idx) } },
+                                 { text: qsTr("Cancel"), action: null } ])
+                         } })
+            })(i, roots[i])
+        }
+        r.push({ label: qsTr("Add folder…"), action: function() { app.openFolderPicker() } })
+        r.push({ label: qsTr("Rescan library"), value: function() { return library.scanning ? qsTr("Scanning…") : "" },
+                 action: function() { library.rescan() } })
+
+        r.push({ header: true, label: qsTr("Metadata") })
+        r.push({ label: qsTr("TMDB API key"), value: function() { return page.masked(settings.tmdbKey) },
+                 detail: qsTr("Free key from themoviedb.org → Settings → API"),
+                 action: function() { editor.edit(qsTr("TMDB API key"), settings.tmdbKey, function(v) { settings.tmdbKey = v.trim() }) } })
+        r.push({ label: qsTr("Metadata language"), value: function() { return settings.metadataLanguage }, adjustable: true,
+                 adjust: function(dir) { settings.metadataLanguage = page.cycle(page.languages, settings.metadataLanguage, dir) } })
+
+        r.push({ header: true, label: qsTr("Playback") })
+        r.push({ label: qsTr("Subtitle languages"), value: function() { return settings.subtitleLanguages || qsTr("Any") },
+                 detail: qsTr("Comma separated, in order of preference (e.g. en,uk)"),
+                 action: function() { editor.edit(qsTr("Subtitle languages"), settings.subtitleLanguages, function(v) { settings.subtitleLanguages = v.replace(/\s+/g, "") }) } })
+        r.push({ label: qsTr("Audio languages"), value: function() { return settings.audioLanguages || qsTr("Original") },
+                 action: function() { editor.edit(qsTr("Audio languages"), settings.audioLanguages, function(v) { settings.audioLanguages = v.replace(/\s+/g, "") }) } })
+        r.push({ label: qsTr("Autoplay next episode"), value: function() { return page.onOff(settings.autoplayNext) },
+                 action: function() { settings.autoplayNext = !settings.autoplayNext } })
+        r.push({ label: qsTr("Skip intros automatically"), value: function() { return page.onOff(settings.skipIntro) },
+                 detail: qsTr("When the file has an intro chapter"),
+                 action: function() { settings.skipIntro = !settings.skipIntro } })
+        r.push({ label: qsTr("Night mode"), value: function() { return page.onOff(settings.nightMode) },
+                 detail: qsTr("Compress loud scenes, boost dialogue"),
+                 action: function() { settings.nightMode = !settings.nightMode } })
+
+        r.push({ header: true, label: qsTr("Online subtitles (OpenSubtitles.com)") })
+        r.push({ label: qsTr("API key"), value: function() { return page.masked(settings.osApiKey) },
+                 action: function() { editor.edit(qsTr("OpenSubtitles API key"), settings.osApiKey, function(v) { settings.osApiKey = v.trim() }) } })
+        r.push({ label: qsTr("Username"), value: function() { return settings.osUser || qsTr("Not set") },
+                 detail: qsTr("Optional, raises the daily download limit"),
+                 action: function() { editor.edit(qsTr("OpenSubtitles username"), settings.osUser, function(v) { settings.osUser = v.trim() }) } })
+        r.push({ label: qsTr("Password"), value: function() { return settings.osPassword ? "••••••" : qsTr("Not set") },
+                 action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
+
+        r.push({ header: true, label: qsTr("Home screen") })
+        r.push({ label: qsTr("Hide watched titles"), value: function() { return page.onOff(settings.hideWatched) },
+                 action: function() { settings.hideWatched = !settings.hideWatched; library.rescan() } })
+        r.push({ label: qsTr("Sort by"), adjustable: true,
+                 value: function() { for (var i = 0; i < page.sorts.length; ++i) if (page.sorts[i].k === settings.sortOrder) return page.sorts[i].t; return "" },
+                 adjust: function(dir) { settings.sortOrder = page.cycle(page.sorts.map(function(s) { return s.k }), settings.sortOrder, dir); library.rescan() } })
+
+        r.push({ header: true, label: qsTr("Remote & controller") })
+        r.push({ label: qsTr("HDMI-CEC TV remote"), value: function() { return page.onOff(settings.cecEnabled) },
+                 detail: cec.status, action: function() { settings.cecEnabled = !settings.cecEnabled } })
+        r.push({ label: qsTr("Controller"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
+
+        r.push({ header: true, label: qsTr("About") })
+        r.push({ label: "Kinazal", value: function() { return appVersion } })
+        return r
+    }
+
+    Text {
+        id: heading
+        x: Theme.gutter
+        y: Theme.px(32)
+        text: qsTr("Settings")
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: Theme.fontHero * 0.8
+        font.weight: Font.Bold
+    }
+
+    ListView {
+        id: list
+        anchors { top: heading.bottom; topMargin: Theme.px(18); bottom: hints.top; bottomMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
+        width: Math.min(parent.width - Theme.gutter * 2, Theme.px(860))
+        clip: true
+        focus: true
+        spacing: Theme.px(2)
+        model: page.rows
+        currentIndex: 1
+        highlightMoveDuration: 120
+        preferredHighlightBegin: height * 0.3
+        preferredHighlightEnd: height * 0.7
+        highlightRangeMode: ListView.ApplyRange
+        delegate: SettingRow {
+            width: list.width
+            header: modelData.header === true
+            label: modelData.label
+            detail: modelData.detail || ""
+            value: modelData.value ? modelData.value() : ""
+            adjustable: modelData.adjustable === true
+            current: ListView.isCurrentItem && list.activeFocus
+        }
+        function step(dir) {
+            var i = currentIndex + dir
+            while (i >= 0 && i < count && page.rows[i].header) i += dir
+            if (i >= 0 && i < count) currentIndex = i
+        }
+        Keys.onUpPressed: step(-1)
+        Keys.onDownPressed: step(1)
+        Keys.onLeftPressed: { var r = page.rows[currentIndex]; if (r.adjust) r.adjust(-1) }
+        Keys.onRightPressed: { var r = page.rows[currentIndex]; if (r.adjust) r.adjust(1) }
+        Keys.onReturnPressed: {
+            var r = page.rows[currentIndex]
+            if (r.action) r.action()
+            else if (r.adjust) r.adjust(1)
+        }
+        Keys.onPressed: (e) => {
+            var r = page.rows[currentIndex]
+            if (e.key === Qt.Key_F2 && r && r.remove) { r.remove(); e.accepted = true }
+        }
+    }
+
+    HintBar {
+        id: hints
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        hints: [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }]
+    }
+
+    // Text editing overlay
+    FocusScope {
+        id: editor
+        anchors.fill: parent
+        visible: false
+        z: 10
+        property string title
+        property bool secret: false
+        property var callback: null
+
+        function edit(t, value, cb, isSecret) {
+            title = t
+            secret = isSecret === true
+            callback = cb
+            ekb.text = value || ""
+            visible = true
+            ekb.row = 1; ekb.col = 0
+            ekb.forceActiveFocus()
+        }
+        function finish(save) {
+            if (save && callback) callback(ekb.text)
+            visible = false
+            list.forceActiveFocus()
+        }
+
+        Rectangle { anchors.fill: parent; color: Theme.scrim }
+        MouseArea { anchors.fill: parent }
+        Column {
+            anchors.centerIn: parent
+            spacing: Theme.px(18)
+            Text {
+                text: editor.title
+                color: Theme.textDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+            }
+            Rectangle {
+                width: ekb.width
+                height: Theme.px(52)
+                radius: Theme.radius
+                color: Theme.surface
+                Text {
+                    anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
+                    verticalAlignment: Text.AlignVCenter
+                    text: (editor.secret ? ekb.text.replace(/./g, "•") : ekb.text) + "▏"
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontTitle
+                    elide: Text.ElideLeft
+                }
+            }
+            OnScreenKeyboard {
+                id: ekb
+                doneLabel: qsTr("Save")
+                onDone: editor.finish(true)
+            }
+            HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "X", text: qsTr("Delete") }, { btn: "☰", text: qsTr("Save") }, { btn: "B", text: qsTr("Cancel") }] }
+        }
+        Keys.onEscapePressed: finish(false)
+    }
+
+    Keys.onEscapePressed: app.back()
+}

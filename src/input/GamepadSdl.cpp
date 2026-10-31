@@ -1,0 +1,166 @@
+#include "GamepadSdl.h"
+#include "KeyInjector.h"
+
+#include <QDebug>
+
+#ifdef KINAZAL_HAVE_SDL3
+#include <SDL3/SDL.h>
+#endif
+
+namespace {
+constexpr int kPollMs = 8;
+constexpr int kStickThreshold = 16000;
+constexpr int kStickRelease = 9000;
+constexpr int kTriggerThreshold = 12000;
+enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
+
+#ifdef KINAZAL_HAVE_SDL3
+int keyForButton(int button)
+{
+    switch (button) {
+    case SDL_GAMEPAD_BUTTON_SOUTH: return Qt::Key_Return;
+    case SDL_GAMEPAD_BUTTON_EAST: return Qt::Key_Escape;
+    case SDL_GAMEPAD_BUTTON_WEST: return Qt::Key_F2;
+    case SDL_GAMEPAD_BUTTON_NORTH: return Qt::Key_F1;
+    case SDL_GAMEPAD_BUTTON_START: return Qt::Key_Menu;
+    case SDL_GAMEPAD_BUTTON_BACK: return Qt::Key_F3;
+    case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: return Qt::Key_PageUp;
+    case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return Qt::Key_PageDown;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: return Qt::Key_Up;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return Qt::Key_Down;
+    case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return Qt::Key_Left;
+    case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return Qt::Key_Right;
+    default: return 0;
+    }
+}
+
+bool isRepeatable(int key)
+{
+    switch (key) {
+    case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_Left: case Qt::Key_Right:
+    case Qt::Key_PageUp: case Qt::Key_PageDown:
+    case Qt::Key_AudioRewind: case Qt::Key_AudioForward:
+        return true;
+    default:
+        return false;
+    }
+}
+#endif
+} // namespace
+
+GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
+    : QObject(parent)
+    , m_keys(keys)
+{
+#ifdef KINAZAL_HAVE_SDL3
+    // We have no SDL window, so SDL never sees focus; accept events anyway.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    if (!SDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_EVENTS)) {
+        qWarning() << "SDL gamepad init failed:" << SDL_GetError();
+        return;
+    }
+    m_ok = true;
+    m_timer.setInterval(kPollMs);
+    connect(&m_timer, &QTimer::timeout, this, &GamepadSdl::poll);
+    m_timer.start();
+#else
+    Q_UNUSED(m_keys);
+#endif
+}
+
+GamepadSdl::~GamepadSdl()
+{
+#ifdef KINAZAL_HAVE_SDL3
+    if (m_ok)
+        SDL_Quit();
+#endif
+}
+
+void GamepadSdl::setAxisKey(int group, int key)
+{
+    const int current = m_axisKey.value(group, 0);
+    if (current == key)
+        return;
+    if (current)
+        m_keys->release(current);
+    m_axisKey[group] = key;
+    if (key)
+        m_keys->press(key, true);
+}
+
+void GamepadSdl::poll()
+{
+#ifdef KINAZAL_HAVE_SDL3
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+        switch (ev.type) {
+        case SDL_EVENT_GAMEPAD_ADDED: {
+            if (SDL_Gamepad *pad = SDL_OpenGamepad(ev.gdevice.which)) {
+                ++m_count;
+                m_name = QString::fromUtf8(SDL_GetGamepadName(pad));
+                switch (SDL_GetGamepadType(pad)) {
+                case SDL_GAMEPAD_TYPE_PS3: case SDL_GAMEPAD_TYPE_PS4: case SDL_GAMEPAD_TYPE_PS5:
+                    m_style = "playstation"; break;
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+                    m_style = "nintendo"; break;
+                default:
+                    m_style = "xbox"; break; // Steam virtual pad and Deck use Xbox labels
+                }
+                emit connectedChanged();
+            }
+            break;
+        }
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            if (SDL_Gamepad *pad = SDL_GetGamepadFromID(ev.gdevice.which))
+                SDL_CloseGamepad(pad);
+            m_count = qMax(0, m_count - 1);
+            m_keys->releaseAll();
+            m_axisKey.clear();
+            emit connectedChanged();
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            if (const int key = keyForButton(ev.gbutton.button)) {
+                m_keys->press(key, isRepeatable(key));
+                emit m_keys->activity("gamepad");
+            }
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+            if (const int key = keyForButton(ev.gbutton.button))
+                m_keys->release(key);
+            break;
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+            const int v = ev.gaxis.value;
+            const int held = [&] {
+                switch (ev.gaxis.axis) {
+                case SDL_GAMEPAD_AXIS_LEFTX: return m_axisKey.value(StickX);
+                case SDL_GAMEPAD_AXIS_LEFTY: return m_axisKey.value(StickY);
+                default: return 0;
+                }
+            }();
+            // Hysteresis: a held direction releases below a lower threshold.
+            const int threshold = held ? kStickRelease : kStickThreshold;
+            switch (ev.gaxis.axis) {
+            case SDL_GAMEPAD_AXIS_LEFTX:
+                setAxisKey(StickX, v < -threshold ? Qt::Key_Left : v > threshold ? Qt::Key_Right : 0);
+                break;
+            case SDL_GAMEPAD_AXIS_LEFTY:
+                setAxisKey(StickY, v < -threshold ? Qt::Key_Up : v > threshold ? Qt::Key_Down : 0);
+                break;
+            case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
+                setAxisKey(TriggerL, v > kTriggerThreshold ? Qt::Key_AudioRewind : 0);
+                break;
+            case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
+                setAxisKey(TriggerR, v > kTriggerThreshold ? Qt::Key_AudioForward : 0);
+                break;
+            default:
+                break;
+            }
+            break;
+        }
+        default:
+            break;
+        }
+    }
+#endif
+}

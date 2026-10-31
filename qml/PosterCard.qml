@@ -1,0 +1,138 @@
+import QtQuick
+
+// 2:3 poster with focus ring, progress bar and watched badge. Falls back to a
+// generated title card when there is no artwork.
+Item {
+    id: root
+    property var card: ({})
+    property bool focused: false
+    property bool landscape: false   // 16:9 episode stills
+    property bool showLabel: true
+
+    readonly property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
+    readonly property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
+    readonly property string art: landscape ? (card.still || card.fanart || "") : (card.poster || "")
+
+    width: artWidth
+    height: artHeight + (showLabel ? Theme.px(48) : 0)
+
+    Item {
+        id: frame
+        width: root.artWidth
+        height: root.artHeight
+        scale: root.focused ? 1.07 : 1.0
+        z: root.focused ? 2 : 0
+        transformOrigin: Item.Center
+        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+
+        Rectangle {
+            id: placeholder
+            anchors.fill: parent
+            radius: Theme.radius
+            color: Theme.tint(root.card.title || "")
+            visible: img.status !== Image.Ready
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.lighter(placeholder.color, 1.35) }
+                GradientStop { position: 1; color: placeholder.color }
+            }
+            Text {
+                anchors.fill: parent
+                anchors.margins: Theme.px(12)
+                text: root.card.title || ""
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: root.landscape ? Theme.fontBody : Theme.px(18)
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+        }
+
+        Image {
+            id: img
+            anchors.fill: parent
+            source: root.art
+            sourceSize.width: root.artWidth * 1.15
+            asynchronous: true
+            cache: true
+            fillMode: Image.PreserveAspectCrop
+        }
+
+        // Progress
+        Rectangle {
+            visible: (root.card.progress || 0) > 0
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
+            height: Theme.px(4)
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.25)
+            Rectangle {
+                width: parent.width * Math.min(1, root.card.progress || 0)
+                height: parent.height
+                radius: height / 2
+                color: Theme.accent
+            }
+        }
+
+        // Watched badge
+        Rectangle {
+            visible: root.card.watched === true
+            anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
+            width: Theme.px(24); height: width; radius: width / 2
+            color: Theme.good
+            Text { anchors.centerIn: parent; text: "✓"; color: "white"; font.pixelSize: Theme.px(14); font.bold: true }
+        }
+        // Unwatched episode count for shows
+        Rectangle {
+            visible: root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
+            anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
+            width: Math.max(height, countText.implicitWidth + Theme.px(10)); height: Theme.px(22); radius: height / 2
+            color: Theme.accent
+            Text { id: countText; anchors.centerIn: parent; text: root.card.unwatched || ""; color: Theme.accentText; font.pixelSize: Theme.px(12); font.bold: true }
+        }
+        // Favourite
+        Text {
+            visible: root.card.favorite === true
+            anchors { top: parent.top; left: parent.left; margins: Theme.px(8) }
+            text: "♥"
+            color: Theme.danger
+            font.pixelSize: Theme.px(18)
+            style: Text.Outline; styleColor: "#80000000"
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -Theme.px(3)
+            radius: Theme.radius + Theme.px(3)
+            color: "transparent"
+            border.width: Theme.px(3)
+            border.color: Theme.text
+            opacity: root.focused ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+        }
+    }
+
+    Column {
+        visible: root.showLabel
+        anchors { top: frame.bottom; topMargin: Theme.px(12); left: parent.left; right: parent.right }
+        spacing: Theme.px(1)
+        Text {
+            width: parent.width
+            text: root.landscape ? (root.card.code || "") + "  " + (root.card.episodeTitle || "") : (root.card.title || "")
+            color: root.focused ? Theme.text : Theme.textDim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSmall
+            font.weight: root.focused ? Font.DemiBold : Font.Normal
+            elide: Text.ElideRight
+        }
+        Text {
+            width: parent.width
+            text: root.landscape ? (root.card.runtime || "") : (root.card.type === "episode" ? (root.card.code || "") : (root.card.subtitle || ""))
+            color: Theme.textFaint
+            font.family: Theme.font
+            font.pixelSize: Theme.px(12)
+            elide: Text.ElideRight
+        }
+    }
+}

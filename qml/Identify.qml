@@ -1,0 +1,157 @@
+import QtQuick
+
+// Fix a wrong or missing match: type a title (optionally ending in a year),
+// search TMDB and pick a result, or just save the typed title.
+FocusScope {
+    id: page
+    property string type: "movie"
+    property int itemId: 0
+    property string initialQuery: ""
+    property var results: []
+    property bool searching: false
+
+    readonly property var parsed: {
+        var m = kb.text.trim().match(/^(.*?)[\s(]*((?:19|20)\d{2})\)?$/)
+        return m && m[1].length > 0 ? { title: m[1].trim(), year: parseInt(m[2]) } : { title: kb.text.trim(), year: 0 }
+    }
+
+    function search() {
+        if (!library.metadataOnline || parsed.title === "") return
+        searching = true
+        results = []
+        library.identifySearch(type, parsed.title, parsed.year)
+    }
+    Connections {
+        target: library
+        function onIdentifyResults(list) {
+            page.searching = false
+            page.results = list
+            if (list.length > 0) resultList.forceActiveFocus()
+        }
+    }
+    Component.onCompleted: { kb.text = initialQuery; kb.forceActiveFocus() }
+
+    Column {
+        id: left
+        x: Theme.gutter
+        y: Theme.px(36)
+        spacing: Theme.px(16)
+
+        Text {
+            text: page.type === "movie" ? qsTr("Identify movie") : qsTr("Identify show")
+            color: Theme.textDim
+            font.family: Theme.font
+            font.pixelSize: Theme.fontBody
+        }
+        Text {
+            width: kb.width
+            text: kb.text + "▏"
+            color: Theme.text
+            font.family: Theme.font
+            font.pixelSize: Theme.fontTitle
+            font.weight: Font.Bold
+            elide: Text.ElideLeft
+        }
+        OnScreenKeyboard {
+            id: kb
+            focus: true
+            doneLabel: library.metadataOnline ? qsTr("Search") : qsTr("Save")
+            onDone: library.metadataOnline ? page.search() : saveBtn.activated()
+            onExitDown: saveBtn.forceActiveFocus()
+            onExitRight: if (resultList.count > 0) resultList.forceActiveFocus()
+        }
+        Button {
+            id: saveBtn
+            text: qsTr("Use “%1” as title").arg(page.parsed.title)
+            onActivated: {
+                library.setManualTitle(page.type, page.itemId, page.parsed.title, page.parsed.year)
+                app.toast(qsTr("Title saved"))
+                app.back()
+            }
+            Keys.onUpPressed: kb.forceActiveFocus()
+            Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
+        }
+        Text {
+            width: kb.width
+            visible: !library.metadataOnline
+            wrapMode: Text.Wrap
+            text: qsTr("Online lookup is off. Add a TMDB API key in Settings to search for posters and descriptions.")
+            color: Theme.textFaint
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSmall
+        }
+    }
+
+    ListView {
+        id: resultList
+        anchors { left: left.right; leftMargin: Theme.px(36); right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.px(36); bottom: parent.bottom; bottomMargin: Theme.px(56) }
+        clip: true
+        spacing: Theme.px(8)
+        model: page.results
+        delegate: Rectangle {
+            readonly property bool cur: ListView.isCurrentItem && resultList.activeFocus
+            width: resultList.width
+            height: Theme.px(118)
+            radius: Theme.radius
+            color: cur ? Theme.surfaceHi : "transparent"
+            border.width: cur ? Theme.px(2) : 0
+            border.color: Theme.text
+            Image {
+                id: thumb
+                x: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
+                width: Theme.px(66); height: Theme.px(99)
+                source: modelData.poster
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+            }
+            Column {
+                anchors { left: thumb.right; leftMargin: Theme.px(14); right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
+                spacing: Theme.px(4)
+                Text {
+                    width: parent.width
+                    text: modelData.title + (modelData.year ? "  (" + modelData.year + ")" : "")
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    width: parent.width
+                    text: modelData.overview
+                    color: Theme.textDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                }
+            }
+            MouseArea { anchors.fill: parent; onClicked: page.apply(index) }
+        }
+        Keys.onLeftPressed: kb.forceActiveFocus()
+        Keys.onReturnPressed: page.apply(currentIndex)
+    }
+    function apply(i) {
+        var r = results[i]
+        if (!r) return
+        library.applyMatch(type, itemId, r.tmdbId)
+        app.toast(qsTr("Matched to %1").arg(r.title))
+        app.back()
+    }
+
+    Text {
+        anchors.centerIn: resultList
+        visible: page.searching || (resultList.count === 0 && library.metadataOnline)
+        text: page.searching ? qsTr("Searching…") : qsTr("Edit the title and press Search")
+        color: Theme.textFaint
+        font.family: Theme.font
+        font.pixelSize: Theme.fontBody
+    }
+
+    HintBar {
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        hints: [{ btn: "A", text: qsTr("Select") }, { btn: "X", text: qsTr("Delete") }, { btn: "☰", text: qsTr("Search") }, { btn: "B", text: qsTr("Back") }]
+    }
+    Keys.onEscapePressed: app.back()
+}

@@ -1,0 +1,87 @@
+import QtQuick
+
+// Pick a library folder with the D-pad. A opens a folder, "Use this folder"
+// adds it, B goes up a level (or closes at the top).
+FocusScope {
+    id: page
+    property string path: ""
+    readonly property var entries: {
+        var out = []
+        if (path === "") {
+            var q = library.quickLocations()
+            for (var i = 0; i < q.length; ++i) out.push({ kind: "dir", name: q[i].name, path: q[i].path, detail: q[i].path })
+            return out
+        }
+        out.push({ kind: "use", name: qsTr("Use this folder"), path: path })
+        out.push({ kind: "up", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
+        var d = library.listDirs(path)
+        for (var j = 0; j < d.length; ++j) out.push({ kind: "dir", name: d[j].name, path: d[j].path })
+        return out
+    }
+    function open(p) { path = p; list.currentIndex = 0 }
+
+    Column {
+        id: head
+        x: Theme.gutter
+        y: Theme.px(32)
+        spacing: Theme.px(6)
+        Text {
+            text: qsTr("Add a library folder")
+            color: Theme.text
+            font.family: Theme.font
+            font.pixelSize: Theme.fontHero * 0.8
+            font.weight: Font.Bold
+        }
+        Text {
+            text: page.path === "" ? qsTr("Choose a location") : page.path
+            color: Theme.accent
+            font.family: Theme.font
+            font.pixelSize: Theme.fontBody
+        }
+    }
+
+    ListView {
+        id: list
+        anchors { top: head.bottom; topMargin: Theme.px(20); bottom: hints.top; bottomMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
+        width: Math.min(parent.width - Theme.gutter * 2, Theme.px(860))
+        clip: true
+        focus: true
+        spacing: Theme.px(2)
+        model: page.entries
+        highlightMoveDuration: 100
+        preferredHighlightBegin: height * 0.3
+        preferredHighlightEnd: height * 0.7
+        highlightRangeMode: ListView.ApplyRange
+        delegate: SettingRow {
+            width: list.width
+            label: (modelData.kind === "use" ? "✓  " : modelData.kind === "up" ? "↑  " : "▸  ") + modelData.name
+            detail: modelData.detail || ""
+            current: ListView.isCurrentItem && list.activeFocus
+        }
+        Keys.onReturnPressed: {
+            var e = page.entries[currentIndex]
+            if (!e) return
+            if (e.kind === "use") {
+                settings.addRoot(e.path, "auto")
+                app.toast(qsTr("Added %1").arg(e.path))
+                app.back()
+            } else {
+                page.open(e.path)
+            }
+        }
+    }
+
+    HintBar {
+        id: hints
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
+    }
+
+    Keys.onEscapePressed: {
+        if (path === "") app.back()
+        else {
+            var quick = library.quickLocations().map(function(q) { return q.path })
+            open(quick.indexOf(path) >= 0 ? "" : (path.substring(0, path.lastIndexOf("/")) || "/"))
+        }
+    }
+}

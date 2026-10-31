@@ -968,11 +968,14 @@ QVariantMap Library::playInfo(int itemId)
         {"subFile", r.value("sub_file").toString()},
         {"kind", r.value("kind")},
         {"nextId", nextEpisode(itemId)},
+        {"season", r.value("kind") == "episode" ? r.value("season").toInt() : 0},
+        {"episode", r.value("kind") == "episode" ? r.value("episode").toInt() : 0},
     };
     if (r.value("kind") == "episode") {
         const QVariantMap c = episodeCard(r, showRow(r.value("show_id").toInt()));
         out["title"] = c.value("title");
         out["subtitle"] = c.value("subtitle");
+        out["searchTitle"] = c.value("title");
     } else {
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();

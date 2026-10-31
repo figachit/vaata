@@ -1,0 +1,264 @@
+import QtQuick
+
+// Subtitle picker with live preview: moving through the list switches the
+// track immediately while the video keeps playing. A keeps it, B reverts.
+SidePanel {
+    id: panel
+    title: qsTr("Subtitles")
+    property var mpv
+    property var info: ({})
+    property int tab: 0                // 0 tracks, 1 style, 2 online
+    property string originalSid: ""
+    property var onlineResults: []
+    property string onlineStatus: ""
+    property bool searchedOnline: false
+    signal closed()
+    signal subtitleAdded(string path)
+
+    function show() {
+        originalSid = mpv.sid
+        tab = 0
+        open = true
+        var sel = 0
+        for (var i = 0; i < tracks.length; ++i)
+            if (String(tracks[i].id) === mpv.sid) sel = i
+        trackList.currentIndex = sel
+        trackList.forceActiveFocus()
+    }
+    function close(accept) {
+        if (!accept && tab === 0 && mpv.sid !== originalSid)
+            mpv.setProp("sid", originalSid === "" ? "no" : originalSid)
+        open = false
+        closed()
+    }
+
+    readonly property var tracks: {
+        var out = [{ id: "no", label: qsTr("Off"), detail: "" }]
+        var list = mpv ? mpv.tracks : []
+        for (var i = 0; i < list.length; ++i) {
+            var t = list[i]
+            if (t.type !== "sub") continue
+            var lang = t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")
+            var tags = []
+            if (t.codec) tags.push(String(t.codec).toUpperCase().replace("SUBRIP", "SRT").replace("HDMV_PGS_SUBTITLE", "PGS"))
+            if (t.external) tags.push(qsTr("External"))
+            if (t.forced) tags.push(qsTr("Forced"))
+            if (t["hearing-impaired"]) tags.push("SDH")
+            if (t["default"]) tags.push(qsTr("Default"))
+            out.push({ id: t.id, label: lang + (t.title ? " – " + t.title : ""), detail: tags.join(" · ") })
+        }
+        return out
+    }
+
+    // --- Tabs ----------------------------------------------------------------
+    Row {
+        id: tabRow
+        spacing: Theme.px(6)
+        Repeater {
+            model: [qsTr("Tracks"), qsTr("Style"), qsTr("Online")]
+            Rectangle {
+                readonly property bool sel: index === panel.tab
+                height: Theme.px(34)
+                width: tabLabel.implicitWidth + Theme.px(24)
+                radius: height / 2
+                color: sel && tabFocus.activeFocus ? Theme.text : sel ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                Text {
+                    id: tabLabel
+                    anchors.centerIn: parent
+                    text: modelData
+                    color: parent.sel && tabFocus.activeFocus ? Theme.bg : parent.sel ? Theme.text : Theme.textDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
+    }
+    Item {
+        id: tabFocus
+        Keys.onLeftPressed: panel.switchTab(-1)
+        Keys.onRightPressed: panel.switchTab(1)
+        Keys.onDownPressed: panel.focusContent()
+        Keys.onReturnPressed: panel.focusContent()
+    }
+
+    function switchTab(delta) {
+        var t = Math.max(0, Math.min(2, tab + delta))
+        if (t === tab) return
+        if (tab === 0) originalSid = mpv.sid   // leaving the list keeps the preview
+        tab = t
+        if (tab === 2 && !searchedOnline) searchOnline()
+    }
+    function focusContent() {
+        if (tab === 0) trackList.forceActiveFocus()
+        else if (tab === 1) styleList.forceActiveFocus()
+        else onlineList.forceActiveFocus()
+    }
+
+    // --- Tracks --------------------------------------------------------------
+    ListView {
+        id: trackList
+        visible: panel.tab === 0
+        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.top }
+        clip: true
+        spacing: Theme.px(2)
+        model: panel.tracks
+        highlightMoveDuration: 120
+        delegate: SettingRow {
+            width: trackList.width
+            label: modelData.label
+            detail: modelData.detail
+            selected: String(modelData.id) === panel.mpv.sid || (modelData.id === "no" && (panel.mpv.sid === "no" || panel.mpv.sid === ""))
+            current: ListView.isCurrentItem && trackList.activeFocus
+        }
+        onCurrentIndexChanged: {
+            if (!activeFocus || currentIndex < 0 || !panel.open) return
+            var t = panel.tracks[currentIndex]
+            panel.mpv.setProp("sid", t.id === "no" ? "no" : t.id)
+        }
+        Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
+        Keys.onReturnPressed: panel.close(true)
+    }
+
+    // --- Style ---------------------------------------------------------------
+    readonly property var colors: [
+        { name: qsTr("White"), value: "#FFFFFFFF" }, { name: qsTr("Yellow"), value: "#FFFFE14D" },
+        { name: qsTr("Cyan"), value: "#FF7FE6FF" }, { name: qsTr("Green"), value: "#FF9BF29B" },
+        { name: qsTr("Grey"), value: "#FFC8C8C8" },
+    ]
+    readonly property var backgrounds: [qsTr("Outline"), qsTr("Box"), qsTr("None")]
+    function colorIndex() {
+        for (var i = 0; i < colors.length; ++i) if (colors[i].value === settings.subColor) return i
+        return 0
+    }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
+
+    readonly property var styleRows: [
+        { key: "delay", label: qsTr("Delay") },
+        { key: "size", label: qsTr("Size") },
+        { key: "pos", label: qsTr("Position") },
+        { key: "color", label: qsTr("Color") },
+        { key: "bg", label: qsTr("Background") },
+        { key: "reset", label: qsTr("Reset to defaults") },
+    ]
+    function styleValue(key) {
+        switch (key) {
+        case "delay": var d = panel.mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s"
+        case "size": return Math.round(settings.subScale * 100) + "%"
+        case "pos": return settings.subPos >= 100 ? qsTr("Bottom") : settings.subPos + "%"
+        case "color": return colors[colorIndex()].name
+        case "bg": return backgrounds[settings.subBackground] || backgrounds[0]
+        }
+        return ""
+    }
+    function adjust(key, dir, fast) {
+        switch (key) {
+        case "delay": mpv.setProp("sub-delay", Math.round((mpv.subDelay + dir * (fast ? 0.5 : 0.1)) * 10) / 10); break
+        case "size": settings.subScale = Math.round(clamp(settings.subScale + dir * 0.1, 0.5, 2.5) * 10) / 10; break
+        case "pos": settings.subPos = clamp(settings.subPos + dir * 2, 50, 100); break
+        case "color": settings.subColor = colors[(colorIndex() + dir + colors.length) % colors.length].value; break
+        case "bg": settings.subBackground = (settings.subBackground + dir + 3) % 3; break
+        }
+    }
+
+    ListView {
+        id: styleList
+        visible: panel.tab === 1
+        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.top }
+        clip: true
+        spacing: Theme.px(2)
+        model: panel.styleRows
+        delegate: SettingRow {
+            width: styleList.width
+            label: modelData.label
+            value: panel.styleValue(modelData.key)
+            adjustable: modelData.key !== "reset"
+            current: ListView.isCurrentItem && styleList.activeFocus
+        }
+        Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
+        Keys.onLeftPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, -1, e.isAutoRepeat)
+        Keys.onRightPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, 1, e.isAutoRepeat)
+        Keys.onReturnPressed: {
+            if (panel.styleRows[currentIndex].key === "reset") {
+                mpv.setProp("sub-delay", 0)
+                settings.subScale = 1.0; settings.subPos = 100
+                settings.subColor = "#FFFFFFFF"; settings.subBackground = 0
+            } else {
+                panel.adjust(panel.styleRows[currentIndex].key, 1, false)
+            }
+        }
+    }
+
+    // --- Online --------------------------------------------------------------
+    function searchOnline() {
+        searchedOnline = true
+        onlineResults = []
+        if (!opensubs.configured) {
+            onlineStatus = qsTr("Add an OpenSubtitles API key in Settings to search online.")
+            return
+        }
+        onlineStatus = qsTr("Searching…")
+        opensubs.search(info.path, info.searchTitle || info.title, info.season || 0, info.episode || 0)
+    }
+    Connections {
+        target: opensubs
+        enabled: panel.open
+        function onResults(items) {
+            panel.onlineResults = items
+            panel.onlineStatus = items.length ? "" : qsTr("No subtitles found.")
+        }
+        function onError(message) { panel.onlineStatus = message }
+        function onDownloaded(path) {
+            panel.onlineStatus = qsTr("Downloaded")
+            panel.subtitleAdded(path)
+        }
+    }
+
+    Text {
+        visible: panel.tab === 2 && panel.onlineStatus !== ""
+        anchors { top: tabRow.bottom; topMargin: Theme.px(18); left: parent.left; right: parent.right; leftMargin: Theme.px(14) }
+        text: opensubs.busy ? qsTr("Working…") : panel.onlineStatus
+        color: Theme.textDim
+        wrapMode: Text.Wrap
+        font.family: Theme.font
+        font.pixelSize: Theme.fontBody
+    }
+    ListView {
+        id: onlineList
+        visible: panel.tab === 2
+        anchors { top: tabRow.bottom; topMargin: Theme.px(panel.onlineStatus !== "" ? 60 : 14); left: parent.left; right: parent.right; bottom: hint.top }
+        clip: true
+        spacing: Theme.px(2)
+        model: panel.onlineResults
+        delegate: SettingRow {
+            width: onlineList.width
+            label: panel.mpv.languageName(modelData.language) + (modelData.hashMatch ? "  ★" : "")
+            detail: modelData.name
+            value: modelData.downloads > 1000 ? Math.round(modelData.downloads / 1000) + "k" : modelData.downloads
+            current: ListView.isCurrentItem && onlineList.activeFocus
+        }
+        Keys.onUpPressed: if (currentIndex <= 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
+        Keys.onReturnPressed: {
+            var r = panel.onlineResults[currentIndex]
+            if (r && !opensubs.busy) {
+                panel.onlineStatus = qsTr("Downloading…")
+                opensubs.download(r.fileId, panel.info.path, r.language)
+            }
+        }
+    }
+
+    HintBar {
+        id: hint
+        anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
+        hints: panel.tab === 1
+               ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: qsTr("Close") }]
+               : [{ btn: "A", text: qsTr("Choose") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: panel.tab === 0 ? qsTr("Cancel") : qsTr("Close") }]
+    }
+
+    Keys.onPressed: (e) => {
+        if (e.key === Qt.Key_PageUp) { switchTab(-1); focusContent(); e.accepted = true }
+        else if (e.key === Qt.Key_PageDown) { switchTab(1); focusContent(); e.accepted = true }
+        else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back) { close(false); e.accepted = true }
+        else if (e.key === Qt.Key_F1) { close(true); e.accepted = true }
+    }
+}
