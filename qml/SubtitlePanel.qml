@@ -51,7 +51,7 @@ SidePanel {
     Row {
         id: tabRow
         spacing: Theme.px(6)
-        ButtonGlyph { btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
+        ButtonGlyph { visible: keyInjector.inputMode !== "keyboard"; btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
         Repeater {
             model: [qsTr("Tracks"), qsTr("Style"), qsTr("Online")]
             Rectangle {
@@ -77,7 +77,7 @@ SidePanel {
                 }
             }
         }
-        ButtonGlyph { btn: "RB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
+        ButtonGlyph { visible: keyInjector.inputMode !== "keyboard"; btn: "RB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
     }
     // Focus target for the tab row (the pills highlight while it has focus).
     Item {
@@ -271,6 +271,7 @@ SidePanel {
         if (e.key === Qt.Key_PageUp) { switchTab(-1); focusContent(); e.accepted = true }
         else if (e.key === Qt.Key_PageDown) { switchTab(1); focusContent(); e.accepted = true }
         else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace || e.key === Qt.Key_F1) close()
+        else app.keyMissed(e)
         // Everything else stops here: unhandled arrows must not seek the
         // video or move focus to the player controls behind the panel.
         e.accepted = true

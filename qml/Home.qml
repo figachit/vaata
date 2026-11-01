@@ -386,12 +386,12 @@ FocusScope {
             }
             // L1 / R1 at the ends of the tabs, as in Steam.
             ButtonGlyph {
-                visible: home.browsing
+                visible: home.browsing && keyInjector.inputMode !== "keyboard"
                 btn: "LB"
                 anchors { right: tabs.left; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
             }
             ButtonGlyph {
-                visible: home.browsing
+                visible: home.browsing && keyInjector.inputMode !== "keyboard"
                 btn: "RB"
                 anchors { left: tabs.right; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
             }

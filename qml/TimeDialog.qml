@@ -8,7 +8,7 @@ FocusScope {
     id: root
     property real duration: 0
     property bool open: false
-    property int field: 1              // 0 h, 1 m, 2 s, 3 Go button
+    property int field: 1              // 0 h, 1 m, 2 s, 3 Go, 4 Cancel
     property var parts: [0, 0, 0]
     property string typed: ""
     signal accepted(real seconds)
@@ -28,10 +28,13 @@ FocusScope {
         open = true
         forceActiveFocus()
     }
-    function close() { open = false; closed() }
+    // Give up focus when closing, or the player's FocusScope would hand it
+    // straight back to this (now hidden) dialog.
+    function close() { open = false; focus = false; closed() }
     function go() {
         var t = Math.min(total, Math.max(0, duration - 1))
         open = false
+        focus = false
         accepted(t)
     }
     function step(f, dir) {
@@ -149,23 +152,26 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Theme.px(12)
                 // A jumps from any field, B cancels; the glyphs say so.
+                // ◀▶ reach the buttons after the fields; focus stays on the
+                // dialog, so they're drawn as selected.
                 Button {
                     hint: "A"
+                    hintOnDemand: true
                     primary: true
                     text: qsTr("Go")
-                    // Highlighted when ◀▶ reach it (focus stays on the dialog).
-                    checked: root.field === 3
+                    selected: root.field === 3 && root.activeFocus
                     onActivated: root.go()
                 }
                 Button {
                     hint: "B"
+                    hintOnDemand: true
                     text: qsTr("Cancel")
+                    selected: root.field === 4 && root.activeFocus
                     onActivated: root.close()
                 }
             }
 
             HintBar {
-                always: true
                 anchors.horizontalCenter: parent.horizontalCenter
                 hints: [{ btn: "▲▼", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Field") }]
             }
@@ -176,16 +182,20 @@ FocusScope {
         var first = root.showHours ? 0 : 1
         switch (e.key) {
         case Qt.Key_Left: field = Math.max(first, field - 1); typed = ""; break
-        case Qt.Key_Right: field = Math.min(3, field + 1); typed = ""; break
-        case Qt.Key_Up: if (field < 3) step(field, 1); break
-        case Qt.Key_Down: if (field < 3) step(field, -1); else field = 2; break
-        case Qt.Key_Return: case Qt.Key_Enter: go(); break
+        case Qt.Key_Right: field = Math.min(4, field + 1); typed = ""; break
+        case Qt.Key_Up: if (field < 3) step(field, 1); else field = 1; break
+        case Qt.Key_Down: if (field < 3) step(field, -1); break
+        case Qt.Key_Return: case Qt.Key_Enter:
+            if (e.isAutoRepeat) break
+            if (field === 4) close(); else go()
+            break
         case Qt.Key_Escape: case Qt.Key_Back: close(); break
         case Qt.Key_Backspace:
             if (typed !== "") { typed = typed.slice(0, -1); typeDigit("") } else close()
             break
         default:
             if (e.text >= "0" && e.text <= "9" && e.text.length === 1) typeDigit(e.text)
+            else app.keyMissed(e)   // counts towards showing the button hints
         }
         e.accepted = true   // nothing reaches the player while open
     }

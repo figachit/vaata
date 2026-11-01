@@ -130,6 +130,7 @@ SidePanel {
     Keys.onPressed: (e) => {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace
                 || e.key === Qt.Key_F1 || e.key === Qt.Key_F2) close()
+        else app.keyMissed(e)
         e.accepted = true   // keep keys inside the panel
     }
 }

@@ -14,6 +14,14 @@ FocusScope {
     // Gamepad button that triggers this action ("A", "B", "Y", …). Shown as
     // the device's glyph in place of the icon, like button prompts in games.
     property string hint
+    // Show the glyph only as extra help (after unexpected key presses, see
+    // Main.qml); the icon is shown otherwise.
+    property bool hintOnDemand: false
+    readonly property bool hintShown: hint !== "" && (!hintOnDemand || app.hintsShown)
+    // Drawn as focused while keys are handled elsewhere (e.g. a dialog that
+    // keeps focus itself).
+    property bool selected: false
+    readonly property bool lit: activeFocus || selected
     readonly property bool hovered: mouse.containsMouse
     readonly property bool iconOnly: text === ""
     signal activated()
@@ -25,37 +33,37 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.activeFocus ? (root.primary ? Theme.accent : Theme.text)
+        color: root.lit ? (root.primary ? Theme.accent : Theme.text)
                                 : root.hovered ? Qt.rgba(1, 1, 1, 0.24)
                                 : root.flat ? "transparent"
                                 : (root.primary ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.10))
-        border.width: root.checked && !root.activeFocus ? Theme.px(2) : 0
+        border.width: root.checked && !root.lit ? Theme.px(2) : 0
         border.color: Theme.accent
         Behavior on color { ColorAnimation { duration: Theme.anim } }
     }
 
-    readonly property color fg: root.activeFocus ? Theme.accentText : Theme.text
+    readonly property color fg: root.lit ? Theme.accentText : Theme.text
 
     Row {
         id: row
         anchors.centerIn: parent
         spacing: Theme.px(8)
         ButtonGlyph {
-            visible: root.hint !== ""
+            visible: root.hintShown
             btn: root.hint
             size: Theme.px(22)
             anchors.verticalCenter: parent.verticalCenter
         }
         Icon {
             id: iconItem
-            visible: root.hint === "" && root.icon !== "" && has(root.icon)
+            visible: !root.hintShown && root.icon !== "" && has(root.icon)
             name: root.icon
             color: root.fg
             size: root.iconOnly ? Theme.px(24) : Theme.px(20)
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-            visible: root.hint === "" && root.icon !== "" && !iconItem.visible
+            visible: !root.hintShown && root.icon !== "" && !iconItem.visible
             text: root.icon
             color: root.fg
             font.pixelSize: Theme.fontBody

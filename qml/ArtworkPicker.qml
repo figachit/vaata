@@ -66,7 +66,7 @@ FocusScope {
         Row {
             id: tabRow
             spacing: Theme.px(8)
-            ButtonGlyph { btn: "LB"; anchors.verticalCenter: parent.verticalCenter }
+            ButtonGlyph { visible: keyInjector.inputMode !== "keyboard"; btn: "LB"; anchors.verticalCenter: parent.verticalCenter }
             Repeater {
                 model: [qsTr("Posters (%1)").arg(page.posters.length), qsTr("Backdrops (%1)").arg(page.backdrops.length)]
                 Rectangle {
@@ -87,7 +87,7 @@ FocusScope {
                     MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.setTab(index) }
                 }
             }
-            ButtonGlyph { btn: "RB"; anchors.verticalCenter: parent.verticalCenter }
+            ButtonGlyph { visible: keyInjector.inputMode !== "keyboard"; btn: "RB"; anchors.verticalCenter: parent.verticalCenter }
         }
         Keys.onLeftPressed: page.setTab(page.tab - 1)
         Keys.onRightPressed: page.setTab(page.tab + 1)

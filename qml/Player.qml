@@ -454,12 +454,15 @@ FocusScope {
                 spacing: Theme.px(10)
                 Button {
                     primary: true
+                    icon: "play"
                     hint: "A"
+                    hintOnDemand: true
                     text: settings.autoplayNext ? qsTr("Next episode (%1)").arg(nextCard.countdown) : qsTr("Next episode")
                     onActivated: player.playNext()
                 }
                 Button {
                     hint: "B"
+                    hintOnDemand: true
                     text: qsTr("Watch credits")
                     onActivated: { player.nextDismissed = true; player.forceActiveFocus() }
                 }
