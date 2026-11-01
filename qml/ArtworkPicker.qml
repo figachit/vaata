@@ -105,6 +105,12 @@ FocusScope {
         clip: true
         focus: true
         keyNavigationEnabled: true
+        // Down into a shorter last row lands on its last item instead of doing nothing.
+        Keys.onDownPressed: {
+            var cols = Math.max(1, Math.floor(width / cellWidth))
+            if (currentIndex + cols < count) moveCurrentIndexDown()
+            else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
+        }
         flickableDirection: Flickable.VerticalFlick
         highlightRangeMode: GridView.ApplyRange
         preferredHighlightBegin: Theme.px(10)
