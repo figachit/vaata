@@ -220,7 +220,7 @@ void CecDevice::handleMessage(const unsigned char *msg, int len)
         }
         if (m_heldKey != key) {
             // TVs resend "pressed" while a button is held; our injector repeats.
-            m_keys->press(key, repeatable(key));
+            m_keys->press(key, repeatable(key), QStringLiteral("remote"));
             emit m_keys->activity("cec");
             m_heldKey = key;
         }

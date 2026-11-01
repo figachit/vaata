@@ -71,7 +71,7 @@ void KeyInjector::send(int key, bool press, bool autorepeat)
                                                  Qt::NoModifier, text, autorepeat));
 }
 
-void KeyInjector::press(int key, bool repeatable)
+void KeyInjector::press(int key, bool repeatable, const QString &mode)
 {
     if (m_repeat.contains(key))
         return;
@@ -84,7 +84,7 @@ void KeyInjector::press(int key, bool repeatable)
         return;
     }
     m_lastInjected.insert(key, now);
-    setInputMode("gamepad");
+    setInputMode(mode);
     send(key, true, false);
     if (!repeatable) {
         m_repeat.insert(key, nullptr);

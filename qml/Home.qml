@@ -137,7 +137,7 @@ FocusScope {
                     x: Theme.gutter
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("Search")
-                    icon: "search"
+                    hint: "Y"
                     flat: true
                     focus: true
                     KeyNavigation.right: settingsBtn
@@ -384,6 +384,17 @@ FocusScope {
                     else if (optionsBtn.visible) optionsBtn.forceActiveFocus()
                 }
             }
+            // L1 / R1 at the ends of the tabs, as in Steam.
+            ButtonGlyph {
+                visible: home.browsing
+                btn: "LB"
+                anchors { right: tabs.left; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+            }
+            ButtonGlyph {
+                visible: home.browsing
+                btn: "RB"
+                anchors { left: tabs.right; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+            }
             Row {
                 id: tabs
                 anchors.centerIn: parent
@@ -445,7 +456,7 @@ FocusScope {
                 visible: home.browsing
                 anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
                 flat: true
-                icon: "sliders"
+                hint: "Y"
                 text: home.optionsSummary
                 onActivated: home.openOptions(0)
                 Keys.onLeftPressed: tabsFocus.forceActiveFocus()
@@ -608,11 +619,13 @@ FocusScope {
         id: hints
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(14) }
         visible: home.browsing || row.activeFocus
+        // Search (Y), Sort (Y) and the category keys (L1/R1) are on the
+        // buttons themselves.
         hints: row.activeFocus
-               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "Y", text: qsTr("Search") }]
+               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }]
                : catBar.activeFocus
-               ? [{ btn: "◀▶", text: qsTr("Category") }, { btn: "X", text: qsTr("Filter") }, { btn: "Y", text: qsTr("Sort") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "Y", text: qsTr("Sort") }, { btn: "LB/RB", text: qsTr("Category") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

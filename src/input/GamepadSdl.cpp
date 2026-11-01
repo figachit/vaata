@@ -2,6 +2,7 @@
 #include "KeyInjector.h"
 
 #include <QDebug>
+#include <QFile>
 
 #ifdef KINAZALA_HAVE_SDL3
 #include <SDL3/SDL.h>
@@ -13,6 +14,15 @@ constexpr int kStickThreshold = 16000;
 constexpr int kStickRelease = 9000;
 constexpr int kTriggerThreshold = 12000;
 enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
+
+bool onSteamDeck()
+{
+    QFile f("/sys/class/dmi/id/product_name");
+    if (!f.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray name = f.readAll().trimmed();
+    return name == "Jupiter" || name == "Galileo";   // LCD and OLED models
+}
 
 #ifdef KINAZALA_HAVE_SDL3
 int keyForButton(int button)
@@ -135,8 +145,12 @@ void GamepadSdl::poll()
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
                     m_style = "nintendo"; break;
                 default:
-                    m_style = "xbox"; break; // Steam virtual pad and Deck use Xbox labels
+                    m_style = "xbox"; break;
                 }
+                // On a Steam Deck the built-in controls (directly or through
+                // Steam's virtual pad) are labelled A/B/X/Y with L1/R1.
+                if ((m_pads.value(ev.gdevice.which) || m_name.contains("Steam Deck")) && onSteamDeck())
+                    m_style = "steamdeck";
                 emit connectedChanged();
             }
             break;

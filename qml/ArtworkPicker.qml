@@ -66,6 +66,7 @@ FocusScope {
         Row {
             id: tabRow
             spacing: Theme.px(8)
+            ButtonGlyph { btn: "LB"; anchors.verticalCenter: parent.verticalCenter }
             Repeater {
                 model: [qsTr("Posters (%1)").arg(page.posters.length), qsTr("Backdrops (%1)").arg(page.backdrops.length)]
                 Rectangle {
@@ -86,6 +87,7 @@ FocusScope {
                     MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.setTab(index) }
                 }
             }
+            ButtonGlyph { btn: "RB"; anchors.verticalCenter: parent.verticalCenter }
         }
         Keys.onLeftPressed: page.setTab(page.tab - 1)
         Keys.onRightPressed: page.setTab(page.tab + 1)
@@ -171,7 +173,7 @@ FocusScope {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: [{ btn: "A", text: qsTr("Use this") }, { btn: "X", text: qsTr("Use default") },
-                { btn: "LB/RB", text: qsTr("Posters / Backdrops") }, { btn: "B", text: qsTr("Back") }]
+                { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

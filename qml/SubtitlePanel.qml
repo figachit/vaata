@@ -51,6 +51,7 @@ SidePanel {
     Row {
         id: tabRow
         spacing: Theme.px(6)
+        ButtonGlyph { btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
         Repeater {
             model: [qsTr("Tracks"), qsTr("Style"), qsTr("Online")]
             Rectangle {
@@ -76,6 +77,7 @@ SidePanel {
                 }
             }
         }
+        ButtonGlyph { btn: "RB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
     }
     // Focus target for the tab row (the pills highlight while it has focus).
     Item {
@@ -261,8 +263,8 @@ SidePanel {
         id: hint
         anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
         hints: panel.tab === 1
-               ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: qsTr("Close") }]
-               : [{ btn: "A", text: qsTr("Select") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: qsTr("Close") }]
+               ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
+               : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Close") }]
     }
 
     Keys.onPressed: (e) => {

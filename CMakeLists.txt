@@ -74,6 +74,7 @@ qt_add_qml_module(kinazala
         qml/ArtworkPicker.qml
         qml/GridOptions.qml
         qml/RemovedTitles.qml
+        qml/ButtonGlyph.qml
         qml/HiddenTitles.qml
 )
 

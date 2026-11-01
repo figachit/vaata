@@ -16,13 +16,14 @@
 // the same key moments earlier.
 class KeyInjector : public QObject {
     Q_OBJECT
-    // "gamepad" (also CEC remotes) or "keyboard": whichever was used last.
+    // "gamepad", "remote" (HDMI-CEC) or "keyboard": whichever was used last.
     // The UI picks button hints from it.
     Q_PROPERTY(QString inputMode READ inputMode NOTIFY inputModeChanged)
 public:
     explicit KeyInjector(QObject *parent = nullptr);
 
-    void press(int key, bool repeatable);
+    // mode: the input method shown in button hints ("gamepad" or "remote").
+    void press(int key, bool repeatable, const QString &mode = QStringLiteral("gamepad"));
     void release(int key);
     void releaseAll();
 

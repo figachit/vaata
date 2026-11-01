@@ -247,7 +247,7 @@ FocusScope {
                 doneLabel: qsTr("Save")
                 onDone: editor.finish(true)
             }
-            HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "X", text: qsTr("Delete") }, { btn: "☰", text: qsTr("Save") }, { btn: "B", text: qsTr("Cancel") }] }
+            HintBar { hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }] }
         }
         Keys.onEscapePressed: finish(false)
     }

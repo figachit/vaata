@@ -89,6 +89,8 @@ FocusScope {
                     width: buttons.width
                     text: modelData.text
                     primary: index === 0
+                    // A on the focused choice; B on Cancel (B closes the dialog).
+                    hint: activeFocus ? "A" : modelData.action === null ? "B" : ""
                     focus: ListView.isCurrentItem
                     onActivated: {
                         var act = modelData.action

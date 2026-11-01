@@ -157,7 +157,7 @@ FocusScope {
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus
                ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Type") }, { btn: "X", text: qsTr("Delete") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "Y", text: qsTr("Space") }, { btn: "☰", text: qsTr("Results") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onEscapePressed: {

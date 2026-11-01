@@ -148,28 +148,26 @@ FocusScope {
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: Theme.px(12)
-                Rectangle {
-                    readonly property bool cur: root.field === 3 && root.activeFocus
-                    width: Theme.px(120); height: Theme.px(44); radius: height / 2
-                    color: cur ? Theme.accent : goMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.12)
-                    Text { anchors.centerIn: parent; text: qsTr("Go"); color: parent.cur ? Theme.accentText : Theme.text
-                           font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
-                    MouseArea { id: goMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.go() }
+                // A jumps from any field, B cancels; the glyphs say so.
+                Button {
+                    hint: "A"
+                    primary: true
+                    text: qsTr("Go")
+                    // Highlighted when ◀▶ reach it (focus stays on the dialog).
+                    checked: root.field === 3
+                    onActivated: root.go()
                 }
-                Rectangle {
-                    width: Theme.px(120); height: Theme.px(44); radius: height / 2
-                    color: cancelMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.12)
-                    Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text
-                           font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
-                    MouseArea { id: cancelMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.close() }
+                Button {
+                    hint: "B"
+                    text: qsTr("Cancel")
+                    onActivated: root.close()
                 }
             }
 
             HintBar {
                 always: true
                 anchors.horizontalCenter: parent.horizontalCenter
-                hints: [{ btn: "▲▼", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Field") },
-                        { btn: "A", text: qsTr("Go") }, { btn: "B", text: qsTr("Cancel") }]
+                hints: [{ btn: "▲▼", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Field") }]
             }
         }
     }

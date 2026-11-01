@@ -1,7 +1,7 @@
 import QtQuick
 
 // Bottom hint strip: [{btn: "A", text: "Play"}, ...]. Glyphs follow the
-// last input used: controller labels (Xbox / PlayStation) or keyboard keys.
+// last input used (see ButtonGlyph): controller, keyboard or TV remote.
 // Hints are clickable: a click sends the same key as the button would
 // (`key` in a hint overrides it; direction hints aren't clickable).
 Row {
@@ -15,24 +15,8 @@ Row {
     Behavior on opacity { NumberAnimation { duration: 250 } }
     spacing: Theme.px(22)
 
-    readonly property bool keyboard: keyInjector.inputMode === "keyboard"
-    readonly property var keyNames: ({ "A": "Enter", "B": "Esc", "X": "F2", "Y": "F1", "☰": "F10",
-                                       "LB/RB": "PgUp/PgDn", "LB": "PgUp", "◀▶": "← →", "▲▼": "↑ ↓" })
     readonly property var buttonKeys: ({ "A": Qt.Key_Return, "B": Qt.Key_Escape, "X": Qt.Key_F2, "Y": Qt.Key_F1,
-                                         "☰": Qt.Key_Menu })
-
-    function glyph(btn) {
-        if (keyboard) return keyNames[btn] || btn
-        var ps = gamepad.style === "playstation"
-        var map = ps ? { "A": "✕", "B": "○", "X": "□", "Y": "△" } : {}
-        return map[btn] || btn
-    }
-    function glyphColor(btn) {
-        if (keyboard) return Theme.surfaceHi
-        if (gamepad.style === "playstation")
-            return { "A": "#7DA7E8", "B": "#E8707A", "X": "#D88FCF", "Y": "#5FC4A8" }[btn] || Theme.surfaceHi
-        return { "A": "#5DBB4A", "B": "#E0473F", "X": "#3F7FE0", "Y": "#E8B730" }[btn] || Theme.surfaceHi
-    }
+                                         "☰": Qt.Key_Menu, "LB": Qt.Key_PageUp, "RB": Qt.Key_PageDown })
 
     Repeater {
         model: root.hints
@@ -46,20 +30,9 @@ Row {
             Row {
                 id: content
                 spacing: Theme.px(8)
-                Rectangle {
-                    width: Math.max(height, glyphText.implicitWidth + Theme.px(10))
-                    height: Theme.px(24)
-                    radius: root.glyph(modelData.btn).length > 1 ? Theme.px(6) : height / 2
-                    color: root.glyphColor(modelData.btn)
+                ButtonGlyph {
+                    btn: modelData.btn
                     anchors.verticalCenter: parent.verticalCenter
-                    Text {
-                        id: glyphText
-                        anchors.centerIn: parent
-                        text: root.glyph(modelData.btn)
-                        color: "white"
-                        font.pixelSize: Theme.px(12)
-                        font.bold: true
-                    }
                 }
                 Text {
                     text: modelData.text

@@ -11,6 +11,9 @@ FocusScope {
     property bool checked: false
     property bool flat: false          // no background until focused/hovered
     property string tip                // label shown above an icon button when focused or hovered
+    // Gamepad button that triggers this action ("A", "B", "Y", …). Shown as
+    // the device's glyph in place of the icon, like button prompts in games.
+    property string hint
     readonly property bool hovered: mouse.containsMouse
     readonly property bool iconOnly: text === ""
     signal activated()
@@ -37,16 +40,22 @@ FocusScope {
         id: row
         anchors.centerIn: parent
         spacing: Theme.px(8)
+        ButtonGlyph {
+            visible: root.hint !== ""
+            btn: root.hint
+            size: Theme.px(22)
+            anchors.verticalCenter: parent.verticalCenter
+        }
         Icon {
             id: iconItem
-            visible: root.icon !== "" && has(root.icon)
+            visible: root.hint === "" && root.icon !== "" && has(root.icon)
             name: root.icon
             color: root.fg
             size: root.iconOnly ? Theme.px(24) : Theme.px(20)
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
-            visible: root.icon !== "" && !iconItem.visible
+            visible: root.hint === "" && root.icon !== "" && !iconItem.visible
             text: root.icon
             color: root.fg
             font.pixelSize: Theme.fontBody

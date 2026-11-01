@@ -130,6 +130,17 @@ FocusScope {
                         height: kb.keySize
                         radius: Theme.px(6)
                         color: cur ? Theme.text : (modelData === "done" ? Theme.accent : (modelData === "⇧" && kb.shift ? Theme.surfaceHi : Qt.rgba(1, 1, 1, 0.08)))
+                        // Controller shortcut for this key (X deletes, Y types a
+                        // space, ☰ finishes), in the corner like Steam's keyboard.
+                        ButtonGlyph {
+                            id: keyGlyph
+                            readonly property string shortcut: ({ "⌫": "X", "space": "Y", "done": "☰" })[modelData] || ""
+                            visible: shortcut !== "" && keyInjector.inputMode !== "keyboard"
+                            btn: shortcut
+                            size: Theme.px(15)
+                            anchors { top: parent.top; right: parent.right; margins: Theme.px(3) }
+                            z: 1
+                        }
                         Icon {
                             visible: modelData === "⌨"
                             anchors.centerIn: parent
@@ -140,6 +151,8 @@ FocusScope {
                         Text {
                             visible: modelData !== "⌨"
                             anchors.centerIn: parent
+                            // Leave room for the corner glyph on narrow keys.
+                            anchors.horizontalCenterOffset: keyGlyph.visible ? -Theme.px(4) : 0
                             text: kb.label(modelData)
                             color: parent.cur ? Theme.bg : (modelData === "done" ? Theme.accentText : Theme.text)
                             font.family: Theme.font

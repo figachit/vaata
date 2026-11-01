@@ -15,7 +15,8 @@ class GamepadSdl : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool connected READ connected NOTIFY connectedChanged)
     Q_PROPERTY(QString name READ name NOTIFY connectedChanged)
-    // "xbox", "playstation", "nintendo" or "generic" - used for button glyphs.
+    // "steamdeck", "xbox", "playstation", "nintendo" or "generic" - used for
+    // button glyphs.
     Q_PROPERTY(QString style READ style NOTIFY connectedChanged)
 
 public:
