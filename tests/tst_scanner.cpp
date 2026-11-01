@@ -111,6 +111,47 @@ private slots:
         QCOMPARE(list[0].showTitle, QString("Documentary"));
     }
 
+    void numberedCollection()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        const QString dir = "The.Pink.Panther_Classic.Cartoon.Collection.1964-1980.BDRip_[teko]/";
+        touch(r, dir + "001_The.Pink.Phink.(1964).avi");
+        touch(r, dir + "002_Pink.Pajamas.(1964).avi");
+        touch(r, dir + "003_We.Give.Pink.Stamps.(1965).avi");
+        touch(r, dir + "124_Supermarket.Pink.(1978).avi");
+        // Bare numbers work too.
+        touch(r, "Documentary/01.mkv");
+        touch(r, "Documentary/02.mkv");
+        touch(r, "Documentary/03.mkv");
+        // Movies that happen to start with numbers stay movies.
+        touch(r, "1917.2019.mkv");
+        touch(r, "Films/12 Angry Men (1957).mkv");
+        touch(r, "Films/Heat (1995).mkv");
+        touch(r, "Films/Alien (1979).mkv");
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto"});
+
+        const ScanEntry *a = find(list, "001_The.Pink.Phink.(1964).avi");
+        QVERIFY(a);
+        QCOMPARE(a->kind, ScanEntry::Episode);
+        QCOMPARE(a->season, 1);
+        QCOMPARE(a->episode, 1);
+        QCOMPARE(a->title, QString("The Pink Phink"));
+        QCOMPARE(a->showTitle, QString("The Pink Panther Classic Cartoon Collection"));
+        const ScanEntry *b = find(list, "124_Supermarket.Pink.(1978).avi");
+        QVERIFY(b);
+        QCOMPARE(b->episode, 124);
+        QCOMPARE(b->showKey, a->showKey);
+
+        const ScanEntry *d = find(list, "Documentary/03.mkv");
+        QVERIFY(d);
+        QCOMPARE(d->kind, ScanEntry::Episode);
+        QCOMPARE(d->episode, 3);
+
+        QCOMPARE(find(list, "1917.2019.mkv")->kind, ScanEntry::Movie);
+        QCOMPARE(find(list, "12 Angry Men (1957).mkv")->kind, ScanEntry::Movie);
+    }
+
     void discFolder()
     {
         QTemporaryDir tmp;

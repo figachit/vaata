@@ -27,6 +27,11 @@ public:
     void movie(int id, Callback cb);
     void tv(int id, Callback cb);
     void season(int tvId, int season, Callback cb);
+    // All posters and backdrops: textless ones, the metadata language and English.
+    void images(bool tv, int id, Callback cb);
+
+    // Checks a key against /authentication; cb gets the HTTP status (0 = no network).
+    void verify(const QString &key, std::function<void(int status)> cb);
 
     static QString imageUrl(const QString &path, const QString &size);
 

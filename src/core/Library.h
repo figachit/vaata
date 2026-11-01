@@ -23,6 +23,9 @@ class Library : public QObject {
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(bool metadataOnline READ metadataOnline NOTIFY statusChanged)
+    // "none", "checking", "valid", "invalid" or "offline"
+    Q_PROPERTY(QString tmdbKeyStatus READ tmdbKeyStatus NOTIFY tmdbKeyStatusChanged)
+    Q_PROPERTY(int unmatchedCount READ unmatchedCount NOTIFY revisionChanged)
 
 public:
     Library(AppSettings *settings, const QString &dataDir, const QString &cacheDir, QObject *parent = nullptr);
@@ -31,11 +34,19 @@ public:
     QString status() const { return m_status; }
     int revision() const { return m_revision; }
     bool metadataOnline() const { return m_tmdb.isConfigured(); }
+    QString tmdbKeyStatus() const { return m_tmdbKeyStatus; }
+    int unmatchedCount();
 
     // --- Browsing ---------------------------------------------------------
-    Q_INVOKABLE QVariantList homeRows();
+    // browse(what): "all", "movies", "shows" or "other" (titles from library
+    // folders whose type is set to Other).
+    // Home screen row: in-progress movies/episodes and next-up episodes
+    // (most recent first, flagged "resume"), then recently added titles.
+    Q_INVOKABLE QVariantList featured(int max);
     Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort, bool hideWatched);
-    Q_INVOKABLE QVariantList search(const QString &text);
+    Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
+    // Titles hidden from home, the grids and search.
+    Q_INVOKABLE QVariantList hiddenTitles();
     Q_INVOKABLE QVariantMap details(const QString &type, int id);
     Q_INVOKABLE bool isEmpty();
 
@@ -50,12 +61,31 @@ public:
     Q_INVOKABLE void setWatched(const QString &type, int id, bool watched);
     Q_INVOKABLE void setSeasonWatched(int showId, int season, bool watched);
     Q_INVOKABLE void toggleFavorite(const QString &type, int id);
+    // type "movie", "show" or "episode" (acts on its show).
+    Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden);
+    // category "" (automatic), "movies", "shows" or "other".
+    Q_INVOKABLE void setCategory(const QString &type, int id, const QString &category);
 
     // --- Metadata ---------------------------------------------------------
     Q_INVOKABLE void identifySearch(const QString &type, const QString &query, int year);
     Q_INVOKABLE void applyMatch(const QString &type, int id, int tmdbId);
     Q_INVOKABLE void setManualTitle(const QString &type, int id, const QString &title, int year);
     Q_INVOKABLE void refreshMetadata(const QString &type, int id);
+    // retryUnmatched: when the key works, look up unmatched titles again
+    // (used when the key was just changed).
+    Q_INVOKABLE void verifyTmdbKey(bool retryUnmatched = false);
+
+    // Artwork choice for an identified title. artworkOptions() answers with
+    // artworkOptionsReady({posters: [{thumb, path}], backdrops: [...]}).
+    Q_INVOKABLE void artworkOptions(const QString &type, int id);
+    // kind "poster" or "fanart"; path is TMDB's image path.
+    Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path);
+    // Back to TMDB's default artwork.
+    Q_INVOKABLE void resetArtwork(const QString &type, int id);
+    // Tries titles that found no match again (e.g. after adding a key).
+    Q_INVOKABLE void identifyUnmatched();
+    // Fetches metadata for every title again; manual matches are kept.
+    Q_INVOKABLE void reidentifyAll();
 
     // --- Library management -------------------------------------------------
     Q_INVOKABLE void rescan();
@@ -66,6 +96,8 @@ signals:
     void scanningChanged();
     void statusChanged();
     void revisionChanged();
+    void tmdbKeyStatusChanged();
+    void artworkOptionsReady(const QVariantMap &options);
     void identifyResults(const QVariantList &results);
 
 private:
@@ -89,6 +121,9 @@ private:
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);
     QVariantMap showRow(int id);
     QVariantList nextUp(const QSet<int> &excludeShows);
+    QVariantList collect(const QString &what, bool hideWatched, bool hiddenOnly);
+    QStringList otherRoots() const;
+    bool inOtherRoot(const QString &path, const QStringList &roots) const;
 
     AppSettings *m_settings;
     Database m_db;
@@ -104,4 +139,6 @@ private:
     QString m_status;
     int m_revision = 0;
     int m_metaPending = 0;
+    QString m_tmdbKeyStatus = "none";
+    int m_verifySerial = 0;
 };

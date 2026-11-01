@@ -21,6 +21,7 @@
 namespace {
 
 // Test hook: --script "wait 1500; key Down; shot /tmp/a.png; quit"
+// "hold Right 2000" holds a controller button (with auto-repeat) for 2 s.
 void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlApplicationEngine *engine)
 {
     if (index >= steps.size())
@@ -31,12 +32,18 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
     int delay = 250;
     if (cmd == "wait") {
         delay = arg.toInt();
+    } else if (cmd == "hold") {
+        static const QHash<QString, int> dirs{{"Up", Qt::Key_Up}, {"Down", Qt::Key_Down}, {"Left", Qt::Key_Left}, {"Right", Qt::Key_Right}, {"Return", Qt::Key_Return}};
+        const int key = dirs.value(arg.section(' ', 0, 0), Qt::Key_unknown);
+        const int ms = arg.section(' ', 1, 1).toInt();
+        keys->press(key, true);
+        QTimer::singleShot(ms, keys, [keys, key]() { keys->release(key); });
     } else if (cmd == "key" || cmd == "pad" || cmd == "real" || cmd == "dup" || cmd == "dupr") {
         static const QHash<QString, int> names{
             {"Up", Qt::Key_Up}, {"Down", Qt::Key_Down}, {"Left", Qt::Key_Left}, {"Right", Qt::Key_Right},
             {"Return", Qt::Key_Return}, {"Escape", Qt::Key_Escape}, {"F1", Qt::Key_F1}, {"F2", Qt::Key_F2},
             {"F3", Qt::Key_F3}, {"Menu", Qt::Key_Menu}, {"PageUp", Qt::Key_PageUp}, {"PageDown", Qt::Key_PageDown},
-            {"Space", Qt::Key_Space}, {"F10", Qt::Key_F10}, {"Backspace", Qt::Key_Backspace},
+            {"Space", Qt::Key_Space}, {"F10", Qt::Key_F10}, {"F11", Qt::Key_F11}, {"Backspace", Qt::Key_Backspace},
         };
         // Single characters are typed as text ("real h").
         const bool isChar = arg.size() == 1;

@@ -16,6 +16,15 @@ FocusScope {
     onOpenChanged: if (!open) focus = false
     Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
+    // Swallow every click, scroll and hover on the panel so nothing reaches
+    // the video underneath (a click there pauses, the wheel changes volume).
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        hoverEnabled: true
+        onWheel: (w) => w.accepted = true
+    }
+
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {

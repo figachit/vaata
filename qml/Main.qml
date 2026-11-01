@@ -11,6 +11,11 @@ Window {
     title: "Kinazal"
     visibility: startFullScreen ? Window.FullScreen : Window.Windowed
 
+    // Player volume, kept between videos for this session.
+    property real volume: 100
+    property bool muted: false
+    property bool showRemaining: true   // player shows remaining (or total) time
+
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
 
     function openCard(card) {
@@ -46,12 +51,91 @@ Window {
     function startPlayer(itemId, position) {
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
+    function openHidden() { stack.push(hiddenComp) }
+    function openArtwork(type, id, title) { stack.push(artworkComp, { type: type, itemId: id, title: title }) }
+
+    // Everything you can do with a title, from anywhere a poster is shown
+    // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page).
+    function titleMenu(card) {
+        if (!card || card.type === "more") return
+        var type = card.type === "movie" ? "movie" : "show"
+        var id = card.type === "episode" ? card.showId : card.id
+        var d = library.details(type, id)
+        if (d.id === undefined) return
+        var playId = card.type === "episode" ? card.id : d.playId
+        var pos = playId > 0 ? (library.playInfo(playId).position || 0) : 0
+        var label = card.type === "episode" ? card.code : (type === "show" ? d.playLabel : "")
+        var list = []
+        if (playId > 0) {
+            if (pos > 30 && !d.watched) {
+                list.push({ text: label ? qsTr("Resume %1").arg(label) : qsTr("Resume from %1").arg(Theme.formatTime(pos)),
+                            action: function() { startPlayer(playId, pos) } })
+                list.push({ text: qsTr("Start over"), action: function() { startPlayer(playId, 0) } })
+            } else {
+                list.push({ text: label ? qsTr("Play %1").arg(label) : qsTr("Play"), action: function() { startPlayer(playId, 0) } })
+            }
+        }
+        list.push({ text: qsTr("Open title page"), action: function() { openDetails(type, id) } })
+        list.push({ text: d.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
+                    action: function() { library.setWatched(type, id, !d.watched) } })
+        list.push({ text: d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+                    action: function() { library.toggleFavorite(type, id) } })
+        list.push({ text: qsTr("Move to category…"), action: function() { categoryMenu(type, id, d.title, d.category || "") } })
+        list.push({ text: d.hidden ? qsTr("Unhide") : qsTr("Hide"), action: function() {
+            library.setHidden(type, id, !d.hidden)
+            toast(d.hidden ? qsTr("“%1” is visible again").arg(d.title)
+                           : qsTr("“%1” hidden. Settings → Hidden titles brings it back.").arg(d.title))
+        } })
+        if (d.matched)
+            list.push({ text: qsTr("Change poster or backdrop…"), action: function() { openArtwork(type, id, d.title) } })
+        list.push({ text: qsTr("Identify…"), action: function() { openIdentify(type, id, d.title, d.year) } })
+        dialog.open(d.title, d.subtitle || "", list)
+    }
+    function categoryMenu(type, id, title, current) {
+        var cats = [{ k: "", t: qsTr("Automatic") }, { k: "movies", t: qsTr("Movies") },
+                    { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") }]
+        dialog.open(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
+            return { text: (c.k === current ? "✓  " : "") + c.t, action: function() { library.setCategory(type, id, c.k) } }
+        }))
+    }
+
     function confirmQuit() {
         dialog.open(qsTr("Quit Kinazal?"), "", [
             { text: qsTr("Quit"), action: function() { Qt.quit() } },
             { text: qsTr("Cancel"), action: null },
         ])
     }
+
+    // Button hints stay hidden until they would help: when keys keep doing
+    // nothing (two presses within 4 s that no page handled), they fade in
+    // for a while. Every page's HintBar follows `hintsShown`.
+    property bool hintsShown: false
+    property var missedKeys: []
+    function keyMissed(e) {
+        if (e.isAutoRepeat) return
+        switch (e.key) {
+        case Qt.Key_Shift: case Qt.Key_Control: case Qt.Key_Alt: case Qt.Key_Meta: case Qt.Key_AltGr:
+        case Qt.Key_CapsLock: case Qt.Key_NumLock: case Qt.Key_Super_L: case Qt.Key_Super_R:
+        case Qt.Key_VolumeUp: case Qt.Key_VolumeDown: case Qt.Key_VolumeMute:
+            return
+        }
+        var now = Date.now()
+        missedKeys = missedKeys.filter(function(t) { return now - t < 4000 }).concat([now])
+        if (hintsShown || missedKeys.length >= 2) {
+            hintsShown = true
+            hintsTimer.restart()
+            missedKeys = []
+        }
+    }
+    Timer { id: hintsTimer; interval: 8000; onTriggered: app.hintsShown = false }
+
+    // Everything keyboard-driven lives in this scope; a key no page accepted
+    // bubbles up to it.
+    FocusScope {
+        id: keyRoot
+        anchors.fill: parent
+        focus: true
+        Keys.onPressed: (e) => { app.keyMissed(e); e.accepted = false }
 
     QQC.StackView {
         id: stack
@@ -73,9 +157,12 @@ Window {
     Component { id: folderComp; FolderPicker {} }
     Component { id: identifyComp; Identify {} }
     Component { id: playerComp; Player {} }
+    Component { id: hiddenComp; HiddenTitles {} }
+    Component { id: artworkComp; ArtworkPicker {} }
 
     ConfirmDialog { id: dialog }
     Toast { id: toastItem }
+    }
 
     // Mouse: the cursor hides after a moment of inactivity (it's mostly the
     // Deck trackpad), right-click or the mouse "back" button acts as Back.

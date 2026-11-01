@@ -5,7 +5,7 @@ FocusScope {
 
     readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var sorts: [{ k: "title", t: qsTr("Title") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Date added") }]
-    readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }]
+    readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
 
     function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
     function cycle(list, value, dir) {
@@ -14,6 +14,21 @@ FocusScope {
     }
     function onOff(b) { return b ? qsTr("On") : qsTr("Off") }
     function masked(s) { return s ? "••••••" + s.slice(-4) : qsTr("Not set") }
+    // Line under a key/login row describing the last check.
+    function statusText(st, okText, badText, hint) {
+        switch (st) {
+        case "checking": return qsTr("Checking…")
+        case "valid": return okText
+        case "invalid": return badText
+        case "offline": return qsTr("Couldn't check: no connection to the service")
+        }
+        return hint
+    }
+    Component.onCompleted: {
+        // Re-check on open, e.g. after the network came back.
+        if (library.tmdbKeyStatus !== "valid") library.verifyTmdbKey()
+        if (opensubs.keyStatus !== "valid") opensubs.verify()
+    }
 
     readonly property var rows: {
         var r = []
@@ -39,9 +54,27 @@ FocusScope {
                  action: function() { library.rescan() } })
 
         r.push({ header: true, label: qsTr("Metadata") })
-        r.push({ label: qsTr("TMDB API key"), value: function() { return page.masked(settings.tmdbKey) },
-                 detail: qsTr("Free key from themoviedb.org → Settings → API"),
+        r.push({ label: qsTr("TMDB API key"),
+                 value: function() { return settings.tmdbKey || library.tmdbKeyStatus === "none" ? page.masked(settings.tmdbKey) : qsTr("From environment") },
+                 status: function() { return library.tmdbKeyStatus },
+                 detail: function() { return page.statusText(library.tmdbKeyStatus, qsTr("Key works"), qsTr("TMDB rejected this key"),
+                                                             qsTr("Free key from themoviedb.org → Settings → API")) },
                  action: function() { editor.edit(qsTr("TMDB API key"), settings.tmdbKey, function(v) { settings.tmdbKey = v.trim() }) } })
+        r.push({ label: qsTr("Identify unmatched titles"),
+                 value: function() { return library.unmatchedCount > 0 ? String(library.unmatchedCount) : qsTr("None") },
+                 detail: qsTr("Look up titles that found no match again"),
+                 action: function() {
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
+                     library.identifyUnmatched(); app.toast(qsTr("Looking up unmatched titles…"))
+                 } })
+        r.push({ label: qsTr("Re-identify all titles"),
+                 detail: qsTr("Fetch metadata for the whole library again; titles you identified by hand keep their match"),
+                 action: function() {
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
+                     dialog.open(qsTr("Re-identify all titles?"), qsTr("Descriptions and artwork are downloaded again. This can take a few minutes."), [
+                         { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
+                         { text: qsTr("Cancel"), action: null } ])
+                 } })
         r.push({ label: qsTr("Metadata language"), value: function() { return settings.metadataLanguage }, adjustable: true,
                  adjust: function(dir) { settings.metadataLanguage = page.cycle(page.languages, settings.metadataLanguage, dir) } })
 
@@ -62,14 +95,22 @@ FocusScope {
 
         r.push({ header: true, label: qsTr("Online subtitles (OpenSubtitles.com)") })
         r.push({ label: qsTr("API key"), value: function() { return page.masked(settings.osApiKey) },
+                 status: function() { return opensubs.keyStatus },
+                 detail: function() { return page.statusText(opensubs.keyStatus, qsTr("Key works"), qsTr("OpenSubtitles rejected this key"),
+                                                             qsTr("From opensubtitles.com/consumers")) },
                  action: function() { editor.edit(qsTr("OpenSubtitles API key"), settings.osApiKey, function(v) { settings.osApiKey = v.trim() }) } })
         r.push({ label: qsTr("Username"), value: function() { return settings.osUser || qsTr("Not set") },
-                 detail: qsTr("Optional, raises the daily download limit"),
+                 status: function() { return opensubs.loginStatus },
+                 detail: function() { return page.statusText(opensubs.loginStatus, qsTr("Signed in"), qsTr("Wrong username or password"),
+                                                             qsTr("Optional, raises the daily download limit")) },
                  action: function() { editor.edit(qsTr("OpenSubtitles username"), settings.osUser, function(v) { settings.osUser = v.trim() }) } })
         r.push({ label: qsTr("Password"), value: function() { return settings.osPassword ? "••••••" : qsTr("Not set") },
                  action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
 
         r.push({ header: true, label: qsTr("Home screen") })
+        r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
+                 detail: qsTr("Titles you hid from the title menu; unhide them here"),
+                 action: function() { app.openHidden() } })
         r.push({ label: qsTr("Hide watched titles"), value: function() { return page.onOff(settings.hideWatched) },
                  action: function() { settings.hideWatched = !settings.hideWatched; library.rescan() } })
         r.push({ label: qsTr("Sort by"), adjustable: true,
@@ -114,7 +155,9 @@ FocusScope {
             width: list.width
             header: modelData.header === true
             label: modelData.label
-            detail: modelData.detail || ""
+            // detail and status may be functions so they update live.
+            detail: typeof modelData.detail === "function" ? modelData.detail() : (modelData.detail || "")
+            status: modelData.status ? modelData.status() : ""
             value: modelData.value ? modelData.value() : ""
             adjustable: modelData.adjustable === true
             current: ListView.isCurrentItem && list.activeFocus

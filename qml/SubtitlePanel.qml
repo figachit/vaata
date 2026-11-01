@@ -1,14 +1,14 @@
 import QtQuick
 
-// Subtitle picker with live preview: moving through the list switches the
-// track immediately while the video keeps playing. A keeps it, B reverts.
+// Subtitle picker beside the playing video. Moving through the list only
+// highlights; A (or a click) switches to that track and the panel stays open
+// so the result is visible. B closes. LB/RB or ▲ to the tab row switch tabs.
 SidePanel {
     id: panel
     title: qsTr("Subtitles")
     property var mpv
     property var info: ({})
     property int tab: 0                // 0 tracks, 1 style, 2 online
-    property string originalSid: ""
     property var onlineResults: []
     property string onlineStatus: ""
     property bool searchedOnline: false
@@ -16,7 +16,6 @@ SidePanel {
     signal subtitleAdded(string path)
 
     function show() {
-        originalSid = mpv.sid
         tab = 0
         open = true
         var sel = 0
@@ -25,9 +24,7 @@ SidePanel {
         trackList.currentIndex = sel
         trackList.forceActiveFocus()
     }
-    function close(accept) {
-        if (!accept && tab === 0 && mpv.sid !== originalSid)
-            mpv.setProp("sid", originalSid === "" ? "no" : originalSid)
+    function close() {
         open = false
         closed()
     }
@@ -66,6 +63,7 @@ SidePanel {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: { panel.switchTab(index - panel.tab); panel.focusContent() }
+                    hoverEnabled: true
                 }
                 Text {
                     id: tabLabel
@@ -79,18 +77,19 @@ SidePanel {
             }
         }
     }
+    // Focus target for the tab row (the pills highlight while it has focus).
     Item {
         id: tabFocus
         Keys.onLeftPressed: panel.switchTab(-1)
         Keys.onRightPressed: panel.switchTab(1)
         Keys.onDownPressed: panel.focusContent()
         Keys.onReturnPressed: panel.focusContent()
+        Keys.onEnterPressed: panel.focusContent()
     }
 
     function switchTab(delta) {
         var t = Math.max(0, Math.min(2, tab + delta))
         if (t === tab) return
-        if (tab === 0) originalSid = mpv.sid   // leaving the list keeps the preview
         tab = t
         if (tab === 2 && !searchedOnline) searchOnline()
     }
@@ -117,14 +116,13 @@ SidePanel {
             current: ListView.isCurrentItem && trackList.activeFocus
             onClicked: { trackList.forceActiveFocus(); trackList.currentIndex = index; trackList.activate() }
         }
-        onCurrentIndexChanged: {
-            if (!activeFocus || currentIndex < 0 || !panel.open) return
-            var t = panel.tracks[currentIndex]
-            panel.mpv.setProp("sid", t.id === "no" ? "no" : t.id)
-        }
         Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        function activate() { panel.close(true) }
+        function activate() {
+            var t = panel.tracks[currentIndex]
+            if (t) panel.mpv.setProp("sid", t.id === "no" ? "no" : t.id)
+        }
         Keys.onReturnPressed: activate()
+        Keys.onEnterPressed: activate()
     }
 
     // --- Style ---------------------------------------------------------------
@@ -264,13 +262,15 @@ SidePanel {
         anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
         hints: panel.tab === 1
                ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: qsTr("Close") }]
-               : [{ btn: "A", text: qsTr("Choose") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: panel.tab === 0 ? qsTr("Cancel") : qsTr("Close") }]
+               : [{ btn: "A", text: qsTr("Select") }, { btn: "LB/RB", text: qsTr("Tab") }, { btn: "B", text: qsTr("Close") }]
     }
 
     Keys.onPressed: (e) => {
         if (e.key === Qt.Key_PageUp) { switchTab(-1); focusContent(); e.accepted = true }
         else if (e.key === Qt.Key_PageDown) { switchTab(1); focusContent(); e.accepted = true }
-        else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back) { close(false); e.accepted = true }
-        else if (e.key === Qt.Key_F1) { close(true); e.accepted = true }
+        else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace || e.key === Qt.Key_F1) close()
+        // Everything else stops here: unhandled arrows must not seek the
+        // video or move focus to the player controls behind the panel.
+        e.accepted = true
     }
 }

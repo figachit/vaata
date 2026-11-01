@@ -1,176 +1,558 @@
 import QtQuick
 
+// Home, in the style of Steam's Big Picture:
+//   • a full-screen backdrop of the focused title
+//   • one row: in-progress / next-up titles first (the first tile wide),
+//     then recently added, ending with a "Browse all" tile
+//   • below it a centred category bar (All, Movies, Series, Other) and a
+//     poster grid. Moving down slides the page up; the bar then sticks to
+//     the top while the grid scrolls under it.
 FocusScope {
     id: home
-    property var rowData: []
-    property var focusedCard: rows.currentItem ? rows.currentItem.currentCard : null
+    readonly property int maxFeatured: 20
+    readonly property var categories: [
+        { k: "all", t: qsTr("All") }, { k: "movies", t: qsTr("Movies") },
+        { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") },
+    ]
+    property var featured: []          // cards plus a trailing {type: "more"}
+    property var gridItems: []
+    property string category: "all"
+    property bool browsing: false      // scrolled down to the grid
+    property int slideDir: 1
+
+    readonly property var focusedCard: browsing
+        ? (grid.currentIndex >= 0 ? gridItems[grid.currentIndex] || null : null)
+        : (row.currentIndex >= 0 && featured[row.currentIndex] && featured[row.currentIndex].type !== "more"
+           ? featured[row.currentIndex] : null)
+
+    function categoryIndex(k) { for (var i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
 
     function refresh() {
-        var data = library.homeRows()
-        rowData = data
-        if (Theme.syncKeys(rowKeys, data, function(r) { return r.key }))
-            rows.currentIndex = 0
+        var f = library.featured(maxFeatured)
+        if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all") })
+        featured = f
+        if (Theme.syncKeys(featuredKeys, f, Theme.cardKey))
+            row.currentIndex = Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
+        loadGrid()
+        Qt.callLater(focusContent)
+    }
+    function loadGrid() {
+        gridItems = library.browse(category, settings.sortOrder, settings.hideWatched)
+        Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
     }
     Connections {
         target: library
         function onRevisionChanged() { home.refresh() }
     }
+    Connections {
+        target: settings
+        function onSortOrderChanged() { home.loadGrid() }
+        function onHideWatchedChanged() { home.loadGrid() }
+    }
     Component.onCompleted: refresh()
 
-    // Rows appear asynchronously after the first scan; make sure something
-    // inside the page always holds focus.
+    // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || topBar.activeFocus) return
-        if (rows.count > 0) { if (!rows.activeFocus) rows.forceActiveFocus() }
+        if (!home.activeFocus || topBar.activeFocus || catBar.activeFocus || grid.activeFocus) return
+        if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) addBtn.forceActiveFocus()
     }
     onActiveFocusChanged: if (activeFocus) Qt.callLater(focusContent)
 
-    ListModel { id: rowKeys }
+    function enterBrowse(cat) {
+        if (cat !== undefined && cat !== category) { category = cat; loadGrid(); grid.currentIndex = 0 }
+        browsing = true
+        catBar.forceActiveFocus()
+    }
+    function leaveBrowse() {
+        browsing = false
+        if (row.count > 0) row.forceActiveFocus(); else addBtn.forceActiveFocus()
+    }
+    function switchCategory(delta) {
+        var i = categoryIndex(category) + delta
+        if (i < 0 || i >= categories.length) return
+        setCategory(categories[i].k)
+    }
+    function setCategory(k) {
+        if (k === category && !switchAnim.running) return
+        slideDir = categoryIndex(k) > categoryIndex(category) ? 1 : -1
+        category = k           // the bar indicator moves at once
+        switchAnim.restart()
+    }
+    function openFeatured(card) {
+        if (card.type === "more") enterBrowse("all")
+        else app.openCard(card)
+    }
+
+    ListModel { id: featuredKeys }
+    ListModel { id: gridKeys }
 
     Hero {
-        id: hero
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: parent.height * 0.52
+        anchors.fill: parent
         card: home.focusedCard
+        dimmed: home.browsing
     }
 
-    // --- Top bar ---------------------------------------------------------
-    FocusScope {
-        id: topBar
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: Theme.px(64)
+    // Everything that scrolls: hero section, category bar, grid.
+    Item {
+        id: content
+        width: parent.width
+        height: heroSection.height + catBar.height + gridSection.height
+        y: home.browsing ? -heroSection.height : 0
+        Behavior on y { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
 
-        Text {
-            x: Theme.gutter
-            anchors.verticalCenter: parent.verticalCenter
-            text: "KINAZAL"
-            color: Theme.accent
-            font.family: Theme.font
-            font.pixelSize: Theme.px(22)
-            font.weight: Font.Black
-            font.letterSpacing: Theme.px(3)
-        }
-        Row {
-            anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
-            spacing: Theme.px(12)
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: library.status
-                color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontSmall
-            }
-            Button {
-                id: searchBtn
-                text: qsTr("Search")
-                icon: "⌕"
-                focus: true
-                KeyNavigation.right: settingsBtn
-                onActivated: app.openSearch()
-            }
-            Button {
-                id: settingsBtn
-                text: qsTr("Settings")
-                icon: "⚙"
-                onActivated: app.openSettings()
-            }
-        }
-        Keys.onDownPressed: if (rows.count > 0) rows.forceActiveFocus(); else emptyState.forceActiveFocus()
-    }
-
-    // --- Rows --------------------------------------------------------------
-    ListView {
-        id: rows
-        anchors { left: parent.left; right: parent.right; top: hero.bottom; bottom: hints.top; topMargin: Theme.px(8) }
-        clip: true
-        focus: true
-        model: rowKeys
-        spacing: Theme.px(20)
-        highlightRangeMode: ListView.StrictlyEnforceRange
-        preferredHighlightBegin: 0
-        preferredHighlightEnd: Theme.px(60)
-        highlightMoveDuration: 260
-        boundsBehavior: Flickable.StopAtBounds
-        keyNavigationEnabled: true
-        visible: count > 0
-        onCountChanged: Qt.callLater(home.focusContent)
-
-        delegate: CardRow {
-            required property int index
-            width: rows.width
-            title: home.rowData[index] ? home.rowData[index].title : ""
-            items: home.rowData[index] ? home.rowData[index].items : []
-            focus: ListView.isCurrentItem
-            opacity: ListView.isCurrentItem ? 1 : 0.55
-            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
-            onActivated: (card) => app.openCard(card)
-            onSecondary: (card) => {
-                library.toggleFavorite(card.type, card.type === "episode" ? card.showId : card.id)
-                app.toast(card.favorite ? qsTr("Removed from favorites") : qsTr("Added to favorites"))
-            }
-        }
-
-        Keys.onUpPressed: (e) => {
-            if (currentIndex > 0) decrementCurrentIndex()
-            else searchBtn.forceActiveFocus()
-        }
-    }
-
-    // --- Empty library -----------------------------------------------------
-    FocusScope {
-        id: emptyState
-        anchors.centerIn: parent
-        width: Theme.px(560)
-        height: emptyCol.implicitHeight
-        visible: rows.count === 0
-
-        Column {
-            id: emptyCol
+        // --- Hero section (one screen minus the peeking category bar) -------
+        Item {
+            id: heroSection
             width: parent.width
-            spacing: Theme.px(18)
-            Text {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: library.scanning ? qsTr("Scanning your library…") : qsTr("Your library is empty")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.weight: Font.DemiBold
+            height: home.height - catBar.height
+
+            // Mouse wheel down here scrolls to the grid.
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: (w) => { if (w.angleDelta.y < 0 && row.count > 0) home.enterBrowse() }
             }
-            Text {
+
+            FocusScope {
+                id: topBar
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: Theme.px(64)
+                Button {
+                    id: searchBtn
+                    x: Theme.gutter
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Search")
+                    icon: "search"
+                    flat: true
+                    focus: true
+                    KeyNavigation.right: settingsBtn
+                    onActivated: app.openSearch()
+                }
+                Row {
+                    anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
+                    spacing: Theme.px(16)
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: library.status
+                        color: Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSmall
+                    }
+                    Button {
+                        id: settingsBtn
+                        text: qsTr("Settings")
+                        icon: "settings"
+                        flat: true
+                        KeyNavigation.left: searchBtn
+                        onActivated: app.openSettings()
+                    }
+                }
+                Keys.onDownPressed: { if (row.count > 0) row.forceActiveFocus(); else addBtn.forceActiveFocus() }
+                property Item last: searchBtn
+                function enter() { last.forceActiveFocus() }
+                Connections { target: searchBtn; function onActiveFocusChanged() { if (searchBtn.activeFocus) topBar.last = searchBtn } }
+                Connections { target: settingsBtn; function onActiveFocusChanged() { if (settingsBtn.activeFocus) topBar.last = settingsBtn } }
+            }
+
+            // Title info for the focused tile.
+            Column {
+                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(18) }
+                width: parent.width * 0.5
+                spacing: Theme.px(8)
+                opacity: row.activeFocus && home.focusedCard ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                readonly property var c: home.focusedCard
+                Text {
+                    width: parent.width
+                    text: parent.c ? parent.c.title : ""
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontHero
+                    font.weight: Font.Bold
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
+                    style: Text.Raised; styleColor: "#60000000"
+                }
+                Text {
+                    width: parent.width
+                    text: {
+                        var c = parent.c
+                        if (!c) return ""
+                        var p = []
+                        if (c.type === "episode") p.push(c.code + " · " + c.episodeTitle)
+                        else if (c.runtimeText) p.push(c.runtimeText)
+                        if (c.rating > 0) p.push("★ " + c.rating.toFixed(1))
+                        if (c.genres) p.push(c.genres)
+                        return p.join("   ·   ")
+                    }
+                    color: Theme.accent
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    elide: Text.ElideRight
+                }
+            }
+
+            // --- Featured row ---------------------------------------------
+            ListView {
+                id: row
+                readonly property real tileH: Theme.px(225)
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.px(8) }
+                height: tileH + Theme.px(28)   // room for the focus zoom
+                orientation: ListView.Horizontal
+                spacing: Theme.px(18)
+                focus: true
+                clip: false
+                model: featuredKeys
+                visible: count > 0
+                leftMargin: Theme.gutter
+                rightMargin: Theme.gutter
+                cacheBuffer: Theme.px(1200)
+                preferredHighlightBegin: Theme.gutter
+                preferredHighlightEnd: width - Theme.gutter - Theme.px(200)
+                highlightRangeMode: ListView.ApplyRange
+                highlightMoveDuration: 220
+                boundsBehavior: Flickable.StopAtBounds
+                onCountChanged: Qt.callLater(home.focusContent)
+
+                delegate: Item {
+                    id: tile
+                    required property int index
+                    readonly property var card: home.featured[index] || ({})
+                    readonly property bool wide: index === 0 && card.type !== "more"
+                    readonly property bool isFocused: ListView.isCurrentItem && row.activeFocus
+                    width: wide ? row.tileH * 16 / 9 : row.tileH * 2 / 3
+                    height: row.height
+
+                    PosterCard {
+                        visible: tile.card.type !== "more"
+                        card: tile.card
+                        landscape: tile.wide
+                        artWidth: tile.width
+                        artHeight: row.tileH
+                        showLabel: false
+                        focused: tile.isFocused
+                        hovered: tileMouse.containsMouse
+                    }
+                    // "Browse all" tile at the end of the row.
+                    Rectangle {
+                        visible: tile.card.type === "more"
+                        width: tile.width
+                        height: row.tileH
+                        radius: Theme.radius
+                        color: tile.isFocused ? Qt.rgba(1, 1, 1, 0.22) : tileMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: tile.isFocused ? Theme.px(3) : 0
+                        border.color: Theme.text
+                        scale: tile.isFocused ? 1.07 : 1
+                        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: Theme.px(12)
+                            Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "grid"; size: Theme.px(40) }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: qsTr("Browse all")
+                                color: Theme.text
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                    }
+                    MouseArea {
+                        id: tileMouse
+                        width: tile.width
+                        height: row.tileH
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); home.openFeatured(tile.card) }
+                        onPressAndHold: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
+                    }
+                }
+
+                // Tap A opens, hold A (or ☰) shows the title menu.
+                HoldAction {
+                    id: rowHold
+                    onTap: if (row.currentIndex >= 0) home.openFeatured(home.featured[row.currentIndex])
+                    onHeld: app.titleMenu(home.featured[row.currentIndex])
+                }
+                Keys.onReturnPressed: (e) => rowHold.pressed(e)
+                Keys.onEnterPressed: (e) => rowHold.pressed(e)
+                Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) rowHold.released(e) }
+                Keys.onUpPressed: topBar.enter()
+                Keys.onDownPressed: home.enterBrowse()
+                Keys.onPressed: (e) => {
+                    var c = home.featured[currentIndex]
+                    if (e.key === Qt.Key_F2 && c && c.type !== "more") {
+                        library.toggleFavorite(c.type, c.type === "episode" ? c.showId : c.id)
+                        app.toast(c.favorite ? qsTr("Removed from favorites") : qsTr("Added to favorites"))
+                        e.accepted = true
+                    } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c && c.type !== "more") {
+                        app.titleMenu(c)
+                        e.accepted = true
+                    }
+                }
+            }
+
+            // --- Empty library ----------------------------------------------
+            FocusScope {
+                id: emptyState
+                anchors.centerIn: parent
+                width: Theme.px(560)
+                height: emptyCol.implicitHeight
+                visible: row.count === 0
+
+                Column {
+                    id: emptyCol
+                    width: parent.width
+                    spacing: Theme.px(18)
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: library.scanning ? qsTr("Scanning your library…") : qsTr("Your library is empty")
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontTitle
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        visible: !library.scanning
+                        text: qsTr("Add a folder with movies or TV shows. Kinazal groups episodes by show and season automatically.")
+                        color: Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontBody
+                    }
+                    Button {
+                        id: addBtn
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        visible: !library.scanning
+                        primary: true
+                        focus: true
+                        text: qsTr("Add folder")
+                        onActivated: app.openFolderPicker()
+                    }
+                }
+                Keys.onUpPressed: topBar.enter()
+            }
+        }
+
+        // --- Category bar (peeks below the row; sticks to the top) -----------
+        FocusScope {
+            id: catBar
+            y: heroSection.height
+            width: parent.width
+            height: Theme.px(64)
+            visible: row.count > 0
+
+            Rectangle {
+                anchors.fill: parent
+                color: Theme.bg
+                opacity: home.browsing ? 0.92 : 0
+                Behavior on opacity { NumberAnimation { duration: 300 } }
+            }
+            Row {
+                id: tabs
+                anchors.centerIn: parent
+                spacing: Theme.px(10)
+                Repeater {
+                    model: home.categories
+                    Rectangle {
+                        readonly property bool sel: home.category === modelData.k
+                        height: Theme.px(38)
+                        width: tabText.implicitWidth + Theme.px(32)
+                        radius: height / 2
+                        color: sel && catBar.activeFocus ? Theme.text
+                             : sel && home.browsing ? Qt.rgba(1, 1, 1, 0.18)
+                             : tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.anim } }
+                        Text {
+                            id: tabText
+                            anchors.centerIn: parent
+                            text: modelData.t
+                            color: parent.sel && catBar.activeFocus ? Theme.bg : parent.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontBody
+                            font.weight: Font.DemiBold
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: Theme.px(1)
+                        }
+                        MouseArea {
+                            id: tabMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!home.browsing) home.enterBrowse(modelData.k)
+                                else { home.setCategory(modelData.k); catBar.forceActiveFocus() }
+                            }
+                        }
+                    }
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: (w) => {
+                    if (w.angleDelta.y > 0 && home.browsing) home.leaveBrowse()
+                    else if (w.angleDelta.y < 0 && !home.browsing) home.enterBrowse()
+                }
+            }
+            Keys.onLeftPressed: home.switchCategory(-1)
+            Keys.onRightPressed: home.switchCategory(1)
+            Keys.onUpPressed: home.leaveBrowse()
+            Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus()
+            Keys.onReturnPressed: if (grid.count > 0) grid.forceActiveFocus()
+            Keys.onEnterPressed: if (grid.count > 0) grid.forceActiveFocus()
+        }
+
+        // --- Grid ------------------------------------------------------------
+        Item {
+            id: gridSection
+            y: catBar.y + catBar.height
+            width: parent.width
+            height: home.height - catBar.height
+            clip: true
+            visible: row.count > 0
+
+            Item {
+                id: gridHolder
                 width: parent.width
+                height: parent.height
+
+                GridView {
+                    id: grid
+                    // Exactly as wide as its columns and centred. (Centring with
+                    // left/right margins broke when the window was resized after
+                    // start-up: the view kept its old offset and the columns
+                    // shifted off the left edge.)
+                    anchors { top: parent.top; bottom: parent.bottom; topMargin: Theme.px(12); horizontalCenter: parent.horizontalCenter }
+                    readonly property int columns: Math.max(1, Math.floor((parent.width - Theme.gutter * 2) / cellWidth))
+                    width: columns * cellWidth
+                    bottomMargin: Theme.px(56)
+                    cellWidth: Theme.px(150) + Theme.px(24)
+                    cellHeight: Theme.px(225) + Theme.px(72)
+                    model: gridKeys
+                    keyNavigationEnabled: true
+                    // Only ever scroll vertically; a trackpad swipe could
+                    // otherwise shift the columns sideways.
+                    flickableDirection: Flickable.VerticalFlick
+                    // Delegates are created only for visible rows (plus this
+                    // buffer), so large libraries load progressively.
+                    cacheBuffer: Theme.px(600)
+                    highlightFollowsCurrentItem: true
+                    preferredHighlightBegin: Theme.px(10)
+                    preferredHighlightEnd: height - Theme.px(80)
+                    highlightRangeMode: GridView.ApplyRange
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Item {
+                        id: cell
+                        required property int index
+                        readonly property bool isCurrent: GridView.isCurrentItem
+                        width: grid.cellWidth
+                        height: grid.cellHeight
+                        PosterCard {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: Theme.px(10)
+                            card: home.gridItems[cell.index] || ({})
+                            focused: cell.isCurrent && grid.activeFocus
+                            hovered: cellMouse.containsMouse
+                        }
+                        MouseArea {
+                            id: cellMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.openCard(home.gridItems[cell.index]) }
+                            onPressAndHold: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
+                        }
+                    }
+
+                    Keys.onUpPressed: (e) => {
+                        if (currentIndex < columns) catBar.forceActiveFocus()
+                        else moveCurrentIndexUp()
+                    }
+                    HoldAction {
+                        id: gridHold
+                        onTap: if (grid.currentIndex >= 0) app.openCard(home.gridItems[grid.currentIndex])
+                        onHeld: app.titleMenu(home.gridItems[grid.currentIndex])
+                    }
+                    Keys.onReturnPressed: (e) => gridHold.pressed(e)
+                    Keys.onEnterPressed: (e) => gridHold.pressed(e)
+                    Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
+                    Keys.onPressed: (e) => {
+                        var c = home.gridItems[currentIndex]
+                        if (e.key === Qt.Key_F2 && c) {
+                            library.toggleFavorite(c.type, c.id)
+                            app.toast(c.favorite ? qsTr("Removed from favorites") : qsTr("Added to favorites"))
+                            e.accepted = true
+                        } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
+                            app.titleMenu(c)
+                            e.accepted = true
+                        }
+                    }
+                }
+                // Wheel up at the top of the grid goes back to the row.
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.NoButton
+                    onWheel: (w) => {
+                        if (w.angleDelta.y > 0 && grid.atYBeginning) home.leaveBrowse()
+                        else w.accepted = false
+                    }
+                }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: grid.count === 0 && !switchAnim.running
+                width: parent.width * 0.6
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                visible: !library.scanning
-                text: qsTr("Add a folder with movies or TV shows. Kinazal groups episodes by show and season automatically.")
-                color: Theme.textDim
+                text: home.category === "other"
+                      ? qsTr("Nothing here yet. Hold A on a title (or press ☰) and choose Move to category, or set a whole library folder's type to Other in Settings.")
+                      : qsTr("Nothing here yet")
+                color: Theme.textFaint
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
             }
-            Button {
-                id: addBtn
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: !library.scanning
-                primary: true
-                focus: true
-                text: qsTr("Add folder")
-                onActivated: app.openFolderPicker()
+        }
+    }
+
+    // Category change: slide the grid out, swap, slide the new one in.
+    SequentialAnimation {
+        id: switchAnim
+        ParallelAnimation {
+            NumberAnimation { target: gridHolder; property: "x"; to: -home.slideDir * home.width * 0.12; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { target: gridHolder; property: "opacity"; to: 0; duration: 120 }
+        }
+        ScriptAction {
+            script: {
+                home.loadGrid()
+                grid.currentIndex = 0
+                grid.positionViewAtBeginning()
+                gridHolder.x = home.slideDir * home.width * 0.12
             }
         }
-        Keys.onUpPressed: searchBtn.forceActiveFocus()
+        ParallelAnimation {
+            NumberAnimation { target: gridHolder; property: "x"; to: 0; duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { target: gridHolder; property: "opacity"; to: 1; duration: 220 }
+        }
     }
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
-        hints: [
-            { btn: "A", text: qsTr("Open") },
-            { btn: "X", text: qsTr("Favorite") },
-            { btn: "Y", text: qsTr("Search") },
-            { btn: "☰", text: qsTr("Settings") },
-            { btn: "B", text: qsTr("Quit") },
-        ]
+        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(14) }
+        visible: home.browsing || row.activeFocus
+        hints: row.activeFocus
+               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "Y", text: qsTr("Search") }]
+               : catBar.activeFocus
+               ? [{ btn: "◀▶", text: qsTr("Category") }, { btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "LB/RB", text: qsTr("Category") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {
@@ -179,9 +561,14 @@ FocusScope {
             app.openSearch(); e.accepted = true; break
         case Qt.Key_Menu: case Qt.Key_F10:
             app.openSettings(); e.accepted = true; break
+        case Qt.Key_PageUp: case Qt.Key_PageDown:
+            if (browsing) home.switchCategory(e.key === Qt.Key_PageUp ? -1 : 1)
+            else if (row.count > 0) home.enterBrowse()
+            e.accepted = true; break
         case Qt.Key_Backspace:
         case Qt.Key_Escape: case Qt.Key_Back:
-            if (!rows.activeFocus && rows.count > 0) rows.forceActiveFocus()
+            if (browsing) home.leaveBrowse()
+            else if (!row.activeFocus && row.count > 0) row.forceActiveFocus()
             else app.confirmQuit()
             e.accepted = true; break
         default:

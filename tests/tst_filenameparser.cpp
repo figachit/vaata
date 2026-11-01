@@ -27,6 +27,7 @@ private slots:
         QTest::newRow("episode word") << "Planet Earth Episode 4.mkv" << "Planet Earth" << 0 << -1 << 4;
         QTest::newRow("wordy") << "Sherlock Season 2 Episode 3.mkv" << "Sherlock" << 0 << 2 << 3;
         QTest::newRow("web-dl") << "Oppenheimer.2023.WEB-DL.1080p.mkv" << "Oppenheimer" << 2023 << -1 << -1;
+        QTest::newRow("year range") << "The.Pink.Panther_Classic.Cartoon.Collection.1964-1980.BDRip_[teko]" << "The Pink Panther Classic Cartoon Collection" << 1964 << -1 << -1;
         QTest::newRow("underscores") << "blade_runner_2049_2017_remux.mkv" << "blade runner 2049" << 2017 << -1 << -1;
     }
 

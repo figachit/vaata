@@ -4,14 +4,17 @@ A minimal, controller-first movie and TV library for the Steam Deck's Gaming Mod
 Qt 6 / QML interface on top of **libmpv**, so every format mpv plays works,
 with VAAPI hardware decoding on the Deck's GPU.
 
-- Netflix-style home: Continue Watching, Next Up, Favorites, Recently Added, Movies, TV Shows
+- Big Picture-style home: a full-screen backdrop of the selected title and one row with what you're
+  watching (unfinished movies, the next episode of shows in progress) followed by recently added titles.
+  Below it a category bar (All, Movies, Series, Other) and a poster grid; the bar sticks to the top while you scroll.
 - Scans your folders. TV episodes are grouped into **Show → Season → Episode**
   (`S01E02`, `1x02`, `Season 1/03.mkv`, anime `- 03` and season-pack folders).
+  A folder of numbered files (`001_Title.avi`, `02 - Title.mkv`) becomes one show with those episode numbers.
 - Metadata from local Kodi `.nfo` / `poster.jpg` files first, then TMDB (optional free API key).
   **Identify…** fixes wrong matches or sets a title by hand.
 - Resume position, watched state (automatic at 90%), favorites, next-episode autoplay, skip intro.
 - Subtitles: embedded tracks and files next to the video are found automatically.
-  The side panel switches tracks **live while the video keeps playing**. It also adjusts delay,
+  The side panel opens beside the playing video; pick a track with A or a click. It also adjusts delay,
   size, position, colour and background, and searches OpenSubtitles.com (optional API key).
 - Audio panel: track choice, night mode (dynamic range compression), speed, audio delay.
 - Input: Deck controls / any gamepad (SDL3), keyboard, and TV remotes over **HDMI-CEC**.
@@ -36,37 +39,77 @@ so the read-only SteamOS system is not touched.
 
 | Gamepad | Remote (CEC) | Keyboard | Browsing | Playing |
 |---|---|---|---|---|
-| A | OK | Enter | Open / select | Play / pause |
-| B | Back / Exit | Esc | Back | Stop and go back (position is saved) |
-| D-pad / left stick | Arrows | Arrows | Move | ◀▶ seek 10 s (hold to speed up), ▲▼ quick menu |
+| A | OK | Enter | Open / select; **hold** on a title: title menu | Play / pause (or press the focused button) |
+| B | Back / Exit | Esc | Back | Hide the controls; when hidden, stop and go back (position is saved) |
+| D-pad / left stick | Arrows | Arrows | Move | ◀▶ tap: 10 s, hold: scrub (see below); ▲▼ show the controls |
 | Y | Red / Subtitle | F1, S | Search | Subtitle panel |
 | X | Green | F2, A | Favorite / toggle watched | Audio panel |
 | LB / RB | Channel − / + | PgUp / PgDn | Page / season | Previous / next chapter (or ±60 s) |
 | LT / RT | Rewind / FF | — | — | Seek ±30 s |
-| Start ☰ | Blue / Menu | Menu, F10 | Settings | Quick menu |
+| Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster (Settings is in the top bar) | Show the controls |
+| — | Volume keys | + / −, M | — | Volume, mute |
+| — | — | G | — | Go to time |
+
+**Seeking.** A tap on ◀▶ jumps exactly 10 s. Holding ◀▶ moves a preview marker instead of the video:
+a bubble shows the target time and how far it is (+3:20); the longer you hold, the faster it moves.
+Let go to jump there, or press B to cancel. For an exact time use **Go to time** (clock button, G,
+or click the current time): ▲▼ change hours/minutes/seconds, ◀▶ pick the field, A jumps; on a keyboard
+just type the digits (1-3-0-0 → 13:00). Click the time on the right to switch between remaining and total.
+
+**Home.** ◀▶ move along the row, ▼ goes to the categories and the grid (◀▶ or LB/RB switch category),
+B or ▲ at the top returns to the row. The last tile of the row, *Browse all*, opens the grid too.
+*Other* lists titles from library folders whose type is set to **Other** in Settings (home videos, clips…).
+Titles without artwork get an aurora backdrop in the colour of their title card.
+
+**Title menu.** Hold A on any poster, press ☰, long-press with the mouse or touchscreen, or use the ⋯ button
+on a title page. It has Play/Resume, Start over, Open title page, Mark as watched, Favorites,
+**Move to category** (Automatic, Movies, Series, Other), **Hide**, **Change poster or backdrop** and Identify.
+The artwork page lists every poster and backdrop TMDB has for an identified title (textless, your metadata
+language and English); A uses one, X goes back to the default. Chosen artwork survives *Re-identify*. Hidden titles disappear from
+home, the categories and search; **Settings → Hidden titles** lists them so you can unhide them.
+
+**Typing.** The on-screen keyboard has a **Paste** key (Ctrl+V / Shift+Insert on a keyboard) and a ⌨ key that
+asks Steam to show its own keyboard (STEAM + X does the same); anything typed there goes straight in.
+
+**Player controls.** The overlay has three rows, moved between with ▲▼:
+the Back button and title at the top, the seek bar (◀▶ seeks, A pauses), and the buttons.
+Playback buttons are on the left (play/pause, back 10 s, forward 10 s, chapters, next episode),
+and Go to time, Volume, Subtitles and Audio are on the right. On the volume button ▲▼ change the volume
+and A mutes; the mouse wheel changes the volume too.
+
+**Subtitle and audio panels.** Moving through the list only highlights a track; A or a click
+switches to it, and the panel stays open so you can see the result. B closes the panel.
+In the subtitle panel LB/RB (or ▲ to the tab row, then ◀▶) switch between Tracks, Style and Online.
 
 **Mouse and keyboard** work everywhere too:
-- Click a poster, button or row to choose it. Right-click (or the mouse's Back button) goes back.
+- Click a poster, button, row or an on-screen hint (A Select, B Back…) to use it. Right-click (or the mouse's Back button) goes back.
 - Adjustable rows show clickable ◀ ▶ arrows. In the player, move the mouse to show the controls,
-  click to pause, double-click for fullscreen and use the wheel to seek.
-- Start typing on the home screen to search. F11 toggles fullscreen, F10 opens Settings or the quick menu,
+  click the video to pause, double-click for fullscreen, click or drag the seek bar and use the wheel for volume.
+- Start typing on the home screen to search. F11 toggles fullscreen, F10 opens Settings or the player controls,
   and Backspace goes back.
-- On-screen hints switch between controller buttons and key names, depending on what you used last.
+- Button hints stay out of the way: they appear at the bottom for a few seconds when two presses in a row
+  do nothing (so you can see which buttons work there). They switch between controller buttons and key
+  names, depending on what you used last.
 
 If one button press acts twice (a menu opens and closes again), Steam is sending keyboard keys
 alongside the gamepad. Kinazal filters these duplicates, and switching the Steam Input layout to plain
 *Gamepad* avoids them entirely.
 
-The quick menu (▲/▼ while playing) contains Pause, Subtitles, Audio, Next chapter, Next episode and Exit,
-so a remote with only arrows, OK and Back can reach everything.
+Kinazal reads controllers only through the kernel's standard input devices (SDL's raw-HID drivers are off),
+so it never reconfigures the Deck's built-in controller and Desktop Mode's trackpad mouse keeps working after it exits.
 
 ## Settings
 
 Everything is set inside the app (Start/☰ on the home screen). The settings are:
 
 - **Library folders**: add with the D-pad folder picker. SD cards and USB drives under `/run/media` are listed.
-  Each folder is *Auto* (default), *Movies* or *TV shows*.
+  Each folder is *Auto* (default), *Movies*, *TV shows* or *Other* (shown under the Other category).
 - **TMDB API key**: free from themoviedb.org → Settings → API. You can also set the `KINAZAL_TMDB_KEY` environment variable.
+  Keys are checked when entered (and when Settings opens): a green ✓ means the service accepted it, a red ✕ says why not.
+  The OpenSubtitles key and login are checked the same way.
+- **Identify unmatched titles** looks up titles that found no match again; this also happens by itself when you
+  add a working TMDB key. **Re-identify all titles** fetches metadata for the whole library again (titles you
+  identified by hand keep their match). For a single title use *Identify…* in its title menu.
 - **OpenSubtitles**: API key from opensubtitles.com/consumers; username/password are optional and raise the download limit.
 - Preferred subtitle/audio languages, autoplay, skip intros, night mode, home sorting, HDMI-CEC.
 

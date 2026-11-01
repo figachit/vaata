@@ -38,7 +38,6 @@ const char *kSchema[] = {
         sub_delay REAL DEFAULT 0, sid TEXT, aid TEXT, sub_file TEXT))",
     "CREATE INDEX IF NOT EXISTS items_show ON items(show_id, season, episode)",
     "CREATE INDEX IF NOT EXISTS items_kind ON items(kind, missing)",
-    "PRAGMA user_version = 1",
 };
 
 void bindAll(QSqlQuery &q, const QVariantList &binds)
@@ -75,8 +74,23 @@ bool Database::open(const QString &path)
 
 void Database::migrate()
 {
+    const int version = scalar("PRAGMA user_version").toInt();
     for (const char *stmt : kSchema)
         exec(QString::fromUtf8(stmt));
+    // v2: per-title category override ("", "movies", "shows", "other") and hiding.
+    if (version < 2) {
+        for (const char *table : {"items", "shows"}) {
+            exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN category TEXT DEFAULT ''").arg(QLatin1String(table)));
+            exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN hidden INT DEFAULT 0").arg(QLatin1String(table)));
+        }
+        exec("PRAGMA user_version = 2");
+    }
+    // v3: artwork picked by hand survives re-identifying (bit 1 poster, 2 backdrop).
+    if (version < 3) {
+        for (const char *table : {"items", "shows"})
+            exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN art_locked INT DEFAULT 0").arg(QLatin1String(table)));
+        exec("PRAGMA user_version = 3");
+    }
 }
 
 QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)

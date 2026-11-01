@@ -125,7 +125,8 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     });
 
     connect(m_settings, &AppSettings::rootsChanged, this, &Library::rescan);
-    connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() { startMetadata(); emit statusChanged(); });
+    connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() { verifyTmdbKey(true); emit statusChanged(); });
+    verifyTmdbKey();
     connect(m_settings, &AppSettings::metadataLanguageChanged, this, [this]() { m_tmdb.setLanguage(m_settings->metadataLanguage()); });
 
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
@@ -568,12 +569,14 @@ void Library::fetchSeasons(int showId, int tmdbId)
 void Library::refreshMetadata(const QString &type, int id)
 {
     if (type == "movie") {
-        m_db.exec("UPDATE items SET title=NULL, overview=NULL, poster=NULL, fanart=NULL, genres=NULL, rating=0, "
+        m_db.exec("UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
+                  "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
                   "runtime=0, year=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?", {id});
         processMovie(id);
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("UPDATE shows SET title=NULL, overview=NULL, poster=NULL, fanart=NULL, genres=NULL, rating=0, year=0, "
+        m_db.exec("UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
+                  "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
                   "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?", {showId});
         m_db.exec("UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 WHERE show_id=?", {showId});
         m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
@@ -581,6 +584,119 @@ void Library::refreshMetadata(const QString &type, int id)
     }
     setStatus(m_metaPending > 0 ? tr("Fetching metadata…") : QString());
     scheduleChanged();
+}
+
+namespace {
+// table and row of a title: movies live in items, shows in shows.
+QPair<QString, int> artTarget(Database &db, const QString &type, int id)
+{
+    if (type == "movie")
+        return {"items", id};
+    return {"shows", type == "show" ? id : db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt()};
+}
+} // namespace
+
+void Library::artworkOptions(const QString &type, int id)
+{
+    const auto [table, row] = artTarget(m_db, type, id);
+    const int tmdbId = m_db.scalar(QStringLiteral("SELECT tmdb_id FROM %1 WHERE id=?").arg(table), {row}).toInt();
+    if (tmdbId <= 0 || !m_tmdb.isConfigured()) {
+        emit artworkOptionsReady({{"error", tr("Identify this title first to choose its artwork.")}});
+        return;
+    }
+    m_tmdb.images(table == "shows", tmdbId, [this](bool ok, const QJsonObject &json) {
+        if (!ok) {
+            emit artworkOptionsReady({{"error", tr("Couldn't load artwork from TMDB.")}});
+            return;
+        }
+        auto list = [](const QJsonArray &arr, const char *thumbSize) {
+            QVariantList out;
+            for (const QJsonValue &v : arr) {
+                const QJsonObject o = v.toObject();
+                const QString path = o.value("file_path").toString();
+                if (path.isEmpty()) continue;
+                out.append(QVariantMap{{"path", path}, {"thumb", TmdbClient::imageUrl(path, thumbSize)},
+                                       {"lang", o.value("iso_639_1").toString()}});
+                if (out.size() >= 60) break;
+            }
+            return out;
+        };
+        emit artworkOptionsReady({{"posters", list(json.value("posters").toArray(), "w185")},
+                                  {"backdrops", list(json.value("backdrops").toArray(), "w300")}});
+    });
+}
+
+void Library::setArtwork(const QString &type, int id, const QString &kind, const QString &path)
+{
+    const auto [table, row] = artTarget(m_db, type, id);
+    const bool poster = kind == "poster";
+    const QString url = TmdbClient::imageUrl(path, poster ? "w500" : "w1280");
+    m_images.fetch(url, [this, table, row, poster](const QString &local) {
+        if (local.isEmpty())
+            return;
+        m_db.exec(QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id=?")
+                      .arg(table, poster ? "poster" : "fanart").arg(poster ? 1 : 2), {local, row});
+        scheduleChanged();
+    });
+}
+
+void Library::resetArtwork(const QString &type, int id)
+{
+    const auto [table, row] = artTarget(m_db, type, id);
+    m_db.exec(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL WHERE id=?").arg(table), {row});
+    refreshMetadata(table == "items" ? "movie" : "show", row);
+}
+
+void Library::verifyTmdbKey(bool retryUnmatched)
+{
+    const QString key = m_settings->effectiveTmdbKey().trimmed();
+    auto set = [this](const QString &st) {
+        if (m_tmdbKeyStatus != st) {
+            m_tmdbKeyStatus = st;
+            emit tmdbKeyStatusChanged();
+        }
+    };
+    const int serial = ++m_verifySerial;
+    if (key.isEmpty()) {
+        set("none");
+        return;
+    }
+    set("checking");
+    m_tmdb.verify(key, [this, set, serial, retryUnmatched](int status) {
+        if (serial != m_verifySerial)
+            return;   // the key changed again meanwhile
+        set(status == 200 ? "valid" : (status == 401 || status == 403 || status == 404) ? "invalid" : "offline");
+        if (status == 200 && retryUnmatched) {
+            // A working key: titles that couldn't be matched before get another try.
+            m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
+            identifyUnmatched();
+        }
+    });
+}
+
+int Library::unmatchedCount()
+{
+    return m_db.scalar("SELECT (SELECT COUNT(*) FROM items WHERE kind='movie' AND missing=0 AND meta_state=2 AND locked=0) + "
+                       "(SELECT COUNT(*) FROM shows WHERE meta_state=2 AND locked=0 "
+                       " AND id IN (SELECT show_id FROM items WHERE missing=0))").toInt();
+}
+
+void Library::identifyUnmatched()
+{
+    m_db.exec("UPDATE items SET meta_state=0 WHERE kind='movie' AND meta_state=2 AND locked=0");
+    m_db.exec("UPDATE items SET meta_state=0 WHERE kind='episode' AND show_id IN "
+              "(SELECT id FROM shows WHERE meta_state=2 AND locked=0)");
+    m_db.exec("UPDATE shows SET meta_state=0 WHERE meta_state=2 AND locked=0");
+    startMetadata();
+    scheduleChanged();
+}
+
+void Library::reidentifyAll()
+{
+    for (const QVariant &v : m_db.rows("SELECT id FROM items WHERE kind='movie' AND missing=0"))
+        refreshMetadata("movie", v.toMap().value("id").toInt());
+    for (const QVariant &v : m_db.rows("SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0"))
+        refreshMetadata("show", v.toMap().value("show_id").toInt());
 }
 
 void Library::identifySearch(const QString &type, const QString &query, int year)
@@ -670,6 +786,10 @@ QVariantMap Library::movieCard(const QVariantMap &r)
         {"progress", (!watched && dur > 0 && pos > 0) ? pos / dur : 0.0},
         {"watched", watched},
         {"favorite", r.value("favorite").toBool()},
+        {"hidden", r.value("hidden").toBool()},
+        {"category", r.value("category").toString()},
+        {"runtimeText", runtimeText(r.value("runtime").toInt())},
+        {"resumable", !watched && pos > 30},
         {"addedAt", r.value("added_at")},
         {"sortTitle", sortKey(displayTitle(r))},
     };
@@ -701,6 +821,9 @@ QVariantMap Library::showCard(const QVariantMap &r)
         {"progress", total > 0 && seen > 0 && seen < total ? double(seen) / total : 0.0},
         {"watched", total > 0 && seen == total},
         {"favorite", r.value("favorite").toBool()},
+        {"hidden", r.value("hidden").toBool()},
+        {"category", r.value("category").toString()},
+        {"runtimeText", sub.mid(1).join(" · ")},
         {"unwatched", total - seen},
         {"addedAt", r.value("added_at")},
         {"sortTitle", sortKey(displayTitle(r))},
@@ -719,6 +842,8 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
     if (episodeEnd > episode)
         code += QStringLiteral("-%1").arg(episodeEnd);
     QString epTitle = r.value("title").toString();
+    if (epTitle.isEmpty())
+        epTitle = r.value("guess_title").toString();
     if (epTitle.isEmpty())
         epTitle = tr("Episode %1").arg(episode);
     const QString poster = show.value("poster").toString();
@@ -773,17 +898,29 @@ bool Library::isEmpty()
     return m_db.scalar("SELECT COUNT(*) FROM items WHERE missing=0").toInt() == 0;
 }
 
-QVariantList Library::homeRows()
+QStringList Library::otherRoots() const
 {
-    QVariantList rows;
-    auto addRow = [&rows](const QString &key, const QString &title, const QVariantList &items) {
-        if (!items.isEmpty())
-            rows.append(QVariantMap{{"key", key}, {"title", title}, {"items", items}});
-    };
+    QStringList out;
+    for (const QVariant &v : m_settings->roots()) {
+        const QVariantMap r = v.toMap();
+        if (r.value("kind").toString() == "other")
+            out << QDir::cleanPath(r.value("path").toString()) + '/';
+    }
+    return out;
+}
 
-    // Continue watching
-    QVariantList cont;
-    QSet<int> contShows;
+bool Library::inOtherRoot(const QString &path, const QStringList &roots) const
+{
+    for (const QString &r : roots)
+        if (path.startsWith(r))
+            return true;
+    return false;
+}
+
+QVariantList Library::featured(int max)
+{
+    QVariantList out;
+    QSet<int> movies, shows;
     QHash<int, QVariantMap> showCache;
     auto show = [&](int id) -> const QVariantMap & {
         auto it = showCache.find(id);
@@ -791,65 +928,105 @@ QVariantList Library::homeRows()
             it = showCache.insert(id, showRow(id));
         return *it;
     };
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE missing=0 AND watched=0 AND position>30 "
-                                       "ORDER BY last_played DESC LIMIT 20")) {
+
+    // Started but not finished, and the next episode of shows being watched,
+    // ordered by when they were last played.
+    QList<QPair<qint64, QVariantMap>> resume;
+    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE missing=0 AND watched=0 AND position>30 AND hidden=0 "
+                                       "AND show_id NOT IN (SELECT id FROM shows WHERE hidden=1) "
+                                       "ORDER BY last_played DESC LIMIT ?", {max})) {
         const QVariantMap r = v.toMap();
+        QVariantMap c;
         if (r.value("kind") == "movie") {
-            cont.append(movieCard(r));
+            c = movieCard(r);
+            movies.insert(r.value("id").toInt());
         } else {
             const int sid = r.value("show_id").toInt();
-            contShows.insert(sid);
-            cont.append(episodeCard(r, show(sid)));
+            if (shows.contains(sid))
+                continue;
+            shows.insert(sid);
+            c = episodeCard(r, show(sid));
         }
+        c["resume"] = true;
+        resume.append({r.value("last_played").toLongLong(), c});
     }
-    addRow("continue", tr("Continue Watching"), cont);
-    addRow("nextup", tr("Next Up"), nextUp(contShows));
+    for (const QVariant &v : m_db.rows("SELECT id FROM shows WHERE hidden=1"))
+        shows.insert(v.toMap().value("id").toInt());   // nextUp skips them
+    const QVariantList next = nextUp(shows);
+    for (const QVariant &v : next) {
+        QVariantMap c = v.toMap();
+        const int sid = c.value("showId").toInt();
+        shows.insert(sid);
+        c["resume"] = true;
+        const qint64 lp = m_db.scalar("SELECT MAX(last_played) FROM items WHERE show_id=?", {sid}).toLongLong();
+        resume.append({lp, c});
+    }
+    std::stable_sort(resume.begin(), resume.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    for (const auto &p : resume)
+        out.append(p.second);
 
-    QVariantList favs;
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND favorite=1"))
-        favs.append(movieCard(v.toMap()));
-    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE favorite=1 AND id IN (SELECT show_id FROM items WHERE missing=0)"))
-        favs.append(showCard(v.toMap()));
-    std::sort(favs.begin(), favs.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap().value("sortTitle").toString() < b.toMap().value("sortTitle").toString();
-    });
-    addRow("favorites", tr("My Favorites"), favs);
-
+    // Then recently added titles that aren't already in the row.
     QVariantList recent;
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 ORDER BY added_at DESC LIMIT 20"))
-        recent.append(movieCard(v.toMap()));
-    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE id IN (SELECT show_id FROM items WHERE missing=0) "
-                                       "ORDER BY added_at DESC LIMIT 20"))
-        recent.append(showCard(v.toMap()));
+    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 ORDER BY added_at DESC LIMIT ?", {max})) {
+        const QVariantMap r = v.toMap();
+        if (!movies.contains(r.value("id").toInt()))
+            recent.append(movieCard(r));
+    }
+    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE hidden=0 AND id IN (SELECT show_id FROM items WHERE missing=0) "
+                                       "ORDER BY added_at DESC LIMIT ?", {max})) {
+        const QVariantMap r = v.toMap();
+        if (!shows.contains(r.value("id").toInt()))
+            recent.append(showCard(r));
+    }
     std::sort(recent.begin(), recent.end(), [](const QVariant &a, const QVariant &b) {
         return a.toMap().value("addedAt").toLongLong() > b.toMap().value("addedAt").toLongLong();
     });
-    addRow("recent", tr("Recently Added"), recent.mid(0, 20));
+    out += recent;
+    return out.mid(0, max);
+}
 
-    const bool hide = m_settings->hideWatched();
-    const QString sort = m_settings->sortOrder();
-    addRow("movies", tr("Movies"), browse("movies", sort, hide));
-    addRow("shows", tr("TV Shows"), browse("shows", sort, hide));
-    return rows;
+// Movies and shows of one category. A title's category is its own setting
+// when set, otherwise "other" for titles in Other folders, else movie/show.
+QVariantList Library::collect(const QString &what, bool hideWatched, bool hiddenOnly)
+{
+    QVariantList out;
+    const QStringList other = otherRoots();
+    QSet<int> otherShows;
+    if (!other.isEmpty()) {
+        for (const QVariant &v : m_db.rows("SELECT show_id, path FROM items WHERE kind='episode' AND missing=0")) {
+            const QVariantMap r = v.toMap();
+            if (inOtherRoot(r.value("path").toString(), other))
+                otherShows.insert(r.value("show_id").toInt());
+        }
+    }
+    auto keep = [&](const QVariantMap &r, const QString &automatic) {
+        if (r.value("hidden").toBool() != hiddenOnly)
+            return false;
+        const QString own = r.value("category").toString();
+        return what == "all" || (own.isEmpty() ? automatic : own) == what;
+    };
+    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0")) {
+        const QVariantMap r = v.toMap();
+        if (!keep(r, inOtherRoot(r.value("path").toString(), other) ? "other" : "movies"))
+            continue;
+        const QVariantMap c = movieCard(r);
+        if (!hideWatched || !c.value("watched").toBool())
+            out.append(c);
+    }
+    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE id IN (SELECT show_id FROM items WHERE missing=0)")) {
+        const QVariantMap r = v.toMap();
+        if (!keep(r, otherShows.contains(r.value("id").toInt()) ? "other" : "shows"))
+            continue;
+        const QVariantMap c = showCard(r);
+        if (!hideWatched || !c.value("watched").toBool())
+            out.append(c);
+    }
+    return out;
 }
 
 QVariantList Library::browse(const QString &what, const QString &sort, bool hideWatched)
 {
-    QVariantList out;
-    if (what != "shows") {
-        for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0")) {
-            const QVariantMap c = movieCard(v.toMap());
-            if (!hideWatched || !c.value("watched").toBool())
-                out.append(c);
-        }
-    }
-    if (what != "movies") {
-        for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE id IN (SELECT show_id FROM items WHERE missing=0)")) {
-            const QVariantMap c = showCard(v.toMap());
-            if (!hideWatched || !c.value("watched").toBool())
-                out.append(c);
-        }
-    }
+    QVariantList out = collect(what, hideWatched, false);
     std::sort(out.begin(), out.end(), [&sort](const QVariant &va, const QVariant &vb) {
         const QVariantMap a = va.toMap(), b = vb.toMap();
         if (sort == "year" && a.value("year") != b.value("year"))
@@ -861,19 +1038,50 @@ QVariantList Library::browse(const QString &what, const QString &sort, bool hide
     return out;
 }
 
-QVariantList Library::search(const QString &text)
+QVariantList Library::hiddenTitles()
+{
+    QVariantList out = collect("all", false, true);
+    std::sort(out.begin(), out.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value("sortTitle").toString() < b.toMap().value("sortTitle").toString();
+    });
+    return out;
+}
+
+QVariantList Library::search(const QString &text, const QString &what)
 {
     const QString needle = FilenameParser::normalized(text);
     if (needle.isEmpty())
-        return browse("all", m_settings->sortOrder(), false);
+        return browse(what, m_settings->sortOrder(), false);
     QVariantList out;
-    for (const QVariant &v : browse("all", "title", false)) {
+    for (const QVariant &v : browse(what, "title", false)) {
         const QVariantMap c = v.toMap();
         if (c.value("sortTitle").toString().contains(needle)
             || FilenameParser::normalized(c.value("title").toString()).contains(needle))
             out.append(c);
     }
     return out;
+}
+
+void Library::setHidden(const QString &type, int id, bool hidden)
+{
+    if (type == "movie")
+        m_db.exec("UPDATE items SET hidden=? WHERE id=?", {hidden ? 1 : 0, id});
+    else {
+        const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
+        m_db.exec("UPDATE shows SET hidden=? WHERE id=?", {hidden ? 1 : 0, showId});
+    }
+    scheduleChanged();
+}
+
+void Library::setCategory(const QString &type, int id, const QString &category)
+{
+    if (type == "movie")
+        m_db.exec("UPDATE items SET category=? WHERE id=?", {category, id});
+    else {
+        const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
+        m_db.exec("UPDATE shows SET category=? WHERE id=?", {category, showId});
+    }
+    scheduleChanged();
 }
 
 QVariantMap Library::details(const QString &type, int id)

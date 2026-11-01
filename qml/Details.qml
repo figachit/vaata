@@ -137,14 +137,15 @@ FocusScope {
                     var a = []
                     var playText = page.isShow && page.d.playLabel ? qsTr("Play %1").arg(page.d.playLabel) : qsTr("Play")
                     if (page.d.resume)
-                        a.push({ key: "resume", text: qsTr("Resume %1").arg(page.isShow ? page.d.playLabel : Theme.formatTime(page.d.position)), icon: "▶", primary: true })
+                        a.push({ key: "resume", text: qsTr("Resume %1").arg(page.isShow ? page.d.playLabel : Theme.formatTime(page.d.position)), icon: "play", primary: true })
                     else
-                        a.push({ key: "play", text: playText, icon: "▶", primary: true })
+                        a.push({ key: "play", text: playText, icon: "play", primary: true })
                     if (page.d.resume)
-                        a.push({ key: "restart", text: qsTr("Start over"), icon: "↺" })
-                    a.push({ key: "watched", text: page.d.watched ? qsTr("Watched") : qsTr("Mark watched"), icon: "✓", checked: page.d.watched })
-                    a.push({ key: "favorite", text: page.d.favorite ? qsTr("Favorite") : qsTr("Add to favorites"), icon: "♥", checked: page.d.favorite })
-                    a.push({ key: "identify", text: qsTr("Identify…"), icon: "✎" })
+                        a.push({ key: "restart", text: qsTr("Start over"), icon: "restart" })
+                    a.push({ key: "watched", text: page.d.watched ? qsTr("Watched") : qsTr("Mark watched"), icon: "check", checked: page.d.watched })
+                    a.push({ key: "favorite", text: page.d.favorite ? qsTr("Favorite") : qsTr("Add to favorites"), icon: "heart", checked: page.d.favorite })
+                    a.push({ key: "identify", text: qsTr("Identify…"), icon: "edit" })
+                    a.push({ key: "more", text: "", icon: "more" })
                     return a
                 }
                 delegate: Button {
@@ -169,6 +170,7 @@ FocusScope {
             library.setWatched(type === "movie" ? "movie" : "show", d.id, !d.watched)
             break
         case "favorite": library.toggleFavorite(type === "movie" ? "movie" : "show", d.id); break
+        case "more": app.titleMenu({ type: type === "movie" ? "movie" : "show", id: d.id }); break
         case "identify": app.openIdentify(type === "movie" ? "movie" : "show", d.id, d.title, d.year); break
         }
     }

@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick Sql Network Concurrent DBus OpenGL Test)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Test)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
@@ -46,7 +46,6 @@ qt_add_qml_module(kinazal
         qml/Main.qml
         qml/Theme.qml
         qml/Home.qml
-        qml/CardRow.qml
         qml/PosterCard.qml
         qml/Hero.qml
         qml/Details.qml
@@ -65,10 +64,16 @@ qt_add_qml_module(kinazal
         qml/Toast.qml
         qml/HintBar.qml
         qml/SettingRow.qml
+        qml/Icon.qml
+        qml/TimeDialog.qml
+        qml/Aurora.qml
+        qml/HoldAction.qml
+        qml/ArtworkPicker.qml
+        qml/HiddenTitles.qml
 )
 
 target_include_directories(kinazal PRIVATE src/player)
-target_link_libraries(kinazal PRIVATE kinazal_core Qt6::Quick Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
+target_link_libraries(kinazal PRIVATE kinazal_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
 target_compile_definitions(kinazal PRIVATE KINAZAL_VERSION="${PROJECT_VERSION}")
 if(SDL3_FOUND)
     target_link_libraries(kinazal PRIVATE PkgConfig::SDL3)

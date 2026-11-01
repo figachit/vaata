@@ -5,7 +5,7 @@
 
 struct LibraryRoot {
     QString path;
-    QString kind = "auto"; // "auto", "movies" or "tv"
+    QString kind = "auto"; // "auto", "movies", "tv" or "other" (scanned like auto)
 };
 
 struct ScanEntry {

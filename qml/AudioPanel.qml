@@ -1,6 +1,7 @@
 import QtQuick
 
-// Audio track choice (live), night mode, speed and audio delay.
+// Audio track choice, night mode, speed and audio delay. Moving only
+// highlights; A (or a click) switches track, ◀▶ adjust options.
 SidePanel {
     id: panel
     title: qsTr("Audio")
@@ -89,16 +90,13 @@ SidePanel {
         }
         Keys.onUpPressed: step(-1)
         Keys.onDownPressed: step(1)
-        onCurrentIndexChanged: {
-            var r = panel.rows[currentIndex]
-            if (activeFocus && panel.open && r && r.kind === "track") panel.mpv.setProp("aid", r.id)
-        }
         Keys.onLeftPressed: panel.adjust(panel.rows[currentIndex], -1)
         Keys.onRightPressed: panel.adjust(panel.rows[currentIndex], 1)
         Keys.onReturnPressed: activate()
+        Keys.onEnterPressed: activate()
         function activate() {
             var r = panel.rows[currentIndex]
-            if (r.kind === "track") panel.close()
+            if (r.kind === "track") panel.mpv.setProp("aid", r.id)
             else panel.adjust(r, 1)
         }
     }
@@ -106,10 +104,12 @@ SidePanel {
     HintBar {
         id: hint
         anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
-        hints: [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
+        hints: [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
     }
 
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_F2) { close(); e.accepted = true }
+        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace || e.key === Qt.Key_F2) close()
+        // Keep every key inside the panel (see SubtitlePanel).
+        e.accepted = true
     }
 }

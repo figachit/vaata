@@ -1,108 +1,80 @@
 import QtQuick
 
-// Backdrop art and description of the focused card.
+// Full-screen backdrop for the focused title (Steam Big Picture style).
+// Uses the fanart; titles without one get an aurora in their card colour.
+// Cross-fades between two layers so focus moves don't flash.
 Item {
     id: root
     property var card: null
-    property real infoHeight: height
+    property bool dimmed: false     // darker while browsing the grid
 
-    // Cross-fade between two images so focus moves don't flash.
     property bool flip: false
     onCardChanged: swapTimer.restart()
     Timer {
         id: swapTimer
-        interval: 120
+        interval: 140
         onTriggered: {
-            var src = root.card ? (root.card.fanart || root.card.poster || "") : ""
+            var c = root.card
+            var src = c ? (c.fanart || c.still || "") : ""
+            var tint = c && !src ? Theme.tint(c.title || "") : "transparent"
             var front = root.flip ? b : a
-            if (front.source.toString() === src) return
+            if (front.src === src && Qt.colorEqual(front.tint, tint)) return
             var back = root.flip ? a : b
-            back.source = src
+            back.tint = tint
+            back.src = src
             root.flip = !root.flip
         }
     }
 
-    Image {
-        id: a
-        anchors { top: parent.top; right: parent.right }
-        width: parent.width * 0.72
-        height: width * 9 / 16
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        sourceSize.width: 1280
-        opacity: !root.flip && status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 450 } }
+    component Layer: Item {
+        id: layer
+        property string src
+        property color tint: "transparent"
+        property bool front: false
+        readonly property bool aurora: src === "" && tint.a > 0
+        anchors.fill: parent
+        opacity: front && (aurora || img.status === Image.Ready) ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 500 } }
+        Image {
+            id: img
+            anchors.fill: parent
+            source: layer.src
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize.width: 1600
+        }
+        Aurora {
+            anchors.fill: parent
+            visible: layer.aurora && layer.opacity > 0
+            base: layer.tint
+        }
     }
-    Image {
-        id: b
-        anchors.fill: a
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        sourceSize.width: 1280
-        opacity: root.flip && status === Image.Ready ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 450 } }
-    }
-    // Fade the art into the background on the left and bottom.
+    Layer { id: a; front: !root.flip }
+    Layer { id: b; front: root.flip }
+
+    // Keep text and tiles readable: dark at the left and bottom.
     Rectangle {
-        anchors.fill: a
+        anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Theme.bg }
-            GradientStop { position: 0.45; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55) }
+            GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.85) }
+            GradientStop { position: 0.55; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.25) }
             GradientStop { position: 1.0; color: "transparent" }
         }
     }
     Rectangle {
-        anchors { left: a.left; right: a.right; bottom: a.bottom }
-        height: a.height * 0.6
+        anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55) }
+            GradientStop { position: 0.2; color: "transparent" }
+            GradientStop { position: 0.5; color: "transparent" }
             GradientStop { position: 1.0; color: Theme.bg }
         }
     }
-
-    Column {
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
-        width: parent.width * 0.48
-        spacing: Theme.px(10)
-        visible: root.card !== null
-
-        Text {
-            width: parent.width
-            text: root.card ? root.card.title : ""
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontHero
-            font.weight: Font.Bold
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-        }
-        Text {
-            width: parent.width
-            text: {
-                if (!root.card) return ""
-                var parts = []
-                if (root.card.subtitle) parts.push(root.card.subtitle)
-                if (root.card.rating > 0) parts.push("★ " + root.card.rating.toFixed(1))
-                if (root.card.genres) parts.push(root.card.genres)
-                return parts.join("   ·   ")
-            }
-            color: Theme.accent
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
-            elide: Text.ElideRight
-        }
-        Text {
-            width: parent.width
-            text: root.card ? (root.card.overview || "") : ""
-            color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
-            lineHeight: 1.15
-            wrapMode: Text.Wrap
-            maximumLineCount: 3
-            elide: Text.ElideRight
-        }
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.bg
+        opacity: root.dimmed ? 0.88 : 0
+        Behavior on opacity { NumberAnimation { duration: 300 } }
     }
 }

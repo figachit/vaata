@@ -1,0 +1,98 @@
+import QtQuick
+
+// Titles hidden with the title menu. A (or a click) opens the menu, where
+// Unhide brings a title back.
+FocusScope {
+    id: page
+    property var items: []
+
+    function refresh() {
+        items = library.hiddenTitles()
+        Theme.syncKeys(keys, items, Theme.cardKey)
+        if (grid.currentIndex >= grid.count) grid.currentIndex = Math.max(0, grid.count - 1)
+    }
+    Component.onCompleted: { refresh(); grid.forceActiveFocus() }
+    Connections { target: library; function onRevisionChanged() { page.refresh() } }
+    ListModel { id: keys }
+
+    Text {
+        id: heading
+        x: Theme.gutter
+        y: Theme.px(32)
+        text: qsTr("Hidden titles")
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: Theme.fontHero * 0.8
+        font.weight: Font.Bold
+    }
+    Text {
+        id: sub
+        anchors { left: heading.left; top: heading.bottom; topMargin: Theme.px(6) }
+        text: qsTr("Hidden titles don't appear on the home screen, in categories or in search.")
+        color: Theme.textDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontBody
+    }
+
+    GridView {
+        id: grid
+        // Centred and exactly as wide as its columns (see Home.qml).
+        anchors { top: sub.bottom; topMargin: Theme.px(20); horizontalCenter: parent.horizontalCenter; bottom: hints.top; bottomMargin: Theme.px(8) }
+        readonly property int columns: Math.max(1, Math.floor((parent.width - Theme.gutter * 2) / cellWidth))
+        width: columns * cellWidth
+        clip: true
+        focus: true
+        cellWidth: Theme.px(150) + Theme.px(24)
+        cellHeight: Theme.px(225) + Theme.px(72)
+        model: keys
+        keyNavigationEnabled: true
+        flickableDirection: Flickable.VerticalFlick
+        highlightRangeMode: GridView.ApplyRange
+        preferredHighlightBegin: Theme.px(10)
+        preferredHighlightEnd: height - Theme.px(10)
+        delegate: Item {
+            id: cell
+            required property int index
+            readonly property bool isCurrent: GridView.isCurrentItem
+            width: grid.cellWidth
+            height: grid.cellHeight
+            PosterCard {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: Theme.px(10)
+                card: page.items[cell.index] || ({})
+                focused: cell.isCurrent && grid.activeFocus
+                hovered: cellMouse.containsMouse
+                opacity: 0.85
+            }
+            MouseArea {
+                id: cellMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(page.items[cell.index]) }
+            }
+        }
+        Keys.onReturnPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
+        Keys.onEnterPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
+        Keys.onMenuPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
+    }
+
+    Text {
+        anchors.centerIn: grid
+        visible: grid.count === 0
+        text: qsTr("No hidden titles")
+        color: Theme.textFaint
+        font.family: Theme.font
+        font.pixelSize: Theme.fontTitle
+    }
+
+    HintBar {
+        id: hints
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        hints: [{ btn: "A", text: qsTr("Options") }, { btn: "B", text: qsTr("Back") }]
+    }
+
+    Keys.onEscapePressed: app.back()
+    Keys.onBackPressed: app.back()
+    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { app.back(); e.accepted = true } }
+}

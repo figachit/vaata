@@ -55,6 +55,16 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
 #ifdef KINAZAL_HAVE_SDL3
     // We have no SDL window, so SDL never sees focus; accept events anyway.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    // Never talk to controllers over raw HID. SDL's HIDAPI drivers send
+    // configuration reports to the device; for the Deck's built-in controller
+    // that switches off its trackpad mouse and keyboard mappings, and Steam
+    // doesn't always restore them after we exit (Desktop Mode loses the
+    // mouse). The kernel evdev drivers give us everything we need, and in
+    // Steam the virtual gamepad is evdev anyway.
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM_HORI, "0");
     if (!SDL_Init(SDL_INIT_GAMEPAD | SDL_INIT_EVENTS)) {
         qWarning() << "SDL gamepad init failed:" << SDL_GetError();
         return;
@@ -71,8 +81,17 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
 GamepadSdl::~GamepadSdl()
 {
 #ifdef KINAZAL_HAVE_SDL3
-    if (m_ok)
+    if (m_ok) {
+        // Close every pad explicitly so the devices are handed back cleanly.
+        int n = 0;
+        if (SDL_JoystickID *ids = SDL_GetGamepads(&n)) {
+            for (int i = 0; i < n; ++i)
+                if (SDL_Gamepad *pad = SDL_GetGamepadFromID(ids[i]))
+                    SDL_CloseGamepad(pad);
+            SDL_free(ids);
+        }
         SDL_Quit();
+    }
 #endif
 }
 

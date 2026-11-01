@@ -32,6 +32,33 @@ void TmdbClient::get(const QString &path, QUrlQuery query, Callback cb)
     pump();
 }
 
+void TmdbClient::images(bool tv, int id, Callback cb)
+{
+    const QString lang = m_lang.section('-', 0, 0);
+    QUrlQuery q;
+    q.addQueryItem("include_image_language", lang == "en" ? "en,null" : lang + ",en,null");
+    get(QStringLiteral("/%1/%2/images").arg(tv ? "tv" : "movie").arg(id), q, std::move(cb));
+}
+
+void TmdbClient::verify(const QString &rawKey, std::function<void(int)> cb)
+{
+    const QString key = rawKey.trimmed();
+    const bool bearer = key.size() > 40;
+    QUrl url(QString::fromLatin1(kBase) + "/authentication");
+    if (!bearer)
+        url.setQuery(QUrlQuery{{"api_key", key}});
+    QNetworkRequest req(url);
+    req.setRawHeader("Accept", "application/json");
+    if (bearer)
+        req.setRawHeader("Authorization", "Bearer " + key.toUtf8());
+    req.setTransferTimeout(10000);
+    QNetworkReply *reply = m_nam->get(req);
+    connect(reply, &QNetworkReply::finished, this, [reply, cb]() {
+        reply->deleteLater();
+        cb(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt());
+    });
+}
+
 void TmdbClient::pump()
 {
     while (m_inFlight < kMaxInFlight && !m_queue.isEmpty()) {

@@ -7,7 +7,7 @@ FocusScope {
     property real startPosition: 0
     property var info: ({})
     property string panel: ""            // "", "subs", "audio"
-    property int repeatCount: 0
+    property string panelFrom: ""        // OSD button that opened the panel, focused again on close
     property bool nextDismissed: false
     property string subFile: ""          // external subtitle chosen by the user
     property bool restored: false
@@ -70,28 +70,106 @@ FocusScope {
         load(info.nextId, 0)
     }
 
-    function showOsd() {
+    // Shows the overlay. `zone` ("bar", "controls", "top" or a button key)
+    // also moves focus into it; without it focus stays where it is (mouse).
+    function showOsd(zone) {
+        if (panel !== "") return
         osd.shown = true
         osdTimer.restart()
+        if (zone) osd.focusZone(zone)
+    }
+    function hideOsd() {
+        if (scrubbing) { cancelScrub(); return }
+        osd.shown = false
+        // Clear the overlay's focus first, otherwise the player FocusScope
+        // hands active focus straight back to it.
+        osd.focus = false
+        player.forceActiveFocus()
     }
     function seekBy(sec) {
         mpv.seek(sec, false)
-        showOsd()
+        showOsd("bar")
+    }
+    // ◀▶ seeking, as on TV apps:
+    //  • a tap jumps exactly 10 s;
+    //  • holding scrubs a preview marker (the video keeps playing) that
+    //    speeds up the longer the button is held, capped relative to the
+    //    film's length; releasing jumps there, B cancels.
+    property bool scrubbing: false
+    property real scrubPos: 0
+    property real holdStart: 0
+    property real lastTick: 0
+    function seekKey(dir, autoRepeat) {
+        var now = Date.now()
+        if (!autoRepeat) {
+            if (scrubbing) commitScrub()
+            holdStart = now
+            lastTick = now
+            seekBy(dir * 10)
+            return
+        }
+        if (!scrubbing) {
+            scrubbing = true
+            scrubPos = mpv.position
+        }
+        var held = (now - holdStart) / 1000
+        var dt = Math.min(0.25, (now - lastTick) / 1000)
+        lastTick = now
+        var speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))   // video seconds per second held
+        scrubPos = Math.max(0, Math.min(mpv.duration - 1, scrubPos + dir * speed * dt))
+        osd.seekPreview = scrubPos
+        showOsd("bar")
+    }
+    function seekRelease() {
+        if (scrubbing) commitScrub()
+    }
+    function commitScrub() {
+        scrubbing = false
+        mpv.seek(scrubPos, true)
+        osd.seekPreview = -1
+        osdTimer.restart()
+    }
+    function cancelScrub() {
+        scrubbing = false
+        osd.seekPreview = -1
+    }
+    function setVolume(v) {
+        app.volume = Math.max(0, Math.min(130, Math.round(v / 5) * 5))
+        app.muted = false
+        mpv.setProp("volume", app.volume)
+        mpv.setProp("mute", false)
+        volumeFlash.restart()
+    }
+    function toggleMute() {
+        app.muted = !app.muted
+        mpv.setProp("mute", app.muted)
+        volumeFlash.restart()
     }
     function nextChapter() {
         if (mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)
             mpv.setProp("chapter", mpv.chapter + 1)
     }
     function openPanel(name) {
-        panel = name
+        panelFrom = osd.shown && osd.activeFocus ? name : ""
         osd.shown = false
-        osd.releaseControls()
+        osd.focus = false
+        panel = name
         if (name === "subs") subPanel.show()
         else audioPanel.show()
     }
+    function openGoto() {
+        if (!(mpv.duration > 0)) return
+        panelFrom = osd.shown && osd.activeFocus ? "goto" : ""
+        osd.shown = false
+        osd.focus = false
+        panel = "goto"
+        timeDialog.duration = mpv.duration
+        timeDialog.show(mpv.position)
+    }
     function closePanel() {
         panel = ""
-        player.forceActiveFocus()
+        if (panelFrom !== "") showOsd(panelFrom)
+        else player.forceActiveFocus()
     }
 
     Component.onCompleted: {
@@ -99,6 +177,8 @@ FocusScope {
         mpv.setProp("alang", settings.audioLanguages)
         applySubStyle()
         applyAudio()
+        mpv.setProp("volume", app.volume)
+        mpv.setProp("mute", app.muted)
         load(itemId, startPosition)
         inhibitor.active = true
     }
@@ -145,6 +225,7 @@ FocusScope {
             player.save()
             inhibitor.active = !paused
             if (paused) player.showOsd()
+            else osdTimer.restart()
         }
         onEofChanged: {
             if (!eof) return
@@ -162,31 +243,38 @@ FocusScope {
     }
 
     // Mouse: move to show the controls, click to pause (or close an open
-    // panel), double-click for fullscreen, wheel to seek.
+    // panel), double-click for fullscreen, wheel for volume.
     MouseArea {
         id: videoMouse
         anchors.fill: parent
         hoverEnabled: true
-        onPositionChanged: if (player.panel === "") player.showOsd()
+        onPositionChanged: player.showOsd()
         onClicked: {
-            if (player.panel === "subs") subPanel.close(true)
+            if (player.panel === "subs") subPanel.close()
             else if (player.panel === "audio") audioPanel.close()
+            else if (player.panel === "goto") timeDialog.close()
             else { mpv.togglePause(); player.showOsd() }
         }
         onDoubleClicked: {
+            if (player.panel !== "") return
             mpv.togglePause()   // undo the first click's pause toggle
             app.toggleFullScreen()
         }
-        onWheel: (w) => player.seekBy(w.angleDelta.y > 0 ? 10 : -10)
+        onWheel: (w) => {
+            if (player.panel === "" && w.angleDelta.y !== 0)
+                player.setVolume(app.volume + (w.angleDelta.y > 0 ? 5 : -5))
+        }
     }
 
     Timer { id: saveTimer; interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
     Timer {
         id: osdTimer
-        interval: 3500
-        onTriggered: if (!mpv.paused && !osd.controlsFocused) osd.shown = false
+        interval: 4000
+        onTriggered: if (!mpv.paused && !seekMouseActive() && !player.scrubbing) player.hideOsd()
+        function seekMouseActive() { return osd.seekPreview >= 0 }
     }
+    Timer { id: volumeFlash; interval: 1500 }
 
     // Buffering / paused indicators
     Rectangle {
@@ -208,20 +296,70 @@ FocusScope {
         mpv: mpv
         title: player.info.title || ""
         subtitle: player.info.subtitle || ""
+        info: (mpv.videoCodec ? mpv.videoCodec.split(" ")[0] + " · " : "") + (mpv.hwdec && mpv.hwdec !== "no" ? "HW " + mpv.hwdec : "SW decode")
         hasNext: player.hasNext
+        volume: app.volume
+        muted: app.muted
+        onActivity: osdTimer.restart()
+        onHideRequested: player.hideOsd()
+        onSeekKey: (dir, autoRepeat) => player.seekKey(dir, autoRepeat)
+        onSeekRelease: player.seekRelease()
+        showRemaining: app.showRemaining
+        onToggleRemaining: app.showRemaining = !app.showRemaining
+        onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
         onAction: (key) => {
             switch (key) {
             case "pause": mpv.togglePause(); break
-            case "subs": player.openPanel("subs"); break
-            case "audio": player.openPanel("audio"); break
-            case "chapter": player.nextChapter(); break
+            case "back10": mpv.seek(-10, false); break
+            case "fwd10": mpv.seek(10, false); break
+            case "chapterPrev": mpv.command(["add", "chapter", -1]); break
+            case "chapterNext": player.nextChapter(); break
             case "next": player.playNext(); break
-            case "exit": player.exit(); break
+            case "goto": player.openGoto(); return
+            case "volume": player.toggleMute(); break
+            case "subs": player.openPanel("subs"); return
+            case "audio": player.openPanel("audio"); return
+            case "exit": player.exit(); return
             }
             osdTimer.restart()
         }
-        Keys.onUpPressed: { osd.releaseControls(); player.forceActiveFocus(); player.showOsd() }
-        Keys.onEscapePressed: { osd.releaseControls(); player.forceActiveFocus(); player.showOsd() }
+    }
+
+    // Volume level, shown briefly after a change.
+    Rectangle {
+        visible: volumeFlash.running && !osd.volumeFocused
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.px(36) }
+        width: volRow.width + Theme.px(32)
+        height: Theme.px(48)
+        radius: height / 2
+        color: "#CC161A21"
+        Row {
+            id: volRow
+            anchors.centerIn: parent
+            spacing: Theme.px(12)
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: app.muted || app.volume <= 0 ? "mute" : app.volume < 50 ? "volumeLow" : "volume"
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.px(160); height: Theme.px(6); radius: height / 2
+                color: Qt.rgba(1, 1, 1, 0.25)
+                Rectangle {
+                    width: parent.width * (app.muted ? 0 : Math.min(1, app.volume / 130))
+                    height: parent.height; radius: height / 2
+                    color: Theme.accent
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: app.muted ? qsTr("Muted") : Math.round(app.volume) + "%"
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                font.features: { "tnum": 1 }
+            }
+        }
     }
 
     // Skip intro (Netflix style: the button takes A while visible).
@@ -255,7 +393,7 @@ FocusScope {
                 font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
             }
-            HintBar { hints: [{ btn: "A", text: qsTr("Play now") }, { btn: "B", text: qsTr("Cancel") }] }
+            HintBar { always: true; hints: [{ btn: "A", text: qsTr("Play now") }, { btn: "B", text: qsTr("Cancel") }] }
         }
     }
 
@@ -275,23 +413,14 @@ FocusScope {
         mpv: mpv
         onClosed: player.closePanel()
     }
-
-    // Hardware decoding indicator in the OSD corner (useful for diagnosing).
-    Text {
-        visible: osd.shown
-        anchors { right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.px(90) }
-        text: (mpv.videoCodec ? mpv.videoCodec.split(" ")[0] + " · " : "") + (mpv.hwdec && mpv.hwdec !== "no" ? "HW " + mpv.hwdec : "SW decode")
-        color: Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.px(11)
+    TimeDialog {
+        id: timeDialog
+        onAccepted: (t) => { mpv.seek(t, true); player.closePanel() }
+        onClosed: player.closePanel()
     }
 
+    // Keys reach the player when the overlay is hidden, or fall through from it.
     Keys.onPressed: (e) => {
-        var accel = function() {
-            player.repeatCount = e.isAutoRepeat ? player.repeatCount + 1 : 0
-            var c = player.repeatCount
-            return c < 4 ? 10 : c < 10 ? 20 : c < 20 ? 30 : 60
-        }
         if (nextCard.visible) {
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { player.playNext(); e.accepted = true; return }
             if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back) { player.nextDismissed = true; e.accepted = true; return }
@@ -305,34 +434,48 @@ FocusScope {
             if (e.key === Qt.Key_MediaPlay) mpv.paused = false
             else if (e.key === Qt.Key_MediaPause) mpv.paused = true
             else mpv.togglePause()
-            player.showOsd()
+            player.showOsd(osd.activeFocus ? undefined : "bar")
             break
-        case Qt.Key_Left: player.seekBy(-accel()); break
-        case Qt.Key_Right: player.seekBy(accel()); break
+        case Qt.Key_Left: player.seekKey(-1, e.isAutoRepeat); break
+        case Qt.Key_Right: player.seekKey(1, e.isAutoRepeat); break
         case Qt.Key_AudioRewind: player.seekBy(-30); break
         case Qt.Key_AudioForward: player.seekBy(30); break
         case Qt.Key_PageUp:
-            if (mpv.chapters.length > 1) mpv.command(["add", "chapter", -1]); else player.seekBy(-60)
-            player.showOsd(); break
+            if (mpv.chapters.length > 1) mpv.command(["add", "chapter", -1]); else mpv.seek(-60, false)
+            player.showOsd("bar"); break
         case Qt.Key_PageDown:
-            if (mpv.chapters.length > 1) player.nextChapter(); else player.seekBy(60)
-            player.showOsd(); break
+            if (mpv.chapters.length > 1) player.nextChapter(); else mpv.seek(60, false)
+            player.showOsd("bar"); break
         case Qt.Key_Up: case Qt.Key_Down: case Qt.Key_Menu: case Qt.Key_Info: case Qt.Key_F10:
-            player.showOsd()
-            osd.focusControls()
+            player.showOsd("controls")
             break
+        case Qt.Key_VolumeUp: case Qt.Key_Plus: case Qt.Key_Equal: case Qt.Key_0:
+            player.setVolume(app.volume + 5); break
+        case Qt.Key_VolumeDown: case Qt.Key_Minus: case Qt.Key_9:
+            player.setVolume(app.volume - 5); break
+        case Qt.Key_VolumeMute: case Qt.Key_M:
+            player.toggleMute(); break
+        case Qt.Key_G: case Qt.Key_T: player.openGoto(); break
         case Qt.Key_F1: case Qt.Key_S: player.openPanel("subs"); break
         case Qt.Key_F2: case Qt.Key_A: player.openPanel("audio"); break
         case Qt.Key_MediaNext: player.playNext(); break
-        case Qt.Key_MediaPrevious: mpv.seek(0, true); player.showOsd(); break
+        case Qt.Key_MediaPrevious: mpv.seek(0, true); player.showOsd("bar"); break
         case Qt.Key_MediaStop: player.exit(); break
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
-            // Position is saved, so leaving is safe; the details page offers Resume.
-            player.exit()
+            // First press hides the controls, the next one leaves. The position
+            // is saved, so leaving is safe; the details page offers Resume.
+            if (osd.shown) player.hideOsd()
+            else player.exit()
             break
         default:
             return
         }
         e.accepted = true
+    }
+    Keys.onReleased: (e) => {
+        if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
+            player.seekRelease()
+            e.accepted = true
+        }
     }
 }

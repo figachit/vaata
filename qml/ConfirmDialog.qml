@@ -79,6 +79,7 @@ FocusScope {
                 height: contentHeight
                 spacing: Theme.px(10)
                 interactive: false
+                keyNavigationEnabled: true
                 model: root.choices
                 keyNavigationWraps: true
                 delegate: Button {

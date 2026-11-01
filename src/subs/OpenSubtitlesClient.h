@@ -2,6 +2,7 @@
 
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QTimer>
 #include <QVariantList>
 
 class AppSettings;
@@ -12,12 +13,20 @@ class OpenSubtitlesClient : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool configured READ configured NOTIFY configuredChanged)
+    // Results of verify(): "none", "checking", "valid", "invalid" or "offline".
+    Q_PROPERTY(QString keyStatus READ keyStatus NOTIFY statusChanged)
+    Q_PROPERTY(QString loginStatus READ loginStatus NOTIFY statusChanged)
 
 public:
     explicit OpenSubtitlesClient(AppSettings *settings, QObject *parent = nullptr);
 
     bool busy() const { return m_busy; }
     bool configured() const;
+    QString keyStatus() const { return m_keyStatus; }
+    QString loginStatus() const { return m_loginStatus; }
+
+    // Checks the API key and, when a username is set, the login.
+    Q_INVOKABLE void verify();
 
     Q_INVOKABLE void search(const QString &videoPath, const QString &title, int season, int episode);
     Q_INVOKABLE void download(int fileId, const QString &videoPath, const QString &language);
@@ -27,6 +36,7 @@ public:
 
 signals:
     void busyChanged();
+    void statusChanged();
     void configuredChanged();
     void results(const QVariantList &items);
     void downloaded(const QString &path);
@@ -44,4 +54,8 @@ private:
     QString m_token;
     QString m_baseUrl = "https://api.opensubtitles.com/api/v1";
     bool m_busy = false;
+    QString m_keyStatus = "none";
+    QString m_loginStatus = "none";
+    int m_verifySerial = 0;
+    QTimer m_verifyTimer;   // coalesces edits of key/user/password
 };

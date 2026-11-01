@@ -150,8 +150,18 @@ ParsedName parse(const QString &rawName)
     // Take the last plausible year that is not the very start of the name
     // (so "2001 A Space Odyssey 1968" → title "2001 A Space Odyssey", 1968).
     static const QRegularExpression yearRe(R"([\(\[\s\-]((?:19|20)\d{2})(?=$|[\)\]\s\-]))");
+    // A range ("Collection 1964-1980") is a span, not a release year: the
+    // title ends where it starts.
+    static const QRegularExpression rangeRe(
+        R"([\(\[\s]((?:19|20)\d{2})\s?[-–]\s?(?:19|20)\d{2}(?=$|[\)\]\s]))");
     auto it = yearRe.globalMatch(s);
     int yearPos = -1;
+    const auto range = rangeRe.match(s);
+    if (range.hasMatch() && range.capturedStart(0) > 0) {
+        out.year = range.captured(1).toInt();
+        yearPos = range.capturedStart(0);
+        it = QRegularExpressionMatchIterator();
+    }
     while (it.hasNext()) {
         const auto ym = it.next();
         if (ym.capturedStart(1) == 0)

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSet>
 
 namespace {
 
@@ -36,6 +37,38 @@ QString stripSeasonPack(const QString &folder)
     return s;
 }
 
+const QRegularExpression &numberPrefixRe()
+{
+    // 1-3 digits then a separator (or nothing): "001_", "02 - ", "3.".
+    // Four digits are left alone so "1917.mkv" or "2001 A Space Odyssey" stay movies.
+    static const QRegularExpression re(R"(^\s*(\d{1,3})(?:[\s._\-]+|$))");
+    return re;
+}
+
+// file name -> episode number, when most videos in the folder start with
+// distinct numbers. Empty when the folder doesn't look like a collection.
+QHash<QString, int> numberedCollection(const QFileInfoList &files)
+{
+    constexpr int kMinFiles = 3;
+    QHash<QString, int> out;
+    if (files.size() < kMinFiles)
+        return out;
+    QSet<int> seen;
+    for (const QFileInfo &fi : files) {
+        const auto m = numberPrefixRe().match(fi.completeBaseName());
+        if (!m.hasMatch())
+            continue;
+        const int n = m.captured(1).toInt();
+        if (seen.contains(n))
+            return {};   // repeated numbers: not an episode sequence
+        seen.insert(n);
+        out.insert(fi.fileName(), n);
+    }
+    if (out.size() < kMinFiles || out.size() * 5 < files.size() * 4)   // at least 80%
+        return {};
+    return out;
+}
+
 struct Walker {
     LibraryRoot root;
     QString rootPath;
@@ -65,7 +98,7 @@ struct Walker {
         out.append(e);
     }
 
-    void addEpisode(const QFileInfo &fi, const ParsedName &p, int folderSeason)
+    void addEpisode(const QFileInfo &fi, const ParsedName &p, int folderSeason, const QString &title = QString())
     {
         ScanEntry e;
         e.kind = ScanEntry::Episode;
@@ -111,7 +144,8 @@ struct Walker {
         }
         // Episode title guess: anything after the SxxEyy marker is release junk
         // most of the time, so leave it empty and let metadata fill it.
-        e.title.clear();
+        // Numbered collections ("001_The.Pink.Phink.avi") pass a real title.
+        e.title = title;
         out.append(e);
     }
 
@@ -129,15 +163,29 @@ struct Walker {
         }
 
         const int folderSeason = isRoot(dirPath) ? -1 : FilenameParser::seasonFromFolder(dir.dirName());
-        const auto files = dir.entryInfoList(QDir::Files | QDir::Readable, QDir::Name);
+        QFileInfoList files;
+        for (const QFileInfo &fi : dir.entryInfoList(QDir::Files | QDir::Readable, QDir::Name))
+            if (FilenameParser::isVideoFile(fi.fileName()) && !isSample(fi))
+                files.append(fi);
+
+        // A folder of numbered files ("001_Title.avi", "02 - Title.mkv",
+        // "03.mkv") is a series even without SxxEyy markers.
+        const QHash<QString, int> numbered = root.kind == "movies" || isRoot(dirPath)
+                                                 ? QHash<QString, int>() : numberedCollection(files);
+
         for (const QFileInfo &fi : files) {
-            if (!FilenameParser::isVideoFile(fi.fileName()) || isSample(fi))
-                continue;
             const ParsedName p = FilenameParser::parse(fi.fileName());
+            if (numbered.contains(fi.fileName()) && !p.isEpisode()) {
+                ParsedName np = p;
+                np.episode = numbered.value(fi.fileName());
+                const QString rest = fi.completeBaseName().remove(numberPrefixRe());
+                addEpisode(fi, np, folderSeason, rest.isEmpty() ? QString() : FilenameParser::parse(rest).title);
+                continue;
+            }
             bool episode = false;
             if (root.kind == "tv")
                 episode = true;
-            else if (root.kind == "auto")
+            else if (root.kind == "auto" || root.kind == "other")
                 episode = (p.isEpisode() && (p.season >= 0 || !isRoot(dirPath))) || folderSeason >= 0;
             if (episode)
                 addEpisode(fi, p, folderSeason);

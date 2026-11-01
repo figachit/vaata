@@ -8,12 +8,7 @@ FocusScope {
     property string initialText: ""
 
     function refresh() {
-        var all = library.search(kb.text)
-        if (filter !== "all") {
-            var want = filter === "movies" ? "movie" : "show"
-            all = all.filter(function(c) { return c.type === want })
-        }
-        results = all
+        results = library.search(kb.text, filter)
     }
     onResultsChanged: Theme.syncKeys(resultKeys, results, Theme.cardKey)
     Component.onCompleted: {
@@ -60,17 +55,19 @@ FocusScope {
             }
             ListView {
                 id: filters
-                width: Theme.px(420)
+                width: Theme.px(480)
                 height: Theme.px(44)
                 orientation: ListView.Horizontal
                 spacing: Theme.px(8)
                 interactive: false
-                model: [{ k: "all", t: qsTr("All") }, { k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("TV Shows") }]
+                // ListView only handles arrow keys while interactive unless asked.
+                keyNavigationEnabled: true
+                model: [{ k: "all", t: qsTr("All") }, { k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") }]
                 delegate: Button {
                     text: modelData.t
                     checked: page.filter === modelData.k
                     focus: ListView.isCurrentItem
-                    onActivated: { page.filter = modelData.k; page.refresh() }
+                    onActivated: { filters.currentIndex = index; page.filter = modelData.k; page.refresh() }
                 }
                 Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus(); else kb.forceActiveFocus()
                 Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
@@ -80,9 +77,10 @@ FocusScope {
 
     GridView {
         id: grid
-        anchors { top: top.bottom; topMargin: Theme.px(28); left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(8) }
-        leftMargin: Theme.gutter
-        rightMargin: Theme.gutter
+        // Whole columns only, no side margins: margins kept a stale offset
+        // when the window was resized after start-up (see Home.qml).
+        anchors { top: top.bottom; topMargin: Theme.px(28); left: parent.left; leftMargin: Theme.gutter - Theme.px(11); bottom: hints.top; bottomMargin: Theme.px(8) }
+        width: Math.max(1, Math.floor((parent.width - Theme.gutter * 2 + Theme.px(22)) / cellWidth)) * cellWidth
         clip: true
         cellWidth: Theme.px(150) + Theme.px(22)
         cellHeight: Theme.px(225) + Theme.px(70)
@@ -94,13 +92,16 @@ FocusScope {
         highlightRangeMode: GridView.ApplyRange
         cacheBuffer: Theme.px(600)
         delegate: Item {
+            id: cell
             required property int index
+            // Attached properties only exist on the delegate root.
+            readonly property bool isCurrent: GridView.isCurrentItem
             width: grid.cellWidth
             height: grid.cellHeight
             PosterCard {
                 anchors.centerIn: parent
                 card: page.results[index] || ({})
-                focused: GridView.isCurrentItem && grid.activeFocus
+                focused: cell.isCurrent && grid.activeFocus
                 hovered: gridMouse.containsMouse
             }
             MouseArea {
@@ -108,10 +109,19 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: app.openCard(page.results[index])
+                onClicked: { grid.currentIndex = index; grid.forceActiveFocus(); app.openCard(page.results[index]) }
+                onPressAndHold: { grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
             }
         }
-        Keys.onReturnPressed: if (currentIndex >= 0) app.openCard(page.results[currentIndex])
+        flickableDirection: Flickable.VerticalFlick
+        HoldAction {
+            id: gridHold
+            onTap: if (grid.currentIndex >= 0) app.openCard(page.results[grid.currentIndex])
+            onHeld: app.titleMenu(page.results[grid.currentIndex])
+        }
+        Keys.onReturnPressed: (e) => gridHold.pressed(e)
+        Keys.onEnterPressed: (e) => gridHold.pressed(e)
+        Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
         Keys.onUpPressed: (e) => {
             if (currentIndex < Math.floor(width / cellWidth)) kb.forceActiveFocus()
             else moveCurrentIndexUp()
@@ -119,6 +129,7 @@ FocusScope {
         Keys.onPressed: (e) => {
             var c = page.results[currentIndex]
             if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
+            else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) { app.titleMenu(c); e.accepted = true }
             else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
             else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }
         }
@@ -137,12 +148,14 @@ FocusScope {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: grid.activeFocus
-               ? [{ btn: "A", text: qsTr("Open") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
+               : filters.activeFocus
+               ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Type") }, { btn: "X", text: qsTr("Delete") }, { btn: "Y", text: qsTr("Space") }, { btn: "☰", text: qsTr("Results") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onEscapePressed: {
-        if (grid.activeFocus) kb.forceActiveFocus()
+        if (grid.activeFocus || filters.activeFocus) kb.forceActiveFocus()
         else app.back()
     }
 }

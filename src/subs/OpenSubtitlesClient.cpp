@@ -23,9 +23,60 @@ OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
     : QObject(parent)
     , m_settings(settings)
 {
+    m_verifyTimer.setSingleShot(true);
+    m_verifyTimer.setInterval(300);
+    connect(&m_verifyTimer, &QTimer::timeout, this, &OpenSubtitlesClient::verify);
     connect(settings, &AppSettings::osApiKeyChanged, this, &OpenSubtitlesClient::configuredChanged);
-    connect(settings, &AppSettings::osUserChanged, this, [this]() { m_token.clear(); });
-    connect(settings, &AppSettings::osPasswordChanged, this, [this]() { m_token.clear(); });
+    connect(settings, &AppSettings::osApiKeyChanged, &m_verifyTimer, qOverload<>(&QTimer::start));
+    connect(settings, &AppSettings::osUserChanged, this, [this]() { m_token.clear(); m_verifyTimer.start(); });
+    connect(settings, &AppSettings::osPasswordChanged, this, [this]() { m_token.clear(); m_verifyTimer.start(); });
+}
+
+void OpenSubtitlesClient::verify()
+{
+    const int serial = ++m_verifySerial;
+    auto classify = [](QNetworkReply *r) -> QString {
+        const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status >= 200 && status < 300) return "valid";
+        if (status == 401 || status == 403) return "invalid";
+        return "offline";
+    };
+    if (!configured()) {
+        m_keyStatus = "none";
+        m_loginStatus = "none";
+        emit statusChanged();
+        return;
+    }
+    m_keyStatus = "checking";
+    m_loginStatus = m_settings->osUser().trimmed().isEmpty() ? "none" : "checking";
+    emit statusChanged();
+
+    // A cheap authenticated request checks the key.
+    QNetworkReply *keyReply = m_nam.get(request("/infos/formats"));
+    connect(keyReply, &QNetworkReply::finished, this, [this, keyReply, serial, classify]() {
+        keyReply->deleteLater();
+        if (serial != m_verifySerial) return;
+        m_keyStatus = classify(keyReply);
+        emit statusChanged();
+        if (m_keyStatus != "valid" || m_loginStatus != "checking")
+            return;
+        // Then the account, by logging in (the token is kept for downloads).
+        const QJsonObject body{{"username", m_settings->osUser().trimmed()}, {"password", m_settings->osPassword()}};
+        QNetworkReply *login = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
+        connect(login, &QNetworkReply::finished, this, [this, login, serial, classify]() {
+            login->deleteLater();
+            if (serial != m_verifySerial) return;
+            m_loginStatus = classify(login);
+            const QJsonObject o = QJsonDocument::fromJson(login->readAll()).object();
+            if (m_loginStatus == "valid") {
+                m_token = o.value("token").toString();
+                const QString base = o.value("base_url").toString();
+                if (!base.isEmpty())
+                    m_baseUrl = QStringLiteral("https://%1/api/v1").arg(base);
+            }
+            emit statusChanged();
+        });
+    });
 }
 
 bool OpenSubtitlesClient::configured() const

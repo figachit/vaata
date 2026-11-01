@@ -10,8 +10,8 @@ Item {
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
 
-    readonly property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
-    readonly property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
+    property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
+    property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
     readonly property string art: landscape ? (card.still || card.fanart || "") : (card.poster || "")
 
     width: artWidth
@@ -21,7 +21,9 @@ Item {
         id: frame
         width: root.artWidth
         height: root.artHeight
-        scale: root.focused ? 1.07 : root.hovered ? 1.04 : 1.0
+        // Grow by about the same number of pixels whatever the tile width.
+        readonly property real grow: Theme.px(16) / Math.max(1, root.artWidth)
+        scale: root.focused ? 1 + grow : root.hovered ? 1 + grow / 2 : 1.0
         z: root.focused || root.hovered ? 2 : 0
         transformOrigin: Item.Center
         Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
@@ -39,7 +41,7 @@ Item {
             Text {
                 anchors.fill: parent
                 anchors.margins: Theme.px(12)
-                text: root.card.title || ""
+                text: (root.landscape ? root.card.episodeTitle : "") || root.card.title || ""
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: root.landscape ? Theme.fontBody : Theme.px(18)
@@ -120,7 +122,7 @@ Item {
         spacing: Theme.px(1)
         Text {
             width: parent.width
-            text: root.landscape ? (root.card.code || "") + "  " + (root.card.episodeTitle || "") : (root.card.title || "")
+            text: root.landscape && root.card.type === "episode" ? (root.card.code || "") + "  " + (root.card.episodeTitle || "") : (root.card.title || "")
             color: root.focused ? Theme.text : Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall
