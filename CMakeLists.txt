@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(kinazal VERSION 0.1.0 LANGUAGES CXX)
+project(kinazala VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,7 +14,7 @@ qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
 
 # Library code shared by the app and the tests.
-add_library(kinazal_core STATIC
+add_library(kinazala_core STATIC
     src/core/FilenameParser.cpp
     src/core/Scanner.cpp
     src/core/NfoReader.cpp
@@ -24,10 +24,10 @@ add_library(kinazal_core STATIC
     src/core/Library.cpp
     src/core/AppSettings.cpp
 )
-target_include_directories(kinazal_core PUBLIC src)
-target_link_libraries(kinazal_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent)
+target_include_directories(kinazala_core PUBLIC src)
+target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent)
 
-qt_add_executable(kinazal
+qt_add_executable(kinazala
     src/main.cpp
     src/player/MpvItem.cpp
     src/player/MpvNode.cpp
@@ -39,8 +39,8 @@ qt_add_executable(kinazal
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
-qt_add_qml_module(kinazal
-    URI Kinazal
+qt_add_qml_module(kinazala
+    URI Kinazala
     VERSION 1.0
     QML_FILES
         qml/Main.qml
@@ -72,22 +72,22 @@ qt_add_qml_module(kinazal
         qml/HiddenTitles.qml
 )
 
-target_include_directories(kinazal PRIVATE src/player)
-target_link_libraries(kinazal PRIVATE kinazal_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
-target_compile_definitions(kinazal PRIVATE KINAZAL_VERSION="${PROJECT_VERSION}")
+target_include_directories(kinazala PRIVATE src/player)
+target_link_libraries(kinazala PRIVATE kinazala_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
+target_compile_definitions(kinazala PRIVATE KINAZALA_VERSION="${PROJECT_VERSION}")
 if(SDL3_FOUND)
-    target_link_libraries(kinazal PRIVATE PkgConfig::SDL3)
-    target_compile_definitions(kinazal PRIVATE KINAZAL_HAVE_SDL3)
+    target_link_libraries(kinazala PRIVATE PkgConfig::SDL3)
+    target_compile_definitions(kinazala PRIVATE KINAZALA_HAVE_SDL3)
 endif()
 
-install(TARGETS kinazal RUNTIME DESTINATION bin)
-install(FILES packaging/org.kinazal.Kinazal.desktop DESTINATION share/applications)
-install(FILES packaging/org.kinazal.Kinazal.metainfo.xml DESTINATION share/metainfo)
-install(FILES packaging/org.kinazal.Kinazal.svg DESTINATION share/icons/hicolor/scalable/apps)
+install(TARGETS kinazala RUNTIME DESTINATION bin)
+install(FILES packaging/org.kinazala.Kinazala.desktop DESTINATION share/applications)
+install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/metainfo)
+install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()
 foreach(t tst_filenameparser tst_scanner)
     add_executable(${t} tests/${t}.cpp)
-    target_link_libraries(${t} PRIVATE kinazal_core Qt6::Test)
+    target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()

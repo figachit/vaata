@@ -1,4 +1,4 @@
-# Kinazal
+# Kinazala
 
 A minimal, controller-first movie and TV library for the Steam Deck's Gaming Mode.
 Qt 6 / QML interface on top of **libmpv**, so every format mpv plays works,
@@ -21,16 +21,56 @@ with VAAPI hardware decoding on the Deck's GPU.
 
 ## Install
 
+Kinazala is built and installed as a per-user **Flatpak** (`org.kinazala.Kinazala`), so it brings its own
+libraries and never touches the read-only SteamOS system. Any Linux device with **Flatpak**, **git** and an
+internet connection can build it; SteamOS already has all three, and other distributions can install Flatpak
+from their package manager.
+
+### Option 1: build on the device
+
 ```sh
+git clone https://github.com/figachit/urban-octo-fiesta.git kinazala
+cd kinazala
 ./build.sh
 ```
 
-The first build takes a while because it builds mpv. The app is installed as a per-user Flatpak (`org.kinazal.Kinazal`),
-so the read-only SteamOS system is not touched.
+`build.sh` adds the Flathub remote, installs the build tool and the KDE 6.11 SDK/runtime, builds mpv and its
+dependencies, then builds Kinazala and installs it for the current user.
+
+- The first build takes about 15 minutes on a Steam Deck; later runs only rebuild Kinazala.
+- It needs a few GB of disk space, mostly for the KDE SDK.
+- The `https://` clone works while the repository is public; with an SSH key on your GitHub account use
+  `git@github.com:figachit/urban-octo-fiesta.git`.
+
+### Option 2: build once, install a single file elsewhere
+
+On a device that has built it (in the project folder):
+
+```sh
+flatpak run org.flatpak.Builder --user --force-clean --repo=repo \
+    --state-dir="$HOME/.cache/kinazala-fb" .flatpak-build org.kinazala.Kinazala.yml
+flatpak build-bundle repo kinazala.flatpak org.kinazala.Kinazala
+```
+
+Copy `kinazala.flatpak` to the other device and install it:
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user kinazala.flatpak
+```
+
+This also downloads the KDE runtime (about 1 GB). A bundle only runs on the same CPU architecture it was built
+on (x86_64 for the Steam Deck).
+
+### After installing
+
+- Run it with `flatpak run org.kinazala.Kinazala`, or from the application menu.
+- Settings and the library database are per device. To carry them over, copy `~/.var/app/org.kinazala.Kinazala/`
+  from the old device before the first start; library folder paths must exist on the new device.
 
 ### Add to Steam / Gaming Mode
 
-1. In Desktop Mode open Steam → **Games → Add a Non-Steam Game to My Library…**, tick **Kinazal**, add it.
+1. In Desktop Mode open Steam → **Games → Add a Non-Steam Game to My Library…**, tick **Kinazala**, add it.
 2. Optional: set the artwork from `steam/` (right-click the game → Properties / Manage → Set custom artwork):
    `grid-portrait.png` (capsule), `header.png` (wide capsule), `hero.png`, `logo.png`, `icon.png`.
 3. Switch to Gaming Mode and launch it. The default **Gamepad** controller layout works as is.
@@ -92,10 +132,10 @@ In the subtitle panel LB/RB (or ▲ to the tab row, then ◀▶) switch between 
   names, depending on what you used last.
 
 If one button press acts twice (a menu opens and closes again), Steam is sending keyboard keys
-alongside the gamepad. Kinazal filters these duplicates, and switching the Steam Input layout to plain
+alongside the gamepad. Kinazala filters these duplicates, and switching the Steam Input layout to plain
 *Gamepad* avoids them entirely.
 
-Kinazal reads controllers only through the kernel's standard input devices (SDL's raw-HID drivers are off),
+Kinazala reads controllers only through the kernel's standard input devices (SDL's raw-HID drivers are off),
 so it never reconfigures the Deck's built-in controller and Desktop Mode's trackpad mouse keeps working after it exits.
 
 ## Settings
@@ -104,7 +144,7 @@ Everything is set inside the app (Start/☰ on the home screen). The settings ar
 
 - **Library folders**: add with the D-pad folder picker. SD cards and USB drives under `/run/media` are listed.
   Each folder is *Auto* (default), *Movies*, *TV shows* or *Other* (shown under the Other category).
-- **TMDB API key**: free from themoviedb.org → Settings → API. You can also set the `KINAZAL_TMDB_KEY` environment variable.
+- **TMDB API key**: free from themoviedb.org → Settings → API. You can also set the `KINAZALA_TMDB_KEY` environment variable.
   Keys are checked when entered (and when Settings opens): a green ✓ means the service accepted it, a red ✕ says why not.
   The OpenSubtitles key and login are checked the same way.
 - **Identify unmatched titles** looks up titles that found no match again; this also happens by itself when you
@@ -115,7 +155,7 @@ Everything is set inside the app (Start/☰ on the home screen). The settings ar
 
 ## HDMI-CEC
 
-Kinazal talks to `/dev/cec*` through the Linux kernel CEC framework. It works with USB adapters such as Pulse-Eight,
+Kinazala talks to `/dev/cec*` through the Linux kernel CEC framework. It works with USB adapters such as Pulse-Eight,
 and with docks or monitors that expose CEC. It registers as a playback device, makes itself the active source,
 and maps remote buttons to the controls above. Settings → *HDMI-CEC TV remote* shows whether an adapter was found.
 
@@ -123,14 +163,14 @@ and maps remote buttons to the controls above. Settings → *HDMI-CEC TV remote*
 
 ```sh
 # Build dependencies once (stops before the app module)
-flatpak run org.flatpak.Builder --user --stop-at=kinazal --state-dir=$HOME/.cache/kinazal-fb build-dir org.kinazal.Kinazal.yml
+flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml
 # Iterate inside the SDK sandbox
 flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake -S . -B build -G Ninja && ninja -C build && (cd build && ctest)"
-flatpak build --filesystem=$PWD --filesystem=home --socket=x11 --share=ipc --device=dri --socket=pulseaudio --share=network build-dir build/kinazal --windowed
+flatpak build --filesystem=$PWD --filesystem=home --socket=x11 --share=ipc --device=dri --socket=pulseaudio --share=network build-dir build/kinazala --windowed
 ```
 
 Developer flags: `--windowed`, `--add-folder <path>`, `--script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
-Set `KINAZAL_MPV_DEBUG=1` for verbose mpv logs.
+Set `KINAZALA_MPV_DEBUG=1` for verbose mpv logs.
 
 Layout: `src/core` (scanner, filename parser, NFO, TMDB, SQLite library), `src/player` (libmpv Qt Quick item),
 `src/input` (SDL3 gamepad, HDMI-CEC, key injection), `src/subs` (OpenSubtitles), `qml/` (UI).

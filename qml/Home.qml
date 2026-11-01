@@ -321,7 +321,7 @@ FocusScope {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
                         visible: !library.scanning
-                        text: qsTr("Add a folder with movies or TV shows. Kinazal groups episodes by show and season automatically.")
+                        text: qsTr("Add a folder with movies or TV shows. Kinazala groups episodes by show and season automatically.")
                         color: Theme.textDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontBody

@@ -1,8 +1,8 @@
-app-id: org.kinazal.Kinazal
+app-id: org.kinazala.Kinazala
 runtime: org.kde.Platform
 runtime-version: '6.11'
 sdk: org.kde.Sdk
-command: kinazal
+command: kinazala
 finish-args:
   - --share=ipc
   - --share=network
@@ -144,7 +144,7 @@ modules:
         url: https://github.com/mpv-player/mpv.git
         tag: v0.40.0
 
-  - name: kinazal
+  - name: kinazala
     buildsystem: cmake-ninja
     builddir: true
     config-opts:

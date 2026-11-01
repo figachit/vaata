@@ -15,7 +15,7 @@
 #include <QtEndian>
 
 namespace {
-const QByteArray kUserAgent = "Kinazal v0.1.0";
+const QByteArray kUserAgent = "Kinazala v0.1.0";
 constexpr qint64 kChunk = 64 * 1024;
 }
 

@@ -148,7 +148,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "hwdec-current", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv, 0, "video-codec", MPV_FORMAT_STRING);
 
-    mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("KINAZAL_MPV_DEBUG") ? "v" : "warn");
+    mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("KINAZALA_MPV_DEBUG") ? "v" : "warn");
     mpv_set_wakeup_callback(m_mpv, MpvItem::onWakeup, this);
 }
 

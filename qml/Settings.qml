@@ -123,7 +123,7 @@ FocusScope {
         r.push({ label: qsTr("Controller"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
 
         r.push({ header: true, label: qsTr("About") })
-        r.push({ label: "Kinazal", value: function() { return appVersion } })
+        r.push({ label: "Kinazala", value: function() { return appVersion } })
         return r
     }
 

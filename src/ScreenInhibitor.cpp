@@ -13,7 +13,7 @@ void ScreenInhibitor::setActive(bool on)
     if (!iface.isValid())
         return;
     if (on) {
-        const QDBusReply<uint> reply = iface.call("Inhibit", "Kinazal", "Playing video");
+        const QDBusReply<uint> reply = iface.call("Inhibit", "Kinazala", "Playing video");
         if (reply.isValid())
             m_cookie = reply.value();
     } else {

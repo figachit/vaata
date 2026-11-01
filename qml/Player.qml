@@ -1,5 +1,5 @@
 import QtQuick
-import Kinazal
+import Kinazala
 
 FocusScope {
     id: player

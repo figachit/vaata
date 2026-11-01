@@ -8,7 +8,7 @@ Window {
     height: 800
     visible: true
     color: Theme.bg
-    title: "Kinazal"
+    title: "Kinazala"
     visibility: startFullScreen ? Window.FullScreen : Window.Windowed
 
     // Player volume, kept between videos for this session.
@@ -100,7 +100,7 @@ Window {
     }
 
     function confirmQuit() {
-        dialog.open(qsTr("Quit Kinazal?"), "", [
+        dialog.open(qsTr("Quit Kinazala?"), "", [
             { text: qsTr("Quit"), action: function() { Qt.quit() } },
             { text: qsTr("Cancel"), action: null },
         ])

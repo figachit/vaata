@@ -59,7 +59,7 @@ QVariantMap toMap(const QSqlQuery &q)
 
 bool Database::open(const QString &path)
 {
-    m_db = QSqlDatabase::addDatabase("QSQLITE", "kinazal");
+    m_db = QSqlDatabase::addDatabase("QSQLITE", "kinazala");
     m_db.setDatabaseName(path);
     if (!m_db.open()) {
         qWarning() << "Cannot open database" << path << m_db.lastError().text();

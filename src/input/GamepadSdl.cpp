@@ -3,7 +3,7 @@
 
 #include <QDebug>
 
-#ifdef KINAZAL_HAVE_SDL3
+#ifdef KINAZALA_HAVE_SDL3
 #include <SDL3/SDL.h>
 #endif
 
@@ -14,7 +14,7 @@ constexpr int kStickRelease = 9000;
 constexpr int kTriggerThreshold = 12000;
 enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 
-#ifdef KINAZAL_HAVE_SDL3
+#ifdef KINAZALA_HAVE_SDL3
 int keyForButton(int button)
 {
     switch (button) {
@@ -52,7 +52,7 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
     : QObject(parent)
     , m_keys(keys)
 {
-#ifdef KINAZAL_HAVE_SDL3
+#ifdef KINAZALA_HAVE_SDL3
     // We have no SDL window, so SDL never sees focus; accept events anyway.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     // Never talk to controllers over raw HID. SDL's HIDAPI drivers send
@@ -80,7 +80,7 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
 
 GamepadSdl::~GamepadSdl()
 {
-#ifdef KINAZAL_HAVE_SDL3
+#ifdef KINAZALA_HAVE_SDL3
     if (m_ok) {
         // Close every pad explicitly so the devices are handed back cleanly.
         int n = 0;
@@ -117,7 +117,7 @@ void GamepadSdl::setAxisKey(int group, int key)
 
 void GamepadSdl::poll()
 {
-#ifdef KINAZAL_HAVE_SDL3
+#ifdef KINAZALA_HAVE_SDL3
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         switch (ev.type) {

@@ -117,10 +117,10 @@ int main(int argc, char *argv[])
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("Kinazal");
-    app.setOrganizationName("kinazal");
-    app.setApplicationVersion(QStringLiteral(KINAZAL_VERSION));
-    app.setDesktopFileName("org.kinazal.Kinazal");
+    app.setApplicationName("Kinazala");
+    app.setOrganizationName("kinazala");
+    app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
+    app.setDesktopFileName("org.kinazala.Kinazala");
 
     // libmpv requires the C numeric locale.
     std::setlocale(LC_NUMERIC, "C");
@@ -168,7 +168,7 @@ int main(int argc, char *argv[])
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
                      []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("Kinazal", "Main");
+    engine.loadFromModule("Kinazala", "Main");
 
     library.rescan();
 

@@ -50,7 +50,7 @@ public:
     void setRoots(const QVariantList &roots);
     QList<LibraryRoot> libraryRoots() const;
 
-    // TMDB key from settings, falling back to $KINAZAL_TMDB_KEY.
+    // TMDB key from settings, falling back to $KINAZALA_TMDB_KEY.
     QString effectiveTmdbKey() const;
 
     Q_INVOKABLE void addRoot(const QString &path, const QString &kind);

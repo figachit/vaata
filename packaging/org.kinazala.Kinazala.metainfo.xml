@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>org.kinazal.Kinazal</id>
-  <name>Kinazal</name>
+  <id>org.kinazala.Kinazala</id>
+  <name>Kinazala</name>
   <summary>Minimal movie and TV library for Steam Deck Gaming Mode</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>
     <p>A lightweight, controller-friendly media library built on libmpv.</p>
   </description>
-  <launchable type="desktop-id">org.kinazal.Kinazal.desktop</launchable>
+  <launchable type="desktop-id">org.kinazala.Kinazala.desktop</launchable>
   <releases>
     <release version="0.1.0" date="2026-10-31"/>
   </releases>

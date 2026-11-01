@@ -48,7 +48,7 @@ QList<LibraryRoot> AppSettings::libraryRoots() const
 QString AppSettings::effectiveTmdbKey() const
 {
     const QString k = tmdbKey().trimmed();
-    return k.isEmpty() ? qEnvironmentVariable("KINAZAL_TMDB_KEY") : k;
+    return k.isEmpty() ? qEnvironmentVariable("KINAZALA_TMDB_KEY") : k;
 }
 
 void AppSettings::addRoot(const QString &path, const QString &kind)
