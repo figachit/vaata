@@ -92,8 +92,8 @@ The artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×4
 | X | Green | F2, A | In the grid: Filter; episodes: toggle watched | Audio panel |
 | LB / RB | Channel − / + | PgUp / PgDn | Page / season | Previous / next chapter (or ±60 s) |
 | LT / RT | Rewind / FF | — | — | Seek ±30 s |
-| Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster (Settings is in the top bar) |
-| View ⧉ | Yellow | F3 | Settings (home) | — | Show the controls |
+| Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster | Show the controls |
+| View ⧉ | Yellow | F3 | Settings (home) | — |
 | — | Volume keys | + / −, M | — | Volume, mute |
 | — | — | G | — | Go to time |
 

@@ -11,6 +11,7 @@ SidePanel {
     property var facets: ({ genres: [], decades: [] })
     property Item returnFocus: null
     signal closed()
+    onDismissRequested: close()
 
     readonly property var sorts: [
         { k: "title", t: qsTr("Name") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Recently added") },

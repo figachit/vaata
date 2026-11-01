@@ -472,6 +472,7 @@ FocusScope {
 
     SubtitlePanel {
         id: subPanel
+        z: 10   // above the video and overlay, so its outside-click catcher is too
         mpv: mpv
         info: player.info
         onClosed: player.closePanel()
@@ -483,6 +484,7 @@ FocusScope {
     }
     AudioPanel {
         id: audioPanel
+        z: 10   // above the video and overlay, so its outside-click catcher is too
         mpv: mpv
         onClosed: player.closePanel()
     }

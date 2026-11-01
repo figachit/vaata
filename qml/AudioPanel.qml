@@ -7,6 +7,7 @@ SidePanel {
     title: qsTr("Audio")
     property var mpv
     signal closed()
+    onDismissRequested: close()
 
     function show() {
         open = true

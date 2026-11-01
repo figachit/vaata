@@ -14,6 +14,7 @@ SidePanel {
     property bool searchedOnline: false
     signal closed()
     signal subtitleAdded(string path)
+    onDismissRequested: close()
 
     function show() {
         tab = 0

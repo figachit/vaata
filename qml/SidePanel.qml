@@ -5,6 +5,8 @@ FocusScope {
     id: root
     property bool open: false
     property string title
+    // A click anywhere outside the open panel; each panel closes itself on it.
+    signal dismissRequested()
     default property alias content: body.data
 
     anchors { top: parent.top; bottom: parent.bottom }
@@ -15,6 +17,18 @@ FocusScope {
     // focus straight back to us.
     onOpenChanged: if (!open) focus = false
     Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+    // Clicks outside the open panel close it (the catcher covers the rest of
+    // the screen just below the panel).
+    MouseArea {
+        parent: root.parent
+        anchors.fill: parent
+        z: root.z - 0.5
+        visible: root.open
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+        onClicked: root.dismissRequested()
+        onWheel: (w) => w.accepted = true
+    }
 
     // Swallow every click, scroll and hover on the panel so nothing reaches
     // the video underneath (a click there pauses, the wheel changes volume).
