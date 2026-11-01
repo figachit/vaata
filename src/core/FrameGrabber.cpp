@@ -96,10 +96,10 @@ QImage frameAt(Decoder &d, double seconds, int width)
 
 namespace FrameGrabber {
 
-bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int width)
+namespace {
+bool open(Decoder &d, const QString &videoPath)
 {
     av_log_set_level(AV_LOG_QUIET);
-    Decoder d;
     if (avformat_open_input(&d.fmt, videoPath.toUtf8().constData(), nullptr, nullptr) < 0)
         return false;
     if (avformat_find_stream_info(d.fmt, nullptr) < 0)
@@ -116,6 +116,27 @@ bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int w
         return false;
     d.pkt = av_packet_alloc();
     d.frame = av_frame_alloc();
+    return true;
+}
+} // namespace
+
+bool grabAt(const QString &videoPath, const QString &jpegPath, double seconds, int width)
+{
+    Decoder d;
+    if (!open(d, videoPath))
+        return false;
+    // Chapters often open on black; a couple of seconds in is more telling.
+    QImage img = frameAt(d, seconds + 3, width);
+    if (img.isNull() || score(img) < 5)
+        img = frameAt(d, seconds + 12, width);
+    return !img.isNull() && img.save(jpegPath, "JPG", 85);
+}
+
+bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int width)
+{
+    Decoder d;
+    if (!open(d, videoPath))
+        return false;
 
     const double duration = d.fmt->duration > 0 ? double(d.fmt->duration) / AV_TIME_BASE : 0;
     // Three points spread over 20-60%, shifted per file so episodes differ.

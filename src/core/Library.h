@@ -88,6 +88,9 @@ public:
     // The names a title came from (file name, its folder, the show folder),
     // with dots/underscores as spaces, for typing a search by hand.
     Q_INVOKABLE QStringList sourceNames(const QString &type, int id);
+    // Thumbnail of a video at a time (chapter starts). Returns a file URL
+    // when cached; otherwise "" and chapterThumbReady() follows.
+    Q_INVOKABLE QString chapterThumb(const QString &videoPath, double seconds);
     Q_INVOKABLE void identifySearch(const QString &type, const QString &query, int year);
     Q_INVOKABLE void applyMatch(const QString &type, int id, int tmdbId);
     Q_INVOKABLE void setManualTitle(const QString &type, int id, const QString &title, int year);
@@ -119,6 +122,7 @@ signals:
     void revisionChanged();
     void tmdbKeyStatusChanged();
     void playingChanged();
+    void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
     void identifyResults(const QVariantList &results);
 
@@ -179,4 +183,6 @@ private:
     QString m_frameFile;
     int m_framesDone = 0;
     bool m_playing = false;
+    QThreadPool m_chapterPool;
+    QSet<QString> m_chapterPending;
 };

@@ -65,10 +65,23 @@ FocusScope {
     }
     function playNext() {
         if (!hasNext) return
-        nextCard.visible = false
-        library.saveProgress(itemId, mpv.duration, mpv.duration)   // finished
+        library.saveProgress(itemId, mpv.duration, mpv.duration)   // counts as watched
         load(info.nextId, 0)
     }
+
+    // Where the end credits start: a chapter called "Credits"/"Ending"/…,
+    // else the last few percent of the running time (30 s to 2 min).
+    readonly property real creditsStart: {
+        var d = mpv.duration
+        if (!(d > 0)) return 1e12
+        var ch = mpv.chapters
+        for (var i = ch.length - 1; i >= 0; --i)
+            if (ch[i].time > d * 0.6 && /credit|ending|outro|^ed\b|end titles|титры/i.test(ch[i].title || ""))
+                return ch[i].time
+        // Without a credits chapter, guess only for real episodes (> 5 min).
+        return d > 300 ? d - Math.max(30, Math.min(120, d * 0.04)) : 1e12
+    }
+    readonly property var nextInfo: hasNext ? library.playInfo(info.nextId) : ({})
 
     // Shows the overlay. `zone` ("bar", "controls", "top" or a button key)
     // also moves focus into it; without it focus stays where it is (mouse).
@@ -232,7 +245,9 @@ FocusScope {
         onEofChanged: {
             if (!eof) return
             player.save()
-            if (player.hasNext && settings.autoplayNext && !player.nextDismissed) player.playNext()
+            // "Watch credits" only postpones: with autoplay on, the next
+            // episode still starts when this one ends.
+            if (player.hasNext && settings.autoplayNext) player.playNext()
             else exitTimer.start()
         }
         onEndFile: (reason) => {
@@ -306,6 +321,10 @@ FocusScope {
         onHideRequested: player.hideOsd()
         onSeekKey: (dir, autoRepeat) => player.seekKey(dir, autoRepeat)
         onSeekRelease: player.seekRelease()
+        videoPath: player.info.path || ""
+        isEpisode: player.info.kind === "episode"
+        autoplay: settings.autoplayNext
+        onChapterSeek: (t) => { mpv.seek(t, true); osdTimer.restart() }
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
@@ -317,6 +336,10 @@ FocusScope {
             case "chapterPrev": mpv.command(["add", "chapter", -1]); break
             case "chapterNext": player.nextChapter(); break
             case "next": player.playNext(); break
+            case "autoplay":
+                settings.autoplayNext = !settings.autoplayNext
+                app.toast(settings.autoplayNext ? qsTr("After this episode: the next one plays") : qsTr("After this episode: playback stops"))
+                break
             case "goto": player.openGoto(); return
             case "volume": player.toggleMute(); break
             case "subs": player.openPanel("subs"); return
@@ -367,35 +390,80 @@ FocusScope {
     // Skip intro (Netflix style: the button takes A while visible).
     Button {
         id: skipIntro
-        visible: player.inIntro && !settings.skipIntro && player.panel === ""
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(150) }
+        visible: player.inIntro && !settings.skipIntro && player.panel === "" && !osd.chaptersOpen
+        // Above the controls while they show, near the bottom otherwise.
+        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 200 } }
         text: qsTr("Skip intro")
         primary: true
         onActivated: player.nextChapter()
     }
 
-    // Up next card
+    // Up next: appears when the credits start. A plays the next episode now
+    // (this one counts as watched), B keeps watching the credits. With
+    // autoplay on, the next episode starts by itself after a countdown.
     Rectangle {
         id: nextCard
-        visible: player.hasNext && settings.autoplayNext && !player.nextDismissed && mpv.duration > 300
-                 && player.remaining > 0 && player.remaining < 30 && player.panel === ""
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(150) }
-        width: Theme.px(360); height: Theme.px(110)
+        visible: player.hasNext && !player.nextDismissed && player.panel === "" && !osd.chaptersOpen
+                 && mpv.position >= player.creditsStart
+        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 200 } }
+        width: Theme.px(440)
+        height: cardCol.implicitHeight + Theme.px(32)
         radius: Theme.radius * 1.5
-        color: "#E6161A21"
-        readonly property int countdown: Math.max(0, Math.ceil(player.remaining - 20))
-        onCountdownChanged: if (visible && countdown === 0) player.playNext()
+        color: "#EE161A21"
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.12)
+
+        property int countdown: 15
+        onVisibleChanged: countdown = 15
+        Timer {
+            running: nextCard.visible && settings.autoplayNext && !mpv.paused
+            interval: 1000
+            repeat: true
+            onTriggered: if (--nextCard.countdown <= 0) player.playNext()
+        }
+        MouseArea { anchors.fill: parent }   // clicks on the card don't pause the video
+
         Column {
-            anchors { fill: parent; margins: Theme.px(16) }
-            spacing: Theme.px(6)
-            Text {
-                text: qsTr("Next episode in %1 s").arg(nextCard.countdown)
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
-                font.weight: Font.DemiBold
+            id: cardCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(16) }
+            spacing: Theme.px(12)
+            Row {
+                spacing: Theme.px(14)
+                Rectangle {
+                    width: Theme.px(128); height: Theme.px(72); radius: Theme.radius
+                    color: Theme.surfaceHi
+                    clip: true
+                    Image { anchors.fill: parent; source: player.nextInfo.still || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.px(440) - Theme.px(32) - Theme.px(128) - Theme.px(14)
+                    spacing: Theme.px(2)
+                    Text { text: qsTr("Up next"); color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold }
+                    Text {
+                        width: parent.width
+                        text: (player.nextInfo.code || "") + (player.nextInfo.episodeTitle ? " · " + player.nextInfo.episodeTitle : "")
+                        color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                }
             }
-            HintBar { always: true; hints: [{ btn: "A", text: qsTr("Play now") }, { btn: "B", text: qsTr("Cancel") }] }
+            Row {
+                spacing: Theme.px(10)
+                Button {
+                    primary: true
+                    icon: "play"
+                    text: settings.autoplayNext ? qsTr("Next episode (%1)").arg(nextCard.countdown) : qsTr("Next episode")
+                    onActivated: player.playNext()
+                }
+                Button {
+                    text: qsTr("Watch credits")
+                    onActivated: { player.nextDismissed = true; player.forceActiveFocus() }
+                }
+            }
+            HintBar { always: true; hints: [{ btn: "A", text: qsTr("Next episode") }, { btn: "B", text: qsTr("Watch credits") }] }
         }
     }
 

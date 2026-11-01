@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QStandardPaths>
 #include <QStorageInfo>
+#include <QUrl>
 #include <QtConcurrent>
 #include <algorithm>
 
@@ -107,6 +108,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_framesDir = cacheDir + "/frames";
     QDir().mkpath(m_framesDir);
     m_framePool.setMaxThreadCount(1);
+    m_chapterPool.setMaxThreadCount(1);
     connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
         const bool ok = m_frameWatcher.result();
         m_db.exec("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
@@ -863,6 +865,29 @@ void Library::reidentifyAll()
         refreshMetadata("show", v.toMap().value("show_id").toInt());
 }
 
+QString Library::chapterThumb(const QString &videoPath, double seconds)
+{
+    const QString dir = m_framesDir + "/chapters";
+    const QString file = dir + QStringLiteral("/%1_%2.jpg").arg(qHash(videoPath), 0, 16).arg(qint64(seconds));
+    if (QFileInfo::exists(file))
+        return QUrl::fromLocalFile(file).toString();
+    if (m_chapterPending.contains(file))
+        return {};
+    m_chapterPending.insert(file);
+    QDir().mkpath(dir);
+    auto *watcher = new QFutureWatcher<bool>(this);
+    connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, file, videoPath, seconds]() {
+        watcher->deleteLater();
+        m_chapterPending.remove(file);
+        if (watcher->result())
+            emit chapterThumbReady(videoPath, seconds, QUrl::fromLocalFile(file).toString());
+    });
+    watcher->setFuture(QtConcurrent::run(&m_chapterPool, [videoPath, file, seconds]() {
+        return FrameGrabber::grabAt(videoPath, file, seconds);
+    }));
+    return {};
+}
+
 QStringList Library::sourceNames(const QString &type, int id)
 {
     QStringList raw;
@@ -1508,6 +1533,9 @@ QVariantMap Library::playInfo(int itemId)
         out["title"] = c.value("title");
         out["subtitle"] = c.value("subtitle");
         out["searchTitle"] = c.value("title");
+        out["still"] = c.value("still");
+        out["code"] = c.value("code");
+        out["episodeTitle"] = c.value("episodeTitle");
     } else {
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();
