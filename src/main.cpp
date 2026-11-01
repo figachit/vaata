@@ -11,6 +11,7 @@
 #include <clocale>
 
 #include "ScreenInhibitor.h"
+#include "SteamArtwork.h"
 #include "core/AppSettings.h"
 #include "core/Library.h"
 #include "input/CecDevice.h"
@@ -171,6 +172,7 @@ int main(int argc, char *argv[])
     engine.loadFromModule("Kinazala", "Main");
 
     library.rescan();
+    SteamArtwork::installForShortcut();
 
     if (cli.isSet(script))
         runScript(cli.value(script).split(';', Qt::SkipEmptyParts), 0, &keys, &engine);

@@ -72,9 +72,14 @@ on (x86_64 for the Steam Deck).
 ### Add to Steam / Gaming Mode
 
 1. In Desktop Mode open Steam → **Games → Add a Non-Steam Game to My Library…**, tick **Kinazala**, add it.
-2. Optional: set the artwork from `steam/` (right-click the game → Properties / Manage → Set custom artwork):
-   `grid-portrait.png` (capsule), `header.png` (wide capsule), `hero.png`, `logo.png`, `icon.png`.
+2. Launch it once from Steam. Kinazala then copies its library artwork into Steam for that shortcut
+   (capsule, wide capsule, hero and logo, with the logo placed at the bottom left of the hero). Steam shows
+   it once its library refreshes, at the latest after restarting Steam. Artwork you already set yourself is kept.
 3. Switch to Gaming Mode and launch it. The default **Gamepad** controller layout works as is.
+
+The artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×430, `hero.png` 3840×1240,
+`logo.png`, `icon.png`) and can also be set by hand (right-click the game → Properties → Set custom artwork).
+`steam/generate.py` regenerates it.
 
 ## Controls
 

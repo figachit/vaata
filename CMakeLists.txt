@@ -38,6 +38,7 @@ qt_add_executable(kinazala
     src/input/KeyInjector.cpp
     src/subs/OpenSubtitlesClient.cpp
     src/ScreenInhibitor.cpp
+    src/SteamArtwork.cpp
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -85,6 +86,9 @@ if(SDL3_FOUND)
 endif()
 
 install(TARGETS kinazala RUNTIME DESTINATION bin)
+# Steam library artwork, copied into Steam when launched from a shortcut.
+install(FILES steam/grid-portrait.png steam/header.png steam/hero.png steam/logo.png steam/icon.png
+        DESTINATION share/kinazala/steam)
 install(FILES packaging/org.kinazala.Kinazala.desktop DESTINATION share/applications)
 install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/metainfo)
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
