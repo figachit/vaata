@@ -229,6 +229,21 @@ Window {
     }
     Timer { id: cursorTimer; interval: 2500 }
 
+    // In Desktop Mode KDE keeps an active fullscreen window above everything,
+    // Steam's on-screen keyboard included, so it would open hidden behind us.
+    // While it's open we drop to a maximised window and go back afterwards.
+    property bool fullScreenBeforeSteamKeyboard: false
+    function steamKeyboardShown(shown) {
+        if (gamingMode) return
+        if (shown && app.visibility === Window.FullScreen) {
+            fullScreenBeforeSteamKeyboard = true
+            app.visibility = Window.Maximized
+        } else if (!shown && fullScreenBeforeSteamKeyboard) {
+            fullScreenBeforeSteamKeyboard = false
+            app.visibility = Window.FullScreen
+        }
+    }
+
     function toggleFullScreen() {
         app.visibility = app.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
     }

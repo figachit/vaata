@@ -47,8 +47,17 @@ FocusScope {
     // Flatpak in Desktop and Gaming Mode). With the setting on it opens
     // whenever this keyboard gets focus and closes when focus leaves.
     property bool steamOpen: false
-    function openSteamKeyboard() { Qt.openUrlExternally("steam://open/keyboard"); steamOpen = true }
-    function closeSteamKeyboard() { if (steamOpen) { Qt.openUrlExternally("steam://close/keyboard"); steamOpen = false } }
+    function openSteamKeyboard() {
+        app.steamKeyboardShown(true)
+        Qt.openUrlExternally("steam://open/keyboard")
+        steamOpen = true
+    }
+    function closeSteamKeyboard() {
+        if (!steamOpen) return
+        Qt.openUrlExternally("steam://close/keyboard")
+        steamOpen = false
+        app.steamKeyboardShown(false)
+    }
     onActiveFocusChanged: {
         if (activeFocus && settings.steamKeyboard && !steamOpen) openSteamKeyboard()
         else if (!activeFocus) closeSteamKeyboard()

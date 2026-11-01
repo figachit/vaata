@@ -118,9 +118,9 @@ FocusScope {
         r.push({ label: qsTr("HDMI-CEC TV remote"), value: function() { return page.onOff(settings.cecEnabled) },
                  detail: cec.status, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Text input"), value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
-                 detail: qsTr("Steam keyboard opens by itself in search and text fields; STEAM + X opens it anytime"),
+                 detail: qsTr("Which keyboard search and text fields use. Steam keyboard: Steam's own keyboard opens by itself. STEAM + X opens it anytime"),
                  action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
-        r.push({ label: qsTr("Controller"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
+        r.push({ label: qsTr("Controller"), detail: qsTr("Detected controller (information only); button labels in hints follow it"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
 
         r.push({ header: true, label: qsTr("About") })
         r.push({ label: "Kinazala", value: function() { return appVersion } })

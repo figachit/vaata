@@ -165,6 +165,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("inhibitor", &inhibitor);
     ctx->setContextProperty("opensubs", &opensubs);
     ctx->setContextProperty("startFullScreen", !cli.isSet(windowed));
+    // Gaming Mode runs under gamescope; Desktop Mode is a normal KDE session.
+    ctx->setContextProperty("gamingMode", qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"));
     ctx->setContextProperty("appVersion", app.applicationVersion());
 
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
