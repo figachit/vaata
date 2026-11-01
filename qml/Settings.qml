@@ -111,6 +111,9 @@ FocusScope {
         r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
                  detail: qsTr("Titles you hid from the title menu; unhide them here"),
                  action: function() { app.openHidden() } })
+        r.push({ label: qsTr("Removed titles"), value: function() { return String(settings.excludedPaths.length) },
+                 detail: qsTr("Files and folders removed from the library; put them back here"),
+                 action: function() { app.openRemoved() } })
         r.push({ header: true, label: qsTr("Remote & controller") })
         r.push({ label: qsTr("HDMI-CEC TV remote"), value: function() { return page.onOff(settings.cecEnabled) },
                  detail: cec.status, action: function() { settings.cecEnabled = !settings.cecEnabled } })

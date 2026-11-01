@@ -73,6 +73,14 @@ public:
     Q_INVOKABLE void toggleFavorite(const QString &type, int id);
     // type "movie", "show" or "episode" (acts on its show).
     Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden);
+    // What removing a title involves: {paths: [files/folders], files, bytes}.
+    Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
+    // Takes a title out of the library for good: its files/folders are
+    // excluded from future scans (Settings → Removed titles undoes it).
+    // With deleteFiles the files are also deleted from disk.
+    Q_INVOKABLE void removeTitle(const QString &type, int id, bool deleteFiles);
+    // Puts a removed path back; the next scan picks it up again.
+    Q_INVOKABLE void restorePath(const QString &path);
     // category "" (automatic), "movies", "shows" or "other".
     Q_INVOKABLE void setCategory(const QString &type, int id, const QString &category);
 
@@ -125,6 +133,13 @@ private:
     void processMovie(int id);
     void processShow(int id);
     void fetchMovieDetails(int id, int tmdbId);
+    // Searches to try in turn: title with/without year, bracketed alternate
+    // titles, names parsed from the file/folder, and a Cyrillic version of
+    // transliterated titles.
+    QList<QPair<QString, int>> matchQueries(const QString &title, int year, const QStringList &rawNames) const;
+    // Runs the queries until one has results; done(tmdbId), 0 = nothing
+    // found, -1 = network error (left for a later attempt).
+    void searchChain(bool tv, QList<QPair<QString, int>> queries, std::function<void(int)> done);
     void fetchShowDetails(int showId, int tmdbId);
     void fetchSeasons(int showId, int tmdbId);
     void localEpisodeMetadata(int showId);

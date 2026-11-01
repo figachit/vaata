@@ -52,6 +52,7 @@ Window {
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
     function openHidden() { stack.push(hiddenComp) }
+    function openRemoved() { stack.push(removedComp) }
     function openArtwork(type, id, title) { stack.push(artworkComp, { type: type, itemId: id, title: title }) }
 
     // Everything you can do with a title, from anywhere a poster is shown
@@ -89,7 +90,40 @@ Window {
         if (d.matched)
             list.push({ text: qsTr("Change poster or backdrop…"), action: function() { openArtwork(type, id, d.title) } })
         list.push({ text: qsTr("Identify…"), action: function() { openIdentify(type, id, d.title, d.year) } })
+        list.push({ text: qsTr("Remove from library…"), action: function() { removeMenu(type, id, d.title) } })
         dialog.open(d.title, d.subtitle || "", list)
+    }
+    // Remove a title for good: out of the library (files kept, never re-added),
+    // or with its files deleted from disk after a second confirmation.
+    function removeMenu(type, id, title) {
+        var info = library.removalInfo(type, id)
+        var where = info.paths.join("\n")
+        var leave = function() {
+            // Don't stay on the page of a title that no longer exists.
+            var cur = stack.currentItem
+            if (cur && cur.itemId !== undefined && stack.depth > 1) back()
+        }
+        dialog.open(qsTr("Remove “%1”?").arg(title),
+                    qsTr("It disappears from Kinazala and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back."), [
+            { text: qsTr("Remove from library"), action: function() {
+                library.removeTitle(type, id, false)
+                toast(qsTr("“%1” removed from the library").arg(title))
+                leave()
+            } },
+            { text: qsTr("Delete files from disk…"), action: function() {
+                dialog.open(qsTr("Delete “%1” from disk?").arg(title),
+                            qsTr("%n file(s), %1, will be deleted permanently:", "", info.files).arg(Theme.formatSize(info.bytes))
+                            + "\n" + where + "\n" + qsTr("This can't be undone."), [
+                    { text: qsTr("Cancel"), action: null },
+                    { text: qsTr("Delete permanently"), action: function() {
+                        library.removeTitle(type, id, true)
+                        toast(qsTr("“%1” deleted").arg(title))
+                        leave()
+                    } },
+                ])
+            } },
+            { text: qsTr("Cancel"), action: null },
+        ])
     }
     function categoryMenu(type, id, title, current) {
         var cats = [{ k: "", t: qsTr("Automatic") }, { k: "movies", t: qsTr("Movies") },
@@ -158,6 +192,7 @@ Window {
     Component { id: identifyComp; Identify {} }
     Component { id: playerComp; Player {} }
     Component { id: hiddenComp; HiddenTitles {} }
+    Component { id: removedComp; RemovedTitles {} }
     Component { id: artworkComp; ArtworkPicker {} }
 
     ConfirmDialog { id: dialog }

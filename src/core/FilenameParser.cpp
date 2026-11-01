@@ -34,7 +34,10 @@ const QRegularExpression &junkRe()
         R"(x26[45]|h[\s.]?26[45]|hevc|avc|av1|xvid|divx|10bit|8bit|)"
         R"(aac(?:2[\s.]0)?|ac3|eac3|e-ac-3|dts(?:-hd)?|truehd|atmos|ddp?(?:5[\s.]1)?|flac|mp3|5[\s.]1|7[\s.]1|)"
         R"(proper|repack|extended|unrated|directors[\s.]cut|limited|internal|multi|dual[\s-]audio|subbed|dubbed|)"
-        R"(amzn|nf|dsnp|hmax|atvp|hulu|imax)"
+        R"(amzn|nf|dsnp|hmax|atvp|hulu|imax|)"
+        // Rips, voice-over and language tags common in (Russian) release names.
+        R"(web[\s-]?dlrip|hdtvrip|tvrip|satrip|dvb|camrip|telesync|bdremux|rip|)"
+        R"(mvo|dvo|avo|vo|dub|rus|eng|ukr|sub|subs|criterion|remastered|uncut|theatrical)"
         R"()(?=$|[\s\]\)\-]))",
         QRegularExpression::CaseInsensitiveOption);
     return re;
@@ -84,6 +87,68 @@ int seasonFromFolder(const QString &folderName)
     return -1;
 }
 
+QStringList alternateTitles(const QString &name)
+{
+    QStringList out;
+    const QString s = stripExtension(name);
+    // Top-level bracket groups (nested ones stay inside).
+    int depth = 0, start = -1;
+    for (int i = 0; i < s.size(); ++i) {
+        const QChar c = s[i];
+        if (c == '[' || c == '(') {
+            if (depth++ == 0) start = i + 1;
+        } else if ((c == ']' || c == ')') && depth > 0) {
+            if (--depth == 0 && start > 0) {
+                const ParsedName p = parse(s.mid(start, i - start));
+                // Skip years, sizes and release tags.
+                if (p.title.size() >= 3 && p.title.contains(QRegularExpression(R"(\p{L}{3})")))
+                    out << p.title;
+            }
+        }
+    }
+    return out;
+}
+
+QString toCyrillic(const QString &latin)
+{
+    static const QRegularExpression plain(R"(^[A-Za-z' \-]+$)");
+    if (!plain.match(latin).hasMatch() || latin.size() < 3)
+        return {};
+    // Longest sequences first.
+    static const QList<QPair<QString, QString>> map = {
+        {"shch", "щ"}, {"sch", "щ"}, {"yo", "ё"}, {"zh", "ж"}, {"kh", "х"}, {"ts", "ц"}, {"ch", "ч"}, {"sh", "ш"},
+        {"iya", "ия"}, {"iye", "ие"}, {"iyu", "ию"},
+        {"yu", "ю"}, {"ya", "я"}, {"ye", "е"}, {"iy", "ий"}, {"yy", "ый"}, {"'", "ь"},
+        {"a", "а"}, {"b", "б"}, {"v", "в"}, {"g", "г"}, {"d", "д"}, {"e", "е"}, {"z", "з"}, {"i", "и"},
+        {"j", "й"}, {"k", "к"}, {"l", "л"}, {"m", "м"}, {"n", "н"}, {"o", "о"}, {"p", "п"}, {"r", "р"},
+        {"s", "с"}, {"t", "т"}, {"u", "у"}, {"f", "ф"}, {"h", "х"}, {"c", "к"}, {"y", "ы"}, {"w", "в"},
+        {"x", "кс"}, {"q", "к"},
+    };
+    QStringList words;
+    for (const QString &word : latin.toLower().split(' ', Qt::SkipEmptyParts)) {
+        QString w = word, out;
+        // Second-person verbs: "ubivaesh" -> "убиваешь".
+        if (w.endsWith("esh") || w.endsWith("ish"))
+            w += "'";
+        for (int i = 0; i < w.size();) {
+            bool hit = false;
+            for (const auto &[from, to] : map) {
+                if (w.mid(i, from.size()) == from) {
+                    out += to;
+                    i += from.size();
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit) out += w[i++];
+        }
+        words << out;
+    }
+    QString r = words.join(' ');
+    if (!r.isEmpty()) r[0] = r[0].toUpper();
+    return r;
+}
+
 QString normalized(const QString &title)
 {
     QString t = title.toLower();
@@ -103,9 +168,16 @@ ParsedName parse(const QString &rawName)
     while (leadingGroup.match(s).hasMatch())
         s.remove(leadingGroup);
 
+    // "_by.Releaser" / "_by_Releaser" credits at the end ("Trois.couleurs-Blanc_by.Atropos").
+    static const QRegularExpression byGroup(R"(_by[._ ]\S+$)", QRegularExpression::CaseInsensitiveOption);
+    s.remove(byGroup);
+
     // Dots and underscores are word separators unless the name already has spaces.
     if (!s.contains(' ') || s.count('.') > 2)
         s.replace('.', ' ');
+    // A dot right before a year separates even in names with spaces ("Асфальтовые джунгли.1950").
+    static const QRegularExpression dotYear(R"(\.(?=(?:19|20)\d{2}(?:\D|$)))");
+    s.replace(dotYear, " ");
     s.replace('_', ' ');
 
     int cut = s.size();
@@ -178,10 +250,22 @@ ParsedName parse(const QString &rawName)
     const auto jm = junkRe().match(s);
     if (jm.hasMatch() && jm.capturedStart(0) > 0)
         cut = qMin(cut, jm.capturedStart(0));
+    // File sizes ("1,46", "[2.18]", "1.46 Гб") end the title too.
+    static const QRegularExpression sizeRe(
+        R"((?:^|[\s\[\(])\d{1,2}[.,]\d{1,2}(?:\s?(?:gb|mb|гб|мб))?(?=$|[\s\]\)]))",
+        QRegularExpression::CaseInsensitiveOption);
+    if (const auto sm = sizeRe.match(s); sm.hasMatch() && sm.capturedStart(0) > 0)
+        cut = qMin(cut, sm.capturedStart(0));
+    // A bracketed part after the title is an alternate title or a tag
+    // ("Noroi [Проклятие (демона)]"); see alternateTitles().
+    // Country tags such as "(US)" belong to the title.
+    static const QRegularExpression openBracket(R"(\s[\[\(](?!(?:US|UK|AU|NZ|CA|IE)[\]\)]))");
+    if (const auto bm = openBracket.match(s); bm.hasMatch() && bm.capturedStart(0) > 0)
+        cut = qMin(cut, int(bm.capturedStart(0)));
 
     // Trailing bracket groups: "Title [1080p]" or "Title (Extended)".
     QString title = s.left(cut);
-    static const QRegularExpression trailingBrackets(R"(\s*[\[\(][^\]\)]*[\]\)]\s*$)");
+    static const QRegularExpression trailingBrackets(R"(\s*[\[\(](?!(?:US|UK|AU|NZ|CA|IE)[\]\)])[^\]\)]*[\]\)]\s*$)");
     while (trailingBrackets.match(title).hasMatch() && title.size() > 1) {
         const QString before = title;
         title.remove(trailingBrackets);

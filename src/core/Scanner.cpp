@@ -75,6 +75,7 @@ struct Walker {
     QList<ScanEntry> out;
 
     bool isRoot(const QString &dir) const { return QDir::cleanPath(dir) == rootPath; }
+    bool isExcluded(const QString &path) const { return root.excluded.contains(QDir::cleanPath(path)); }
 
     void addMovie(const QFileInfo &fi, qint64 size, const QString &displayPath)
     {
@@ -165,7 +166,7 @@ struct Walker {
         const int folderSeason = isRoot(dirPath) ? -1 : FilenameParser::seasonFromFolder(dir.dirName());
         QFileInfoList files;
         for (const QFileInfo &fi : dir.entryInfoList(QDir::Files | QDir::Readable, QDir::Name))
-            if (FilenameParser::isVideoFile(fi.fileName()) && !isSample(fi))
+            if (FilenameParser::isVideoFile(fi.fileName()) && !isSample(fi) && !isExcluded(fi.absoluteFilePath()))
                 files.append(fi);
 
         // A folder of numbered files ("001_Title.avi", "02 - Title.mkv",
@@ -195,7 +196,8 @@ struct Walker {
 
         const auto dirs = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable, QDir::Name);
         for (const QFileInfo &di : dirs) {
-            if (di.fileName().startsWith('.') || FilenameParser::isExtrasFolder(di.fileName()))
+            if (di.fileName().startsWith('.') || FilenameParser::isExtrasFolder(di.fileName())
+                || isExcluded(di.absoluteFilePath()))
                 continue;
             walk(di.absoluteFilePath(), depth + 1);
         }

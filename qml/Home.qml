@@ -416,7 +416,9 @@ FocusScope {
                             // Number of titles in the category (with its filters).
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: home.counts[modelData.k] !== undefined ? home.counts[modelData.k] : ""
+                                // Empty categories show no number.
+                                text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
+                                visible: text !== ""
                                 color: parent.parent.lit ? Qt.rgba(0, 0, 0, 0.55) : Theme.textFaint
                                 font.family: Theme.font
                                 font.pixelSize: Theme.fontSmall

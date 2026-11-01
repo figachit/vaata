@@ -49,7 +49,8 @@ On a device that has built it (in the project folder):
 ```sh
 flatpak run org.flatpak.Builder --user --force-clean --repo=repo \
     --state-dir="$HOME/.cache/kinazala-fb" .flatpak-build org.kinazala.Kinazala.yml
-flatpak build-bundle repo kinazala.flatpak org.kinazala.Kinazala
+flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+    repo kinazala.flatpak org.kinazala.Kinazala
 ```
 
 Copy `kinazala.flatpak` to the other device and install it:
@@ -118,6 +119,9 @@ on a title page. It has Play/Resume, Start over, Open title page, Mark as watche
 The artwork page lists every poster and backdrop TMDB has for an identified title (textless, your metadata
 language and English); A uses one, X goes back to the default. Chosen artwork survives *Re-identify*. Hidden titles disappear from
 home, the categories and search; **Settings → Hidden titles** lists them so you can unhide them.
+**Remove from library…** (also in the title menu) takes a title out for good: its file or folder is skipped by
+future scans, and **Settings → Removed titles** puts it back. *Delete files from disk…* deletes the video with its
+subtitles and artwork (or the whole show folder, or a movie's own folder) after a second confirmation.
 
 **Typing.** The on-screen keyboard has ◀ ▶ keys that move the cursor (typing and deleting happen there;
 on a physical keyboard the arrow keys, Home, End and Delete do the same while you type), a **Paste** key
@@ -164,11 +168,15 @@ Everything is set inside the app (Start/☰ on the home screen). The settings ar
 - **TMDB API key**: free from themoviedb.org → Settings → API. You can also set the `KINAZALA_TMDB_KEY` environment variable.
   Keys are checked when entered (and when Settings opens): a green ✓ means the service accepted it, a red ✕ says why not.
   The OpenSubtitles key and login are checked the same way.
+- **Matching** cleans release names first (BDRip, HDRip, WEB-DLRip, BluRay, x264, voice-over and language tags,
+  file sizes, "_by.Group" credits, stray years) and, when TMDB finds nothing, tries in turn: the title without
+  the year, bracketed alternate titles ("Noroi [Проклятие]"), the folder name, and transliterated Russian/Ukrainian
+  titles converted back to Cyrillic ("Na pososhok" → "На посошок"). Of the results it prefers the one whose year matches.
 - **Identify unmatched titles** looks up titles that found no match again; this also happens by itself when you
   add a working TMDB key. **Re-identify all titles** fetches metadata for the whole library again (titles you
   identified by hand keep their match). For a single title use *Identify…* in its title menu.
 - **OpenSubtitles**: API key from opensubtitles.com/consumers; username/password are optional and raise the download limit.
-- Preferred subtitle/audio languages, autoplay, skip intros, night mode, home sorting, HDMI-CEC.
+- Preferred subtitle/audio languages (English by default for both), autoplay, skip intros, night mode, home sorting, HDMI-CEC.
 
 ## HDMI-CEC
 

@@ -69,7 +69,10 @@ FocusScope {
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
                 horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
+                // Long paths have no spaces to break at.
+                wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                maximumLineCount: 12
+                elide: Text.ElideRight
             }
             ListView {
                 id: buttons

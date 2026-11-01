@@ -53,6 +53,12 @@ QtObject {
     }
     function cardKey(c) { return c.type + ":" + c.id }
 
+    function formatSize(bytes) {
+        if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB"
+        if (bytes >= 1048576) return Math.round(bytes / 1048576) + " MB"
+        return Math.max(1, Math.round(bytes / 1024)) + " KB"
+    }
+
     function formatTime(sec) {
         if (!(sec > 0)) sec = 0
         sec = Math.floor(sec)

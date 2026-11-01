@@ -72,6 +72,7 @@ qt_add_qml_module(kinazala
         qml/HoldAction.qml
         qml/ArtworkPicker.qml
         qml/GridOptions.qml
+        qml/RemovedTitles.qml
         qml/HiddenTitles.qml
 )
 

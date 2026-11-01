@@ -2,10 +2,12 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 struct LibraryRoot {
     QString path;
     QString kind = "auto"; // "auto", "movies", "tv" or "other" (scanned like auto)
+    QStringList excluded;  // files/folders removed from the library; skipped
 };
 
 struct ScanEntry {

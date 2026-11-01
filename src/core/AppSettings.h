@@ -28,7 +28,7 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, tmdbKey, TmdbKey, "metadata/tmdbKey", QString())
     KZ_SETTING(QString, metadataLanguage, MetadataLanguage, "metadata/language", QStringLiteral("en-US"))
     KZ_SETTING(QString, subtitleLanguages, SubtitleLanguages, "playback/slang", QStringLiteral("en,eng"))
-    KZ_SETTING(QString, audioLanguages, AudioLanguages, "playback/alang", QString())
+    KZ_SETTING(QString, audioLanguages, AudioLanguages, "playback/alang", QStringLiteral("en,eng"))
     KZ_SETTING(bool, autoplayNext, AutoplayNext, "playback/autoplayNext", true)
     KZ_SETTING(bool, nightMode, NightMode, "playback/nightMode", false)
     KZ_SETTING(bool, skipIntro, SkipIntro, "playback/skipIntro", false)
@@ -42,6 +42,10 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, cecEnabled, CecEnabled, "input/cec", true)
     // Open Steam's on-screen keyboard automatically for text fields.
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
+    // Files and folders removed from the library (scans skip them).
+    // Version of the title-matching rules last applied to unmatched titles.
+    KZ_SETTING(int, matcherVersion, MatcherVersion, "library/matcherVersion", 0)
+    KZ_SETTING(QStringList, excludedPaths, ExcludedPaths, "library/excluded", QStringList())
     KZ_SETTING(bool, hideWatched, HideWatched, "ui/hideWatched", false)
     KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
 

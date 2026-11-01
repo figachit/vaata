@@ -40,7 +40,7 @@ QList<LibraryRoot> AppSettings::libraryRoots() const
     QList<LibraryRoot> out;
     for (const QVariant &v : roots()) {
         const QVariantMap r = v.toMap();
-        out.append({r.value("path").toString(), r.value("kind", "auto").toString()});
+        out.append({r.value("path").toString(), r.value("kind", "auto").toString(), excludedPaths()});
     }
     return out;
 }

@@ -22,6 +22,15 @@ ParsedName parse(const QString &name);
 // "S02", "Staffel 2" or "Specials" (0); -1 otherwise.
 int seasonFromFolder(const QString &folderName);
 
+// Other titles hidden in a name, e.g. the bracketed one in
+// "Noroi [Проклятие (демона)] (2005)" -> {"Проклятие"}.
+QStringList alternateTitles(const QString &name);
+
+// Latin transliteration back to Cyrillic ("Na pososhok" -> "На посошок"),
+// for releases named in transliterated Russian/Ukrainian. Empty when the
+// text isn't plain Latin letters.
+QString toCyrillic(const QString &latin);
+
 // Normalise a title for grouping/comparison ("The Office (US)" -> "the office us").
 QString normalized(const QString &title);
 

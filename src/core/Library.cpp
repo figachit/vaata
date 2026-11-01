@@ -7,6 +7,7 @@
 
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QStandardPaths>
@@ -255,6 +256,13 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     scheduleChanged();
     startMetadata();
     QTimer::singleShot(15000, this, &Library::nextFrame);
+
+    // Better matching rules: give titles that found nothing before one more try.
+    constexpr int kMatcherVersion = 2;
+    if (m_settings->matcherVersion() < kMatcherVersion && m_tmdb.isConfigured()) {
+        m_settings->setMatcherVersion(kMatcherVersion);
+        identifyUnmatched();
+    }
 }
 
 void Library::updateWatcher()
@@ -359,29 +367,76 @@ void Library::processMovie(int id)
         return;
     }
 
-    const QString title = r.value("guess_title").toString();
-    const int year = r.value("guess_year").toInt();
-    ++m_metaPending;
-    m_tmdb.searchMovie(title, year, [this, id, title, year](bool ok, const QJsonObject &json) {
-        const QJsonArray results = json.value("results").toArray();
-        if (ok && !results.isEmpty()) {
-            fetchMovieDetails(id, bestMatch(results, title, year, false).value("id").toInt());
-        } else if (ok && year > 0) {
-            // Retry without the year; release years are often off by one.
-            ++m_metaPending;
-            m_tmdb.searchMovie(title, 0, [this, id, title](bool ok2, const QJsonObject &j2) {
-                const QJsonArray r2 = j2.value("results").toArray();
-                if (ok2 && !r2.isEmpty())
-                    fetchMovieDetails(id, bestMatch(r2, title, 0, false).value("id").toInt());
-                else if (ok2)
-                    m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
-                metaTaskDone();
-            });
-        } else if (ok) {
+    const QFileInfo fi(path);
+    QStringList raw{isDir ? fi.fileName() : fi.completeBaseName()};
+    if (!isDir) {
+        const QString parent = QDir::cleanPath(fi.absolutePath());
+        bool isRoot = false;
+        for (const QVariant &v : m_settings->roots())
+            isRoot |= QDir::cleanPath(v.toMap().value("path").toString()) == parent;
+        if (!isRoot)
+            raw << QFileInfo(parent).fileName();
+    }
+    searchChain(false, matchQueries(r.value("guess_title").toString(), r.value("guess_year").toInt(), raw),
+                [this, id](int tmdbId) {
+        if (tmdbId > 0)
+            fetchMovieDetails(id, tmdbId);
+        else if (tmdbId == 0)
             m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
-        }
-        metaTaskDone();
     });
+}
+
+QList<QPair<QString, int>> Library::matchQueries(const QString &title, int year, const QStringList &rawNames) const
+{
+    QList<QPair<QString, int>> q;
+    auto add = [&q](const QString &t, int y) {
+        const QString text = t.simplified();
+        if (text.size() < 2)
+            return;
+        for (const auto &e : q)
+            if (e.second == y && e.first.compare(text, Qt::CaseInsensitive) == 0)
+                return;
+        q.append({text, y});
+    };
+    auto addBoth = [&](const QString &t, int y) {
+        if (y > 0) add(t, y);
+        add(t, 0);   // release years are often off by one
+    };
+    addBoth(title, year);
+    for (const QString &name : rawNames)
+        for (const QString &alt : FilenameParser::alternateTitles(name))
+            addBoth(alt, year);
+    for (const QString &name : rawNames) {
+        const ParsedName p = FilenameParser::parse(name);
+        addBoth(p.title, p.year > 0 ? p.year : year);
+    }
+    if (const QString cyr = FilenameParser::toCyrillic(title); !cyr.isEmpty())
+        addBoth(cyr, year);
+    return q;
+}
+
+void Library::searchChain(bool tv, QList<QPair<QString, int>> queries, std::function<void(int)> done)
+{
+    if (queries.isEmpty()) {
+        done(0);
+        return;
+    }
+    const auto [title, year] = queries.takeFirst();
+    ++m_metaPending;
+    auto handle = [this, tv, queries, done, title = title, year = year](bool ok, const QJsonObject &json) {
+        const QJsonArray results = json.value("results").toArray();
+        if (!ok)
+            done(-1);
+        else if (!results.isEmpty())
+            done(bestMatch(results, title, year, tv).value("id").toInt());
+        else
+            searchChain(tv, queries, done);
+        metaTaskDone();
+    };
+    if (tv)
+        m_tmdb.searchTv(title, year, handle);
+    else
+        m_tmdb.searchMovie(title, year, handle);
 }
 
 void Library::fetchMovieDetails(int id, int tmdbId)
@@ -477,27 +532,15 @@ void Library::processShow(int showId)
         return;
     }
 
-    const QString title = s.value("guess_title").toString();
-    const int year = s.value("guess_year").toInt();
-    ++m_metaPending;
-    m_tmdb.searchTv(title, year, [this, showId, title, year](bool ok, const QJsonObject &json) {
-        QJsonArray results = json.value("results").toArray();
-        if (ok && results.isEmpty() && year > 0) {
-            ++m_metaPending;
-            m_tmdb.searchTv(title, 0, [this, showId, title](bool ok2, const QJsonObject &j2) {
-                const QJsonArray r2 = j2.value("results").toArray();
-                if (ok2 && !r2.isEmpty())
-                    fetchShowDetails(showId, bestMatch(r2, title, 0, true).value("id").toInt());
-                else if (ok2)
-                    m_db.exec("UPDATE shows SET meta_state=? WHERE id=?", {MetaUnmatched, showId});
-                metaTaskDone();
-            });
-        } else if (ok && !results.isEmpty()) {
-            fetchShowDetails(showId, bestMatch(results, title, year, true).value("id").toInt());
-        } else if (ok) {
+    QStringList raw;
+    if (const QString dir = s.value("dir").toString(); !dir.isEmpty())
+        raw << QFileInfo(dir).fileName();
+    searchChain(true, matchQueries(s.value("guess_title").toString(), s.value("guess_year").toInt(), raw),
+                [this, showId](int tmdbId) {
+        if (tmdbId > 0)
+            fetchShowDetails(showId, tmdbId);
+        else if (tmdbId == 0)
             m_db.exec("UPDATE shows SET meta_state=? WHERE id=?", {MetaUnmatched, showId});
-        }
-        metaTaskDone();
     });
 }
 
@@ -1235,6 +1278,120 @@ void Library::setHidden(const QString &type, int id, bool hidden)
         m_db.exec("UPDATE shows SET hidden=? WHERE id=?", {hidden ? 1 : 0, showId});
     }
     scheduleChanged();
+}
+
+namespace {
+// Files next to a video that belong to it: subtitles, .nfo, artwork named
+// after it ("Movie.en.srt", "Movie-poster.jpg").
+QStringList sidecars(const QString &video)
+{
+    const QFileInfo fi(video);
+    QStringList out;
+    const QString base = fi.completeBaseName();
+    for (const QFileInfo &f : fi.absoluteDir().entryInfoList(QDir::Files)) {
+        if (f.absoluteFilePath() == fi.absoluteFilePath())
+            continue;
+        const QString n = f.fileName();
+        if (n.startsWith(base + '.') || n.startsWith(base + '-'))
+            out << f.absoluteFilePath();
+    }
+    return out;
+}
+
+qint64 pathSize(const QString &path)
+{
+    const QFileInfo fi(path);
+    if (!fi.isDir())
+        return fi.size();
+    qint64 total = 0;
+    QDirIterator it(path, QDir::Files | QDir::Hidden | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (it.hasNext())
+        total += QFileInfo(it.next()).size();
+    return total;
+}
+} // namespace
+
+QVariantMap Library::removalInfo(const QString &type, int id)
+{
+    QStringList paths;
+    if (type == "movie") {
+        const QString path = m_db.scalar("SELECT path FROM items WHERE id=?", {id}).toString();
+        // A movie in its own folder ("Black.Bear.2020.720p/…mkv") is removed
+        // with the folder, unless that folder holds other videos too.
+        const QString parent = QDir::cleanPath(QFileInfo(path).absolutePath());
+        bool isRoot = false;
+        for (const QVariant &v : m_settings->roots())
+            isRoot |= QDir::cleanPath(v.toMap().value("path").toString()) == parent;
+        bool others = false;
+        if (!isRoot && !QFileInfo(path).isDir()) {
+            QDirIterator it(parent, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext() && !others) {
+                const QString f = it.next();
+                others = f != path && FilenameParser::isVideoFile(f);
+            }
+        }
+        paths << (!isRoot && !others && !QFileInfo(path).isDir() ? parent : path);
+    } else {
+        const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
+        const QString dir = m_db.scalar("SELECT dir FROM shows WHERE id=?", {showId}).toString();
+        if (!dir.isEmpty())
+            paths << dir;   // the whole show folder
+        else
+            for (const QVariant &v : m_db.rows("SELECT path FROM items WHERE show_id=?", {showId}))
+                paths << v.toMap().value("path").toString();
+    }
+    paths.removeAll(QString());
+    int files = 0;
+    qint64 bytes = 0;
+    for (const QString &p : paths) {
+        if (QFileInfo(p).isDir()) {
+            QDirIterator it(p, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+            while (it.hasNext()) { it.next(); ++files; }
+        } else if (QFileInfo::exists(p)) {
+            files += 1 + sidecars(p).size();
+        }
+        bytes += pathSize(p);
+    }
+    return {{"paths", paths}, {"files", files}, {"bytes", bytes}};
+}
+
+void Library::removeTitle(const QString &type, int id, bool deleteFiles)
+{
+    const QStringList paths = removalInfo(type, id).value("paths").toStringList();
+    QStringList excluded = m_settings->excludedPaths();
+    for (const QString &p : paths) {
+        if (deleteFiles) {
+            if (QFileInfo(p).isDir()) {
+                QDir(p).removeRecursively();
+            } else {
+                for (const QString &f : sidecars(p))
+                    QFile::remove(f);
+                QFile::remove(p);
+            }
+        } else if (!excluded.contains(QDir::cleanPath(p))) {
+            excluded << QDir::cleanPath(p);   // keep it out of future scans
+        }
+    }
+    if (!deleteFiles)
+        m_settings->setExcludedPaths(excluded);
+
+    if (type == "movie") {
+        m_db.exec("DELETE FROM items WHERE id=?", {id});
+    } else {
+        const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
+        m_db.exec("DELETE FROM items WHERE show_id=?", {showId});
+        m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
+        m_db.exec("DELETE FROM shows WHERE id=?", {showId});
+    }
+    scheduleChanged();
+}
+
+void Library::restorePath(const QString &path)
+{
+    QStringList excluded = m_settings->excludedPaths();
+    excluded.removeAll(path);
+    m_settings->setExcludedPaths(excluded);
+    rescan();
 }
 
 void Library::setCategory(const QString &type, int id, const QString &category)
