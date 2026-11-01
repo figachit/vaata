@@ -351,9 +351,9 @@ void Library::processMovie(int id)
         const QString poster = NfoReader::findPoster(path, isDir);
         const QString fanart = NfoReader::findFanart(path, isDir);
         if (!poster.isEmpty())
-            m_db.exec("UPDATE items SET poster=? WHERE id=?", {poster, id});
+            m_db.exec("UPDATE items SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, id});
         if (!fanart.isEmpty())
-            m_db.exec("UPDATE items SET fanart=? WHERE id=?", {fanart, id});
+            m_db.exec("UPDATE items SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, id});
         if (!m_tmdb.isConfigured()) {
             m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
             scheduleChanged();
@@ -456,10 +456,13 @@ void Library::fetchMovieDetails(int id, int tmdbId)
                       {tmdbId, title, sortKey(title), yearOf(m.value("release_date").toString()).toInt(),
                        m.value("overview").toString(), m.value("runtime").toInt(), m.value("vote_average").toDouble(),
                        genreNames(m.value("genres").toArray()).join(", "), MetaDone, id});
-            const QVariantMap r = m_db.row("SELECT poster, fanart FROM items WHERE id=?", {id});
-            if (r.value("poster").toString().isEmpty())
+            // Only fill in what's missing, and never artwork chosen by hand
+            // (including "none").
+            const QVariantMap r = m_db.row("SELECT poster, fanart, art_locked FROM items WHERE id=?", {id});
+            const int locked = r.value("art_locked").toInt();
+            if (r.value("poster").toString().isEmpty() && !(locked & 1))
                 setImage("items", id, "poster", TmdbClient::imageUrl(m.value("poster_path").toString(), "w342"));
-            if (r.value("fanart").toString().isEmpty())
+            if (r.value("fanart").toString().isEmpty() && !(locked & 2))
                 setImage("items", id, "fanart", TmdbClient::imageUrl(m.value("backdrop_path").toString(), "w1280"));
         }
         metaTaskDone();
@@ -516,9 +519,9 @@ void Library::processShow(int showId)
         const QString poster = NfoReader::findPoster(dir, true);
         const QString fanart = NfoReader::findFanart(dir, true);
         if (!poster.isEmpty())
-            m_db.exec("UPDATE shows SET poster=? WHERE id=?", {poster, showId});
+            m_db.exec("UPDATE shows SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, showId});
         if (!fanart.isEmpty())
-            m_db.exec("UPDATE shows SET fanart=? WHERE id=?", {fanart, showId});
+            m_db.exec("UPDATE shows SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, showId});
         if (!m_tmdb.isConfigured()) {
             m_db.exec("UPDATE shows SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, showId});
             scheduleChanged();
@@ -559,10 +562,11 @@ void Library::fetchShowDetails(int showId, int tmdbId)
                       {tmdbId, title, sortKey(title), yearOf(t.value("first_air_date").toString()).toInt(),
                        t.value("overview").toString(), t.value("vote_average").toDouble(),
                        genreNames(t.value("genres").toArray()).join(", "), MetaDone, showId});
-            const QVariantMap r = m_db.row("SELECT poster, fanart FROM shows WHERE id=?", {showId});
-            if (r.value("poster").toString().isEmpty())
+            const QVariantMap r = m_db.row("SELECT poster, fanart, art_locked FROM shows WHERE id=?", {showId});
+            const int locked = r.value("art_locked").toInt();
+            if (r.value("poster").toString().isEmpty() && !(locked & 1))
                 setImage("shows", showId, "poster", TmdbClient::imageUrl(t.value("poster_path").toString(), "w342"));
-            if (r.value("fanart").toString().isEmpty())
+            if (r.value("fanart").toString().isEmpty() && !(locked & 2))
                 setImage("shows", showId, "fanart", TmdbClient::imageUrl(t.value("backdrop_path").toString(), "w1280"));
             fetchSeasons(showId, tmdbId);
         }
@@ -666,7 +670,8 @@ void Library::artworkOptions(const QString &type, int id)
         emit artworkOptionsReady({{"error", tr("Identify this title first to choose its artwork.")}});
         return;
     }
-    m_tmdb.images(table == "shows", tmdbId, [this](bool ok, const QJsonObject &json) {
+    const QVariantMap cur = m_db.row(QStringLiteral("SELECT poster, fanart, art_locked FROM %1 WHERE id=?").arg(table), {row});
+    m_tmdb.images(table == "shows", tmdbId, [this, cur](bool ok, const QJsonObject &json) {
         if (!ok) {
             emit artworkOptionsReady({{"error", tr("Couldn't load artwork from TMDB.")}});
             return;
@@ -683,8 +688,25 @@ void Library::artworkOptions(const QString &type, int id)
             }
             return out;
         };
-        emit artworkOptionsReady({{"posters", list(json.value("posters").toArray(), "w185")},
-                                  {"backdrops", list(json.value("backdrops").toArray(), "w300")}});
+        const QVariantList posters = list(json.value("posters").toArray(), "w185");
+        const QVariantList backdrops = list(json.value("backdrops").toArray(), "w300");
+        // Which option is in use: "none" when cleared by hand, the TMDB path
+        // when the cached file matches one, else "" (e.g. a local poster.jpg).
+        auto current = [this](const QVariantList &opts, const QString &file, bool none, const QStringList &sizes) -> QString {
+            if (none && file.isEmpty())
+                return QStringLiteral("none");
+            for (const QVariant &v : opts) {
+                const QString path = v.toMap().value("path").toString();
+                for (const QString &size : sizes)
+                    if (m_images.localPathFor(TmdbClient::imageUrl(path, size)) == file)
+                        return path;
+            }
+            return {};
+        };
+        const int locked = cur.value("art_locked").toInt();
+        emit artworkOptionsReady({{"posters", posters}, {"backdrops", backdrops},
+                                  {"currentPoster", current(posters, cur.value("poster").toString(), locked & 1, {"w342", "w500"})},
+                                  {"currentBackdrop", current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280"})}});
     });
 }
 
@@ -692,6 +714,13 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
 {
     const auto [table, row] = artTarget(m_db, type, id);
     const bool poster = kind == "poster";
+    if (path.isEmpty()) {
+        // "None": no image, and keep it that way when metadata is refreshed.
+        m_db.exec(QStringLiteral("UPDATE %1 SET %2='', art_locked=art_locked|%3 WHERE id=?")
+                      .arg(table, poster ? "poster" : "fanart").arg(poster ? 1 : 2), {row});
+        scheduleChanged();
+        return;
+    }
     const QString url = TmdbClient::imageUrl(path, poster ? "w500" : "w1280");
     m_images.fetch(url, [this, table, row, poster](const QString &local) {
         if (local.isEmpty())

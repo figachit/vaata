@@ -123,7 +123,8 @@ On a show's page, the backdrop changes to the focused episode's picture as you m
 on a title page. It has Play/Resume, Start over, Open title page, Mark as watched, Favorites,
 **Move to category** (Automatic, Movies, Series, Other), **Hide**, **Change poster or backdrop** and Identify.
 The artwork page lists every poster and backdrop TMDB has for an identified title (textless, your metadata
-language and English); A uses one, X goes back to the default. Chosen artwork survives *Re-identify*. Hidden titles disappear from
+language and English) with the one in use marked; A uses one, the *None* tile removes it (the title card or
+aurora shows instead), X goes back to the default. Chosen artwork survives *Re-identify*. Hidden titles disappear from
 home, the categories and search; **Settings → Hidden titles** lists them so you can unhide them.
 **Remove from library…** (also in the title menu) takes a title out for good: its file or folder is skipped by
 future scans, and **Settings → Removed titles** puts it back. *Delete files from disk…* deletes the video with its

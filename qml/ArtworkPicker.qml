@@ -12,7 +12,20 @@ FocusScope {
     property var posters: []
     property var backdrops: []
     property string status: qsTr("Loading artwork…")
-    readonly property var items: tab === 0 ? posters : backdrops
+    // In use: a TMDB path, "none", or "" (unknown, e.g. a local poster.jpg).
+    property string currentPoster: ""
+    property string currentBackdrop: ""
+    readonly property string current: tab === 0 ? currentPoster : currentBackdrop
+    // A "None" tile first, then TMDB's images.
+    readonly property var items: status !== "" && posters.length + backdrops.length === 0 ? []
+                                 : [{ path: "", none: true }].concat(tab === 0 ? posters : backdrops)
+    function inUse(it) { return !!it && (it.none ? current === "none" : it.path === current) }
+    function focusCurrent() {
+        var i = 0
+        for (var k = 0; k < items.length; ++k) if (inUse(items[k])) i = k
+        grid.currentIndex = i
+        grid.positionViewAtIndex(i, GridView.Contain)
+    }
 
     Component.onCompleted: {
         library.artworkOptions(type, itemId)
@@ -24,25 +37,33 @@ FocusScope {
             if (o.error) { page.status = o.error; return }
             page.posters = o.posters || []
             page.backdrops = o.backdrops || []
+            page.currentPoster = o.currentPoster || ""
+            page.currentBackdrop = o.currentBackdrop || ""
             page.status = ""
+            Qt.callLater(page.focusCurrent)
         }
     }
 
     function setTab(t) {
         if (t < 0 || t > 1 || t === tab) return
         tab = t
-        grid.currentIndex = 0
-        grid.positionViewAtBeginning()
+        Qt.callLater(focusCurrent)
     }
     function choose(i) {
         var it = items[i]
         if (!it) return
         library.setArtwork(type, itemId, tab === 0 ? "poster" : "fanart", it.path)
-        app.toast(tab === 0 ? qsTr("Poster changed") : qsTr("Backdrop changed"))
+        if (tab === 0) currentPoster = it.none ? "none" : it.path
+        else currentBackdrop = it.none ? "none" : it.path
+        app.toast(it.none ? (tab === 0 ? qsTr("Poster removed") : qsTr("Backdrop removed"))
+                          : (tab === 0 ? qsTr("Poster changed") : qsTr("Backdrop changed")))
     }
     function resetDefault() {
         library.resetArtwork(type, itemId)
         app.toast(qsTr("Artwork reset to the default"))
+        currentPoster = ""
+        currentBackdrop = ""
+        library.artworkOptions(type, itemId)   // refresh the "in use" marks
     }
 
     Text {
@@ -132,11 +153,44 @@ FocusScope {
                 color: Theme.surface
                 scale: cell.isCurrent && grid.activeFocus ? 1.06 : thumbMouse.containsMouse ? 1.03 : 1
                 Behavior on scale { NumberAnimation { duration: Theme.anim } }
+                readonly property var item: page.items[cell.index]
                 Image {
                     anchors.fill: parent
-                    source: page.items[cell.index] ? page.items[cell.index].thumb : ""
+                    visible: !!parent.item && !parent.item.none
+                    source: parent.item && !parent.item.none ? parent.item.thumb : ""
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
+                }
+                // "None": no poster/backdrop (the title card / aurora is shown).
+                Column {
+                    visible: !!parent.item && parent.item.none === true
+                    anchors.centerIn: parent
+                    spacing: Theme.px(8)
+                    Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "close"; size: Theme.px(32); color: Theme.textDim }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: qsTr("None")
+                        color: Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
+                    }
+                }
+                // The image in use: accent outline and a badge.
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radius
+                    color: "transparent"
+                    border.width: Theme.px(3)
+                    border.color: Theme.accent
+                    visible: page.inUse(parent.item) && !(cell.isCurrent && grid.activeFocus)
+                }
+                Rectangle {
+                    visible: page.inUse(parent.item)
+                    anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
+                    width: inUseText.implicitWidth + Theme.px(14); height: Theme.px(22); radius: height / 2
+                    color: Theme.accent
+                    Text { id: inUseText; anchors.centerIn: parent; text: qsTr("In use"); color: Theme.accentText; font.pixelSize: Theme.px(12); font.bold: true }
                 }
                 Rectangle {
                     anchors { fill: parent; margins: -Theme.px(3) }

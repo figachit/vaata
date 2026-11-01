@@ -127,7 +127,8 @@ Item {
             color: root.focused ? Theme.text : Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall
-            font.weight: root.focused ? Font.DemiBold : Font.Normal
+            // Always bold; focus only changes the colour (no width jump).
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
         Text {

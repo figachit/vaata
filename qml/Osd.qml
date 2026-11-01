@@ -427,15 +427,6 @@ FocusScope {
                 Button { id: subsBtn; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
                 Button { id: audioBtn; flat: true; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }
-            // A hint that more is below.
-            Text {
-                visible: osd.hasChapters && !osd.chaptersOpen
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.bottom; topMargin: Theme.px(2) }
-                text: qsTr("▼ Chapters")
-                color: Theme.textFaint
-                font.family: Theme.font
-                font.pixelSize: Theme.px(12)
-            }
         }
 
         // Chapter tiles with a frame from the start of each chapter.
