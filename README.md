@@ -44,14 +44,13 @@ dependencies, then builds Kinazala and installs it for the current user.
 
 ### Option 2: build once, install a single file elsewhere
 
-On a device that has built it (in the project folder):
+On a device that has built it, run in the project folder:
 
 ```sh
-flatpak run org.flatpak.Builder --user --force-clean --repo=repo \
-    --state-dir="$HOME/.cache/kinazala-fb" .flatpak-build org.kinazala.Kinazala.yml
-flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-    repo kinazala.flatpak org.kinazala.Kinazala
+./make-bundle.sh            # writes kinazala.flatpak (or: ./make-bundle.sh ~/some/path.flatpak)
 ```
+
+It prints the file's path, size, SHA-256 and the git version it was built from.
 
 Copy `kinazala.flatpak` to the other device and install it:
 
