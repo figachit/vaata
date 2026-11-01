@@ -181,10 +181,12 @@ FocusScope {
         mpv.setProp("mute", app.muted)
         load(itemId, startPosition)
         inhibitor.active = true
+        library.playing = true   // pauses background work (episode stills)
     }
     Component.onDestruction: {
         save()
         inhibitor.active = false
+        library.playing = false
     }
 
     Connections {

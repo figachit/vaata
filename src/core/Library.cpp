@@ -2,6 +2,7 @@
 
 #include "AppSettings.h"
 #include "FilenameParser.h"
+#include "FrameGrabber.h"
 #include "NfoReader.h"
 
 #include <QDateTime>
@@ -101,6 +102,21 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 {
     QDir().mkpath(dataDir);
     m_db.open(dataDir + "/library.sqlite");
+
+    m_framesDir = cacheDir + "/frames";
+    QDir().mkpath(m_framesDir);
+    m_framePool.setMaxThreadCount(1);
+    connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
+        const bool ok = m_frameWatcher.result();
+        m_db.exec("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
+        m_frameId = 0;
+        // Refresh the UI in batches rather than once per still.
+        if (++m_framesDone % 6 == 0)
+            scheduleChanged();
+        nextFrame();
+    });
+    // Give scanning and metadata (which may bring real stills) a head start.
+    QTimer::singleShot(15000, this, &Library::nextFrame);
 
     m_changeTimer.setSingleShot(true);
     m_changeTimer.setInterval(400);
@@ -238,6 +254,7 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     updateWatcher();
     scheduleChanged();
     startMetadata();
+    QTimer::singleShot(15000, this, &Library::nextFrame);
 }
 
 void Library::updateWatcher()
@@ -543,7 +560,7 @@ void Library::fetchSeasons(int showId, int tmdbId)
                                yearOf(je.value("air_date").toString()).toInt(), je.value("runtime").toInt(),
                                je.value("vote_average").toDouble(), je.value("id").toInt(), MetaDone, id});
                     if (e.value("still").toString().isEmpty())
-                        setImage("items", id, "still", TmdbClient::imageUrl(je.value("still_path").toString(), "w300"));
+                        setImage("items", id, "still", TmdbClient::imageUrl(je.value("still_path").toString(), "w780"));
                 }
                 m_db.commit();
 
@@ -647,6 +664,110 @@ void Library::resetArtwork(const QString &type, int id)
     refreshMetadata(table == "items" ? "movie" : "show", row);
 }
 
+void Library::setPlaying(bool p)
+{
+    if (m_playing == p)
+        return;
+    m_playing = p;
+    emit playingChanged();
+    if (!p)
+        QTimer::singleShot(3000, this, &Library::nextFrame);
+}
+
+// Takes a still from the next episode that has none (no TMDB still, no
+// local thumb). Stops while a video plays so playback stays smooth.
+void Library::nextFrame()
+{
+    if (m_frameId != 0 || m_playing)
+        return;
+    const QVariantMap r = m_db.row("SELECT id, path FROM items WHERE kind='episode' AND missing=0 "
+                                   "AND COALESCE(still,'')='' AND COALESCE(frame,'')='' LIMIT 1");
+    if (r.isEmpty()) {
+        if (m_framesDone > 0)
+            scheduleChanged();
+        m_framesDone = 0;
+        return;
+    }
+    m_frameId = r.value("id").toInt();
+    const QString path = r.value("path").toString();
+    m_frameFile = m_framesDir + QStringLiteral("/%1.jpg").arg(m_frameId);
+    const QString out = m_frameFile;
+    const quint32 seed = qHash(path);
+    m_frameWatcher.setFuture(QtConcurrent::run(&m_framePool, [path, out, seed]() {
+        return FrameGrabber::grab(path, out, seed, 960);   // large enough for a backdrop
+    }));
+}
+
+QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
+{
+    const QString genre = opts.value("genre").toString();
+    const int decade = opts.value("decade").toInt();
+    const QString sort = opts.value("sort", "title").toString();
+    const bool reverse = opts.value("reverse").toBool();
+    QVariantList out;
+    for (const QVariant &v : collect(what, opts.value("hideWatched").toBool(), false)) {
+        const QVariantMap c = v.toMap();
+        if (!genre.isEmpty() && !c.value("genres").toString().split(", ").contains(genre, Qt::CaseInsensitive))
+            continue;
+        if (decade > 0 && c.value("year").toInt() / 10 * 10 != decade)
+            continue;
+        out.append(c);
+    }
+    // 0 in progress, 1 not started, 2 watched
+    auto state = [](const QVariantMap &c) {
+        return c.value("watched").toBool() ? 2 : c.value("progress").toDouble() > 0 ? 0 : 1;
+    };
+    std::stable_sort(out.begin(), out.end(), [&](const QVariant &va, const QVariant &vb) {
+        const QVariantMap a = va.toMap(), b = vb.toMap();
+        const bool fa = a.value("favorite").toBool(), fb = b.value("favorite").toBool();
+        if (fa != fb)
+            return fa;   // favorites first, whatever the order
+        int cmp = 0;     // < 0: a first in the default direction
+        if (sort == "year") {
+            const int ya = a.value("year").toInt(), yb = b.value("year").toInt();
+            if (ya != yb) cmp = (ya == 0) ? 1 : (yb == 0) ? -1 : (yb - ya);   // newest first, unknown last
+        } else if (sort == "added") {
+            const qint64 xa = a.value("addedAt").toLongLong(), xb = b.value("addedAt").toLongLong();
+            cmp = xa == xb ? 0 : (xa > xb ? -1 : 1);
+        } else if (sort == "unwatched") {
+            cmp = state(a) - state(b);
+        } else if (sort == "runtime") {
+            const int ra = a.value("runtimeMin").toInt(), rb = b.value("runtimeMin").toInt();
+            if (ra != rb) cmp = (ra == 0) ? 1 : (rb == 0) ? -1 : (ra - rb);   // shortest first, unknown last
+        }
+        if (cmp == 0) {
+            const QString ta = a.value("sortTitle").toString(), tb = b.value("sortTitle").toString();
+            cmp = ta < tb ? -1 : ta > tb ? 1 : 0;
+        }
+        return reverse ? cmp > 0 : cmp < 0;
+    });
+    return out;
+}
+
+QVariantMap Library::gridFacets(const QString &what)
+{
+    QMap<QString, int> genres;
+    QMap<int, int> decades;
+    for (const QVariant &v : collect(what, false, false)) {
+        const QVariantMap c = v.toMap();
+        for (const QString &g : c.value("genres").toString().split(", ", Qt::SkipEmptyParts))
+            ++genres[g.trimmed()];
+        if (const int y = c.value("year").toInt(); y > 0)
+            ++decades[y / 10 * 10];
+    }
+    QVariantList g, d;
+    for (auto it = genres.cbegin(); it != genres.cend(); ++it)
+        g.append(QVariantMap{{"name", it.key()}, {"count", it.value()}});
+    std::stable_sort(g.begin(), g.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value("count").toInt() > b.toMap().value("count").toInt();
+    });
+    for (auto it = decades.cend(); it != decades.cbegin();) {
+        --it;
+        d.append(QVariantMap{{"decade", it.key()}, {"count", it.value()}});
+    }
+    return {{"genres", g}, {"decades", d}};
+}
+
 void Library::verifyTmdbKey(bool retryUnmatched)
 {
     const QString key = m_settings->effectiveTmdbKey().trimmed();
@@ -697,6 +818,44 @@ void Library::reidentifyAll()
         refreshMetadata("movie", v.toMap().value("id").toInt());
     for (const QVariant &v : m_db.rows("SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0"))
         refreshMetadata("show", v.toMap().value("show_id").toInt());
+}
+
+QStringList Library::sourceNames(const QString &type, int id)
+{
+    QStringList raw;
+    const QStringList rootPaths = [this] {
+        QStringList out;
+        for (const QVariant &v : m_settings->roots())
+            out << QDir::cleanPath(v.toMap().value("path").toString());
+        return out;
+    }();
+    auto addFolder = [&](const QString &dir) {
+        if (!dir.isEmpty() && !rootPaths.contains(QDir::cleanPath(dir)))
+            raw << QFileInfo(dir).fileName();
+    };
+    if (type == "movie") {
+        const QFileInfo fi(m_db.scalar("SELECT path FROM items WHERE id=?", {id}).toString());
+        raw << (fi.isDir() ? fi.fileName() : fi.completeBaseName());
+        if (!fi.isDir())
+            addFolder(fi.absolutePath());
+    } else {
+        const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
+        addFolder(m_db.scalar("SELECT dir FROM shows WHERE id=?", {showId}).toString());
+        const QFileInfo ep(m_db.scalar("SELECT path FROM items WHERE show_id=? AND missing=0 ORDER BY season, episode LIMIT 1", {showId}).toString());
+        if (!ep.fileName().isEmpty())
+            raw << ep.completeBaseName();
+        raw << m_db.scalar("SELECT guess_title FROM shows WHERE id=?", {showId}).toString();
+    }
+    QStringList out;
+    for (QString s : raw) {
+        if (!s.contains(' ') || s.count('.') > 2)
+            s.replace('.', ' ');
+        s.replace('_', ' ');
+        s = s.simplified();
+        if (!s.isEmpty() && !out.contains(s, Qt::CaseInsensitive))
+            out << s;
+    }
+    return out;
 }
 
 void Library::identifySearch(const QString &type, const QString &query, int year)
@@ -789,6 +948,7 @@ QVariantMap Library::movieCard(const QVariantMap &r)
         {"hidden", r.value("hidden").toBool()},
         {"category", r.value("category").toString()},
         {"runtimeText", runtimeText(r.value("runtime").toInt())},
+        {"runtimeMin", r.value("runtime").toInt() > 0 ? r.value("runtime").toInt() : int(dur / 60)},
         {"resumable", !watched && pos > 30},
         {"addedAt", r.value("added_at")},
         {"sortTitle", sortKey(displayTitle(r))},
@@ -799,7 +959,8 @@ QVariantMap Library::showCard(const QVariantMap &r)
 {
     const int id = r.value("id").toInt();
     const QVariantMap counts = m_db.row(
-        "SELECT COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons FROM items "
+        "SELECT COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons, "
+        "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes FROM items "
         "WHERE show_id=? AND missing=0", {id});
     const int total = counts.value("total").toInt();
     const int seen = counts.value("seen").toInt();
@@ -824,6 +985,7 @@ QVariantMap Library::showCard(const QVariantMap &r)
         {"hidden", r.value("hidden").toBool()},
         {"category", r.value("category").toString()},
         {"runtimeText", sub.mid(1).join(" · ")},
+        {"runtimeMin", counts.value("minutes").toInt()},
         {"unwatched", total - seen},
         {"addedAt", r.value("added_at")},
         {"sortTitle", sortKey(displayTitle(r))},
@@ -859,7 +1021,9 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"episode", episode},
         {"year", r.value("year").toInt()},
         {"poster", fileUrl(poster)},
-        {"still", fileUrl(r.value("still").toString())},
+        // TMDB or local still, else one taken from the video ("-" = none possible).
+        {"still", fileUrl(!r.value("still").toString().isEmpty() ? r.value("still").toString()
+                          : r.value("frame").toString() == "-" ? QString() : r.value("frame").toString())},
         {"fanart", fileUrl(show.value("fanart").toString())},
         {"overview", r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
         {"genres", show.value("genres").toString()},

@@ -82,8 +82,8 @@ on (x86_64 for the Steam Deck).
 | A | OK | Enter | Open / select; **hold** on a title: title menu | Play / pause (or press the focused button) |
 | B | Back / Exit | Esc | Back | Hide the controls; when hidden, stop and go back (position is saved) |
 | D-pad / left stick | Arrows | Arrows | Move | ◀▶ tap: 10 s, hold: scrub (see below); ▲▼ show the controls |
-| Y | Red / Subtitle | F1, S | Search | Subtitle panel |
-| X | Green | F2, A | Favorite / toggle watched | Audio panel |
+| Y | Red / Subtitle | F1, S | Search; in the grid: Sort | Subtitle panel |
+| X | Green | F2, A | In the grid: Filter; episodes: toggle watched | Audio panel |
 | LB / RB | Channel − / + | PgUp / PgDn | Page / season | Previous / next chapter (or ±60 s) |
 | LT / RT | Rewind / FF | — | — | Seek ±30 s |
 | Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster (Settings is in the top bar) | Show the controls |
@@ -101,6 +101,17 @@ B or ▲ at the top returns to the row. The last tile of the row, *Browse all*, 
 *Other* lists titles from library folders whose type is set to **Other** in Settings (home videos, clips…).
 Titles without artwork get an aurora backdrop in the colour of their title card.
 
+**Sort & filter.** Each category tab shows how many titles it has. In the grid, **Y** (Sort) and **X** (Filter)
+open a side panel, as in Steam's library; the button at the right of the category bar does the same.
+Sort by name, year, recently added, unwatched first or runtime (and reverse it), filter by genre or decade,
+and hide watched titles. Settings are kept per category. Favorites always come first in the grid;
+the featured row ignores them.
+
+**Episode pictures.** Episodes without a still from TMDB or a local thumb get a picture taken from the video:
+three frames between 20% and 60% of the episode (past intros, before credits) are compared and the clearest,
+most detailed one wins. This runs in the background, one file at a time, and pauses while a video plays.
+On a show's page, the backdrop changes to the focused episode's picture as you move through the episodes.
+
 **Title menu.** Hold A on any poster, press ☰, long-press with the mouse or touchscreen, or use the ⋯ button
 on a title page. It has Play/Resume, Start over, Open title page, Mark as watched, Favorites,
 **Move to category** (Automatic, Movies, Series, Other), **Hide**, **Change poster or backdrop** and Identify.
@@ -108,8 +119,14 @@ The artwork page lists every poster and backdrop TMDB has for an identified titl
 language and English); A uses one, X goes back to the default. Chosen artwork survives *Re-identify*. Hidden titles disappear from
 home, the categories and search; **Settings → Hidden titles** lists them so you can unhide them.
 
-**Typing.** The on-screen keyboard has a **Paste** key (Ctrl+V / Shift+Insert on a keyboard) and a ⌨ key that
-asks Steam to show its own keyboard (STEAM + X does the same); anything typed there goes straight in.
+**Typing.** The on-screen keyboard has ◀ ▶ keys that move the cursor (typing and deleting happen there;
+on a physical keyboard the arrow keys, Home, End and Delete do the same while you type), a **Paste** key
+(Ctrl+V / Shift+Insert), and LB (or Ctrl+Backspace) deletes a whole word. To type with **Steam's keyboard** instead, press the ⌨ key or STEAM + X;
+anything typed there goes straight in. Settings → **Text input → Steam keyboard** opens it automatically
+whenever a search or text field is focused.
+
+**Identify.** The page lists the title's original file and folder names under *Original name*; pick one
+to put it in the search box and search, then trim it with LB (delete word) if needed.
 
 **Player controls.** The overlay has three rows, moved between with ▲▼:
 the Back button and title at the top, the seek bar (◀▶ seeks, A pauses), and the buttons.

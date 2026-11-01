@@ -9,6 +9,14 @@ FocusScope {
     property string initialQuery: ""
     property var results: []
     property bool searching: false
+    // Original file / folder names, in case the cleaned-up title lost something.
+    readonly property var origins: library.sourceNames(type, itemId)
+    function useOrigin(name) {
+        kb.text = name
+        kb.typing = true
+        if (library.metadataOnline) search()
+        else kb.forceActiveFocus()
+    }
 
     readonly property var parsed: {
         var m = kb.text.trim().match(/^(.*?)[\s(]*((?:19|20)\d{2})\)?$/)
@@ -45,7 +53,7 @@ FocusScope {
         }
         Text {
             width: kb.width
-            text: kb.text + "▏"
+            text: kb.displayText
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
@@ -57,8 +65,47 @@ FocusScope {
             focus: true
             doneLabel: library.metadataOnline ? qsTr("Search") : qsTr("Save")
             onDone: library.metadataOnline ? page.search() : saveBtn.activated()
-            onExitDown: saveBtn.forceActiveFocus()
+            onExitDown: originList.count > 0 ? originList.forceActiveFocus() : saveBtn.forceActiveFocus()
             onExitRight: if (resultList.count > 0) resultList.forceActiveFocus()
+        }
+        Text {
+            visible: originList.count > 0
+            text: qsTr("Original name")
+            color: Theme.textFaint
+            font.family: Theme.font
+            font.pixelSize: Theme.fontSmall
+            font.capitalization: Font.AllUppercase
+        }
+        ListView {
+            id: originList
+            width: kb.width
+            height: contentHeight
+            interactive: false
+            keyNavigationEnabled: true
+            spacing: Theme.px(4)
+            model: page.origins
+            delegate: Rectangle {
+                readonly property bool cur: ListView.isCurrentItem && originList.activeFocus
+                width: originList.width
+                height: Theme.px(40)
+                radius: Theme.radius
+                color: cur ? Theme.text : originMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                Text {
+                    anchors { fill: parent; leftMargin: Theme.px(12); rightMargin: Theme.px(12) }
+                    verticalAlignment: Text.AlignVCenter
+                    text: modelData
+                    color: parent.cur ? Theme.bg : Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                    elide: Text.ElideMiddle
+                }
+                MouseArea { id: originMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: page.useOrigin(modelData) }
+            }
+            Keys.onUpPressed: { if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus() }
+            Keys.onDownPressed: { if (currentIndex < count - 1) incrementCurrentIndex(); else saveBtn.forceActiveFocus() }
+            Keys.onReturnPressed: page.useOrigin(page.origins[currentIndex])
+            Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
         Button {
             id: saveBtn
@@ -68,7 +115,7 @@ FocusScope {
                 app.toast(qsTr("Title saved"))
                 app.back()
             }
-            Keys.onUpPressed: kb.forceActiveFocus()
+            Keys.onUpPressed: originList.count > 0 ? originList.forceActiveFocus() : kb.forceActiveFocus()
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
         Text {
@@ -151,7 +198,8 @@ FocusScope {
 
     HintBar {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
-        hints: [{ btn: "A", text: qsTr("Select") }, { btn: "X", text: qsTr("Delete") }, { btn: "☰", text: qsTr("Search") }, { btn: "B", text: qsTr("Back") }]
+        hints: [{ btn: "A", text: qsTr("Select") }, { btn: "X", text: qsTr("Delete") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp },
+                { btn: "☰", text: qsTr("Search") }, { btn: "B", text: qsTr("Back") }]
     }
     Keys.onEscapePressed: app.back()
 }

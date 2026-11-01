@@ -17,7 +17,7 @@ Row {
 
     readonly property bool keyboard: keyInjector.inputMode === "keyboard"
     readonly property var keyNames: ({ "A": "Enter", "B": "Esc", "X": "F2", "Y": "F1", "☰": "F10",
-                                       "LB/RB": "PgUp/PgDn", "◀▶": "← →", "▲▼": "↑ ↓" })
+                                       "LB/RB": "PgUp/PgDn", "LB": "PgUp", "◀▶": "← →", "▲▼": "↑ ↓" })
     readonly property var buttonKeys: ({ "A": Qt.Key_Return, "B": Qt.Key_Escape, "X": Qt.Key_F2, "Y": Qt.Key_F1,
                                          "☰": Qt.Key_Menu })
 

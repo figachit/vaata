@@ -9,6 +9,7 @@ Item {
     property bool hovered: false
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
+    property bool showFavorite: true
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -96,7 +97,7 @@ Item {
         }
         // Favourite
         Text {
-            visible: root.card.favorite === true
+            visible: root.showFavorite && root.card.favorite === true
             anchors { top: parent.top; left: parent.left; margins: Theme.px(8) }
             text: "♥"
             color: Theme.danger

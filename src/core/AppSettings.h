@@ -40,6 +40,8 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, osUser, OsUser, "opensubtitles/user", QString())
     KZ_SETTING(QString, osPassword, OsPassword, "opensubtitles/password", QString())
     KZ_SETTING(bool, cecEnabled, CecEnabled, "input/cec", true)
+    // Open Steam's on-screen keyboard automatically for text fields.
+    KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
     KZ_SETTING(bool, hideWatched, HideWatched, "ui/hideWatched", false)
     KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
 
@@ -56,6 +58,10 @@ public:
     Q_INVOKABLE void addRoot(const QString &path, const QString &kind);
     Q_INVOKABLE void removeRoot(int index);
     Q_INVOKABLE void setRootKind(int index, const QString &kind);
+    // Per-category grid options: {sort, reverse, genre, decade, hideWatched}.
+    Q_INVOKABLE QVariantMap gridOptions(const QString &category) const;
+    Q_INVOKABLE void setGridOptions(const QString &category, const QVariantMap &options);
+    Q_SIGNAL void gridOptionsChanged();
 
 signals:
     void rootsChanged();

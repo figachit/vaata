@@ -91,6 +91,11 @@ void Database::migrate()
             exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN art_locked INT DEFAULT 0").arg(QLatin1String(table)));
         exec("PRAGMA user_version = 3");
     }
+    // v4: still picked from the video for episodes without one ("-" = failed).
+    if (version < 4) {
+        exec("ALTER TABLE items ADD COLUMN frame TEXT");
+        exec("PRAGMA user_version = 4");
+    }
 }
 
 QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)

@@ -37,25 +37,17 @@ FocusScope {
     ListModel { id: episodeKeys }
 
     // --- Backdrop ------------------------------------------------------------
-    Image {
-        id: backdrop
+    // The show's (or movie's) backdrop; while moving through episodes, the
+    // focused episode's still, cross-faded as on the home screen. Episodes
+    // without a still keep the show's backdrop (or its aurora).
+    Hero {
         anchors.fill: parent
-        source: d.fanart || ""
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        sourceSize.width: 1280
-        opacity: status === Image.Ready ? 0.55 : 0
-        Behavior on opacity { NumberAnimation { duration: 400 } }
+        card: page.focusedEpisode && page.focusedEpisode.still
+              ? { still: page.focusedEpisode.still, title: page.d.title || "" }
+              : (page.d.id !== undefined ? page.d : null)
     }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Theme.bg }
-            GradientStop { position: 0.55; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.75) }
-            GradientStop { position: 1.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.2) }
-        }
-    }
+    // A little darker than home: text and buttons sit on top of the art here.
+    Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.3 }
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: parent.height * 0.55

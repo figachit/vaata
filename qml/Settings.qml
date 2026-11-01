@@ -111,15 +111,12 @@ FocusScope {
         r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
                  detail: qsTr("Titles you hid from the title menu; unhide them here"),
                  action: function() { app.openHidden() } })
-        r.push({ label: qsTr("Hide watched titles"), value: function() { return page.onOff(settings.hideWatched) },
-                 action: function() { settings.hideWatched = !settings.hideWatched; library.rescan() } })
-        r.push({ label: qsTr("Sort by"), adjustable: true,
-                 value: function() { for (var i = 0; i < page.sorts.length; ++i) if (page.sorts[i].k === settings.sortOrder) return page.sorts[i].t; return "" },
-                 adjust: function(dir) { settings.sortOrder = page.cycle(page.sorts.map(function(s) { return s.k }), settings.sortOrder, dir); library.rescan() } })
-
         r.push({ header: true, label: qsTr("Remote & controller") })
         r.push({ label: qsTr("HDMI-CEC TV remote"), value: function() { return page.onOff(settings.cecEnabled) },
                  detail: cec.status, action: function() { settings.cecEnabled = !settings.cecEnabled } })
+        r.push({ label: qsTr("Text input"), value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
+                 detail: qsTr("Steam keyboard opens by itself in search and text fields; STEAM + X opens it anytime"),
+                 action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
         r.push({ label: qsTr("Controller"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
 
         r.push({ header: true, label: qsTr("About") })
@@ -235,7 +232,7 @@ FocusScope {
                 Text {
                     anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
                     verticalAlignment: Text.AlignVCenter
-                    text: (editor.secret ? ekb.text.replace(/./g, "•") : ekb.text) + "▏"
+                    text: editor.secret ? ekb.displayMasked() : ekb.displayText
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontTitle

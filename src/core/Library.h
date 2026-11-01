@@ -5,6 +5,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QSet>
+#include <QThreadPool>
 #include <QTimer>
 #include <QVariantList>
 
@@ -26,6 +27,8 @@ class Library : public QObject {
     // "none", "checking", "valid", "invalid" or "offline"
     Q_PROPERTY(QString tmdbKeyStatus READ tmdbKeyStatus NOTIFY tmdbKeyStatusChanged)
     Q_PROPERTY(int unmatchedCount READ unmatchedCount NOTIFY revisionChanged)
+    // Set by the player: background work (episode stills) waits meanwhile.
+    Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
 
 public:
     Library(AppSettings *settings, const QString &dataDir, const QString &cacheDir, QObject *parent = nullptr);
@@ -35,6 +38,8 @@ public:
     int revision() const { return m_revision; }
     bool metadataOnline() const { return m_tmdb.isConfigured(); }
     QString tmdbKeyStatus() const { return m_tmdbKeyStatus; }
+    bool playing() const { return m_playing; }
+    void setPlaying(bool p);
     int unmatchedCount();
 
     // --- Browsing ---------------------------------------------------------
@@ -47,6 +52,11 @@ public:
     Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
     // Titles hidden from home, the grids and search.
     Q_INVOKABLE QVariantList hiddenTitles();
+    // Grid of one category with options {sort: title|year|added|unwatched|runtime,
+    // reverse, genre, decade, hideWatched}. Favorites always come first.
+    Q_INVOKABLE QVariantList browseGrid(const QString &what, const QVariantMap &options);
+    // Filter choices for a category: {genres: [{name, count}], decades: [{decade, count}]}.
+    Q_INVOKABLE QVariantMap gridFacets(const QString &what);
     Q_INVOKABLE QVariantMap details(const QString &type, int id);
     Q_INVOKABLE bool isEmpty();
 
@@ -67,6 +77,9 @@ public:
     Q_INVOKABLE void setCategory(const QString &type, int id, const QString &category);
 
     // --- Metadata ---------------------------------------------------------
+    // The names a title came from (file name, its folder, the show folder),
+    // with dots/underscores as spaces, for typing a search by hand.
+    Q_INVOKABLE QStringList sourceNames(const QString &type, int id);
     Q_INVOKABLE void identifySearch(const QString &type, const QString &query, int year);
     Q_INVOKABLE void applyMatch(const QString &type, int id, int tmdbId);
     Q_INVOKABLE void setManualTitle(const QString &type, int id, const QString &title, int year);
@@ -97,6 +110,7 @@ signals:
     void statusChanged();
     void revisionChanged();
     void tmdbKeyStatusChanged();
+    void playingChanged();
     void artworkOptionsReady(const QVariantMap &options);
     void identifyResults(const QVariantList &results);
 
@@ -107,6 +121,7 @@ private:
     void updateWatcher();
 
     void startMetadata();
+    void nextFrame();
     void processMovie(int id);
     void processShow(int id);
     void fetchMovieDetails(int id, int tmdbId);
@@ -141,4 +156,12 @@ private:
     int m_metaPending = 0;
     QString m_tmdbKeyStatus = "none";
     int m_verifySerial = 0;
+    // Episode stills taken from the video, one file at a time.
+    QString m_framesDir;
+    QThreadPool m_framePool;
+    QFutureWatcher<bool> m_frameWatcher;
+    int m_frameId = 0;
+    QString m_frameFile;
+    int m_framesDone = 0;
+    bool m_playing = false;
 };

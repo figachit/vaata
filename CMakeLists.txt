@@ -9,6 +9,7 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
+pkg_check_modules(AV REQUIRED IMPORTED_TARGET libavformat libavcodec libswscale libavutil)
 
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
@@ -23,9 +24,10 @@ add_library(kinazala_core STATIC
     src/core/TmdbClient.cpp
     src/core/Library.cpp
     src/core/AppSettings.cpp
+    src/core/FrameGrabber.cpp
 )
 target_include_directories(kinazala_core PUBLIC src)
-target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent)
+target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
 
 qt_add_executable(kinazala
     src/main.cpp
@@ -69,6 +71,7 @@ qt_add_qml_module(kinazala
         qml/Aurora.qml
         qml/HoldAction.qml
         qml/ArtworkPicker.qml
+        qml/GridOptions.qml
         qml/HiddenTitles.qml
 )
 

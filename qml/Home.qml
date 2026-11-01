@@ -37,8 +37,23 @@ FocusScope {
         Qt.callLater(focusContent)
     }
     function loadGrid() {
-        gridItems = library.browse(category, settings.sortOrder, settings.hideWatched)
+        gridItems = library.browseGrid(category, settings.gridOptions(category))
         Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
+        optionsSummary = gridOptions.summary(settings.gridOptions(category))
+        refreshCounts()
+    }
+    property var counts: ({})
+    property string optionsSummary: ""
+    function refreshCounts() {
+        var c = {}
+        for (var i = 0; i < categories.length; ++i)
+            c[categories[i].k] = library.browseGrid(categories[i].k, settings.gridOptions(categories[i].k)).length
+        counts = c
+    }
+    // row 0: sort (Y), 2: genre filter (X)
+    function openOptions(row) {
+        var from = grid.activeFocus ? grid : tabsFocus
+        gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
     }
     Connections {
         target: library
@@ -46,8 +61,7 @@ FocusScope {
     }
     Connections {
         target: settings
-        function onSortOrderChanged() { home.loadGrid() }
-        function onHideWatchedChanged() { home.loadGrid() }
+        function onGridOptionsChanged() { home.loadGrid() }
     }
     Component.onCompleted: refresh()
 
@@ -62,7 +76,7 @@ FocusScope {
     function enterBrowse(cat) {
         if (cat !== undefined && cat !== category) { category = cat; loadGrid(); grid.currentIndex = 0 }
         browsing = true
-        catBar.forceActiveFocus()
+        tabsFocus.forceActiveFocus()
     }
     function leaveBrowse() {
         browsing = false
@@ -232,6 +246,7 @@ FocusScope {
                         artWidth: tile.width
                         artHeight: row.tileH
                         showLabel: false
+                        showFavorite: false
                         focused: tile.isFocused
                         hovered: tileMouse.containsMouse
                     }
@@ -284,11 +299,7 @@ FocusScope {
                 Keys.onDownPressed: home.enterBrowse()
                 Keys.onPressed: (e) => {
                     var c = home.featured[currentIndex]
-                    if (e.key === Qt.Key_F2 && c && c.type !== "more") {
-                        library.toggleFavorite(c.type, c.type === "episode" ? c.showId : c.id)
-                        app.toast(c.favorite ? qsTr("Removed from favorites") : qsTr("Added to favorites"))
-                        e.accepted = true
-                    } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c && c.type !== "more") {
+                    if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c && c.type !== "more") {
                         app.titleMenu(c)
                         e.accepted = true
                     }
@@ -354,45 +365,6 @@ FocusScope {
                 opacity: home.browsing ? 0.92 : 0
                 Behavior on opacity { NumberAnimation { duration: 300 } }
             }
-            Row {
-                id: tabs
-                anchors.centerIn: parent
-                spacing: Theme.px(10)
-                Repeater {
-                    model: home.categories
-                    Rectangle {
-                        readonly property bool sel: home.category === modelData.k
-                        height: Theme.px(38)
-                        width: tabText.implicitWidth + Theme.px(32)
-                        radius: height / 2
-                        color: sel && catBar.activeFocus ? Theme.text
-                             : sel && home.browsing ? Qt.rgba(1, 1, 1, 0.18)
-                             : tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
-                        Behavior on color { ColorAnimation { duration: Theme.anim } }
-                        Text {
-                            id: tabText
-                            anchors.centerIn: parent
-                            text: modelData.t
-                            color: parent.sel && catBar.activeFocus ? Theme.bg : parent.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: Theme.px(1)
-                        }
-                        MouseArea {
-                            id: tabMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (!home.browsing) home.enterBrowse(modelData.k)
-                                else { home.setCategory(modelData.k); catBar.forceActiveFocus() }
-                            }
-                        }
-                    }
-                }
-            }
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
@@ -401,12 +373,89 @@ FocusScope {
                     else if (w.angleDelta.y < 0 && !home.browsing) home.enterBrowse()
                 }
             }
-            Keys.onLeftPressed: home.switchCategory(-1)
-            Keys.onRightPressed: home.switchCategory(1)
+            // Focus target for the tabs (◀▶ switch category; ▶ past the last
+            // goes to the options button).
+            Item {
+                id: tabsFocus
+                focus: true
+                Keys.onLeftPressed: home.switchCategory(-1)
+                Keys.onRightPressed: {
+                    if (home.categoryIndex(home.category) < home.categories.length - 1) home.switchCategory(1)
+                    else if (optionsBtn.visible) optionsBtn.forceActiveFocus()
+                }
+            }
+            Row {
+                id: tabs
+                anchors.centerIn: parent
+                spacing: Theme.px(10)
+                Repeater {
+                    model: home.categories
+                    Rectangle {
+                        readonly property bool sel: home.category === modelData.k
+                        readonly property bool lit: sel && tabsFocus.activeFocus
+                        height: Theme.px(38)
+                        width: tabRow.implicitWidth + Theme.px(32)
+                        radius: height / 2
+                        color: lit ? Theme.text
+                             : sel && home.browsing ? Qt.rgba(1, 1, 1, 0.18)
+                             : tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.anim } }
+                        Row {
+                            id: tabRow
+                            anchors.centerIn: parent
+                            spacing: Theme.px(8)
+                            Text {
+                                text: modelData.t
+                                color: parent.parent.lit ? Theme.bg : parent.parent.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontBody
+                                font.weight: Font.DemiBold
+                                font.capitalization: Font.AllUppercase
+                                font.letterSpacing: Theme.px(1)
+                            }
+                            // Number of titles in the category (with its filters).
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: home.counts[modelData.k] !== undefined ? home.counts[modelData.k] : ""
+                                color: parent.parent.lit ? Qt.rgba(0, 0, 0, 0.55) : Theme.textFaint
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSmall
+                                font.weight: Font.DemiBold
+                                font.features: { "tnum": 1 }
+                            }
+                        }
+                        MouseArea {
+                            id: tabMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!home.browsing) home.enterBrowse(modelData.k)
+                                else { home.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
+                            }
+                        }
+                    }
+                }
+            }
+            // Sort & filter for the current category.
+            Button {
+                id: optionsBtn
+                visible: home.browsing
+                anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
+                flat: true
+                icon: "sliders"
+                text: home.optionsSummary
+                onActivated: home.openOptions(0)
+                Keys.onLeftPressed: tabsFocus.forceActiveFocus()
+            }
             Keys.onUpPressed: home.leaveBrowse()
             Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus()
             Keys.onReturnPressed: if (grid.count > 0) grid.forceActiveFocus()
             Keys.onEnterPressed: if (grid.count > 0) grid.forceActiveFocus()
+            Keys.onPressed: (e) => {
+                if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter
+                else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
+            }
         }
 
         // --- Grid ------------------------------------------------------------
@@ -473,7 +522,7 @@ FocusScope {
                     }
 
                     Keys.onUpPressed: (e) => {
-                        if (currentIndex < columns) catBar.forceActiveFocus()
+                        if (currentIndex < columns) tabsFocus.forceActiveFocus()
                         else moveCurrentIndexUp()
                     }
                     HoldAction {
@@ -486,11 +535,9 @@ FocusScope {
                     Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
                     Keys.onPressed: (e) => {
                         var c = home.gridItems[currentIndex]
-                        if (e.key === Qt.Key_F2 && c) {
-                            library.toggleFavorite(c.type, c.id)
-                            app.toast(c.favorite ? qsTr("Removed from favorites") : qsTr("Added to favorites"))
-                            e.accepted = true
-                        } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
+                        if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter (as in Steam)
+                        else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
+                        else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
                             app.titleMenu(c)
                             e.accepted = true
                         }
@@ -544,15 +591,20 @@ FocusScope {
         }
     }
 
+    GridOptions {
+        id: gridOptions
+        z: 50
+    }
+
     HintBar {
         id: hints
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(14) }
         visible: home.browsing || row.activeFocus
         hints: row.activeFocus
-               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "Y", text: qsTr("Search") }]
+               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "Y", text: qsTr("Search") }]
                : catBar.activeFocus
-               ? [{ btn: "◀▶", text: qsTr("Category") }, { btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "LB/RB", text: qsTr("Category") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "◀▶", text: qsTr("Category") }, { btn: "X", text: qsTr("Filter") }, { btn: "Y", text: qsTr("Sort") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "Y", text: qsTr("Sort") }, { btn: "LB/RB", text: qsTr("Category") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

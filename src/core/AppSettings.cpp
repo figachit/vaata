@@ -71,6 +71,17 @@ void AppSettings::removeRoot(int index)
     setRoots(r);
 }
 
+QVariantMap AppSettings::gridOptions(const QString &category) const
+{
+    return m_s.value(QStringLiteral("grid/") + category).toMap();
+}
+
+void AppSettings::setGridOptions(const QString &category, const QVariantMap &options)
+{
+    m_s.setValue(QStringLiteral("grid/") + category, options);
+    emit gridOptionsChanged();
+}
+
 void AppSettings::setRootKind(int index, const QString &kind)
 {
     QVariantList r = roots();

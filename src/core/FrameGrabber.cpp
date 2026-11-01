@@ -1,0 +1,140 @@
+#include "FrameGrabber.h"
+
+#include <QImage>
+#include <cmath>
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/imgutils.h>
+#include <libswscale/swscale.h>
+}
+
+namespace {
+
+// Contrast (luma standard deviation) minus a penalty for near-black or
+// blown-out frames.
+double score(const QImage &img)
+{
+    double sum = 0, sum2 = 0;
+    int n = 0;
+    for (int y = 0; y < img.height(); y += 4) {
+        const uchar *line = img.constScanLine(y);
+        for (int x = 0; x < img.width(); x += 4) {
+            const uchar *p = line + x * 3;
+            const double l = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+            sum += l;
+            sum2 += l * l;
+            ++n;
+        }
+    }
+    if (n == 0)
+        return -1;
+    const double mean = sum / n;
+    const double sd = std::sqrt(std::max(0.0, sum2 / n - mean * mean));
+    double s = sd;
+    if (mean < 35) s -= (35 - mean) * 2;
+    if (mean > 220) s -= (mean - 220) * 2;
+    return s;
+}
+
+struct Decoder {
+    AVFormatContext *fmt = nullptr;
+    AVCodecContext *ctx = nullptr;
+    AVPacket *pkt = nullptr;
+    AVFrame *frame = nullptr;
+    SwsContext *sws = nullptr;
+    int stream = -1;
+    ~Decoder()
+    {
+        sws_freeContext(sws);
+        av_frame_free(&frame);
+        av_packet_free(&pkt);
+        avcodec_free_context(&ctx);
+        avformat_close_input(&fmt);
+    }
+};
+
+// Decodes the first frame at or after a seek to `seconds`.
+QImage frameAt(Decoder &d, double seconds, int width)
+{
+    const AVStream *st = d.fmt->streams[d.stream];
+    const int64_t ts = av_rescale_q(int64_t(seconds * AV_TIME_BASE), AV_TIME_BASE_Q, st->time_base);
+    if (av_seek_frame(d.fmt, d.stream, ts, AVSEEK_FLAG_BACKWARD) < 0)
+        return {};
+    avcodec_flush_buffers(d.ctx);
+
+    for (int packets = 0; packets < 400 && av_read_frame(d.fmt, d.pkt) >= 0; ++packets) {
+        if (d.pkt->stream_index != d.stream) {
+            av_packet_unref(d.pkt);
+            continue;
+        }
+        const int sent = avcodec_send_packet(d.ctx, d.pkt);
+        av_packet_unref(d.pkt);
+        if (sent < 0)
+            continue;
+        if (avcodec_receive_frame(d.ctx, d.frame) < 0)
+            continue;
+
+        const int w = width;
+        const int h = std::max(2, int(std::lround(double(width) * d.frame->height / std::max(1, d.frame->width))) & ~1);
+        d.sws = sws_getCachedContext(d.sws, d.frame->width, d.frame->height, AVPixelFormat(d.frame->format),
+                                     w, h, AV_PIX_FMT_RGB24, SWS_BILINEAR, nullptr, nullptr, nullptr);
+        if (!d.sws)
+            return {};
+        QImage img(w, h, QImage::Format_RGB888);
+        uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
+        int stride[4] = {int(img.bytesPerLine()), 0, 0, 0};
+        sws_scale(d.sws, d.frame->data, d.frame->linesize, 0, d.frame->height, dst, stride);
+        av_frame_unref(d.frame);
+        return img;
+    }
+    return {};
+}
+
+} // namespace
+
+namespace FrameGrabber {
+
+bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int width)
+{
+    av_log_set_level(AV_LOG_QUIET);
+    Decoder d;
+    if (avformat_open_input(&d.fmt, videoPath.toUtf8().constData(), nullptr, nullptr) < 0)
+        return false;
+    if (avformat_find_stream_info(d.fmt, nullptr) < 0)
+        return false;
+    const AVCodec *codec = nullptr;
+    d.stream = av_find_best_stream(d.fmt, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
+    if (d.stream < 0 || !codec)
+        return false;
+    d.ctx = avcodec_alloc_context3(codec);
+    if (!d.ctx || avcodec_parameters_to_context(d.ctx, d.fmt->streams[d.stream]->codecpar) < 0)
+        return false;
+    d.ctx->thread_count = 2;
+    if (avcodec_open2(d.ctx, codec, nullptr) < 0)
+        return false;
+    d.pkt = av_packet_alloc();
+    d.frame = av_frame_alloc();
+
+    const double duration = d.fmt->duration > 0 ? double(d.fmt->duration) / AV_TIME_BASE : 0;
+    // Three points spread over 20-60%, shifted per file so episodes differ.
+    const double jitter = (seed % 1000) / 1000.0 * 0.1;   // 0 .. 0.1
+    const double fractions[] = {0.2 + jitter, 0.35 + jitter, 0.5 + jitter};
+
+    QImage best;
+    double bestScore = -1e9;
+    for (double f : fractions) {
+        const QImage img = frameAt(d, duration > 0 ? duration * f : 60.0 * (1 + f * 10), width);
+        if (img.isNull())
+            continue;
+        const double s = score(img);
+        if (s > bestScore) {
+            bestScore = s;
+            best = img;
+        }
+    }
+    return !best.isNull() && best.save(jpegPath, "JPG", 85);
+}
+
+} // namespace FrameGrabber

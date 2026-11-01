@@ -2,13 +2,35 @@ import QtQuick
 
 // D-pad friendly keyboard. Physical keyboards type directly as well, and
 // so does Steam's own keyboard (STEAM + X, or the ⌨ key). Ctrl+V or the
-// Paste key inserts the clipboard.
+// Paste key inserts the clipboard. Editing happens at `cursor`, which the
+// ◀ ▶ keys move; show `displayText` to draw the caret.
 // Moving off an edge emits exitUp/exitDown/exitLeft/exitRight so the parent
 // can move focus elsewhere.
 FocusScope {
     id: kb
     property string text: ""
     property bool shift: false
+    // Caret position. Text set from outside puts it at the end.
+    property int cursor: 0
+    property bool editing: false
+    onTextChanged: if (!editing) cursor = text.length
+    readonly property string displayText: text.slice(0, cursor) + "▏" + text.slice(cursor)
+    function displayMasked() { return text.slice(0, cursor).replace(/./g, "•") + "▏" + text.slice(cursor).replace(/./g, "•") }
+
+    function edit(newText, newCursor) {
+        editing = true
+        text = newText
+        cursor = Math.max(0, Math.min(newText.length, newCursor))
+        editing = false
+    }
+    function insert(str) { edit(text.slice(0, cursor) + str + text.slice(cursor), cursor + str.length) }
+    function backspace() { if (cursor > 0) edit(text.slice(0, cursor - 1) + text.slice(cursor), cursor - 1) }
+    function deleteForward() { if (cursor < text.length) edit(text.slice(0, cursor) + text.slice(cursor + 1), cursor) }
+    function deleteWord() {
+        var before = text.slice(0, cursor).replace(/\s*\S+\s*$/, "")
+        edit(before + text.slice(cursor), before.length)
+    }
+    function moveCursor(d) { cursor = Math.max(0, Math.min(text.length, cursor + d)) }
     property string doneLabel: qsTr("Done")
     signal done()
     signal exitUp()
@@ -21,14 +43,26 @@ FocusScope {
     // Set while the user types on a physical keyboard; Enter then submits.
     property bool typing: false
 
+    // Steam's keyboard (asked for through a steam:// link; works from the
+    // Flatpak in Desktop and Gaming Mode). With the setting on it opens
+    // whenever this keyboard gets focus and closes when focus leaves.
+    property bool steamOpen: false
+    function openSteamKeyboard() { Qt.openUrlExternally("steam://open/keyboard"); steamOpen = true }
+    function closeSteamKeyboard() { if (steamOpen) { Qt.openUrlExternally("steam://close/keyboard"); steamOpen = false } }
+    onActiveFocusChanged: {
+        if (activeFocus && settings.steamKeyboard && !steamOpen) openSteamKeyboard()
+        else if (!activeFocus) closeSteamKeyboard()
+    }
+    Component.onDestruction: closeSteamKeyboard()
+
     readonly property var layout: [
         "1234567890".split(""),
         "qwertyuiop".split(""),
         "asdfghjkl'".split(""),
         "zxcvbnm,.-".split(""),
-        ["⇧", "space", "⌫", "⌨", "paste", "clear", "done"],
+        ["⇧", "◀", "▶", "space", "⌫", "⌨", "paste", "clear", "done"],
     ]
-    readonly property var specialWidths: ({ "⇧": 1, "space": 2.3, "⌫": 1.2, "⌨": 1, "paste": 1.3, "clear": 1.2, "done": 2 })
+    readonly property var specialWidths: ({ "⇧": 1, "◀": 0.8, "▶": 0.8, "space": 2, "⌫": 1, "⌨": 0.8, "paste": 1.2, "clear": 1, "done": 1.4 })
     readonly property real keySize: Theme.px(44)
     readonly property real gap: Theme.px(6)
 
@@ -44,20 +78,22 @@ FocusScope {
     }
     function press(k) {
         if (k === "⇧") shift = !shift
-        else if (k === "space") text += " "
-        else if (k === "⌫") text = text.slice(0, -1)
-        else if (k === "clear") text = ""
+        else if (k === "space") insert(" ")
+        else if (k === "⌫") backspace()
+        else if (k === "◀") moveCursor(-1)
+        else if (k === "▶") moveCursor(1)
+        else if (k === "clear") edit("", 0)
         else if (k === "paste") paste()
-        else if (k === "⌨") Qt.openUrlExternally("steam://open/keyboard")
+        else if (k === "⌨") steamOpen ? closeSteamKeyboard() : openSteamKeyboard()
         else if (k === "done") done()
-        else { text += shift ? k.toUpperCase() : k; shift = false }
+        else { insert(shift ? k.toUpperCase() : k); shift = false }
     }
     // Clipboard text, read through a hidden text editor.
     function paste() {
         clip.text = ""
         clip.paste()
         var t = clip.text.replace(/[\r\n\t]+/g, " ").trim()
-        if (t !== "") { text += t; typing = true }
+        if (t !== "") { insert(t); typing = true }
     }
     TextEdit { id: clip; visible: false }
 
@@ -126,6 +162,16 @@ FocusScope {
             || (e.key === Qt.Key_Insert && (e.modifiers & Qt.ShiftModifier))) {
             paste(); e.accepted = true; return
         }
+        // While typing on a physical keyboard, arrows and Home/End move the caret.
+        if (typing) {
+            switch (e.key) {
+            case Qt.Key_Left: moveCursor(-1); e.accepted = true; return
+            case Qt.Key_Right: moveCursor(1); e.accepted = true; return
+            case Qt.Key_Home: cursor = 0; e.accepted = true; return
+            case Qt.Key_End: cursor = text.length; e.accepted = true; return
+            case Qt.Key_Delete: deleteForward(); e.accepted = true; return
+            }
+        }
         if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Backspace)
             typing = false
         switch (e.key) {
@@ -134,6 +180,9 @@ FocusScope {
             break
         case Qt.Key_Left: if (col === 0) exitLeft(); else col--; break
         case Qt.Key_Right: if (col === layout[row].length - 1) exitRight(); else col++; break
+        case Qt.Key_Home: cursor = 0; break
+        case Qt.Key_End: cursor = text.length; break
+        case Qt.Key_Delete: deleteForward(); break
         case Qt.Key_Up:
             if (row === 0) exitUp()
             else { col = nearestCol(row, col, row - 1); row-- }
@@ -142,12 +191,17 @@ FocusScope {
             if (row === layout.length - 1) exitDown()
             else { col = nearestCol(row, col, row + 1); row++ }
             break
-        case Qt.Key_Backspace: case Qt.Key_F2: text = text.slice(0, -1); break   // X deletes
-        case Qt.Key_F1: text += " "; break                                          // Y types space
+        case Qt.Key_Backspace:
+            if (e.modifiers & Qt.ControlModifier) deleteWord()
+            else backspace()
+            break
+        case Qt.Key_F2: backspace(); break                                          // X deletes
+        case Qt.Key_F1: insert(" "); break                                          // Y types space
+        case Qt.Key_PageUp: deleteWord(); break                                     // LB deletes a word
         case Qt.Key_Menu: case Qt.Key_F10: done(); break
         default:
             if (e.text.length === 1 && e.text >= " " && e.modifiers !== Qt.ControlModifier) {
-                text += e.text
+                insert(e.text)
                 typing = true
                 e.accepted = true
                 return
