@@ -2,7 +2,7 @@ import QtQuick
 
 // The control for an action, drawn the way the current input device labels
 // it. `btn` names the action's gamepad button: "A", "B", "X", "Y", "☰",
-// "LB", "RB", "LB/RB", "◀▶", "▲▼".
+// "LB", "RB", "LB/RB", "VIEW" (the View/Select button), "◀▶", "▲▼".
 //   gamepad:  Steam Deck (A B X Y, L1 R1), Xbox (coloured A B X Y, LB RB),
 //             PlayStation (✕ ○ □ △, L1 R1), Nintendo (labels swapped to
 //             match their positions, L R)
@@ -16,25 +16,25 @@ Rectangle {
     readonly property string mode: keyInjector.inputMode
     readonly property string style: gamepad.style
 
-    readonly property var keyboardNames: ({ "A": "Enter", "B": "Esc", "X": "F2", "Y": "F1", "☰": "F10",
+    readonly property var keyboardNames: ({ "A": "Enter", "B": "Esc", "X": "F2", "Y": "F1", "☰": "F10", "VIEW": "F3",
                                             "LB": "PgUp", "RB": "PgDn", "LB/RB": "PgUp/PgDn", "◀▶": "← →", "▲▼": "↑ ↓" })
-    readonly property var remoteNames: ({ "A": "OK", "B": "Back", "X": "●", "Y": "●", "☰": "●",
+    readonly property var remoteNames: ({ "A": "OK", "B": "Back", "X": "●", "Y": "●", "☰": "●", "VIEW": "●",
                                           "LB": "CH−", "RB": "CH+", "LB/RB": "CH−/+", "◀▶": "◀ ▶", "▲▼": "▲ ▼" })
-    readonly property var remoteColors: ({ "X": "#3FA34D", "Y": "#D9363E", "☰": "#2F6FD6" })
+    readonly property var remoteColors: ({ "X": "#3FA34D", "Y": "#D9363E", "☰": "#2F6FD6", "VIEW": "#E8C030" })
 
     readonly property string label: {
         if (mode === "keyboard") return keyboardNames[btn] || btn
         if (mode === "remote") return remoteNames[btn] || btn
         switch (style) {
         case "playstation":
-            return ({ "A": "✕", "B": "○", "X": "□", "Y": "△", "LB": "L1", "RB": "R1", "LB/RB": "L1/R1" })[btn] || btn
+            return ({ "A": "✕", "B": "○", "X": "□", "Y": "△", "LB": "L1", "RB": "R1", "LB/RB": "L1/R1", "VIEW": "Create" })[btn] || btn
         case "nintendo":
             // Same positions, Nintendo's letters.
-            return ({ "A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LB/RB": "L/R" })[btn] || btn
+            return ({ "A": "B", "B": "A", "X": "Y", "Y": "X", "LB": "L", "RB": "R", "LB/RB": "L/R", "VIEW": "−" })[btn] || btn
         case "steamdeck":
-            return ({ "LB": "L1", "RB": "R1", "LB/RB": "L1/R1" })[btn] || btn
+            return ({ "LB": "L1", "RB": "R1", "LB/RB": "L1/R1", "VIEW": "View" })[btn] || btn
         }
-        return btn
+        return btn === "VIEW" ? "View" : btn
     }
     readonly property color fill: {
         if (mode === "keyboard") return Theme.surfaceHi

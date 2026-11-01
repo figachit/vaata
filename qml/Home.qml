@@ -159,6 +159,8 @@ FocusScope {
                         id: settingsBtn
                         text: qsTr("Settings")
                         icon: "settings"
+                        hint: "VIEW"
+                        hintOnDemand: true
                         flat: true
                         KeyNavigation.left: searchBtn
                         onActivated: app.openSettings()
@@ -634,8 +636,10 @@ FocusScope {
 
     Keys.onPressed: (e) => {
         switch (e.key) {
-        case Qt.Key_F1: case Qt.Key_F3: case Qt.Key_Slash:
+        case Qt.Key_F1: case Qt.Key_Slash:
             app.openSearch(); e.accepted = true; break
+        case Qt.Key_F3:   // View button (remote: yellow)
+            app.openSettings(); e.accepted = true; break
         case Qt.Key_Menu: case Qt.Key_F10:
             app.openSettings(); e.accepted = true; break
         case Qt.Key_PageUp: case Qt.Key_PageDown:

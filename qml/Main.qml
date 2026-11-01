@@ -207,7 +207,16 @@ Window {
         anchors.fill: parent
         z: 10000
         HoverHandler {
-            onPointChanged: { cursorTimer.restart(); keyInjector.noteMouse() }
+            // Qt also sends hover updates when content moves under a resting
+            // cursor (scrolling, page slides); only real movement counts.
+            property point last: Qt.point(-1, -1)
+            onPointChanged: {
+                var p = point.scenePosition
+                if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 3) return
+                last = p
+                cursorTimer.restart()
+                keyInjector.noteMouse()
+            }
             cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
         }
         // Any mouse press or touch: hide the button glyphs (passive, so the

@@ -92,7 +92,8 @@ The artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×4
 | X | Green | F2, A | In the grid: Filter; episodes: toggle watched | Audio panel |
 | LB / RB | Channel − / + | PgUp / PgDn | Page / season | Previous / next chapter (or ±60 s) |
 | LT / RT | Rewind / FF | — | — | Seek ±30 s |
-| Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster (Settings is in the top bar) | Show the controls |
+| Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster (Settings is in the top bar) |
+| View ⧉ | Yellow | F3 | Settings (home) | — | Show the controls |
 | — | Volume keys | + / −, M | — | Volume, mute |
 | — | — | G | — | Go to time |
 
@@ -159,7 +160,7 @@ In the subtitle panel LB/RB (or ▲ to the tab row, then ◀▶) switch between 
   click the video to pause, double-click for fullscreen, click or drag the seek bar and use the wheel for volume.
 - Start typing on the home screen to search. F11 toggles fullscreen, F10 opens Settings or the player controls,
   and Backspace goes back.
-- Buttons can show the control that presses them, like prompts in games: Y on Search and Sort, L1/R1 at the ends
+- Buttons can show the control that presses them, like prompts in games: Y on Search and Sort, View on Settings, L1/R1 at the ends
   of tab bars, X/Y/☰ on the on-screen keyboard's ⌫/Space/Done keys, A/B in Go to time, the Up next card and
   dialogs. They are extra help: they appear together with the hint bar when keys keep doing nothing, and hide
   while the mouse or touchscreen is in use. The glyphs follow the input used last: Steam Deck (A B X Y, L1 R1),

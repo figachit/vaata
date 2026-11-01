@@ -16,7 +16,7 @@ Row {
     spacing: Theme.px(22)
 
     readonly property var buttonKeys: ({ "A": Qt.Key_Return, "B": Qt.Key_Escape, "X": Qt.Key_F2, "Y": Qt.Key_F1,
-                                         "☰": Qt.Key_Menu, "LB": Qt.Key_PageUp, "RB": Qt.Key_PageDown })
+                                         "☰": Qt.Key_Menu, "VIEW": Qt.Key_F3, "LB": Qt.Key_PageUp, "RB": Qt.Key_PageDown })
 
     Repeater {
         model: root.hints
