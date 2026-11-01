@@ -1,11 +1,11 @@
 #pragma once
 
-// When Kinazala is started from a Steam "non-Steam game" shortcut, Steam
-// sets SteamGameId; its upper 32 bits are the shortcut's app id. We copy our
-// library artwork (capsule, wide capsule, hero, logo) into Steam's grid
-// folder for that id, so the shortcut looks right without setting each image
-// by hand. Images the user already set are left alone. Steam shows them
-// after its library refreshes (at the latest after a restart).
+// Copies Kinazala's library artwork (capsule, wide capsule, hero, logo) into
+// Steam's grid folder for every Steam "non-Steam game" shortcut that runs it:
+// the shortcut it was launched from (SteamGameId) and any listed in Steam's
+// shortcuts.vdf. Runs at each start; images already there (including ones
+// the user set) are left alone. Steam shows new images after its library
+// refreshes, at the latest after a restart.
 namespace SteamArtwork {
 void installForShortcut();
 }
