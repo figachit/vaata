@@ -159,10 +159,12 @@ In the subtitle panel LB/RB (or ▲ to the tab row, then ◀▶) switch between 
   click the video to pause, double-click for fullscreen, click or drag the seek bar and use the wheel for volume.
 - Start typing on the home screen to search. F11 toggles fullscreen, F10 opens Settings or the player controls,
   and Backspace goes back.
-- Buttons show the control that presses them, like prompts in games: Y on Search and Sort, L1/R1 at the ends of
-  tab bars (not with a keyboard), X/Y/☰ on the on-screen keyboard's ⌫/Space/Done keys. In Go to time, the Up next
-  card and dialogs the A/B glyphs appear only as extra help, together with the hint bars. The glyphs follow the input used last: Steam Deck (A B X Y, L1 R1), Xbox, PlayStation
-  (✕ ○ □ △), Nintendo, keyboard (Enter, Esc, F1, F2, F10, PgUp/PgDn) or TV remote (OK, Back, coloured keys).
+- Buttons can show the control that presses them, like prompts in games: Y on Search and Sort, L1/R1 at the ends
+  of tab bars, X/Y/☰ on the on-screen keyboard's ⌫/Space/Done keys, A/B in Go to time, the Up next card and
+  dialogs. They are extra help: they appear together with the hint bar when keys keep doing nothing, and hide
+  while the mouse or touchscreen is in use. The glyphs follow the input used last: Steam Deck (A B X Y, L1 R1),
+  Xbox, PlayStation (✕ ○ □ △), Nintendo, keyboard (Enter, Esc, F1, F2, F10, PgUp/PgDn) or TV remote (OK, Back,
+  coloured keys).
 - Button hints stay out of the way: they appear at the bottom for a few seconds when two presses in a row
   do nothing (so you can see which buttons work there). They switch between controller buttons and key
   names, depending on what you used last.

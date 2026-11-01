@@ -17,7 +17,7 @@ FocusScope {
     // Show the glyph only as extra help (after unexpected key presses, see
     // Main.qml); the icon is shown otherwise.
     property bool hintOnDemand: false
-    readonly property bool hintShown: hint !== "" && (!hintOnDemand || app.hintsShown)
+    readonly property bool hintShown: hint !== "" && !keyInjector.mouseActive && (!hintOnDemand || app.hintsShown)
     // Drawn as focused while keys are handled elsewhere (e.g. a dialog that
     // keeps focus itself).
     property bool selected: false

@@ -19,6 +19,9 @@ class KeyInjector : public QObject {
     // "gamepad", "remote" (HDMI-CEC) or "keyboard": whichever was used last.
     // The UI picks button hints from it.
     Q_PROPERTY(QString inputMode READ inputMode NOTIFY inputModeChanged)
+    // True while the mouse/touchscreen is the input in use (button glyphs
+    // hide); the next key or controller press clears it.
+    Q_PROPERTY(bool mouseActive READ mouseActive NOTIFY mouseActiveChanged)
 public:
     explicit KeyInjector(QObject *parent = nullptr);
 
@@ -34,6 +37,9 @@ public:
 
     QString inputMode() const { return m_inputMode; }
     Q_SIGNAL void inputModeChanged();
+    bool mouseActive() const { return m_mouseActive; }
+    Q_SIGNAL void mouseActiveChanged();
+    Q_INVOKABLE void noteMouse() { setMouseActive(true); }
 
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
@@ -41,6 +47,8 @@ protected:
 private:
     void send(int key, bool press, bool autorepeat);
     void setInputMode(const QString &mode);
+    void setMouseActive(bool active);
+    bool m_mouseActive = false;
     QString m_inputMode = "gamepad";
     QHash<int, QTimer *> m_repeat;
     QElapsedTimer m_clock;

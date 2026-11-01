@@ -135,7 +135,7 @@ FocusScope {
                         ButtonGlyph {
                             id: keyGlyph
                             readonly property string shortcut: ({ "⌫": "X", "space": "Y", "done": "☰" })[modelData] || ""
-                            visible: shortcut !== "" && keyInjector.inputMode !== "keyboard"
+                            visible: shortcut !== "" && app.hintsShown && !keyInjector.mouseActive
                             btn: shortcut
                             size: Theme.px(15)
                             anchors { top: parent.top; right: parent.right; margins: Theme.px(3) }

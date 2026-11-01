@@ -45,8 +45,17 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     return false;
 }
 
+void KeyInjector::setMouseActive(bool active)
+{
+    if (m_mouseActive != active) {
+        m_mouseActive = active;
+        emit mouseActiveChanged();
+    }
+}
+
 void KeyInjector::setInputMode(const QString &mode)
 {
+    setMouseActive(false);
     if (m_inputMode != mode) {
         m_inputMode = mode;
         emit inputModeChanged();

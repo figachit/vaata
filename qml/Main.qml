@@ -207,9 +207,12 @@ Window {
         anchors.fill: parent
         z: 10000
         HoverHandler {
-            onPointChanged: cursorTimer.restart()
+            onPointChanged: { cursorTimer.restart(); keyInjector.noteMouse() }
             cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
         }
+        // Any mouse press or touch: hide the button glyphs (passive, so the
+        // UI underneath still gets the press).
+        PointHandler { onActiveChanged: if (active) keyInjector.noteMouse() }
         TapHandler {
             acceptedButtons: Qt.RightButton | Qt.BackButton
             onTapped: keyInjector.tap(Qt.Key_Escape)

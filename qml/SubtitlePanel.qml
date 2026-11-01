@@ -51,7 +51,7 @@ SidePanel {
     Row {
         id: tabRow
         spacing: Theme.px(6)
-        ButtonGlyph { visible: keyInjector.inputMode !== "keyboard"; btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
+        ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
         Repeater {
             model: [qsTr("Tracks"), qsTr("Style"), qsTr("Online")]
             Rectangle {
@@ -77,7 +77,7 @@ SidePanel {
                 }
             }
         }
-        ButtonGlyph { visible: keyInjector.inputMode !== "keyboard"; btn: "RB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
+        ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "RB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
     }
     // Focus target for the tab row (the pills highlight while it has focus).
     Item {

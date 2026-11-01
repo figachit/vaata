@@ -137,7 +137,9 @@ FocusScope {
                     x: Theme.gutter
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("Search")
+                    icon: "search"
                     hint: "Y"
+                    hintOnDemand: true
                     flat: true
                     focus: true
                     KeyNavigation.right: settingsBtn
@@ -386,12 +388,12 @@ FocusScope {
             }
             // L1 / R1 at the ends of the tabs, as in Steam.
             ButtonGlyph {
-                visible: home.browsing && keyInjector.inputMode !== "keyboard"
+                visible: home.browsing && app.hintsShown && !keyInjector.mouseActive
                 btn: "LB"
                 anchors { right: tabs.left; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
             }
             ButtonGlyph {
-                visible: home.browsing && keyInjector.inputMode !== "keyboard"
+                visible: home.browsing && app.hintsShown && !keyInjector.mouseActive
                 btn: "RB"
                 anchors { left: tabs.right; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
             }
@@ -456,7 +458,9 @@ FocusScope {
                 visible: home.browsing
                 anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
                 flat: true
+                icon: "sliders"
                 hint: "Y"
+                hintOnDemand: true
                 text: home.optionsSummary
                 onActivated: home.openOptions(0)
                 Keys.onLeftPressed: tabsFocus.forceActiveFocus()
