@@ -16,6 +16,7 @@ Window {
     property bool muted: false
     property bool showRemaining: true   // player shows remaining (or total) time
 
+    Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
 
     function openCard(card) {
@@ -90,6 +91,28 @@ Window {
         list.push({ text: qsTr("More…"), action: function() { moreMenu(type, id, d) } })
         dialog.open(d.title, d.subtitle || "", list)
     }
+    // One episode: play/resume, watched, favorite (its own, shown in the
+    // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
+    function episodeMenu(ep) {
+        if (!ep || ep.id === undefined) return
+        var pos = library.playInfo(ep.id).position || 0
+        var list = []
+        if (pos > 30 && !ep.watched) {
+            list.push({ text: qsTr("Resume from %1").arg(Theme.formatTime(pos)), action: function() { startPlayer(ep.id, pos) } })
+            list.push({ text: qsTr("Start over"), action: function() { startPlayer(ep.id, 0) } })
+        } else {
+            list.push({ text: qsTr("Play"), action: function() { startPlayer(ep.id, 0) } })
+        }
+        list.push({ text: ep.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
+                    action: function() { library.setWatched("episode", ep.id, !ep.watched) } })
+        list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+                    action: function() {
+                        library.toggleEpisodeFavorite(ep.id)
+                        toast(ep.episodeFavorite ? qsTr("Removed from favorites") : qsTr("Added to the show's Favorites"))
+                    } })
+        dialog.open((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
+    }
+
     // Less frequent actions, behind More… in the title menu.
     function moreMenu(type, id, d) {
         var list = []

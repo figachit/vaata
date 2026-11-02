@@ -1427,6 +1427,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"progress", (!watched && dur > 0 && pos > 0) ? pos / dur : 0.0},
         {"watched", watched},
         {"favorite", show.value("favorite").toBool()},
+        {"episodeFavorite", r.value("favorite").toBool()},
         {"airDate", r.value("air_date").toString()},
     };
 }
@@ -1804,6 +1805,18 @@ QVariantMap Library::details(const QString &type, int id)
             {"watched", seen == eps.size()},
         });
     }
+    // Favorite episodes get their own tab before the seasons.
+    QVariantList favorites;
+    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE show_id=? AND missing=0 AND favorite=1 "
+                                       "ORDER BY season, episode, path", {showId}))
+        favorites.append(episodeCard(v.toMap(), s));
+    if (!favorites.isEmpty()) {
+        bool allSeen = true;
+        for (const QVariant &e : favorites)
+            allSeen &= e.toMap().value("watched").toBool();
+        seasons.prepend(QVariantMap{{"season", -1}, {"title", tr("Favorites")}, {"favorites", true},
+                                    {"episodes", favorites}, {"watched", allSeen}});
+    }
     d["seasons"] = seasons;
 
     // Episode to play from the big Play button: in-progress, else next unwatched.
@@ -1918,6 +1931,12 @@ void Library::setWatched(const QString &type, int id, bool watched)
 void Library::setSeasonWatched(int showId, int season, bool watched)
 {
     m_db.exec("UPDATE items SET watched=?, position=0 WHERE show_id=? AND season=?", {watched, showId, season});
+    scheduleChanged();
+}
+
+void Library::toggleEpisodeFavorite(int itemId)
+{
+    m_db.exec("UPDATE items SET favorite=1-favorite WHERE id=? AND kind='episode'", {itemId});
     scheduleChanged();
 }
 

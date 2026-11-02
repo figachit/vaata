@@ -194,7 +194,7 @@ FocusScope {
                 Text {
                     id: tabText
                     anchors.centerIn: parent
-                    text: modelData.title + (modelData.watched ? "  ✓" : "")
+                    text: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
                     color: parent.sel && seasonTabs.activeFocus ? Theme.bg : parent.sel ? Theme.text : Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontBody
@@ -209,7 +209,9 @@ FocusScope {
             Keys.onReturnPressed: episodeList.forceActiveFocus()
             Keys.onPressed: (e) => {
                 if (e.key === Qt.Key_F2 && page.season) {
-                    library.setSeasonWatched(page.d.id, page.season.season, !page.season.watched)
+                    // (not for the Favorites tab, which isn't a real season)
+                    if (page.season.season >= 0)
+                        library.setSeasonWatched(page.d.id, page.season.season, !page.season.watched)
                     e.accepted = true
                 }
             }
@@ -241,14 +243,26 @@ FocusScope {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: app.playItem(page.episodes[index].id)
+                    onPressAndHold: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
                 }
             }
+            // Tap A plays, hold A (or ☰) opens the episode menu.
+            HoldAction {
+                id: episodeHold
+                onTap: if (episodeList.currentIndex >= 0) app.playItem(page.episodes[episodeList.currentIndex].id)
+                onHeld: app.episodeMenu(page.episodes[episodeList.currentIndex])
+            }
             Keys.onUpPressed: seasonTabs.forceActiveFocus()
-            Keys.onReturnPressed: if (currentIndex >= 0) app.playItem(page.episodes[currentIndex].id)
+            Keys.onReturnPressed: (e) => episodeHold.pressed(e)
+            Keys.onEnterPressed: (e) => episodeHold.pressed(e)
+            Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) episodeHold.released(e) }
             Keys.onPressed: (e) => {
                 var ep = page.episodes[currentIndex]
                 if (e.key === Qt.Key_F2 && ep) {
                     library.setWatched("episode", ep.id, !ep.watched)
+                    e.accepted = true
+                } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && ep) {
+                    app.episodeMenu(ep)
                     e.accepted = true
                 } else if (e.key === Qt.Key_PageDown && page.seasonIndex < seasonTabs.count - 1) {
                     page.seasonIndex++; currentIndex = 0; e.accepted = true
@@ -263,7 +277,7 @@ FocusScope {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: episodeList.activeFocus
-               ? [{ btn: "A", text: qsTr("Play") }, { btn: "X", text: qsTr("Toggle watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Toggle watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
                : seasonTabs.activeFocus
                ? [{ btn: "◀▶", text: qsTr("Season") }, { btn: "X", text: qsTr("Season watched") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]

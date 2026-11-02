@@ -12,8 +12,24 @@ QtObject {
     readonly property color text: "#F2F4F7"
     readonly property color textDim: "#A3ACB9"
     readonly property color textFaint: "#6B7380"
-    readonly property color accent: "#F5A524"
-    readonly property color accentText: "#1A1205"
+    // Accent colour, chosen in Settings (Main.qml binds accentName).
+    property string accentName: "amber"
+    readonly property var accents: [
+        { k: "amber",  t: qsTr("Amber"),  c: "#F5A524" },
+        { k: "coral",  t: qsTr("Coral"),  c: "#FF6B5B" },
+        { k: "rose",   t: qsTr("Rose"),   c: "#F0609E" },
+        { k: "violet", t: qsTr("Violet"), c: "#9D7BFF" },
+        { k: "sky",    t: qsTr("Sky"),    c: "#3BA7FF" },
+        { k: "mint",   t: qsTr("Mint"),   c: "#2FD4A0" },
+    ]
+    function accentEntry(k) {
+        for (var i = 0; i < accents.length; ++i) if (accents[i].k === k) return accents[i]
+        return accents[0]
+    }
+    readonly property color accent: accentEntry(accentName).c
+    // Text on accent-coloured surfaces: dark on light accents, white otherwise.
+    readonly property color accentText: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62
+                                        ? "#1A1205" : "#FFFFFF"
     readonly property color danger: "#E5484D"
     readonly property color good: "#46A758"
     readonly property color scrim: "#CC0B0D11"

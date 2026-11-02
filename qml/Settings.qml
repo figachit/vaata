@@ -115,6 +115,20 @@ FocusScope {
                  value: function() { return page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0].t },
                  detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
                  adjust: function(dir) { settings.titleLogos = page.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
+        r.push({ label: qsTr("Accent colour"), adjustable: true,
+                 value: function() { return Theme.accentEntry(settings.accentColor).t },
+                 detail: qsTr("Highlights, progress bars and the main buttons"),
+                 adjust: function(dir) {
+                     var ks = Theme.accents.map(function(a) { return a.k })
+                     settings.accentColor = page.cycle(ks, Theme.accentEntry(settings.accentColor).k, dir)
+                 },
+                 action: function() {
+                     var ks = Theme.accents.map(function(a) { return a.k })
+                     settings.accentColor = page.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
+                 } })
+        r.push({ label: qsTr("Fade watched"), value: function() { return page.onOff(settings.fadeWatched) },
+                 detail: qsTr("Dim watched titles and episodes everywhere"),
+                 action: function() { settings.fadeWatched = !settings.fadeWatched } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
                  detail: qsTr("Titles you hid from the title menu; unhide them here"),
                  action: function() { app.openHidden() } })

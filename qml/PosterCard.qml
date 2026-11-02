@@ -10,7 +10,12 @@ Item {
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
     property bool showFavorite: true
-    property bool showWatched: true   // off when the grid fades watched titles instead
+    // Settings → Fade watched: watched titles/episodes are dimmed (instead of
+    // the ✓ badge) until focused or hovered.
+    readonly property bool fadeWatched: settings.fadeWatched
+    readonly property bool showWatched: !fadeWatched
+    opacity: fadeWatched && card.watched === true && !focused && !hovered ? 0.35 : 1
+    Behavior on opacity { NumberAnimation { duration: Theme.anim } }
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -98,7 +103,8 @@ Item {
         }
         // Favourite
         Text {
-            visible: root.showFavorite && root.card.favorite === true
+            // Episodes show their own favorite, not the show's.
+            visible: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
             anchors { top: parent.top; left: parent.left; margins: Theme.px(8) }
             text: "♥"
             color: Theme.danger

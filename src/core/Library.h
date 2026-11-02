@@ -71,6 +71,9 @@ public:
     Q_INVOKABLE void setWatched(const QString &type, int id, bool watched);
     Q_INVOKABLE void setSeasonWatched(int showId, int season, bool watched);
     Q_INVOKABLE void toggleFavorite(const QString &type, int id);
+    // An episode as a favorite of its own (shown in a Favorites tab on the
+    // show's page); toggleFavorite("episode", …) favorites the whole show.
+    Q_INVOKABLE void toggleEpisodeFavorite(int itemId);
     // type "movie", "show" or "episode" (acts on its show).
     Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden);
     // What removing a title involves: {paths: [files/folders], files, bytes}.

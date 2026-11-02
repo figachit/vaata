@@ -40,12 +40,10 @@ FocusScope {
         gridItems = library.browseGrid(category, settings.gridOptions(category))
         Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
         optionsSummary = gridOptions.summary(settings.gridOptions(category))
-        fadeWatched = settings.gridOptions(category).fadeWatched === true
         refreshCounts()
     }
     property var counts: ({})
     property string optionsSummary: ""
-    property bool fadeWatched: false     // grid option: watched titles dimmed
     function refreshCounts() {
         var c = {}
         for (var i = 0; i < categories.length; ++i)
@@ -532,9 +530,6 @@ FocusScope {
                             card: home.gridItems[cell.index] || ({})
                             focused: cell.isCurrent && grid.activeFocus
                             hovered: cellMouse.containsMouse
-                            showWatched: !home.fadeWatched
-                            opacity: home.fadeWatched && card.watched && !focused && !hovered ? 0.35 : 1
-                            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
                         }
                         MouseArea {
                             id: cellMouse
