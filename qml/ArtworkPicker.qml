@@ -1,35 +1,42 @@
 import QtQuick
 
-// Choose a poster or backdrop among the ones TMDB has for a title.
-//   ◀▶▲▼ move, A (or a click) uses the image, X goes back to the default,
-//   LB/RB (or ▲ to the tabs) switch between Posters and Backdrops.
+// Choose a cover (poster) or backdrop among the ones TMDB has for a title.
+// Two titled rows that scroll sideways: covers, then backdrops.
+//   ◀▶ move along a row, ▲▼ (or LB/RB) switch rows, A (or a click) uses the
+//   image, X goes back to the default, B leaves.
 FocusScope {
     id: page
     property string type: "movie"
     property int itemId: 0
     property string title
-    property int tab: 0                 // 0 posters, 1 backdrops
     property var posters: []
     property var backdrops: []
     property string status: qsTr("Loading artwork…")
     // In use: a TMDB path, "none", or "" (unknown, e.g. a local poster.jpg).
     property string currentPoster: ""
     property string currentBackdrop: ""
-    readonly property string current: tab === 0 ? currentPoster : currentBackdrop
-    // A "None" tile first, then TMDB's images.
-    readonly property var items: status !== "" && posters.length + backdrops.length === 0 ? []
-                                 : [{ path: "", none: true }].concat(tab === 0 ? posters : backdrops)
-    function inUse(it) { return !!it && (it.none ? current === "none" : it.path === current) }
+    readonly property bool loaded: status === ""
+
+    // A row's tiles: a "None" tile first, then TMDB's images.
+    function itemsFor(kind) {
+        if (!loaded) return []
+        var list = kind === 0 ? posters : backdrops
+        return list.length > 0 ? [{ path: "", none: true }].concat(list) : []
+    }
+    function currentFor(kind) { return kind === 0 ? currentPoster : currentBackdrop }
+    function inUse(kind, it) {
+        var cur = currentFor(kind)
+        return !!it && (it.none ? cur === "none" : it.path === cur)
+    }
+    // Each row starts on the image in use.
     function focusCurrent() {
-        var i = 0
-        for (var k = 0; k < items.length; ++k) if (inUse(items[k])) i = k
-        grid.currentIndex = i
-        grid.positionViewAtIndex(i, GridView.Contain)
+        coverRow.showInUse()
+        backdropRow.showInUse()
     }
 
     Component.onCompleted: {
         library.artworkOptions(type, itemId)
-        grid.forceActiveFocus()
+        coverRow.forceActiveFocus()
     }
     Connections {
         target: library
@@ -41,22 +48,18 @@ FocusScope {
             page.currentBackdrop = o.currentBackdrop || ""
             page.status = ""
             Qt.callLater(page.focusCurrent)
+            // Land on a row that has something to choose.
+            if (page.posters.length === 0 && page.backdrops.length > 0) backdropRow.forceActiveFocus()
         }
     }
 
-    function setTab(t) {
-        if (t < 0 || t > 1 || t === tab) return
-        tab = t
-        Qt.callLater(focusCurrent)
-    }
-    function choose(i) {
-        var it = items[i]
+    function choose(kind, it) {
         if (!it) return
-        library.setArtwork(type, itemId, tab === 0 ? "poster" : "fanart", it.path)
-        if (tab === 0) currentPoster = it.none ? "none" : it.path
+        library.setArtwork(type, itemId, kind === 0 ? "poster" : "fanart", it.path)
+        if (kind === 0) currentPoster = it.none ? "none" : it.path
         else currentBackdrop = it.none ? "none" : it.path
-        app.toast(it.none ? (tab === 0 ? qsTr("Poster removed") : qsTr("Backdrop removed"))
-                          : (tab === 0 ? qsTr("Poster changed") : qsTr("Backdrop changed")))
+        app.toast(it.none ? (kind === 0 ? qsTr("Cover removed") : qsTr("Backdrop removed"))
+                          : (kind === 0 ? qsTr("Cover changed") : qsTr("Backdrop changed")))
     }
     function resetDefault() {
         library.resetArtwork(type, itemId)
@@ -66,6 +69,187 @@ FocusScope {
         library.artworkOptions(type, itemId)   // refresh the "in use" marks
     }
 
+    // --- One titled, sideways-scrolling row -----------------------------------
+    component ArtRow: FocusScope {
+        id: rowRoot
+        property int kind: 0                 // 0 covers, 1 backdrops
+        property string heading
+        property real thumbW
+        property real thumbH
+        readonly property var items: page.itemsFor(kind)
+        readonly property int imageCount: kind === 0 ? page.posters.length : page.backdrops.length
+        width: parent ? parent.width : 0
+        height: label.height + Theme.px(14) + list.height
+
+        function showInUse() {
+            var i = 0
+            for (var k = 0; k < items.length; ++k) if (page.inUse(kind, items[k])) i = k
+            list.currentIndex = i
+            list.positionViewAtIndex(i, ListView.Contain)
+        }
+
+        // Row title, with the number of images TMDB has.
+        Row {
+            id: label
+            x: Theme.gutter
+            spacing: Theme.px(10)
+            Text {
+                id: headingText
+                text: rowRoot.heading
+                color: rowRoot.activeFocus ? Theme.text : Theme.textDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontTitle
+                font.weight: Font.Bold
+                Behavior on color { ColorAnimation { duration: Theme.anim } }
+            }
+            Text {
+                anchors.baseline: headingText.baseline
+                visible: page.loaded
+                text: rowRoot.imageCount
+                color: Theme.textFaint
+                font.family: Theme.font
+                font.pixelSize: Theme.fontTitle
+                font.weight: Font.DemiBold
+                font.features: { "tnum": 1 }
+            }
+        }
+
+        ListView {
+            id: list
+            anchors { top: label.bottom; topMargin: Theme.px(14) }
+            width: parent.width
+            // Room for the focused tile's zoom and ring.
+            height: rowRoot.thumbH + Theme.px(20)
+            orientation: ListView.Horizontal
+            spacing: Theme.px(20)
+            leftMargin: Theme.gutter
+            rightMargin: Theme.gutter
+            focus: true
+            keyNavigationEnabled: true
+            highlightRangeMode: ListView.ApplyRange
+            preferredHighlightBegin: Theme.gutter
+            preferredHighlightEnd: width - Theme.gutter - rowRoot.thumbW
+            highlightMoveDuration: 200
+            boundsBehavior: Flickable.StopAtBounds
+            flickableDirection: Flickable.HorizontalFlick
+            cacheBuffer: Theme.px(800)
+            model: rowRoot.items.length
+
+            delegate: Item {
+                id: cell
+                required property int index
+                readonly property var item: rowRoot.items[index]
+                readonly property bool focused: ListView.isCurrentItem && list.activeFocus
+                width: rowRoot.thumbW
+                height: list.height
+
+                Rectangle {
+                    id: tile
+                    anchors.centerIn: parent
+                    width: rowRoot.thumbW
+                    height: rowRoot.thumbH
+                    radius: Theme.radius
+                    color: Theme.surface
+                    // Grow by about the same number of pixels whatever the width.
+                    scale: cell.focused ? 1 + Theme.px(16) / width : thumbMouse.containsMouse ? 1 + Theme.px(8) / width : 1
+                    Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
+                    z: cell.focused ? 2 : 0
+
+                    Image {
+                        anchors.fill: parent
+                        visible: !!cell.item && !cell.item.none
+                        source: cell.item && !cell.item.none ? cell.item.thumb : ""
+                        sourceSize.width: rowRoot.thumbW * 1.15
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
+                    // "None": no cover/backdrop (the title card / aurora shows).
+                    Column {
+                        visible: !!cell.item && cell.item.none === true
+                        anchors.centerIn: parent
+                        spacing: Theme.px(8)
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "close"; size: Theme.px(32); color: Theme.textDim }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: qsTr("None")
+                            color: Theme.textDim
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontBody
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    // The image in use: accent outline and a badge. The
+                    // outline sits just outside the (square) image, like the
+                    // focus ring: drawn on it, the image's corners would show
+                    // past the outline's rounded ones.
+                    Rectangle {
+                        anchors { fill: parent; margins: -Theme.px(3) }
+                        radius: Theme.radius + Theme.px(3)
+                        color: "transparent"
+                        border.width: Theme.px(3)
+                        border.color: Theme.accent
+                        visible: page.inUse(rowRoot.kind, cell.item) && !cell.focused
+                    }
+                    Rectangle {
+                        visible: page.inUse(rowRoot.kind, cell.item)
+                        anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
+                        width: inUseText.implicitWidth + Theme.px(14); height: Theme.px(22); radius: height / 2
+                        color: Theme.accent
+                        Text { id: inUseText; anchors.centerIn: parent; text: qsTr("In use"); color: Theme.accentText; font.family: Theme.font; font.pixelSize: Theme.px(12); font.bold: true }
+                    }
+                    // Full size of the image on TMDB, e.g. 3840 × 2160.
+                    Rectangle {
+                        visible: !!cell.item && cell.item.width > 0
+                        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.px(6) }
+                        width: sizeText.implicitWidth + Theme.px(12); height: Theme.px(20); radius: Theme.px(4)
+                        color: "#B0000000"
+                        Text {
+                            id: sizeText
+                            anchors.centerIn: parent
+                            text: cell.item ? cell.item.width + " × " + cell.item.height : ""
+                            color: "white"
+                            font.family: Theme.font
+                            font.pixelSize: Theme.px(11)
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    // Focus ring.
+                    Rectangle {
+                        anchors { fill: parent; margins: -Theme.px(3) }
+                        radius: Theme.radius + Theme.px(3)
+                        color: "transparent"
+                        border.width: Theme.px(3)
+                        border.color: Theme.text
+                        opacity: cell.focused ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                    }
+                    MouseArea {
+                        id: thumbMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { list.currentIndex = cell.index; rowRoot.forceActiveFocus(); page.choose(rowRoot.kind, cell.item) }
+                    }
+                }
+            }
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) page.choose(rowRoot.kind, rowRoot.items[currentIndex]) }
+            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) page.choose(rowRoot.kind, rowRoot.items[currentIndex]) }
+        }
+
+        // Nothing to choose in this row.
+        Text {
+            x: Theme.gutter
+            anchors.verticalCenter: list.verticalCenter
+            visible: page.loaded && rowRoot.items.length === 0
+            text: rowRoot.kind === 0 ? qsTr("TMDB has no covers for this title.")
+                                     : qsTr("TMDB has no backdrops for this title.")
+            color: Theme.textFaint
+            font.family: Theme.font
+            font.pixelSize: Theme.fontBody
+        }
+    }
+
+    // --- Page ---------------------------------------------------------------
     Text {
         id: heading
         x: Theme.gutter
@@ -79,161 +263,33 @@ FocusScope {
         elide: Text.ElideRight
     }
 
-    FocusScope {
-        id: tabBar
-        anchors { left: heading.left; top: heading.bottom; topMargin: Theme.px(14) }
-        width: tabRow.width
-        height: tabRow.height
-        Row {
-            id: tabRow
-            spacing: Theme.px(8)
-            ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "LB"; anchors.verticalCenter: parent.verticalCenter }
-            Repeater {
-                model: [qsTr("Posters (%1)").arg(page.posters.length), qsTr("Backdrops (%1)").arg(page.backdrops.length)]
-                Rectangle {
-                    readonly property bool sel: index === page.tab
-                    height: Theme.px(38)
-                    width: tabText.implicitWidth + Theme.px(32)
-                    radius: height / 2
-                    color: sel && tabBar.activeFocus ? Theme.text : sel ? Qt.rgba(1, 1, 1, 0.18) : tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
-                    Text {
-                        id: tabText
-                        anchors.centerIn: parent
-                        text: modelData
-                        color: parent.sel && tabBar.activeFocus ? Theme.bg : parent.sel ? Theme.text : Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                    }
-                    MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.setTab(index) }
-                }
-            }
-            ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "RB"; anchors.verticalCenter: parent.verticalCenter }
+    Column {
+        id: rows
+        anchors { top: heading.bottom; topMargin: Theme.px(24); left: parent.left; right: parent.right }
+        spacing: Theme.px(28)
+        ArtRow {
+            id: coverRow
+            kind: 0
+            heading: qsTr("Covers")
+            thumbW: Theme.px(160)
+            thumbH: Theme.px(240)
+            Keys.onDownPressed: backdropRow.forceActiveFocus()
         }
-        Keys.onLeftPressed: page.setTab(page.tab - 1)
-        Keys.onRightPressed: page.setTab(page.tab + 1)
-        Keys.onDownPressed: grid.forceActiveFocus()
-        Keys.onReturnPressed: grid.forceActiveFocus()
+        ArtRow {
+            id: backdropRow
+            kind: 1
+            heading: qsTr("Backdrops")
+            thumbW: Theme.px(336)
+            thumbH: Theme.px(189)
+            Keys.onUpPressed: coverRow.forceActiveFocus()
+        }
     }
 
-    GridView {
-        id: grid
-        readonly property real thumbW: page.tab === 0 ? Theme.px(150) : Theme.px(300)
-        readonly property real thumbH: page.tab === 0 ? Theme.px(225) : Theme.px(169)
-        anchors { top: tabBar.bottom; topMargin: Theme.px(20); bottom: hints.top; bottomMargin: Theme.px(8); horizontalCenter: parent.horizontalCenter }
-        cellWidth: thumbW + Theme.px(24)
-        cellHeight: thumbH + Theme.px(24)
-        // Whole columns, centred (see Home.qml).
-        width: Math.max(1, Math.floor((parent.width - Theme.gutter * 2) / cellWidth)) * cellWidth
-        clip: true
-        focus: true
-        keyNavigationEnabled: true
-        // Down into a shorter last row lands on its last item instead of doing nothing.
-        Keys.onDownPressed: {
-            var cols = Math.max(1, Math.floor(width / cellWidth))
-            if (currentIndex + cols < count) moveCurrentIndexDown()
-            else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
-        }
-        flickableDirection: Flickable.VerticalFlick
-        highlightRangeMode: GridView.ApplyRange
-        preferredHighlightBegin: Theme.px(10)
-        preferredHighlightEnd: height - Theme.px(10)
-        model: page.items.length
-        delegate: Item {
-            id: cell
-            required property int index
-            readonly property bool isCurrent: GridView.isCurrentItem
-            width: grid.cellWidth
-            height: grid.cellHeight
-            Rectangle {
-                anchors.centerIn: parent
-                width: grid.thumbW
-                height: grid.thumbH
-                radius: Theme.radius
-                color: Theme.surface
-                scale: cell.isCurrent && grid.activeFocus ? 1.06 : thumbMouse.containsMouse ? 1.03 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim) } }
-                readonly property var item: page.items[cell.index]
-                Image {
-                    anchors.fill: parent
-                    visible: !!parent.item && !parent.item.none
-                    source: parent.item && !parent.item.none ? parent.item.thumb : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                }
-                // "None": no poster/backdrop (the title card / aurora is shown).
-                Column {
-                    visible: !!parent.item && parent.item.none === true
-                    anchors.centerIn: parent
-                    spacing: Theme.px(8)
-                    Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "close"; size: Theme.px(32); color: Theme.textDim }
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: qsTr("None")
-                        color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                    }
-                }
-                // The image in use: accent outline and a badge.
-                Rectangle {
-                    anchors.fill: parent
-                    radius: Theme.radius
-                    color: "transparent"
-                    border.width: Theme.px(3)
-                    border.color: Theme.accent
-                    visible: page.inUse(parent.item) && !(cell.isCurrent && grid.activeFocus)
-                }
-                Rectangle {
-                    visible: page.inUse(parent.item)
-                    anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
-                    width: inUseText.implicitWidth + Theme.px(14); height: Theme.px(22); radius: height / 2
-                    color: Theme.accent
-                    Text { id: inUseText; anchors.centerIn: parent; text: qsTr("In use"); color: Theme.accentText; font.family: Theme.font; font.pixelSize: Theme.px(12); font.bold: true }
-                }
-                // Full size of the image on TMDB, e.g. 3840 × 2160.
-                Rectangle {
-                    visible: !!parent.item && parent.item.width > 0
-                    anchors { right: parent.right; bottom: parent.bottom; margins: Theme.px(6) }
-                    width: sizeText.implicitWidth + Theme.px(12); height: Theme.px(20); radius: Theme.px(4)
-                    color: "#b0000000"
-                    Text {
-                        id: sizeText
-                        anchors.centerIn: parent
-                        text: parent.parent.item ? parent.parent.item.width + " × " + parent.parent.item.height : ""
-                        color: "white"
-                        font.family: Theme.font
-                        font.pixelSize: Theme.px(11)
-                        font.weight: Font.DemiBold
-                    }
-                }
-                Rectangle {
-                    anchors { fill: parent; margins: -Theme.px(3) }
-                    radius: Theme.radius + Theme.px(3)
-                    color: "transparent"
-                    border.width: Theme.px(3)
-                    border.color: Theme.text
-                    visible: cell.isCurrent && grid.activeFocus
-                }
-                MouseArea {
-                    id: thumbMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); page.choose(cell.index) }
-                }
-            }
-        }
-        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) page.choose(currentIndex) }
-        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) page.choose(currentIndex) }
-        Keys.onUpPressed: { if (currentIndex < Math.floor(width / cellWidth)) tabBar.forceActiveFocus(); else moveCurrentIndexUp() }
-    }
-
+    // Loading / error: over the rows, which are empty meanwhile.
     Text {
-        anchors.centerIn: grid
-        visible: page.status !== "" || grid.count === 0
-        text: page.status !== "" ? page.status : qsTr("TMDB has no images of this kind for this title.")
+        anchors.centerIn: rows
+        visible: !page.loaded
+        text: page.status
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
@@ -248,8 +304,8 @@ FocusScope {
 
     Keys.onPressed: (e) => {
         switch (e.key) {
-        case Qt.Key_PageUp: page.setTab(0); break
-        case Qt.Key_PageDown: page.setTab(1); break
+        case Qt.Key_PageUp: coverRow.forceActiveFocus(); break
+        case Qt.Key_PageDown: backdropRow.forceActiveFocus(); break
         case Qt.Key_F2: page.resetDefault(); break
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: app.back(); break
         default: return

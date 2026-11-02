@@ -130,18 +130,27 @@ FocusScope {
         opacity: page.infoIn
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.infoIn) * Theme.px(24) }
 
+        // The cover is exactly as tall as the info beside it, in its 2:3
+        // shape: its top lines up with the logo's, its bottom with the
+        // buttons'. (Posters are fetched at 342×513, sharp at any size here.)
         PosterCard {
             id: poster
             card: page.d
             showLabel: false
             visible: !page.isShow || page.height > Theme.px(700)
+            artHeight: infoCol.height
+            artWidth: Math.round(infoCol.height * 2 / 3)
             anchors.bottom: parent.bottom
         }
 
         Column {
-            width: info.width - (poster.visible ? poster.width + info.spacing : 0)
+            id: infoCol
+            // Room for the widest cover the info can call for, rather than
+            // the cover's actual width: the cover follows this column's
+            // height, which follows its text wrapping, which would follow
+            // its width (a loop). The text is capped narrower than this.
+            width: info.width - (poster.visible ? Theme.px(270) + info.spacing : 0)
             spacing: Theme.px(12)
-            // Buttons line up with the cover's bottom edge.
             anchors.bottom: parent.bottom
 
             TitleLogo {
