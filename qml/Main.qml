@@ -51,7 +51,7 @@ Window {
     function startPlayer(itemId, position) {
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
-    function openTrailer(key, title) { stack.push(trailerComp, { youtubeKey: key, title: title }) }
+    function openTrailer(key, title, logo) { stack.push(trailerComp, { youtubeKey: key, title: title, logo: logo || "" }) }
     function openHidden() { stack.push(hiddenComp) }
     function openRemoved() { stack.push(removedComp) }
     function openArtwork(type, id, title) { stack.push(artworkComp, { type: type, itemId: id, title: title }) }

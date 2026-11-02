@@ -10,6 +10,7 @@ Item {
     property real maxLogoHeight: Theme.px(120)
     property real maxLogoWidth: Theme.px(480)
     property bool raised: false
+    property bool centered: false   // centre the logo/name in the width
 
     readonly property bool showingLogo: useLogo && logo !== "" && img.status === Image.Ready
     implicitHeight: showingLogo ? img.paintedHeight : label.implicitHeight
@@ -21,7 +22,8 @@ Item {
         height: root.maxLogoHeight
         source: root.useLogo ? root.logo : ""
         fillMode: Image.PreserveAspectFit
-        horizontalAlignment: Image.AlignLeft
+        x: root.centered ? (root.width - width) / 2 : 0
+        horizontalAlignment: root.centered ? Image.AlignHCenter : Image.AlignLeft
         verticalAlignment: Image.AlignTop
         smooth: true
         mipmap: true
@@ -32,6 +34,7 @@ Item {
         width: root.width
         visible: !root.showingLogo
         text: root.title
+        horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontHero

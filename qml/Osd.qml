@@ -26,6 +26,7 @@ FocusScope {
     property string videoPath          // for chapter thumbnails
     property bool isEpisode: false
     property bool autoplay: true       // after the episode: play the next one
+    property bool showTrackButtons: true  // Subtitles / Audio (off for trailers)
     property bool chaptersPeek: false  // opened with the mouse wheel
     property bool chaptersLoaded: false
     readonly property bool chaptersOpen: hasChapters && (chapterList.activeFocus || chaptersPeek)
@@ -55,7 +56,8 @@ FocusScope {
         if (hasChapters) b.push(chapterPrevBtn, chapterNextBtn)
         if (hasNext) b.push(nextBtn)
         if (isEpisode) b.push(autoplayBtn)
-        b.push(volumeBtn, subsBtn, audioBtn)
+        b.push(volumeBtn)
+        if (showTrackButtons) b.push(subsBtn, audioBtn)
         return b
     }
 
@@ -424,8 +426,8 @@ FocusScope {
                     tip: osd.muted ? qsTr("Muted · A to unmute") : qsTr("▲▼ Volume %1%").arg(Math.round(osd.volume))
                     onActivated: osd.action("volume")
                 }
-                Button { id: subsBtn; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
-                Button { id: audioBtn; flat: true; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
+                Button { id: subsBtn; visible: osd.showTrackButtons; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
+                Button { id: audioBtn; visible: osd.showTrackButtons; flat: true; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }
         }
 

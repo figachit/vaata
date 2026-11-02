@@ -158,7 +158,7 @@ FocusScope {
         case "play": app.startPlayer(d.playId, 0); break
         case "resume": app.startPlayer(d.playId, d.position || library.playInfo(d.playId).position); break
         case "restart": app.startPlayer(d.playId, 0); break
-        case "trailer": app.openTrailer(d.trailer, d.title); break
+        case "trailer": app.openTrailer(d.trailer, d.title, d.logo); break
         case "watched":
             library.setWatched(type === "movie" ? "movie" : "show", d.id, !d.watched)
             break
