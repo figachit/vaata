@@ -7,6 +7,7 @@ name: Checks
 
 on:
   push:
+    branches: [main]   # other branches are checked through their pull request
   pull_request:
 
 jobs:
