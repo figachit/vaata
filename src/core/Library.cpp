@@ -108,7 +108,8 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     , m_images(&m_nam, cacheDir + "/images")
 {
     QDir().mkpath(dataDir);
-    m_db.open(dataDir + "/library.sqlite");
+    if (!m_db.open(dataDir + "/library.sqlite"))
+        m_status = tr("Can't open the library database in %1").arg(dataDir);
 
     m_framesDir = cacheDir + "/frames";
     QDir().mkpath(m_framesDir);
@@ -149,7 +150,11 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     });
 
     connect(m_settings, &AppSettings::rootsChanged, this, &Library::rescan);
-    connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() { verifyTmdbKey(true); emit statusChanged(); });
+    connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() {
+        m_tmdb.setApiKey(m_settings->effectiveTmdbKey());   // new key (or none) from now on
+        verifyTmdbKey(true);
+        emit statusChanged();
+    });
     verifyTmdbKey();
     connect(m_settings, &AppSettings::metadataLanguageChanged, this, [this]() { m_tmdb.setLanguage(m_settings->metadataLanguage()); });
 
@@ -207,8 +212,6 @@ void Library::rescan()
 
 void Library::applyScan(const QList<ScanEntry> &entries)
 {
-    const qint64 now = QDateTime::currentSecsSinceEpoch();
-
     // Existing state, keyed by path.
     struct Known { int id; qint64 size; qint64 mtime; QString hash; int showId; };
     QHash<QString, Known> known;
@@ -337,8 +340,10 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         m_db.exec("DELETE FROM shows WHERE id=?", {newId});
         m_db.exec("UPDATE shows SET key=?, dir=? WHERE id=?", {n.value("key"), n.value("dir"), oldId});
     }
-    m_db.commit();
-    Q_UNUSED(now);
+    if (!m_db.commit()) {
+        setStatus(tr("Couldn't save the library (is the disk full?)"));
+        return;
+    }
 
     setStatus(added ? tr("Found %n new item(s)", nullptr, added) : QString());
     updateWatcher();
@@ -383,12 +388,22 @@ void Library::metaTaskDone()
     if (--m_metaPending <= 0) {
         m_metaPending = 0;
         setStatus(QString());
+        if (m_metaAgain) {
+            m_metaAgain = false;
+            QTimer::singleShot(0, this, &Library::startMetadata);
+        }
     }
     scheduleChanged();
 }
 
 void Library::startMetadata()
 {
+    // Titles stay pending (meta_state 0) until their lookups answer: starting
+    // another pass meanwhile would look them up twice. Run it afterwards.
+    if (m_metaPending > 0) {
+        m_metaAgain = true;
+        return;
+    }
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
 
     const QVariantList movies = m_db.rows("SELECT id FROM items WHERE kind='movie' AND missing=0 AND meta_state=0");
@@ -569,10 +584,11 @@ void Library::hashNext()
         m_db.transaction();
         for (const auto &[id, hash] : watcher->result())
             m_db.exec("UPDATE items SET fhash=? WHERE id=?", {hash.isEmpty() ? QStringLiteral("-") : hash, id});
-        m_db.commit();
+        const bool saved = m_db.commit();
         watcher->deleteLater();
         m_hashing = false;
-        QTimer::singleShot(200, this, &Library::hashNext);
+        if (saved)   // else stop: the same batch would fail again
+            QTimer::singleShot(200, this, &Library::hashNext);
     });
     watcher->setFuture(QtConcurrent::run(&m_framePool, [batch]() {
         QList<QPair<int, QString>> out;
@@ -1686,12 +1702,30 @@ QVariantMap Library::removalInfo(const QString &type, int id)
         paths << (!isRoot && !others && !QFileInfo(path).isDir() ? parent : path);
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        const QString dir = m_db.scalar("SELECT dir FROM shows WHERE id=?", {showId}).toString();
-        if (!dir.isEmpty())
-            paths << dir;   // the whole show folder
-        else
-            for (const QVariant &v : m_db.rows("SELECT path FROM items WHERE show_id=?", {showId}))
-                paths << v.toMap().value("path").toString();
+        const QString dir = QDir::cleanPath(m_db.scalar("SELECT dir FROM shows WHERE id=?", {showId}).toString());
+        QSet<QString> own;
+        for (const QVariant &v : m_db.rows("SELECT path FROM items WHERE show_id=?", {showId}))
+            own.insert(QDir::cleanPath(v.toMap().value("path").toString()));
+        // The whole show folder only when every video in it is this show's:
+        // loose episodes in a shared folder ("Downloads/Show.S01E01.mkv")
+        // must not take the folder's other videos with them.
+        bool folderIsOwn = !dir.isEmpty() && dir != "." && QFileInfo(dir).isDir();
+        for (const QVariant &v : m_settings->roots())
+            folderIsOwn &= QDir::cleanPath(v.toMap().value("path").toString()) != dir;
+        if (folderIsOwn) {
+            QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext() && folderIsOwn) {
+                const QString f = QDir::cleanPath(it.next());
+                folderIsOwn = !FilenameParser::isVideoFile(f) || own.contains(f);
+            }
+        }
+        if (folderIsOwn) {
+            paths << dir;
+        } else {
+            QStringList files(own.cbegin(), own.cend());
+            files.sort();
+            paths << files;
+        }
     }
     paths.removeAll(QString());
     int files = 0;
@@ -1708,18 +1742,19 @@ QVariantMap Library::removalInfo(const QString &type, int id)
     return {{"paths", paths}, {"files", files}, {"bytes", bytes}};
 }
 
-void Library::removeTitle(const QString &type, int id, bool deleteFiles)
+bool Library::removeTitle(const QString &type, int id, bool deleteFiles)
 {
     const QStringList paths = removalInfo(type, id).value("paths").toStringList();
     QStringList excluded = m_settings->excludedPaths();
+    bool ok = true;
     for (const QString &p : paths) {
         if (deleteFiles) {
             if (QFileInfo(p).isDir()) {
-                QDir(p).removeRecursively();
+                ok &= QDir(p).removeRecursively();
             } else {
                 for (const QString &f : sidecars(p))
-                    QFile::remove(f);
-                QFile::remove(p);
+                    ok &= QFile::remove(f);
+                ok &= !QFileInfo::exists(p) || QFile::remove(p);
             }
         } else if (!excluded.contains(QDir::cleanPath(p))) {
             excluded << QDir::cleanPath(p);   // keep it out of future scans
@@ -1727,6 +1762,13 @@ void Library::removeTitle(const QString &type, int id, bool deleteFiles)
     }
     if (!deleteFiles)
         m_settings->setExcludedPaths(excluded);
+    if (!ok) {
+        // Read-only card, permissions...: keep the title (and its watch state);
+        // a rescan drops whatever was deleted.
+        qWarning() << "Could not delete all files of" << type << id << paths;
+        rescan();
+        return false;
+    }
 
     if (type == "movie") {
         m_db.exec("DELETE FROM items WHERE id=?", {id});
@@ -1737,6 +1779,7 @@ void Library::removeTitle(const QString &type, int id, bool deleteFiles)
         m_db.exec("DELETE FROM shows WHERE id=?", {showId});
     }
     scheduleChanged();
+    return true;
 }
 
 void Library::restorePath(const QString &path)

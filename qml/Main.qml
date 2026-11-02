@@ -152,9 +152,12 @@ Window {
                             + "\n" + where + "\n" + qsTr("This can't be undone."), [
                     { text: qsTr("Cancel"), action: null },
                     { text: qsTr("Delete permanently"), danger: true, action: function() {
-                        library.removeTitle(type, id, true)
-                        toast(qsTr("“%1” deleted").arg(title))
-                        leave()
+                        if (library.removeTitle(type, id, true)) {
+                            toast(qsTr("“%1” deleted").arg(title))
+                            leave()
+                        } else {
+                            toast(qsTr("Couldn't delete all files of “%1”. Is the drive read-only?").arg(title))
+                        }
                     } },
                 ])
             } },

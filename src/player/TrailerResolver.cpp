@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QStandardPaths>
+#include <QTimer>
 
 namespace {
 QString ytDlp()
@@ -41,10 +42,6 @@ void TrailerResolver::resolve(const QString &key)
     }
     auto *p = new QProcess(this);
     m_proc = p;
-    // Up to 1080p; AV1 last, the Steam Deck can't decode it in hardware.
-    p->start(exe, {"--no-playlist", "--no-warnings", "-j",
-                   "-f", "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b",
-                   "https://www.youtube.com/watch?v=" + key});
     connect(p, &QProcess::finished, this, [this, p, key](int code, QProcess::ExitStatus status) {
         p->deleteLater();
         const QJsonObject info = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
@@ -72,4 +69,13 @@ void TrailerResolver::resolve(const QString &key)
         p->deleteLater();
         emit resolved(key, {}, {}, {}, tr("yt-dlp could not start"));
     });
+    // A stalled network must not leave the page waiting forever.
+    QTimer::singleShot(60000, p, [p]() {
+        if (p->state() != QProcess::NotRunning)
+            p->kill();   // finished() reports it as a failure
+    });
+    // Up to 1080p; AV1 last, the Steam Deck can't decode it in hardware.
+    p->start(exe, {"--no-playlist", "--no-warnings", "-j",
+                   "-f", "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b",
+                   "https://www.youtube.com/watch?v=" + key});
 }

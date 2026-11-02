@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QVariant>
+#include <QtGlobal>
 #include <mpv/client.h>
 
 // Conversions between QVariant and mpv_node (after mpv's qthelper.hpp).
@@ -10,6 +11,7 @@ QVariant toVariant(const mpv_node *node);
 
 // RAII holder for an mpv_node built from a QVariant.
 class Builder {
+    Q_DISABLE_COPY_MOVE(Builder)   // owns the allocated strings and lists
 public:
     explicit Builder(const QVariant &v);
     ~Builder();

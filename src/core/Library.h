@@ -81,7 +81,8 @@ public:
     // Takes a title out of the library for good: its files/folders are
     // excluded from future scans (Settings → Removed titles undoes it).
     // With deleteFiles the files are also deleted from disk.
-    Q_INVOKABLE void removeTitle(const QString &type, int id, bool deleteFiles);
+    // Returns false when files could not be deleted; the title is then kept.
+    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool deleteFiles);
     // Puts a removed path back; the next scan picks it up again.
     Q_INVOKABLE void restorePath(const QString &path);
     // category "" (automatic), "movies", "shows" or "other".
@@ -198,4 +199,5 @@ private:
     QSet<QString> m_chapterPending;
     QSet<QString> m_extrasPending;   // "table:id" with a TMDB request in flight
     bool m_hashing = false;
+    bool m_metaAgain = false;        // startMetadata() asked for while a pass runs
 };

@@ -25,7 +25,7 @@ struct ScanEntry {
     int showYear = 0;
     QString showDir;   // empty when episodes sit loose in the root
     int season = 1;
-    int episode = 0;
+    int episode = 0;   // Scanner gives files without a number the next free one
     int episodeEnd = -1;
 };
 

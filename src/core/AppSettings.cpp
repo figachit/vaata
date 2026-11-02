@@ -11,12 +11,12 @@ AppSettings::AppSettings(QObject *parent)
 QVariantList AppSettings::roots() const
 {
     QVariantList out;
-    const int n = const_cast<QSettings &>(m_s).beginReadArray("library/roots");
+    const int n = m_s.beginReadArray("library/roots");
     for (int i = 0; i < n; ++i) {
-        const_cast<QSettings &>(m_s).setArrayIndex(i);
+        m_s.setArrayIndex(i);
         out.append(QVariantMap{{"path", m_s.value("path")}, {"kind", m_s.value("kind", "auto")}});
     }
-    const_cast<QSettings &>(m_s).endArray();
+    m_s.endArray();
     return out;
 }
 

@@ -83,7 +83,6 @@ signals:
     void hwdecChanged();
     void fileLoaded();
     void endFile(const QString &reason);
-    void onUpdate();
 
 private slots:
     void onMpvEvents();

@@ -27,6 +27,10 @@ void readShortcuts(const QByteArray &b, int &i, QList<quint32> &ids, int depth)
         const QString key = QString::fromUtf8(b.mid(i, keyEnd - i)).toLower();
         i = keyEnd + 1;
         if (type == 0x00) {
+            if (depth >= 8) {   // real files nest 3 deep: stop on a corrupt one
+                i = b.size();
+                return;
+            }
             readShortcuts(b, i, ids, depth + 1);
         } else if (type == 0x01) {
             const int end = b.indexOf('\0', i);
@@ -93,7 +97,7 @@ void installForShortcut()
             if (!newBuild)
                 break;
             QFile f(u.absoluteFilePath() + "/config/shortcuts.vdf");
-            if (!f.open(QIODevice::ReadOnly))
+            if (f.size() > 4 * 1024 * 1024 || !f.open(QIODevice::ReadOnly))
                 continue;
             const QByteArray data = f.readAll();
             int i = 0;

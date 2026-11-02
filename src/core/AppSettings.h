@@ -79,5 +79,5 @@ signals:
     void rootsChanged();
 
 private:
-    QSettings m_s;
+    mutable QSettings m_s;   // reading an array moves its group cursor
 };

@@ -68,44 +68,76 @@ bool Database::open(const QString &path)
     exec("PRAGMA journal_mode = WAL");
     exec("PRAGMA synchronous = NORMAL");
     exec("PRAGMA foreign_keys = OFF");
-    migrate();
+    if (!migrate()) {
+        qWarning() << "Cannot upgrade database" << path;
+        m_db.close();
+        return false;
+    }
     return true;
 }
 
-void Database::migrate()
+bool Database::commit()
+{
+    if (m_db.commit())
+        return true;
+    qWarning() << "Database commit failed:" << m_db.lastError().text();
+    m_db.rollback();
+    return false;
+}
+
+bool Database::run(const QString &sql)
+{
+    const QSqlQuery q = exec(sql);
+    return !q.lastError().isValid();
+}
+
+// One schema step in a transaction: user_version moves to `version` only
+// when every statement worked. A column already there (added by a step that
+// was cut short before) counts as done.
+bool Database::step(int version, const QStringList &statements)
+{
+    m_db.transaction();
+    for (const QString &sql : statements) {
+        const QSqlQuery q = exec(sql);
+        if (q.lastError().isValid() && !q.lastError().text().contains(QLatin1String("duplicate column"))) {
+            m_db.rollback();
+            qWarning() << "Database upgrade to version" << version << "failed";
+            return false;
+        }
+    }
+    if (!run(QStringLiteral("PRAGMA user_version = %1").arg(version)) || !m_db.commit()) {
+        m_db.rollback();
+        return false;
+    }
+    return true;
+}
+
+bool Database::migrate()
 {
     const int version = scalar("PRAGMA user_version").toInt();
     for (const char *stmt : kSchema)
-        exec(QString::fromUtf8(stmt));
+        if (!run(QString::fromUtf8(stmt)))
+            return false;
+    auto both = [](const QString &column) {
+        return QStringList{QStringLiteral("ALTER TABLE items ADD COLUMN ") + column,
+                           QStringLiteral("ALTER TABLE shows ADD COLUMN ") + column};
+    };
     // v2: per-title category override ("", "movies", "shows", "other") and hiding.
-    if (version < 2) {
-        for (const char *table : {"items", "shows"}) {
-            exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN category TEXT DEFAULT ''").arg(QLatin1String(table)));
-            exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN hidden INT DEFAULT 0").arg(QLatin1String(table)));
-        }
-        exec("PRAGMA user_version = 2");
-    }
+    if (version < 2 && !step(2, both("category TEXT DEFAULT ''") + both("hidden INT DEFAULT 0")))
+        return false;
     // v3: artwork picked by hand survives re-identifying (bit 1 poster, 2 backdrop).
-    if (version < 3) {
-        for (const char *table : {"items", "shows"})
-            exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN art_locked INT DEFAULT 0").arg(QLatin1String(table)));
-        exec("PRAGMA user_version = 3");
-    }
+    if (version < 3 && !step(3, both("art_locked INT DEFAULT 0")))
+        return false;
     // v4: still picked from the video for episodes without one ("-" = failed).
-    if (version < 4) {
-        exec("ALTER TABLE items ADD COLUMN frame TEXT");
-        exec("PRAGMA user_version = 4");
-    }
+    if (version < 4 && !step(4, {"ALTER TABLE items ADD COLUMN frame TEXT"}))
+        return false;
     // v5: TMDB extras (logo, trailer, the backdrop's TMDB path so it can be
     // fetched at another size) and a content hash that follows moved files.
-    if (version < 5) {
-        for (const char *table : {"items", "shows"}) {
-            for (const char *col : {"fanart_path TEXT", "logo TEXT", "trailer TEXT", "extras INT DEFAULT 0"})
-                exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN %2").arg(QLatin1String(table), QLatin1String(col)));
-        }
-        exec("ALTER TABLE items ADD COLUMN fhash TEXT");
-        exec("PRAGMA user_version = 5");
-    }
+    if (version < 5
+        && !step(5, both("fanart_path TEXT") + both("logo TEXT") + both("trailer TEXT") + both("extras INT DEFAULT 0")
+                        + QStringList{"ALTER TABLE items ADD COLUMN fhash TEXT"}))
+        return false;
+    return true;
 }
 
 QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)

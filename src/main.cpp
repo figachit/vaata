@@ -54,6 +54,8 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
         const QString text = isChar ? arg : key == Qt::Key_Space ? QStringLiteral(" ") : QString();
         auto *win = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
         auto postReal = [&]() {
+            if (!win)
+                return;
             // A "real" keyboard event: non-zero native scan code.
             for (auto type : {QEvent::KeyPress, QEvent::KeyRelease})
                 QCoreApplication::postEvent(win, new QKeyEvent(type, key, Qt::NoModifier, 9, 0, 0, text));
@@ -76,6 +78,10 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
         }
     } else if (cmd == "click" || cmd == "rclick" || cmd == "move") {
         auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
+        if (!w) {   // QML failed to load
+            QTimer::singleShot(delay, [=]() { runScript(steps, index + 1, keys, engine); });
+            return;
+        }
         const QPointF p(arg.section(' ', 0, 0).toDouble(), arg.section(' ', 1, 1).toDouble());
         const Qt::MouseButton b = cmd == "rclick" ? Qt::RightButton : Qt::LeftButton;
         if (cmd == "move") {

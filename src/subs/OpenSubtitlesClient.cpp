@@ -56,6 +56,8 @@ void OpenSubtitlesClient::verify()
         keyReply->deleteLater();
         if (serial != m_verifySerial) return;
         m_keyStatus = classify(keyReply);
+        if (m_keyStatus != "valid" && m_loginStatus == "checking")
+            m_loginStatus = m_keyStatus == "offline" ? "offline" : "none";   // can't log in without a key
         emit statusChanged();
         if (m_keyStatus != "valid" || m_loginStatus != "checking")
             return;
