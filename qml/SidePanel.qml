@@ -16,7 +16,7 @@ FocusScope {
     // Drop focus when closing, otherwise the parent FocusScope would hand
     // focus straight back to us.
     onOpenChanged: if (!open) focus = false
-    Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    Behavior on x { NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
 
     // Clicks outside the open panel close it (the catcher covers the rest of
     // the screen just below the panel).

@@ -60,7 +60,7 @@ SidePanel {
     function summary(o) {
         var s = sorts.filter(function(x) { return x.k === (o.sort || "title") })[0].t
         var f = (o.genre ? 1 : 0) + (o.decade ? 1 : 0) + (o.hideWatched ? 1 : 0)
-        return f > 0 ? qsTr("%1 · %n filter(s)", "", f).arg(s) : s
+        return f === 0 ? s : f === 1 ? qsTr("%1 · 1 filter").arg(s) : qsTr("%1 · %2 filters").arg(s).arg(f)
     }
 
     readonly property var rows: [

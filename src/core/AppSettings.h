@@ -44,6 +44,7 @@ class AppSettings : public QObject {
     // Accent colour name (see Theme.qml) and dimming of watched titles everywhere.
     KZ_SETTING(QString, accentColor, AccentColor, "ui/accent", QStringLiteral("amber"))
     KZ_SETTING(bool, fadeWatched, FadeWatched, "ui/fadeWatched", false)
+    KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
     // Files and folders removed from the library (scans skip them).
     // Version of the title-matching rules last applied to unmatched titles.

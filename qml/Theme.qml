@@ -43,6 +43,13 @@ QtObject {
     readonly property int gutter: px(48)
     readonly property int radius: px(8)
     readonly property int anim: 160
+    // Settings → Reduce motion: things that slide, pop or grow change in
+    // place instead; fades and feedback stay. move(ms) is the duration for
+    // motion that travels, 0 when reduced.
+    property bool reduceMotion: false
+    function move(ms) { return reduceMotion ? 0 : ms }
+    // Confident arrival for entrances (close to cubic-bezier(0.16, 1, 0.3, 1)).
+    readonly property int enterEasing: Easing.OutQuint
 
     // Stable colour for title cards without artwork.
     function tint(str) {

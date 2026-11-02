@@ -152,7 +152,7 @@ FocusScope {
                 radius: Theme.radius
                 color: Theme.surface
                 scale: cell.isCurrent && grid.activeFocus ? 1.06 : thumbMouse.containsMouse ? 1.03 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.anim } }
+                Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim) } }
                 readonly property var item: page.items[cell.index]
                 Image {
                     anchors.fill: parent

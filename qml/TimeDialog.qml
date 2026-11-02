@@ -15,7 +15,11 @@ FocusScope {
     signal closed()
 
     anchors.fill: parent
-    visible: open
+    // Fades in with the card settling from slightly small; closes faster.
+    visible: open || opacity > 0
+    enabled: open
+    opacity: open ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: root.open ? 180 : 120 } }
 
     readonly property int total: parts[0] * 3600 + parts[1] * 60 + parts[2]
     readonly property bool showHours: duration >= 3600
@@ -63,6 +67,8 @@ FocusScope {
         height: col.implicitHeight + Theme.px(48)
         radius: Theme.radius * 2
         color: Theme.surface
+        scale: root.open || Theme.reduceMotion ? 1 : 0.96
+        Behavior on scale { NumberAnimation { duration: root.open ? 200 : 120; easing.type: Theme.enterEasing } }
         MouseArea { anchors.fill: parent }   // clicks on the card don't close it
 
         Column {

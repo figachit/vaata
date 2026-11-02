@@ -48,7 +48,7 @@ FocusScope {
                 elide: Text.ElideLeft
             }
             Text {
-                text: qsTr("%n title(s)", "", page.results.length)
+                text: page.results.length === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(page.results.length)
                 color: Theme.textDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
@@ -108,6 +108,7 @@ FocusScope {
                 anchors.centerIn: parent
                 card: page.results[index] || ({})
                 focused: cell.isCurrent && grid.activeFocus
+                holding: focused && gridHold.down
                 hovered: gridMouse.containsMouse
             }
             MouseArea {

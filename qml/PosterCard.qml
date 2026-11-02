@@ -10,6 +10,21 @@ Item {
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
     property bool showFavorite: true
+    // A / Enter held on this card (HoldAction.down): a bar fills toward the
+    // title menu, which opens when it is full. A tap releases before the
+    // bar shows, so it doesn't flash on every press.
+    property bool holding: false
+    property int holdTime: 550
+    property real holdFill: 0
+    onHoldingChanged: {
+        if (holding) holdAnim.restart()
+        else { holdAnim.stop(); holdFill = 0 }
+    }
+    SequentialAnimation {
+        id: holdAnim
+        PauseAnimation { duration: 150 }
+        NumberAnimation { target: root; property: "holdFill"; from: 0; to: 1; duration: root.holdTime - 150 }
+    }
     // Settings → Fade watched: watched titles/episodes are dimmed (instead of
     // the ✓ badge) until focused or hovered.
     readonly property bool fadeWatched: settings.fadeWatched
@@ -31,10 +46,14 @@ Item {
         height: root.artHeight
         // Grow by about the same number of pixels whatever the tile width.
         readonly property real grow: Theme.px(16) / Math.max(1, root.artWidth)
-        scale: root.focused ? 1 + grow : root.hovered ? 1 + grow / 2 : 1.0
+        // Held: sinks back a little over the hold, like a button being pressed.
+        scale: root.holding && !Theme.reduceMotion ? 1 + grow * 0.3
+             : root.focused ? 1 + grow : root.hovered ? 1 + grow / 2 : 1.0
         z: root.focused || root.hovered ? 2 : 0
         transformOrigin: Item.Center
-        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+        Behavior on scale {
+            NumberAnimation { duration: Theme.move(root.holding ? root.holdTime : Theme.anim); easing.type: Easing.OutCubic }
+        }
 
         Rectangle {
             id: placeholder
@@ -96,9 +115,32 @@ Item {
             }
         }
 
+        // Hold progress, over the track of the progress bar. Its own dark
+        // track keeps it readable on pale artwork.
+        Rectangle {
+            visible: root.holdFill > 0
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
+            height: Theme.px(4)
+            radius: height / 2
+            color: "#A6000000"
+            Rectangle {
+                width: parent.width * root.holdFill
+                height: parent.height
+                radius: height / 2
+                color: Theme.text
+            }
+        }
+
         // Watched badge
         Rectangle {
-            visible: root.card.watched === true && root.showWatched
+            // Badges pop in when the state changes and simply fade out.
+            id: watchedBadge
+            readonly property bool shown: root.card.watched === true && root.showWatched
+            visible: opacity > 0
+            opacity: shown ? 1 : 0
+            scale: shown || Theme.reduceMotion ? 1 : 0.6
+            Behavior on opacity { NumberAnimation { duration: watchedBadge.shown ? 150 : 100 } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
             width: Theme.px(24); height: width; radius: width / 2
             color: Theme.good
@@ -106,7 +148,13 @@ Item {
         }
         // Unwatched episode count for shows
         Rectangle {
-            visible: root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
+            id: countBadge
+            readonly property bool shown: root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
+            visible: opacity > 0
+            opacity: shown ? 1 : 0
+            scale: shown || Theme.reduceMotion ? 1 : 0.6
+            Behavior on opacity { NumberAnimation { duration: countBadge.shown ? 150 : 100 } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
             width: Math.max(height, countText.implicitWidth + Theme.px(10)); height: Theme.px(22); radius: height / 2
             color: Theme.accent
@@ -115,7 +163,13 @@ Item {
         // Favourite
         Text {
             // Episodes show their own favorite, not the show's.
-            visible: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
+            id: favBadge
+            readonly property bool shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
+            visible: opacity > 0
+            opacity: shown ? 1 : 0
+            scale: shown || Theme.reduceMotion ? 1 : 0.6
+            Behavior on opacity { NumberAnimation { duration: favBadge.shown ? 150 : 100 } }
+            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             anchors { top: parent.top; left: parent.left; margins: Theme.px(8) }
             text: "♥"
             color: Theme.danger

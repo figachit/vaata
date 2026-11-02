@@ -129,6 +129,9 @@ FocusScope {
         r.push({ label: qsTr("Fade watched"), value: function() { return page.onOff(settings.fadeWatched) },
                  detail: qsTr("Dim watched titles and episodes everywhere"),
                  action: function() { settings.fadeWatched = !settings.fadeWatched } })
+        r.push({ label: qsTr("Reduce motion"), value: function() { return page.onOff(settings.reduceMotion) },
+                 detail: qsTr("Fade instead of sliding, popping and zooming"),
+                 action: function() { settings.reduceMotion = !settings.reduceMotion } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
                  detail: qsTr("Titles you hid from the title menu; unhide them here"),
                  action: function() { app.openHidden() } })

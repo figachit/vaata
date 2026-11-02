@@ -113,7 +113,7 @@ FocusScope {
         width: parent.width
         height: heroSection.height + catBar.height + gridSection.height
         y: home.browsing ? -heroSection.height : 0
-        Behavior on y { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
 
         // --- Hero section (one screen minus the peeking category bar) -------
         Item {
@@ -247,6 +247,7 @@ FocusScope {
                         showLabel: false
                         showFavorite: false
                         focused: tile.isFocused
+                        holding: tile.isFocused && rowHold.down
                         hovered: tileMouse.containsMouse
                     }
                     // "Browse all" tile at the end of the row.
@@ -259,7 +260,7 @@ FocusScope {
                         border.width: tile.isFocused ? Theme.px(3) : 0
                         border.color: Theme.text
                         scale: tile.isFocused ? 1.07 : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
                         Column {
                             anchors.centerIn: parent
                             spacing: Theme.px(12)
@@ -488,21 +489,32 @@ FocusScope {
 
                 GridView {
                     id: grid
-                    // Exactly as wide as its columns and centred. (Centring with
-                    // left/right margins broke when the window was resized after
-                    // start-up: the view kept its old offset and the columns
-                    // shifted off the left edge.)
-                    anchors { top: parent.top; bottom: parent.bottom; topMargin: Theme.px(12); horizontalCenter: parent.horizontalCenter }
-                    readonly property int columns: Math.max(1, Math.floor((parent.width - Theme.gutter * 2) / cellWidth))
-                    width: columns * cellWidth
+                    // Fills the width between the gutters: as many columns as
+                    // keep covers nearest their usual 150 px (scaled), then the
+                    // covers stretch or shrink a little (under ±8%) so the
+                    // columns end exactly at both gutters. Half a gap sits
+                    // outside each edge column. (Placed with x and an exact
+                    // width, not left/right margins: margins kept a stale
+                    // offset when the window was resized after start-up.)
+                    readonly property real gap: Theme.px(24)
+                    readonly property real span: parent.width - Theme.gutter * 2 + gap
+                    readonly property int columns: Math.max(1, Math.round(span / (Theme.px(150) + gap)))
+                    readonly property real coverWidth: cellWidth - gap
+                    anchors { top: parent.top; bottom: parent.bottom; topMargin: Theme.px(12) }
+                    // Whole-pixel cells: with fractional ones GridView's own
+                    // column count (floor(width / cellWidth)) can round down
+                    // and wrap a column early. The few spare pixels are split
+                    // evenly on both sides.
+                    x: Theme.gutter - gap / 2 + Math.floor((span - width) / 2)
+                    width: cellWidth * columns
                     bottomMargin: Theme.px(56)
-                    cellWidth: Theme.px(150) + Theme.px(24)
-                    cellHeight: Theme.px(225) + Theme.px(72)
+                    cellWidth: Math.floor(span / columns)
+                    cellHeight: Math.round(coverWidth * 1.5) + Theme.px(72)
                     model: gridKeys
                     keyNavigationEnabled: true
                     // Down into a shorter last row lands on its last item instead of doing nothing.
                     Keys.onDownPressed: {
-                        var cols = Math.max(1, Math.floor(width / cellWidth))
+                        var cols = columns
                         if (currentIndex + cols < count) moveCurrentIndexDown()
                         else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
                     }
@@ -527,8 +539,11 @@ FocusScope {
                         PosterCard {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: Theme.px(10)
+                            artWidth: grid.coverWidth
+                            artHeight: Math.round(grid.coverWidth * 1.5)
                             card: home.gridItems[cell.index] || ({})
                             focused: cell.isCurrent && grid.activeFocus
+                            holding: focused && gridHold.down
                             hovered: cellMouse.containsMouse
                         }
                         MouseArea {
@@ -594,7 +609,7 @@ FocusScope {
     SequentialAnimation {
         id: switchAnim
         ParallelAnimation {
-            NumberAnimation { target: gridHolder; property: "x"; to: -home.slideDir * home.width * 0.12; duration: 120; easing.type: Easing.InCubic }
+            NumberAnimation { target: gridHolder; property: "x"; to: -home.slideDir * home.width * 0.12; duration: Theme.move(120); easing.type: Easing.InCubic }
             NumberAnimation { target: gridHolder; property: "opacity"; to: 0; duration: 120 }
         }
         ScriptAction {
@@ -602,11 +617,11 @@ FocusScope {
                 home.loadGrid()
                 grid.currentIndex = 0
                 grid.positionViewAtBeginning()
-                gridHolder.x = home.slideDir * home.width * 0.12
+                gridHolder.x = Theme.reduceMotion ? 0 : home.slideDir * home.width * 0.12
             }
         }
         ParallelAnimation {
-            NumberAnimation { target: gridHolder; property: "x"; to: 0; duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { target: gridHolder; property: "x"; to: 0; duration: Theme.move(220); easing.type: Easing.OutCubic }
             NumberAnimation { target: gridHolder; property: "opacity"; to: 1; duration: 220 }
         }
     }

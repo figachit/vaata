@@ -27,6 +27,16 @@ FocusScope {
     readonly property bool iconOnly: text === ""
     signal activated()
 
+    // One quick pop of the icon to confirm a toggle took effect (Details
+    // calls it on Watched / Favorite). Skipped with Reduce motion: the
+    // label and outline change still say it.
+    function pulse() { if (!Theme.reduceMotion) pulseAnim.restart() }
+    SequentialAnimation {
+        id: pulseAnim
+        NumberAnimation { target: iconItem; property: "scale"; to: 1.35; duration: 110; easing.type: Easing.OutCubic }
+        NumberAnimation { target: iconItem; property: "scale"; to: 1; duration: 180; easing.type: Easing.InOutCubic }
+    }
+
     implicitWidth: iconOnly ? implicitHeight : row.implicitWidth + Theme.px(36)
     implicitHeight: Theme.px(44)
     activeFocusOnTab: true

@@ -28,7 +28,58 @@ FocusScope {
             })
         }
     }
-    Component.onCompleted: refresh()
+    Component.onCompleted: { refresh(); enterAnim.start() }
+
+    // Entrance: the backdrop is already up (it matches home's), so only the
+    // information arrives: it rises into place, the episodes just after.
+    // Reduce motion: a plain fade. Going back is StackView's quick fade.
+    property real infoIn: 0
+    property real listIn: 0
+    ParallelAnimation {
+        id: enterAnim
+        NumberAnimation { target: page; property: "infoIn"; from: 0; to: 1; duration: Theme.reduceMotion ? 250 : 450; easing.type: Theme.enterEasing }
+        SequentialAnimation {
+            PauseAnimation { duration: Theme.reduceMotion ? 0 : 60 }
+            NumberAnimation { target: page; property: "listIn"; from: 0; to: 1; duration: Theme.reduceMotion ? 250 : 450; easing.type: Theme.enterEasing }
+        }
+    }
+
+    // A Watched/Favorite press rebuilds the buttons; the new one with this
+    // key pulses its icon so the change registers.
+    property string pulseKey: ""
+
+    // Season change: the episodes slide out the way you went and the new
+    // season's slide in (like home's categories). Tabs follow at once.
+    property int slideDir: 1
+    property int pendingSeason: 0
+    readonly property int tabIndex: seasonAnim.running ? pendingSeason : seasonIndex
+    function goSeason(i) {
+        if (!d.seasons || i < 0 || i >= d.seasons.length || i === tabIndex) return
+        slideDir = i > tabIndex ? 1 : -1
+        pendingSeason = i
+        seasonAnim.restart()
+    }
+    SequentialAnimation {
+        id: seasonAnim
+        ParallelAnimation {
+            NumberAnimation { target: episodeList; property: "x"; to: Theme.reduceMotion ? 0 : -page.slideDir * page.width * 0.08; duration: 100; easing.type: Easing.InCubic }
+            NumberAnimation { target: episodeList; property: "opacity"; to: 0; duration: 100 }
+        }
+        ScriptAction {
+            script: {
+                page.seasonIndex = page.pendingSeason
+                episodeList.currentIndex = 0
+                // Start of the list with its gutter showing (positionViewAt-
+                // Beginning would scroll the gutter away).
+                episodeList.contentX = episodeList.originX - episodeList.leftMargin
+                episodeList.x = Theme.reduceMotion ? 0 : page.slideDir * page.width * 0.08
+            }
+        }
+        ParallelAnimation {
+            NumberAnimation { target: episodeList; property: "x"; to: 0; duration: 220; easing.type: Easing.OutCubic }
+            NumberAnimation { target: episodeList; property: "opacity"; to: 1; duration: 220 }
+        }
+    }
     Connections {
         target: library
         function onRevisionChanged() { page.refresh() }
@@ -76,6 +127,8 @@ FocusScope {
         anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
                   bottom: page.isShow ? seasonsCol.top : hints.top; bottomMargin: page.isShow ? Theme.px(24) : Theme.px(20) }
         spacing: Theme.px(32)
+        opacity: page.infoIn
+        transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.infoIn) * Theme.px(24) }
 
         PosterCard {
             id: poster
@@ -164,6 +217,7 @@ FocusScope {
                     checked: modelData.checked === true
                     focus: ListView.isCurrentItem
                     onActivated: page.action(modelData.key)
+                    Component.onCompleted: if (modelData.key === page.pulseKey) { page.pulseKey = ""; pulse() }
                 }
                 Keys.onDownPressed: if (page.isShow) seasonTabs.forceActiveFocus()
             }
@@ -177,9 +231,10 @@ FocusScope {
         case "restart": app.startPlayer(d.playId, 0); break
         case "trailer": app.openTrailer(d.trailer, d.title, d.logo); break
         case "watched":
+            pulseKey = key
             library.setWatched(type === "movie" ? "movie" : "show", d.id, !d.watched)
             break
-        case "favorite": library.toggleFavorite(type === "movie" ? "movie" : "show", d.id); break
+        case "favorite": pulseKey = key; library.toggleFavorite(type === "movie" ? "movie" : "show", d.id); break
         case "more": app.titleMenu({ type: type === "movie" ? "movie" : "show", id: d.id }, true); break
         case "artwork": app.openArtwork(type === "movie" ? "movie" : "show", d.id, d.title); break
         case "identify": app.openIdentify(type === "movie" ? "movie" : "show", d.id, d.title, d.year); break
@@ -192,6 +247,8 @@ FocusScope {
         visible: page.isShow
         anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(16) }
         spacing: Theme.px(14)
+        opacity: page.listIn
+        transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.listIn) * Theme.px(16) }
 
         ListView {
             id: seasonTabs
@@ -201,10 +258,10 @@ FocusScope {
             orientation: ListView.Horizontal
             spacing: Theme.px(8)
             model: page.d.seasons || []
-            currentIndex: page.seasonIndex
+            currentIndex: page.tabIndex
             keyNavigationEnabled: false
             delegate: Rectangle {
-                readonly property bool sel: index === page.seasonIndex
+                readonly property bool sel: index === page.tabIndex
                 height: seasonTabs.height
                 width: tabText.implicitWidth + Theme.px(28)
                 radius: height / 2
@@ -218,10 +275,10 @@ FocusScope {
                     font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.seasonIndex = index }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.goSeason(index) }
             }
-            Keys.onLeftPressed: if (page.seasonIndex > 0) { page.seasonIndex--; episodeList.currentIndex = 0 }
-            Keys.onRightPressed: if (page.seasonIndex < count - 1) { page.seasonIndex++; episodeList.currentIndex = 0 }
+            Keys.onLeftPressed: page.goSeason(page.tabIndex - 1)
+            Keys.onRightPressed: page.goSeason(page.tabIndex + 1)
             Keys.onUpPressed: actions.forceActiveFocus()
             Keys.onDownPressed: episodeList.forceActiveFocus()
             Keys.onReturnPressed: episodeList.forceActiveFocus()
@@ -254,6 +311,7 @@ FocusScope {
                 landscape: true
                 card: page.episodes[index] || ({})
                 focused: ListView.isCurrentItem && episodeList.activeFocus
+                holding: focused && episodeHold.down
                 hovered: epMouse.containsMouse
                 MouseArea {
                     id: epMouse
@@ -282,10 +340,10 @@ FocusScope {
                 } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && ep) {
                     app.episodeMenu(ep)
                     e.accepted = true
-                } else if (e.key === Qt.Key_PageDown && page.seasonIndex < seasonTabs.count - 1) {
-                    page.seasonIndex++; currentIndex = 0; e.accepted = true
-                } else if (e.key === Qt.Key_PageUp && page.seasonIndex > 0) {
-                    page.seasonIndex--; currentIndex = 0; e.accepted = true
+                } else if (e.key === Qt.Key_PageDown && page.tabIndex < seasonTabs.count - 1) {
+                    page.goSeason(page.tabIndex + 1); e.accepted = true
+                } else if (e.key === Qt.Key_PageUp && page.tabIndex > 0) {
+                    page.goSeason(page.tabIndex - 1); e.accepted = true
                 }
             }
         }

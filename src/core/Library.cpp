@@ -1359,7 +1359,7 @@ QVariantMap Library::showCard(const QVariantMap &r)
     const int seasons = counts.value("seasons").toInt();
     QStringList sub;
     if (const int y = displayYear(r); y > 0) sub << QString::number(y);
-    sub << (seasons > 1 ? tr("%1 seasons").arg(seasons) : tr("%n episode(s)", nullptr, total));
+    sub << (seasons > 1 ? tr("%1 seasons").arg(seasons) : (total == 1 ? tr("1 episode") : tr("%1 episodes").arg(total)));
     return {
         {"id", id},
         {"type", "show"},
@@ -1876,9 +1876,11 @@ QVariantMap Library::playInfo(int itemId)
         out["still"] = c.value("still");
         out["code"] = c.value("code");
         out["episodeTitle"] = c.value("episodeTitle");
+        out["logo"] = c.value("logo");   // the show's
     } else {
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();
+        out["logo"] = fileUrl(r.value("logo").toString());
     }
     return out;
 }

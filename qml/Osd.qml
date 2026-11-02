@@ -224,7 +224,7 @@ FocusScope {
         readonly property real stripH: osd.hasChapters ? Theme.px(210) : 0
         height: baseH + stripH
         y: osd.height - baseH - (osd.chaptersOpen ? stripH : 0)
-        Behavior on y { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.move(280); easing.type: Easing.OutCubic } }
 
         // Wheel down over the controls opens the chapters, up closes them.
         MouseArea {
@@ -471,7 +471,7 @@ FocusScope {
                     radius: Theme.radius
                     color: Theme.surface
                     scale: chapterTile.isCurrent ? 1.06 : tileMouse.containsMouse ? 1.03 : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.anim } }
+                    Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim) } }
                     Image {
                         anchors.fill: parent
                         source: chapterTile.thumb

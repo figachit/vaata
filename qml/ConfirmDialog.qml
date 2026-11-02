@@ -10,7 +10,14 @@ FocusScope {
     property Item returnFocus: null
 
     anchors.fill: parent
-    visible: false
+    // Fades in with the box settling from slightly small; closes faster.
+    // Visible (so it can take focus) the moment it opens; takes no input
+    // while it fades out.
+    property bool shown: false
+    visible: shown || opacity > 0
+    enabled: shown
+    opacity: shown ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: root.shown ? 180 : 120 } }
     z: 900
 
     function open(t, msg, list, cancel) {
@@ -19,12 +26,12 @@ FocusScope {
         choices = list
         onCancel = cancel || null
         returnFocus = parent.Window.activeFocusItem
-        visible = true
+        shown = true
         buttons.currentIndex = 0
         buttons.forceActiveFocus()
     }
     function close() {
-        visible = false
+        shown = false
         if (returnFocus) returnFocus.forceActiveFocus()
     }
 
@@ -44,6 +51,8 @@ FocusScope {
         height: col.implicitHeight + Theme.px(56)
         radius: Theme.radius * 2
         color: Theme.surface
+        scale: root.shown || Theme.reduceMotion ? 1 : 0.96
+        Behavior on scale { NumberAnimation { duration: root.shown ? 200 : 120; easing.type: Theme.enterEasing } }
         MouseArea { anchors.fill: parent } // clicks on the box don't cancel
 
         Column {

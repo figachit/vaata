@@ -11,6 +11,8 @@ FocusScope {
     property bool nextDismissed: false
     property string subFile: ""          // external subtitle chosen by the user
     property bool restored: false
+    // A frame of this file is on screen (false while it opens).
+    property bool started: false
 
     readonly property real remaining: mpv.duration - mpv.position
     readonly property bool hasNext: (info.nextId || -1) > 0
@@ -24,6 +26,7 @@ FocusScope {
         info = library.playInfo(id)
         nextDismissed = false
         restored = false
+        started = false
         subFile = info.subFile || ""
         mpv.setProp("sub-delay", info.subDelay || 0)
         mpv.loadFile(info.path, start)
@@ -219,7 +222,7 @@ FocusScope {
         id: mpv
         anchors.fill: parent
 
-        onFileLoaded: player.restored = false
+        onFileLoaded: { player.restored = false; player.started = true }
         onTracksChanged: {
             // Restore the user's previous track choice once tracks are known.
             if (player.restored || tracks.length === 0) return
@@ -293,15 +296,24 @@ FocusScope {
     }
     Timer { id: volumeFlash; interval: 1500 }
 
-    // Buffering / paused indicators
+    // Opening / buffering: the title logo breathes (as for trailers).
+    LoadingLogo {
+        id: loadingLogo
+        active: !player.started || mpv.buffering
+        overVideo: player.started
+        title: player.info.title || ""
+        logo: player.info.logo || ""
+    }
+
+    // Paused indicator
     Rectangle {
         anchors.centerIn: parent
-        visible: mpv.buffering || (mpv.paused && player.panel === "")
+        visible: mpv.paused && player.panel === "" && !loadingLogo.visible
         width: Theme.px(88); height: width; radius: width / 2
         color: "#99000000"
         Text {
             anchors.centerIn: parent
-            text: mpv.buffering ? "…" : "❚❚"
+            text: "❚❚"
             color: "white"
             font.pixelSize: Theme.px(30)
         }
@@ -393,7 +405,7 @@ FocusScope {
         visible: player.inIntro && !settings.skipIntro && player.panel === "" && !osd.chaptersOpen
         // Above the controls while they show, near the bottom otherwise.
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: 200 } }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
         text: qsTr("Skip intro")
         primary: true
         onActivated: player.nextChapter()
@@ -407,7 +419,7 @@ FocusScope {
         visible: player.hasNext && !player.nextDismissed && player.panel === "" && !osd.chaptersOpen
                  && mpv.position >= player.creditsStart
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: 200 } }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
         width: Theme.px(440)
         height: cardCol.implicitHeight + Theme.px(32)
         radius: Theme.radius * 1.5

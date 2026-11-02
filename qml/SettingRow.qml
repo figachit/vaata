@@ -18,7 +18,10 @@ Rectangle {
     signal clicked()
     signal adjust(int dir)
 
-    height: header ? Theme.px(36) : (detail !== "" ? Theme.px(62) : Theme.px(48))
+    // A long description wraps to a second line; the row grows by that line.
+    height: header ? Theme.px(36)
+          : detail !== "" ? Theme.px(62) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount))
+          : Theme.px(48)
     radius: Theme.radius
     color: current ? Theme.text : hovered && !header ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
 
@@ -46,6 +49,7 @@ Rectangle {
         elide: Text.ElideMiddle
     }
     Text {
+        id: detailText
         visible: root.detail !== ""
         anchors { left: parent.left; leftMargin: Theme.px(14) + (root.selected ? Theme.px(22) : 0); right: statusIcon.visible ? statusIcon.left : valueText.left; rightMargin: Theme.px(10)
                   bottom: parent.bottom; bottomMargin: Theme.px(9) }
@@ -53,6 +57,8 @@ Rectangle {
         color: root.current ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.px(12)
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
         elide: Text.ElideRight
     }
     Icon {

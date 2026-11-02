@@ -81,23 +81,12 @@ FocusScope {
         onTriggered: if (!page.started) page.error = qsTr("Trailer couldn't load")
     }
 
-    // Loading: the title logo (or name) slowly fades in and out.
-    TitleLogo {
-        id: loadingLogo
-        anchors.centerIn: parent
-        width: Math.min(parent.width * 0.6, Theme.px(640))
-        maxLogoWidth: width
-        maxLogoHeight: Theme.px(200)
+    // Loading / buffering: the title logo (or name) breathes.
+    LoadingLogo {
+        active: page.error === "" && (!page.started || mpv.buffering)
+        overVideo: page.started
         title: page.title
         logo: page.logo
-        centered: true
-        visible: page.error === "" && (!page.started || mpv.buffering)
-        SequentialAnimation on opacity {
-            running: loadingLogo.visible
-            loops: Animation.Infinite
-            NumberAnimation { from: 1; to: 0.25; duration: 1400; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 0.25; to: 1; duration: 1400; easing.type: Easing.InOutSine }
-        }
     }
 
     // Error

@@ -17,6 +17,7 @@ Window {
     property bool showRemaining: true   // player shows remaining (or total) time
 
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
+    Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
 
     function openCard(card) {
@@ -146,7 +147,8 @@ Window {
             } },
             { text: qsTr("Delete files from disk…"), action: function() {
                 dialog.open(qsTr("Delete “%1” from disk?").arg(title),
-                            qsTr("%n file(s), %1, will be deleted permanently:", "", info.files).arg(Theme.formatSize(info.bytes))
+                            (info.files === 1 ? qsTr("1 file, %1, will be deleted permanently:").arg(Theme.formatSize(info.bytes))
+                                               : qsTr("%1 files, %2, will be deleted permanently:").arg(info.files).arg(Theme.formatSize(info.bytes)))
                             + "\n" + where + "\n" + qsTr("This can't be undone."), [
                     { text: qsTr("Cancel"), action: null },
                     { text: qsTr("Delete permanently"), danger: true, action: function() {

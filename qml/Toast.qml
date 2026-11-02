@@ -4,6 +4,8 @@ Rectangle {
     id: root
     function show(msg) {
         label.text = msg
+        // A new toast drops in; one replacing a toast on screen just swaps text.
+        if (root.opacity === 0 && !Theme.reduceMotion) dropAnim.restart()
         root.opacity = 1
         hideTimer.restart()
     }
@@ -18,6 +20,9 @@ Rectangle {
     opacity: 0
     visible: opacity > 0
     Behavior on opacity { NumberAnimation { duration: 200 } }
+    // Arrives from the top edge it sits under; leaves with a plain fade.
+    transform: Translate { id: drop }
+    NumberAnimation { id: dropAnim; target: drop; property: "y"; from: -Theme.px(10); to: 0; duration: 260; easing.type: Theme.enterEasing }
 
     Text {
         id: label
