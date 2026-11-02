@@ -131,6 +131,7 @@ void CecDevice::stop()
     if (m_fd < 0)
         return;
     m_keys->releaseAll();
+    m_heldKey = 0;   // released above; the next press must go through
     delete m_readNotifier;
     delete m_eventNotifier;
     m_readNotifier = m_eventNotifier = nullptr;

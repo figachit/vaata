@@ -3,6 +3,7 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -19,9 +20,12 @@ public:
     QVariant scalar(const QString &sql, const QVariantList &binds = {});
 
     bool transaction() { return m_db.transaction(); }
-    bool commit() { return m_db.commit(); }
+    // Commits; on failure rolls back and returns false.
+    bool commit();
 
 private:
-    void migrate();
+    bool run(const QString &sql);
+    bool step(int version, const QStringList &statements);
+    bool migrate();
     QSqlDatabase m_db;
 };

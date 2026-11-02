@@ -1,0 +1,76 @@
+#!/bin/sh
+# Code checks, the same ones CI runs.
+#
+#   scripts/check.sh          all checks
+#   scripts/check.sh format   C++ formatting (clang-format)
+#   scripts/check.sh fix      apply C++ formatting
+#   scripts/check.sh tidy     clang-tidy (bugs, performance)
+#   scripts/check.sh qml      qmllint (Qt 6.5+ build)
+#   scripts/check.sh test     unit tests
+#
+# tidy, qml and test need a CMake build directory: build/ by default,
+# or BUILD=<dir>. Configure it once with
+#   cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build
+set -e
+cd "$(dirname "$0")/.."
+BUILD=${BUILD:-build}
+what=${1:-all}
+
+cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp'; }
+
+need_build() {
+    if [ ! -f "$BUILD/CMakeCache.txt" ]; then
+        echo "No build in $BUILD/. Configure one first (see the top of this script) or set BUILD=." >&2
+        exit 2
+    fi
+}
+
+format() {
+    echo "== clang-format"
+    cpp_files | xargs clang-format --dry-run -Werror
+}
+
+fix() {
+    echo "== clang-format (applying)"
+    cpp_files | xargs clang-format -i
+}
+
+tidy() {
+    need_build
+    echo "== clang-tidy"
+    [ -f "$BUILD/compile_commands.json" ] || { echo "Reconfigure $BUILD with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON" >&2; exit 2; }
+    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
+    echo "$out"
+    if echo "$out" | grep -q "warning:"; then
+        echo "clang-tidy: $(echo "$out" | grep -c "warning:") warning(s)" >&2
+        return 1
+    fi
+}
+
+qml() {
+    need_build
+    echo "== qmllint"
+    cmake --build "$BUILD" --target all_qmllint
+}
+
+test_() {
+    need_build
+    echo "== tests"
+    QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure
+}
+
+case "$what" in
+    format) format ;;
+    fix) fix ;;
+    tidy) tidy ;;
+    qml) qml ;;
+    test) test_ ;;
+    all)
+        status=0
+        format || status=1
+        tidy || status=1
+        qml || status=1
+        test_ || status=1
+        exit $status ;;
+    *) sed -n '2,13p' "$0"; exit 2 ;;
+esac

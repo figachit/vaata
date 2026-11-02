@@ -84,7 +84,7 @@ struct Walker {
         e.path = displayPath;
         e.size = size;
         e.mtime = fi.lastModified().toSecsSinceEpoch();
-        ParsedName p = FilenameParser::parse(fi.isDir() ? fi.fileName() : fi.fileName());
+        ParsedName p = FilenameParser::parse(fi.fileName());
         const QString parentDir = fi.absolutePath();
         if (!isRoot(parentDir) && !fi.isDir()) {
             const ParsedName folder = FilenameParser::parse(QFileInfo(parentDir).fileName());
@@ -106,7 +106,7 @@ struct Walker {
         e.path = fi.absoluteFilePath();
         e.size = fi.size();
         e.mtime = fi.lastModified().toSecsSinceEpoch();
-        e.episode = qMax(0, p.episode);
+        e.episode = p.episode;   // -1 = no number; numbered after the walk
         e.episodeEnd = p.episodeEnd;
         e.season = p.season >= 0 ? p.season : (folderSeason >= 0 ? folderSeason : 1);
 
@@ -216,11 +216,23 @@ QList<ScanEntry> scanRoot(const LibraryRoot &root)
     if (QFileInfo(w.rootPath).isDir())
         w.walk(w.rootPath, 0);
 
-    // TV roots: files without numbers get sequential episode numbers per show.
+    // Files without numbers get the next free episode numbers of their show
+    // and season (a real episode 0, "S01E00", keeps its number).
+    QHash<QString, QSet<int>> used;
+    for (const ScanEntry &e : std::as_const(w.out))
+        if (e.kind == ScanEntry::Episode && e.episode >= 0)
+            for (int n = e.episode; n <= std::max(e.episode, e.episodeEnd); ++n)
+                used[e.showKey + '#' + QString::number(e.season)].insert(n);
     QHash<QString, int> counter;
     for (ScanEntry &e : w.out) {
-        if (e.kind == ScanEntry::Episode && e.episode == 0)
-            e.episode = ++counter[e.showKey + QString::number(e.season)];
+        if (e.kind != ScanEntry::Episode || e.episode >= 0)
+            continue;
+        const QString key = e.showKey + '#' + QString::number(e.season);
+        int &n = counter[key];
+        do
+            ++n;
+        while (used[key].contains(n));
+        e.episode = n;
     }
     return w.out;
 }

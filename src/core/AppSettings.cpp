@@ -11,12 +11,12 @@ AppSettings::AppSettings(QObject *parent)
 QVariantList AppSettings::roots() const
 {
     QVariantList out;
-    const int n = const_cast<QSettings &>(m_s).beginReadArray("library/roots");
+    const int n = m_s.beginReadArray("library/roots");
     for (int i = 0; i < n; ++i) {
-        const_cast<QSettings &>(m_s).setArrayIndex(i);
+        m_s.setArrayIndex(i);
         out.append(QVariantMap{{"path", m_s.value("path")}, {"kind", m_s.value("kind", "auto")}});
     }
-    const_cast<QSettings &>(m_s).endArray();
+    m_s.endArray();
     return out;
 }
 
@@ -51,15 +51,16 @@ QString AppSettings::effectiveTmdbKey() const
     return k.isEmpty() ? qEnvironmentVariable("KINAZALA_TMDB_KEY") : k;
 }
 
-void AppSettings::addRoot(const QString &path, const QString &kind)
+bool AppSettings::addRoot(const QString &path, const QString &kind)
 {
     const QString clean = QDir::cleanPath(path);
     QVariantList r = roots();
     for (const QVariant &v : r)
         if (v.toMap().value("path").toString() == clean)
-            return;
+            return false;
     r.append(QVariantMap{{"path", clean}, {"kind", kind}});
     setRoots(r);
+    return true;
 }
 
 void AppSettings::removeRoot(int index)

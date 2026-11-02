@@ -225,6 +225,10 @@ flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app
 flatpak build --filesystem=$PWD --filesystem=home --socket=x11 --share=ipc --device=dri --socket=pulseaudio --share=network build-dir build/kinazala --windowed
 ```
 
+Code checks (the same ones CI runs on every push): `scripts/check.sh` for everything, or `format`, `fix`, `tidy`,
+`qml`, `test`. C++ style is `.clang-format`, clang-tidy checks are `.clang-tidy`, qmllint settings `.qmllint.ini`.
+`tidy`, `qml` and `test` need a CMake build directory (`build/`, or set `BUILD=`).
+
 Developer flags: `--windowed`, `--add-folder <path>`, `--script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 Set `KINAZALA_MPV_DEBUG=1` for verbose mpv logs.
 

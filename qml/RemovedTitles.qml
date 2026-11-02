@@ -50,6 +50,11 @@ FocusScope {
     function restore(i) {
         var p = paths[i]
         if (!p) return
+        // The new list resets the view to the top: stay at this position.
+        Qt.callLater(function() {
+            list.currentIndex = Math.max(0, Math.min(i, list.count - 1))
+            list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+        })
         library.restorePath(p)
         app.toast(qsTr("“%1” is back in the library").arg(p.split("/").pop()))
     }

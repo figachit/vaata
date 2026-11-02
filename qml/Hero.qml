@@ -26,7 +26,8 @@ Item {
         onTriggered: {
             var c = root.card
             var src = c ? (c.fanart || c.still || "") : ""
-            var tint = c && !src ? Theme.tint(c.title || "") : "transparent"
+            // Also when there is a picture: the aurora stands in if it fails to load.
+            var tint = c ? Theme.tint(c.title || "") : "transparent"
             var front = root.flip ? b : a
             if (front.src === src && Qt.colorEqual(front.tint, tint)) return
             var back = root.flip ? a : b
@@ -41,7 +42,7 @@ Item {
         property string src
         property color tint: "transparent"
         property bool front: false
-        readonly property bool aurora: src === "" && tint.a > 0
+        readonly property bool aurora: tint.a > 0 && (src === "" || img.status === Image.Error)
         anchors.fill: parent
         opacity: front && (aurora || img.status === Image.Ready) ? 1 : 0
         Behavior on opacity { enabled: root.animated; NumberAnimation { duration: 500 } }

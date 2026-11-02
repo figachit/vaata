@@ -39,6 +39,8 @@ double score(const QImage &img)
 }
 
 struct Decoder {
+    Q_DISABLE_COPY_MOVE(Decoder)   // owns the FFmpeg handles
+    Decoder() = default;
     AVFormatContext *fmt = nullptr;
     AVCodecContext *ctx = nullptr;
     AVPacket *pkt = nullptr;
@@ -116,7 +118,7 @@ bool open(Decoder &d, const QString &videoPath)
         return false;
     d.pkt = av_packet_alloc();
     d.frame = av_frame_alloc();
-    return true;
+    return d.pkt && d.frame;
 }
 } // namespace
 

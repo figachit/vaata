@@ -152,6 +152,23 @@ private slots:
         QCOMPARE(find(list, "12 Angry Men (1957).mkv")->kind, ScanEntry::Movie);
     }
 
+    void episodeZeroKeepsItsNumber()
+    {
+        // S01E00 is a real episode; a file without a number gets the next
+        // free number, not one a real episode already has.
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        touch(r, "Lost/Season 1/Lost.S01E00.mkv");
+        touch(r, "Lost/Season 1/Lost.S01E01.mkv");
+        touch(r, "Lost/Season 1/Lost.S01E02.mkv");
+        touch(r, "Lost/Season 1/Bonus interview.mkv");
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "tv"});
+        QCOMPARE(list.size(), 4);
+        QCOMPARE(find(list, "Lost.S01E00.mkv")->episode, 0);
+        QCOMPARE(find(list, "Lost.S01E01.mkv")->episode, 1);
+        QCOMPARE(find(list, "Bonus interview.mkv")->episode, 3);
+    }
+
     void discFolder()
     {
         QTemporaryDir tmp;

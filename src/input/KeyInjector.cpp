@@ -113,8 +113,10 @@ void KeyInjector::release(int key)
 {
     if (!m_repeat.contains(key))
         return;
-    if (QTimer *t = m_repeat.take(key))
+    if (QTimer *t = m_repeat.take(key)) {
+        t->stop();   // no repeat after the release
         t->deleteLater();
+    }
     if (m_silent.remove(key))
         return;
     send(key, false, false);

@@ -1,0 +1,54 @@
+# Kinazala
+
+Controller-first movie and TV library for the Steam Deck (Gaming Mode), built as a per-user Flatpak.
+Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB and OpenSubtitles.
+
+## Layout
+
+- `src/core`: scanner, filename parser, NFO, TMDB client, image cache, SQLite library (`Library` is the `library`
+  context property), settings (`AppSettings` = `settings`). Built as `kinazala_core`, shared with the tests.
+- `src/player`: `MpvItem` (libmpv Qt Quick item, `QML_ELEMENT`), trailer resolver (yt-dlp).
+- `src/input`: SDL3 gamepad, HDMI-CEC, key injection. `src/subs`: OpenSubtitles.
+- `qml/`: the UI. `Theme.qml` is a singleton (colors, sizes, fonts, `Theme.px()`).
+- `tests/`: Qt Test (`tst_*.cpp`), registered in `CMakeLists.txt`.
+
+## Build and test
+
+- Device build and install: `./build.sh` (Flatpak). Developer loop inside the SDK: see README, Development.
+- Plain CMake (needs Qt 6.5+, libmpv, FFmpeg dev packages):
+  `cmake -S . -B build -G Ninja && cmake --build build && scripts/check.sh test`
+- App test script: `kinazala --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
+
+## Code checks
+
+Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `qml` / `test` before committing. CI
+(`.github/workflows/checks.yml`) runs the same on every push.
+- C++ formatting: `.clang-format` (the existing style, 130 columns). Format only the lines you touch until the
+  one-time reformat has landed, so diffs stay reviewable.
+- clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
+- qmllint: `.qmllint.ini`; runs as the `all_qmllint` build target. Unqualified access is off because the C++
+  objects are context properties.
+- No qmlformat: it can't keep the compact QML style below.
+
+## Reviews with the Qt skills
+
+Use Qt's review skills from https://github.com/TheQtCompanyRnD/agent-skills (install the plugin, or clone the
+repo and follow each skill's `SKILL.md`):
+- `qt-cpp-review` for C++ (`skills/qt-cpp-review`): its linter
+  `references/lint-scripts/qt_review_lint.py --summary`, then the A1-A6 deep analysis. Framework mode off.
+- `qt-qml-review` for QML (`skills/qt-qml-review`): `references/lint-scripts/qt_qml_lint.py --summary
+  --qmllint=<Qt 6.11>/bin`, then the A1-A7 deep analysis.
+
+Run them on the diff before committing larger changes, and on the whole tree now and then. Both are read-only:
+check each finding against the code before fixing it (both report false alarms), and skip pure style rules
+(`QPair`/`qMin`, `var`, property order, `font {}` grouping) unless a style pass is planned.
+
+## Conventions
+
+- QML style: compact one-line objects are fine (`Timer { id: t; interval: 500; onTriggered: ... }`); ids
+  qualify outer lookups (`page.x`, not bare `x`); guard `isAutoRepeat` on A/Return actions; handle both
+  `Keys.onReturnPressed` and `Keys.onEnterPressed`.
+- Database schema: add a new `step(N, {...})` in `Database::migrate()`; never change an old step.
+- Watch state must survive rescans, moves and unplugged drives (`missing=1` hides, never deletes).
+- User-facing text goes through `tr()` / `qsTr()`; keep it short and plain.
+- Comments explain why, in plain sentences.

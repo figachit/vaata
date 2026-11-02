@@ -45,8 +45,10 @@ const QRegularExpression &junkRe()
 
 QString cleanTitle(QString t)
 {
-    t.replace(QRegularExpression(R"([\[\(\{][^\]\)\}]*$)"), " "); // unterminated bracket at end
-    t.replace(QRegularExpression(R"(\s+)"), " ");
+    static const QRegularExpression openBracket(R"([\[\(\{][^\]\)\}]*$)");   // unterminated bracket at end
+    static const QRegularExpression spaces(R"(\s+)");
+    t.replace(openBracket, " ");
+    t.replace(spaces, " ");
     t = t.trimmed();
     static const QRegularExpression trailing(R"([\s\-–—:,]+$)");
     static const QRegularExpression leading(R"(^[\s\-–—:,]+)");
@@ -101,7 +103,8 @@ QStringList alternateTitles(const QString &name)
             if (--depth == 0 && start > 0) {
                 const ParsedName p = parse(s.mid(start, i - start));
                 // Skip years, sizes and release tags.
-                if (p.title.size() >= 3 && p.title.contains(QRegularExpression(R"(\p{L}{3})")))
+                static const QRegularExpression word(R"(\p{L}{3})");
+                if (p.title.size() >= 3 && p.title.contains(word))
                     out << p.title;
             }
         }
@@ -153,8 +156,10 @@ QString normalized(const QString &title)
 {
     QString t = title.toLower();
     t.replace('&', " and ");
-    t.replace(QRegularExpression(R"([^\p{L}\p{N}]+)"), " ");
-    t.replace(QRegularExpression(R"(^(the|a|an) )"), "");
+    static const QRegularExpression nonWord(R"([^\p{L}\p{N}]+)");
+    static const QRegularExpression article(R"(^(the|a|an) )");
+    t.replace(nonWord, " ");
+    t.replace(article, "");
     return t.simplified();
 }
 

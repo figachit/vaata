@@ -112,7 +112,7 @@ FocusScope {
 
         r.push({ header: true, label: qsTr("Home screen") })
         r.push({ label: qsTr("Title logos"),
-                 value: function() { return page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0].t },
+                 value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
                  detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
                  adjust: function(dir) { settings.titleLogos = page.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
         r.push({ label: qsTr("Accent colour"), adjustable: true,
@@ -140,7 +140,7 @@ FocusScope {
                  action: function() { app.openRemoved() } })
         r.push({ header: true, label: qsTr("Remote & controller") })
         r.push({ label: qsTr("HDMI-CEC TV remote"), value: function() { return page.onOff(settings.cecEnabled) },
-                 detail: cec.status, action: function() { settings.cecEnabled = !settings.cecEnabled } })
+                 detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Text input"), value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
                  detail: qsTr("Which keyboard search and text fields use. Steam keyboard: Steam's own keyboard opens by itself. STEAM + X opens it anytime"),
                  action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
@@ -171,6 +171,18 @@ FocusScope {
         spacing: Theme.px(2)
         model: page.rows
         currentIndex: 1
+        // The rows are rebuilt when library folders change (type, remove), and
+        // a new model resets the ListView to the top: go back to the row the
+        // user was on, past headers.
+        property int keepIndex: 1
+        onModelChanged: Qt.callLater(function() {
+            var i = Math.max(0, Math.min(list.keepIndex, list.count - 1))
+            while (i > 0 && page.rows[i] && page.rows[i].header) --i
+            if (page.rows[i] && page.rows[i].header) i = Math.min(list.count - 1, i + 1)
+            list.currentIndex = i
+            list.positionViewAtIndex(i, ListView.Contain)
+        })
+
         highlightMoveDuration: 120
         preferredHighlightBegin: height * 0.3
         preferredHighlightEnd: height * 0.7
@@ -185,13 +197,13 @@ FocusScope {
             value: modelData.value ? modelData.value() : ""
             adjustable: modelData.adjustable === true
             current: ListView.isCurrentItem && list.activeFocus
-            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
-            onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; if (page.rows[index].adjust) page.rows[index].adjust(dir) }
+            onClicked: { list.forceActiveFocus(); list.currentIndex = list.keepIndex = index; list.activate() }
+            onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = list.keepIndex = index; if (page.rows[index].adjust) page.rows[index].adjust(dir) }
         }
         function step(dir) {
             var i = currentIndex + dir
             while (i >= 0 && i < count && page.rows[i].header) i += dir
-            if (i >= 0 && i < count) currentIndex = i
+            if (i >= 0 && i < count) currentIndex = keepIndex = i
         }
         Keys.onUpPressed: step(-1)
         Keys.onDownPressed: step(1)

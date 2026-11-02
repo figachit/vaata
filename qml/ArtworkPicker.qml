@@ -144,7 +144,6 @@ FocusScope {
                 height: list.height
 
                 Rectangle {
-                    id: tile
                     anchors.centerIn: parent
                     width: rowRoot.thumbW
                     height: rowRoot.thumbH
@@ -156,12 +155,21 @@ FocusScope {
                     z: cell.focused ? 2 : 0
 
                     Image {
+                        id: thumbImage
                         anchors.fill: parent
                         visible: !!cell.item && !cell.item.none
                         source: cell.item && !cell.item.none ? cell.item.thumb : ""
                         sourceSize.width: rowRoot.thumbW * 1.15
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                    }
+                    // Couldn't load (offline, removed on TMDB): say so instead of a blank tile.
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: thumbImage.visible && thumbImage.status === Image.Error
+                        name: "image"
+                        size: Theme.px(32)
+                        color: Theme.textDim
                     }
                     // "None": no cover/backdrop (the title card / aurora shows).
                     Column {
@@ -296,7 +304,6 @@ FocusScope {
     }
 
     HintBar {
-        id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: [{ btn: "A", text: qsTr("Use this") }, { btn: "X", text: qsTr("Use default") },
                 { btn: "B", text: qsTr("Back") }]
