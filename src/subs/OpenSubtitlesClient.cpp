@@ -200,13 +200,18 @@ void OpenSubtitlesClient::withToken(std::function<void()> next)
     QNetworkReply *reply = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply, next]() {
         reply->deleteLater();
+        const bool netError = reply->error() != QNetworkReply::NoError;
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         m_token = o.value("token").toString();
         const QString base = o.value("base_url").toString();
         if (!base.isEmpty())
             m_baseUrl = QStringLiteral("https://%1/api/v1").arg(base);
-        if (m_token.isEmpty())
-            emit error(tr("OpenSubtitles login failed, trying anonymously"));
+        if (m_token.isEmpty()) {
+            // No answer at all (offline, timeout) is not a wrong password.
+            const bool noAnswer = netError && o.isEmpty();
+            emit error(noAnswer ? tr("Couldn't reach OpenSubtitles to log in (%1), trying anonymously").arg(reply->errorString())
+                                : tr("OpenSubtitles login failed, trying anonymously"));
+        }
         next();
     });
 }
@@ -223,11 +228,16 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
     QNetworkReply *reply = m_nam.post(request("/download"), QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply, videoPath, language]() {
         reply->deleteLater();
+        const bool netError = reply->error() != QNetworkReply::NoError;
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QString link = o.value("link").toString();
         if (link.isEmpty()) {
             setBusy(false);
-            const QString msg = o.value("message").toString();
+            // The server's own message (e.g. the daily limit) is the most
+            // useful; else the network error; else a generic one.
+            QString msg = o.value("message").toString();
+            if (msg.isEmpty() && netError)
+                msg = tr("Download failed: %1").arg(reply->errorString());
             emit error(msg.isEmpty() ? tr("Download failed") : msg);
             return;
         }
