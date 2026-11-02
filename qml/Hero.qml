@@ -9,7 +9,17 @@ Item {
     property bool dimmed: false     // darker while browsing the grid
 
     property bool flip: false
-    onCardChanged: swapTimer.restart()
+    // The first backdrop of a page appears at once (it's usually the image
+    // the previous page already showed); later changes cross-fade.
+    property bool animated: false
+    onCardChanged: {
+        if (!animated && card) {
+            swapTimer.triggered()
+            Qt.callLater(function() { root.animated = true })
+        } else {
+            swapTimer.restart()
+        }
+    }
     Timer {
         id: swapTimer
         interval: 140
@@ -34,7 +44,7 @@ Item {
         readonly property bool aurora: src === "" && tint.a > 0
         anchors.fill: parent
         opacity: front && (aurora || img.status === Image.Ready) ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 500 } }
+        Behavior on opacity { enabled: root.animated; NumberAnimation { duration: 500 } }
         Image {
             id: img
             anchors.fill: parent

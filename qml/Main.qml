@@ -212,9 +212,12 @@ Window {
         focus: true
         onCurrentItemChanged: if (currentItem) currentItem.forceActiveFocus()
 
+        // The page underneath stays opaque while the new one fades in over it
+        // (and the closing one fades out over it), so the app background
+        // never shows through mid-transition.
         pushEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 } }
-        pushExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 180 } }
-        popEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 } }
+        pushExit: Transition { PauseAnimation { duration: 180 } }
+        popEnter: Transition { PropertyAction { property: "opacity"; value: 1 } }
         popExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 180 } }
     }
 
