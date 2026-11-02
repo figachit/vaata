@@ -1,0 +1,45 @@
+import QtQuick
+
+// A title's logo (from TMDB) in place of its name. The name shows when
+// logos are off, there is none, or it hasn't loaded.
+Item {
+    id: root
+    property string title
+    property string logo
+    property bool useLogo: true
+    property real maxLogoHeight: Theme.px(120)
+    property real maxLogoWidth: Theme.px(480)
+    property bool raised: false
+
+    readonly property bool showingLogo: useLogo && logo !== "" && img.status === Image.Ready
+    implicitHeight: showingLogo ? img.paintedHeight : label.implicitHeight
+    height: implicitHeight
+
+    Image {
+        id: img
+        width: Math.min(root.width, root.maxLogoWidth)
+        height: root.maxLogoHeight
+        source: root.useLogo ? root.logo : ""
+        fillMode: Image.PreserveAspectFit
+        horizontalAlignment: Image.AlignLeft
+        verticalAlignment: Image.AlignTop
+        smooth: true
+        mipmap: true
+        visible: root.showingLogo
+    }
+    Text {
+        id: label
+        width: root.width
+        visible: !root.showingLogo
+        text: root.title
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: Theme.fontHero
+        font.weight: Font.Bold
+        wrapMode: Text.Wrap
+        maximumLineCount: 2
+        elide: Text.ElideRight
+        style: root.raised ? Text.Raised : Text.Normal
+        styleColor: "#60000000"
+    }
+}

@@ -190,7 +190,23 @@ FocusScope {
                     anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
                     width: inUseText.implicitWidth + Theme.px(14); height: Theme.px(22); radius: height / 2
                     color: Theme.accent
-                    Text { id: inUseText; anchors.centerIn: parent; text: qsTr("In use"); color: Theme.accentText; font.pixelSize: Theme.px(12); font.bold: true }
+                    Text { id: inUseText; anchors.centerIn: parent; text: qsTr("In use"); color: Theme.accentText; font.family: Theme.font; font.pixelSize: Theme.px(12); font.bold: true }
+                }
+                // Full size of the image on TMDB, e.g. 3840 × 2160.
+                Rectangle {
+                    visible: !!parent.item && parent.item.width > 0
+                    anchors { right: parent.right; bottom: parent.bottom; margins: Theme.px(6) }
+                    width: sizeText.implicitWidth + Theme.px(12); height: Theme.px(20); radius: Theme.px(4)
+                    color: "#b0000000"
+                    Text {
+                        id: sizeText
+                        anchors.centerIn: parent
+                        text: parent.parent.item ? parent.parent.item.width + " × " + parent.parent.item.height : ""
+                        color: "white"
+                        font.family: Theme.font
+                        font.pixelSize: Theme.px(11)
+                        font.weight: Font.DemiBold
+                    }
                 }
                 Rectangle {
                     anchors { fill: parent; margins: -Theme.px(3) }

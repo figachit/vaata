@@ -144,6 +144,17 @@ modules:
         url: https://github.com/mpv-player/mpv.git
         tag: v0.40.0
 
+  # Finds the stream URLs of YouTube trailers (runs on the runtime's Python).
+  # YouTube changes often: bump this when trailers stop loading.
+  - name: yt-dlp
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 yt-dlp /app/bin/yt-dlp
+    sources:
+      - type: file
+        url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp
+        sha256: e51e69e89489f199530f13d32a4342da3ddb2cf34842f364603a066db05afbf3
+
   - name: kinazala
     buildsystem: cmake-ninja
     builddir: true

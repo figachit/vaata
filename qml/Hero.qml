@@ -41,7 +41,8 @@ Item {
             source: layer.src
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            sourceSize.width: 1600
+            // Decode at screen size: sharp on a 4K TV, light on the Deck.
+            sourceSize.width: Math.max(1280, root.width * Screen.devicePixelRatio)
         }
         Aurora {
             anchors.fill: parent

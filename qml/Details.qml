@@ -74,16 +74,11 @@ FocusScope {
             width: info.width - (poster.visible ? poster.width + info.spacing : 0)
             spacing: Theme.px(12)
 
-            Text {
+            TitleLogo {
                 width: parent.width
-                text: page.d.title || ""
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontHero
-                font.weight: Font.Bold
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                title: page.d.title || ""
+                logo: page.d.logo || ""
+                useLogo: settings.titleLogos === "both" || settings.titleLogos === "details"
             }
             Text {
                 width: parent.width
@@ -134,6 +129,8 @@ FocusScope {
                         a.push({ key: "play", text: playText, icon: "play", primary: true })
                     if (page.d.resume)
                         a.push({ key: "restart", text: qsTr("Start over"), icon: "restart" })
+                    if (page.d.trailer)
+                        a.push({ key: "trailer", text: qsTr("Trailer"), icon: "film" })
                     a.push({ key: "watched", text: page.d.watched ? qsTr("Watched") : qsTr("Mark watched"), icon: "check", checked: page.d.watched })
                     a.push({ key: "favorite", text: page.d.favorite ? qsTr("Favorite") : qsTr("Add to favorites"), icon: "heart", checked: page.d.favorite })
                     a.push({ key: "identify", text: qsTr("Identify…"), icon: "edit" })
@@ -158,6 +155,7 @@ FocusScope {
         case "play": app.startPlayer(d.playId, 0); break
         case "resume": app.startPlayer(d.playId, d.position || library.playInfo(d.playId).position); break
         case "restart": app.startPlayer(d.playId, 0); break
+        case "trailer": app.openTrailer(d.trailer, d.title); break
         case "watched":
             library.setWatched(type === "movie" ? "movie" : "show", d.id, !d.watched)
             break

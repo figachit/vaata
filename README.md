@@ -11,8 +11,12 @@ with VAAPI hardware decoding on the Deck's GPU.
   (`S01E02`, `1x02`, `Season 1/03.mkv`, anime `- 03` and season-pack folders).
   A folder of numbered files (`001_Title.avi`, `02 - Title.mkv`) becomes one show with those episode numbers.
 - Metadata from local Kodi `.nfo` / `poster.jpg` files first, then TMDB (optional free API key).
-  **Identify…** fixes wrong matches or sets a title by hand.
+  **Identify…** fixes wrong matches or sets a title by hand. With TMDB, titles show their logo instead of
+  their name (Settings → Title logos), backdrops come in full resolution on screens larger than 1280 px,
+  and **Trailer** on a title page plays its YouTube trailer (through the bundled yt-dlp).
 - Resume position, watched state (automatic at 90%), favorites, next-episode autoplay, skip intro.
+  Watch state follows files you move or rename; titles on an unplugged drive are hidden and come back
+  with their state when it is plugged in again.
 - Subtitles: embedded tracks and files next to the video are found automatically.
   The side panel opens beside the playing video; pick a track with A or a click. It also adjusts delay,
   size, position, colour and background, and searches OpenSubtitles.com (optional API key).
@@ -196,6 +200,7 @@ Everything is set inside the app (Start/☰ on the home screen). The settings ar
   identified by hand keep their match). For a single title use *Identify…* in its title menu.
 - **OpenSubtitles**: API key from opensubtitles.com/consumers; username/password are optional and raise the download limit.
 - Preferred subtitle/audio languages (English by default for both), autoplay, skip intros, night mode, home sorting, HDMI-CEC.
+- **Sort & filter** (per category): sort, genre, decade, hide watched, or fade watched titles instead.
 
 ## HDMI-CEC
 

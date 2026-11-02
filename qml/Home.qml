@@ -40,10 +40,12 @@ FocusScope {
         gridItems = library.browseGrid(category, settings.gridOptions(category))
         Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
         optionsSummary = gridOptions.summary(settings.gridOptions(category))
+        fadeWatched = settings.gridOptions(category).fadeWatched === true
         refreshCounts()
     }
     property var counts: ({})
     property string optionsSummary: ""
+    property bool fadeWatched: false     // grid option: watched titles dimmed
     function refreshCounts() {
         var c = {}
         for (var i = 0; i < categories.length; ++i)
@@ -181,17 +183,12 @@ FocusScope {
                 opacity: row.activeFocus && home.focusedCard ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.anim } }
                 readonly property var c: home.focusedCard
-                Text {
+                TitleLogo {
                     width: parent.width
-                    text: parent.c ? parent.c.title : ""
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontHero
-                    font.weight: Font.Bold
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    style: Text.Raised; styleColor: "#60000000"
+                    title: parent.c ? parent.c.title : ""
+                    logo: parent.c && parent.c.logo ? parent.c.logo : ""
+                    useLogo: settings.titleLogos === "both" || settings.titleLogos === "home"
+                    raised: true
                 }
                 Text {
                     width: parent.width
@@ -535,6 +532,9 @@ FocusScope {
                             card: home.gridItems[cell.index] || ({})
                             focused: cell.isCurrent && grid.activeFocus
                             hovered: cellMouse.containsMouse
+                            showWatched: !home.fadeWatched
+                            opacity: home.fadeWatched && card.watched && !focused && !hovered ? 0.35 : 1
+                            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
                         }
                         MouseArea {
                             id: cellMouse

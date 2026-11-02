@@ -34,6 +34,7 @@ qt_add_executable(kinazala
     src/main.cpp
     src/player/MpvItem.cpp
     src/player/MpvNode.cpp
+    src/player/TrailerResolver.cpp
     src/input/GamepadSdl.cpp
     src/input/CecDevice.cpp
     src/input/KeyInjector.cpp
@@ -77,6 +78,8 @@ qt_add_qml_module(kinazala
         qml/RemovedTitles.qml
         qml/ButtonGlyph.qml
         qml/HiddenTitles.qml
+        qml/TitleLogo.qml
+        qml/TrailerPlayer.qml
 )
 
 # Inter (SIL Open Font License, fonts/OFL.txt), https://rsms.me/inter/

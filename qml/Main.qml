@@ -51,6 +51,7 @@ Window {
     function startPlayer(itemId, position) {
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
+    function openTrailer(key, title) { stack.push(trailerComp, { youtubeKey: key, title: title }) }
     function openHidden() { stack.push(hiddenComp) }
     function openRemoved() { stack.push(removedComp) }
     function openArtwork(type, id, title) { stack.push(artworkComp, { type: type, itemId: id, title: title }) }
@@ -191,6 +192,7 @@ Window {
     Component { id: folderComp; FolderPicker {} }
     Component { id: identifyComp; Identify {} }
     Component { id: playerComp; Player {} }
+    Component { id: trailerComp; TrailerPlayer {} }
     Component { id: hiddenComp; HiddenTitles {} }
     Component { id: removedComp; RemovedTitles {} }
     Component { id: artworkComp; ArtworkPicker {} }
