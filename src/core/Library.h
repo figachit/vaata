@@ -144,6 +144,8 @@ private:
     // Runs the queries until one has results; done(tmdbId), 0 = nothing
     // found, -1 = network error (left for a later attempt).
     void searchChain(bool tv, QList<QPair<QString, int>> queries, std::function<void(int)> done);
+    // Identify: tries the queries in turn until one has results.
+    void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries);
     void fetchShowDetails(int showId, int tmdbId);
     void fetchSeasons(int showId, int tmdbId);
     void localEpisodeMetadata(int showId);

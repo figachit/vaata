@@ -51,7 +51,7 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
         // Single characters are typed as text ("real h").
         const bool isChar = arg.size() == 1;
         const int key = isChar ? int(arg.toUpper().at(0).unicode()) : names.value(arg, Qt::Key_unknown);
-        const QString text = isChar ? arg : QString();
+        const QString text = isChar ? arg : key == Qt::Key_Space ? QStringLiteral(" ") : QString();
         auto *win = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
         auto postReal = [&]() {
             // A "real" keyboard event: non-zero native scan code.

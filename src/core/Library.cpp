@@ -1219,9 +1219,37 @@ QStringList Library::sourceNames(const QString &type, int id)
 
 void Library::identifySearch(const QString &type, const QString &query, int year)
 {
-    auto handle = [this, type](bool ok, const QJsonObject &json) {
+    // Searches to try until one finds something: as typed, without the year
+    // (a wrong year hides the right title), then cleaned of release junk
+    // ("…Collection 1964-1980 BDRip [teko]"), with and without its year.
+    QList<QPair<QString, int>> queries;
+    auto add = [&queries](const QString &t, int y) {
+        const QString text = t.simplified();
+        if (text.isEmpty())
+            return;
+        for (const auto &e : queries)
+            if (e.second == y && e.first.compare(text, Qt::CaseInsensitive) == 0)
+                return;
+        queries.append({text, y});
+    };
+    if (year > 0) add(query, year);
+    add(query, 0);
+    const ParsedName cleaned = FilenameParser::parse(query);
+    if (cleaned.year > 0) add(cleaned.title, cleaned.year);
+    add(cleaned.title, 0);
+    runIdentifySearch(type == "movie" ? "movie" : "tv", queries);
+}
+
+void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries)
+{
+    if (queries.isEmpty()) {
+        emit identifyResults({});
+        return;
+    }
+    const auto [query, year] = queries.takeFirst();
+    const bool tv = kind == "tv";
+    auto handle = [this, kind, tv, queries](bool ok, const QJsonObject &json) {
         QVariantList out;
-        const bool tv = type != "movie";
         if (ok) {
             for (const auto &v : json.value("results").toArray()) {
                 const QJsonObject r = v.toObject();
@@ -1236,12 +1264,15 @@ void Library::identifySearch(const QString &type, const QString &query, int year
                     break;
             }
         }
-        emit identifyResults(out);
+        if (ok && out.isEmpty() && !queries.isEmpty())
+            runIdentifySearch(kind, queries);   // nothing yet: next attempt
+        else
+            emit identifyResults(out);
     };
-    if (type == "movie")
-        m_tmdb.searchMovie(query, year, handle);
-    else
+    if (tv)
         m_tmdb.searchTv(query, year, handle);
+    else
+        m_tmdb.searchMovie(query, year, handle);
 }
 
 void Library::applyMatch(const QString &type, int id, int tmdbId)
