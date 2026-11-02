@@ -73,7 +73,9 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: Theme.radius
+            // Same corners as what's under it: artwork is square, the
+            // placeholder card rounded (else bright corners peek out).
+            radius: img.status === Image.Ready ? 0 : Theme.radius
             color: Theme.bg
             opacity: root.dimmed ? 0.65 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
