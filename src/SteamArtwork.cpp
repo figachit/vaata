@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSettings>
 
 namespace SteamArtwork {
 
@@ -52,6 +53,20 @@ void readShortcuts(const QByteArray &b, int &i, QList<quint32> &ids, int depth)
 
 void installFor(quint32 appId);
 
+QString buildStamp()
+{
+    // Flatpak sets every file time to the epoch, so use the deployed commit.
+    QFile info("/.flatpak-info");
+    if (info.open(QIODevice::ReadOnly)) {
+        for (const QByteArray &line : info.readAll().split('\n'))
+            if (line.startsWith("app-commit="))
+                return QString::fromLatin1(line.mid(11).trimmed());
+    }
+    const QFileInfo exe(QCoreApplication::applicationFilePath());
+    return QCoreApplication::applicationVersion() + '-'
+         + QString::number(exe.lastModified().toSecsSinceEpoch());
+}
+
 } // namespace
 
 void installForShortcut()
@@ -66,11 +81,17 @@ void installForShortcut()
         if (appId >= 0x80000000u)   // shortcut ids have the top bit set
             ids << appId;
     }
-    // Also any Steam shortcut that runs Kinazala, so updating and opening the
-    // app from anywhere is enough.
+    // Also any Steam shortcut that runs Kinazala, checked once per installed
+    // build (first start after installing or updating), so a shortcut added
+    // before an update gets the artwork without launching it from Steam.
+    QSettings settings;
+    const QString stamp = buildStamp();
+    const bool newBuild = settings.value("steam/artworkBuild").toString() != stamp;
     for (const QString &root : {QDir::homePath() + "/.local/share/Steam/userdata",
                                 QDir::homePath() + "/.steam/steam/userdata"}) {
         for (const QFileInfo &u : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+            if (!newBuild)
+                break;
             QFile f(u.absoluteFilePath() + "/config/shortcuts.vdf");
             if (!f.open(QIODevice::ReadOnly))
                 continue;
@@ -81,6 +102,8 @@ void installForShortcut()
     }
     for (quint32 id : ids)
         installFor(id);
+    if (newBuild)
+        settings.setValue("steam/artworkBuild", stamp);
 }
 
 namespace {

@@ -71,8 +71,8 @@ on (x86_64 for the Steam Deck).
 ### Add to Steam / Gaming Mode
 
 1. In Desktop Mode open Steam → **Games → Add a Non-Steam Game to My Library…**, tick **Kinazala**, add it.
-2. Start Kinazala once (from Steam or anywhere). At every start it looks for Steam shortcuts that run it and copies
-   its library artwork into Steam for them
+2. Launch it once from Steam (or, after installing or updating, start it from anywhere: the first start of each
+   build looks for Steam shortcuts that run it). Kinazala copies its library artwork into Steam for that shortcut
    (capsule, wide capsule, hero and logo, with the logo placed at the bottom left of the hero). Steam shows
    it once its library refreshes, at the latest after restarting Steam. Artwork you already set yourself is kept.
 3. Switch to Gaming Mode and launch it. The default **Gamepad** controller layout works as is.
