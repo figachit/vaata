@@ -177,7 +177,7 @@ FocusScope {
 
             // Title info for the focused tile.
             Column {
-                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(18) }
+                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
                 width: parent.width * 0.5
                 spacing: Theme.px(8)
                 opacity: row.activeFocus && home.focusedCard ? 1 : 0
