@@ -66,6 +66,7 @@ qt_add_qml_module(kinazala
         qml/FolderPicker.qml
         qml/Button.qml
         qml/LoadingLogo.qml
+        qml/GlassPanel.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
         qml/HintBar.qml

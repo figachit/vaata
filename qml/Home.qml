@@ -111,7 +111,7 @@ FocusScope {
     Item {
         id: content
         width: parent.width
-        height: heroSection.height + catBar.height + gridSection.height
+        height: heroSection.height + gridSection.height
         y: home.browsing ? -heroSection.height : 0
         Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
 
@@ -355,14 +355,19 @@ FocusScope {
         FocusScope {
             id: catBar
             y: heroSection.height
+            z: 2                       // over the grid, which scrolls under it
             width: parent.width
-            height: Theme.px(64)
+            height: Theme.px(68)
             visible: row.count > 0
 
-            Rectangle {
+            // Frosted while browsing: the grid shows through, blurred. The
+            // grid section starts at the bar's top, so the bar's area in it
+            // is simply its own size.
+            GlassPanel {
                 anchors.fill: parent
-                color: Theme.bg
-                opacity: home.browsing ? 0.92 : 0
+                sourceItem: gridSection
+                sourceRect: Qt.rect(0, 0, catBar.width, catBar.height)
+                opacity: home.browsing ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 300 } }
             }
             MouseArea {
@@ -404,8 +409,8 @@ FocusScope {
                     Rectangle {
                         readonly property bool sel: home.category === modelData.k
                         readonly property bool lit: sel && tabsFocus.activeFocus
-                        height: Theme.px(38)
-                        width: tabRow.implicitWidth + Theme.px(32)
+                        height: Theme.px(44)
+                        width: tabRow.implicitWidth + Theme.px(44)
                         radius: height / 2
                         color: lit ? Theme.text
                              : sel && home.browsing ? Qt.rgba(1, 1, 1, 0.18)
@@ -419,20 +424,21 @@ FocusScope {
                                 text: modelData.t
                                 color: parent.parent.lit ? Theme.bg : parent.parent.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
                                 font.family: Theme.font
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.DemiBold
+                                font.pixelSize: Theme.px(17)
+                                font.weight: Font.Bold
                                 font.capitalization: Font.AllUppercase
                                 font.letterSpacing: Theme.px(1)
                             }
                             // Number of titles in the category (with its filters).
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                // Empty categories show no number.
+                                // Empty categories show no number. Same size as
+                                // the name, just dimmer.
                                 text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
                                 visible: text !== ""
-                                color: parent.parent.lit ? Qt.rgba(0, 0, 0, 0.55) : Theme.textFaint
+                                color: parent.parent.lit ? Qt.rgba(0, 0, 0, 0.5) : Theme.textFaint
                                 font.family: Theme.font
-                                font.pixelSize: Theme.fontSmall
+                                font.pixelSize: Theme.px(17)
                                 font.weight: Font.DemiBold
                                 font.features: { "tnum": 1 }
                             }
@@ -476,9 +482,12 @@ FocusScope {
         // --- Grid ------------------------------------------------------------
         Item {
             id: gridSection
-            y: catBar.y + catBar.height
+            // From the category bar's top to the bottom of the screen: the
+            // grid scrolls under the bar (and under the hint bar), its
+            // margins keep the first and last rows clear of them.
+            y: catBar.y
             width: parent.width
-            height: home.height - catBar.height
+            height: home.height
             clip: true
             visible: row.count > 0
 
@@ -500,7 +509,8 @@ FocusScope {
                     readonly property real span: parent.width - Theme.gutter * 2 + gap
                     readonly property int columns: Math.max(1, Math.round(span / (Theme.px(150) + gap)))
                     readonly property real coverWidth: cellWidth - gap
-                    anchors { top: parent.top; bottom: parent.bottom; topMargin: Theme.px(12) }
+                    anchors { top: parent.top; bottom: parent.bottom }
+                    topMargin: catBar.height + Theme.px(12)
                     // Whole-pixel cells: with fractional ones GridView's own
                     // column count (floor(width / cellWidth)) can round down
                     // and wrap a column early. The few spare pixels are split
@@ -525,7 +535,7 @@ FocusScope {
                     // buffer), so large libraries load progressively.
                     cacheBuffer: Theme.px(600)
                     highlightFollowsCurrentItem: true
-                    preferredHighlightBegin: Theme.px(10)
+                    preferredHighlightBegin: topMargin + Theme.px(10)
                     preferredHighlightEnd: height - Theme.px(80)
                     highlightRangeMode: GridView.ApplyRange
                     boundsBehavior: Flickable.StopAtBounds
@@ -616,7 +626,7 @@ FocusScope {
             script: {
                 home.loadGrid()
                 grid.currentIndex = 0
-                grid.positionViewAtBeginning()
+                grid.contentY = grid.originY - grid.topMargin   // top, with its margin
                 gridHolder.x = Theme.reduceMotion ? 0 : home.slideDir * home.width * 0.12
             }
         }
@@ -629,6 +639,18 @@ FocusScope {
     GridOptions {
         id: gridOptions
         z: 50
+    }
+
+    // While browsing, the hints sit on a frosted strip across the bottom
+    // that the grid scrolls under (only while they are shown). Not on the
+    // hero screen, where the category bar takes the bottom edge.
+    GlassPanel {
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: hints.height + Theme.px(28)
+        sourceItem: gridSection
+        sourceRect: Qt.rect(0, gridSection.height - height, width, height)
+        opacity: home.browsing && hints.shown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 250 } }
     }
 
     HintBar {
