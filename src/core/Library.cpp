@@ -1,6 +1,7 @@
 #include "Library.h"
 
 #include "AppSettings.h"
+#include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
 #include "NfoReader.h"
@@ -8,6 +9,8 @@
 #include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
+#include <QGuiApplication>
+#include <QScreen>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QStandardPaths>
@@ -19,6 +22,8 @@
 namespace {
 
 constexpr double kWatchedThreshold = 0.90;
+// Bump to fetch logos/trailers/backdrop paths again for matched titles.
+constexpr int kExtrasVersion = 1;
 
 // meta_state values
 enum MetaState { MetaPending = 0, MetaDone = 1, MetaUnmatched = 2 };
@@ -180,7 +185,24 @@ void Library::rescan()
     emit scanningChanged();
     setStatus(tr("Scanning library…"));
     const QList<LibraryRoot> roots = m_settings->libraryRoots();
-    m_scanWatcher.setFuture(QtConcurrent::run([roots]() { return Scanner::scan(roots); }));
+    // A new file the same size as one already known may be that file, moved
+    // or renamed: hash it so applyScan() can tell.
+    QSet<QString> knownPaths;
+    QSet<qint64> knownSizes;
+    {
+        QSqlQuery q = m_db.exec("SELECT path, size FROM items");
+        while (q.next()) {
+            knownPaths.insert(q.value(0).toString());
+            knownSizes.insert(q.value(1).toLongLong());
+        }
+    }
+    m_scanWatcher.setFuture(QtConcurrent::run([roots, knownPaths, knownSizes]() {
+        QList<ScanEntry> entries = Scanner::scan(roots);
+        for (ScanEntry &e : entries)
+            if (e.size > 0 && !knownPaths.contains(e.path) && knownSizes.contains(e.size))
+                e.hash = FileHash::of(e.path);
+        return entries;
+    }));
 }
 
 void Library::applyScan(const QList<ScanEntry> &entries)
@@ -188,12 +210,13 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     const qint64 now = QDateTime::currentSecsSinceEpoch();
 
     // Existing state, keyed by path.
-    struct Known { int id; qint64 size; qint64 mtime; };
+    struct Known { int id; qint64 size; qint64 mtime; QString hash; int showId; };
     QHash<QString, Known> known;
     {
-        QSqlQuery q = m_db.exec("SELECT id, path, size, mtime FROM items");
+        QSqlQuery q = m_db.exec("SELECT id, path, size, mtime, fhash, show_id FROM items");
         while (q.next())
-            known.insert(q.value(1).toString(), {q.value(0).toInt(), q.value(2).toLongLong(), q.value(3).toLongLong()});
+            known.insert(q.value(1).toString(), {q.value(0).toInt(), q.value(2).toLongLong(), q.value(3).toLongLong(),
+                                                 q.value(4).toString(), q.value(5).toInt()});
     }
     QHash<QString, int> showIds;
     {
@@ -202,9 +225,40 @@ void Library::applyScan(const QList<ScanEntry> &entries)
             showIds.insert(q.value(1).toString(), q.value(0).toInt());
     }
 
+    // Known files not found by this scan, by size: a new file may be one of
+    // them moved or renamed, and then keeps its watch state and metadata.
+    QSet<QString> scanned;
+    for (const ScanEntry &e : entries)
+        scanned.insert(e.path);
+    QHash<qint64, QList<QString>> gone;
+    for (auto it = known.cbegin(); it != known.cend(); ++it)
+        if (!scanned.contains(it.key()) && it->size > 0)
+            gone[it->size].append(it.key());
+    auto movedFrom = [&](const ScanEntry &e) -> QString {
+        const auto it = gone.find(e.size);
+        if (it == gone.end())
+            return {};
+        const QString name = QFileInfo(e.path).fileName();
+        QString match;
+        for (const QString &old : *it) {
+            const QString &h = known[old].hash;
+            const bool bothHashed = !e.hash.isEmpty() && !h.isEmpty() && h != QLatin1String("-");
+            if (bothHashed ? h == e.hash : QFileInfo(old).fileName() == name) {
+                match = old;
+                break;
+            }
+        }
+        if (!match.isEmpty())
+            it->removeOne(match);
+        return match;
+    };
+
     m_db.transaction();
     QSet<QString> seen;
     QHash<int, qint64> showAdded;
+    QSet<int> newShows;
+    QSet<int> moved;                 // item ids that followed their file
+    QHash<int, int> movedFromShow;   // item id -> show it belonged to
     int added = 0;
     for (const ScanEntry &e : entries) {
         if (seen.contains(e.path))
@@ -220,17 +274,26 @@ void Library::applyScan(const QList<ScanEntry> &entries)
                     {e.showKey, e.showDir, e.showTitle, e.showYear, sortKey(e.showTitle), e.mtime});
                 showId = q.lastInsertId().toInt();
                 showIds.insert(e.showKey, showId);
+                newShows.insert(showId);
             }
             showAdded[showId] = qMax(showAdded.value(showId), e.mtime);
         }
 
-        const auto it = known.constFind(e.path);
+        auto it = known.constFind(e.path);
         const QString kind = e.kind == ScanEntry::Movie ? "movie" : "episode";
         if (it == known.constEnd()) {
+            if (const QString old = movedFrom(e); !old.isEmpty()) {
+                it = known.constFind(old);
+                moved.insert(it->id);
+                movedFromShow.insert(it->id, it->showId);
+                m_db.exec("UPDATE items SET path=?, fhash=COALESCE(NULLIF(?,''), fhash) WHERE id=?", {e.path, e.hash, it->id});
+            }
+        }
+        if (it == known.constEnd()) {
             m_db.exec("INSERT INTO items(path, kind, show_id, season, episode, episode_end, guess_title, guess_year, "
-                      "sort_title, size, mtime, added_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                      "sort_title, size, mtime, added_at, fhash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))",
                       {e.path, kind, showId, e.season, e.episode, e.episodeEnd, e.title, e.year,
-                       sortKey(e.title), e.size, e.mtime, e.mtime});
+                       sortKey(e.title), e.size, e.mtime, e.mtime, e.hash});
             ++added;
         } else {
             m_db.exec("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, size=?, mtime=?, "
@@ -245,10 +308,34 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     // Anything not seen is missing (keeps watch state for unplugged SD cards).
     int missing = 0;
     for (auto it = known.cbegin(); it != known.cend(); ++it) {
-        if (!seen.contains(it.key())) {
+        if (!seen.contains(it.key()) && !moved.contains(it->id)) {
             m_db.exec("UPDATE items SET missing=1 WHERE id=?", {it->id});
             ++missing;
         }
+    }
+
+    // A show folder that moved or was renamed: the new show row holds only
+    // episodes that came from one old show, which has nothing left on disk.
+    // Keep the old show (favorite, hidden, category, artwork, match).
+    for (int newId : std::as_const(newShows)) {
+        int oldId = 0;
+        bool allMoved = true;
+        for (const QVariant &v : m_db.rows("SELECT id FROM items WHERE show_id=?", {newId})) {
+            const int itemId = v.toMap().value("id").toInt();
+            const int from = movedFromShow.value(itemId, 0);
+            if (from == 0 || from == newId || (oldId && from != oldId)) {
+                allMoved = false;
+                break;
+            }
+            oldId = from;
+        }
+        if (!allMoved || oldId == 0
+            || m_db.scalar("SELECT COUNT(*) FROM items WHERE show_id=? AND missing=0", {oldId}).toInt() > 0)
+            continue;
+        const QVariantMap n = showRow(newId);
+        m_db.exec("UPDATE items SET show_id=? WHERE show_id=?", {oldId, newId});
+        m_db.exec("DELETE FROM shows WHERE id=?", {newId});
+        m_db.exec("UPDATE shows SET key=?, dir=? WHERE id=?", {n.value("key"), n.value("dir"), oldId});
     }
     m_db.commit();
     Q_UNUSED(now);
@@ -258,6 +345,9 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     scheduleChanged();
     startMetadata();
     QTimer::singleShot(15000, this, &Library::nextFrame);
+    QTimer::singleShot(20000, this, &Library::hashNext);
+    resizeBackdrops();
+    fetchExtras();
 
     // Better matching rules: give titles that found nothing before one more try.
     constexpr int kMatcherVersion = 2;
@@ -327,6 +417,169 @@ void Library::setImage(const QString &table, int id, const QString &column, cons
             m_db.exec(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, column), {local, id});
         metaTaskDone();
     });
+}
+
+QString Library::backdropSize() const
+{
+    // TMDB has w300, w780, w1280 and original. w1280 fills a Steam Deck;
+    // anything larger (a TV when docked) gets the original.
+    int edge = 0;
+    if (qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        for (QScreen *screen : QGuiApplication::screens()) {
+            const QSize sz = screen->size() * screen->devicePixelRatio();
+            edge = qMax(edge, qMax(sz.width(), sz.height()));
+        }
+    }
+    return edge > 1280 ? QStringLiteral("original") : QStringLiteral("w1280");
+}
+
+// Logo, trailer and backdrop from a TMDB details reply that has images and
+// videos appended.
+void Library::applyExtras(const QString &table, int id, const QJsonObject &json)
+{
+    const QVariantMap r = m_db.row(QStringLiteral("SELECT fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table), {id});
+    if (r.isEmpty())
+        return;
+    const QString lang = m_tmdb.language().section('-', 0, 0);
+    auto langRank = [&lang](const QJsonObject &o) {
+        const QString l = o.value("iso_639_1").toString();
+        return l == lang ? 0 : l == QLatin1String("en") ? 1 : 2;
+    };
+    const QJsonObject images = json.value("images").toObject();
+
+    // Logo: PNG only (no SVG support), metadata language, then English, then
+    // without language. TMDB lists the best voted first.
+    QString logo;
+    int logoRank = 3;
+    for (const QJsonValue &v : images.value("logos").toArray()) {
+        const QJsonObject o = v.toObject();
+        const QString path = o.value("file_path").toString();
+        if (path.endsWith(QLatin1String(".png")) && langRank(o) < logoRank) {
+            logo = path;
+            logoRank = langRank(o);
+        }
+    }
+
+    // Trailer on YouTube: language, then trailer over teaser, then official.
+    QString trailer;
+    int trailerScore = 1000;
+    for (const QJsonValue &v : json.value("videos").toObject().value("results").toArray()) {
+        const QJsonObject o = v.toObject();
+        const QString type = o.value("type").toString();
+        if (o.value("site").toString() != QLatin1String("YouTube") || (type != "Trailer" && type != "Teaser"))
+            continue;
+        const int score = langRank(o) * 4 + (type == "Trailer" ? 0 : 2) + (o.value("official").toBool() ? 0 : 1);
+        if (score < trailerScore) {
+            trailer = o.value("key").toString();
+            trailerScore = score;
+        }
+    }
+
+    // Backdrop at the size for this screen. Older rows don't know which TMDB
+    // image their file is: find it among the ones in the reply.
+    const QString fanart = r.value("fanart").toString();
+    QString path = r.value("fanart_path").toString();
+    if (path.isEmpty() && !fanart.isEmpty()) {
+        QStringList candidates{json.value("backdrop_path").toString()};
+        for (const QJsonValue &v : images.value("backdrops").toArray())
+            candidates << v.toObject().value("file_path").toString();
+        for (const QString &c : std::as_const(candidates))
+            for (const char *size : {"w1280", "original"})
+                if (!c.isEmpty() && m_images.localPathFor(TmdbClient::imageUrl(c, QLatin1String(size))) == fanart)
+                    path = c;
+    }
+    if (fanart.isEmpty() && !(r.value("art_locked").toInt() & 2))
+        path = json.value("backdrop_path").toString();
+    if (!path.isEmpty()) {
+        m_db.exec(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, id});
+        const QString url = TmdbClient::imageUrl(path, backdropSize());
+        if (m_images.localPathFor(url) != fanart)
+            setImage(table, id, "fanart", url);
+    }
+
+    if (!logo.isEmpty())
+        setImage(table, id, "logo", TmdbClient::imageUrl(logo, "w500"));
+    m_db.exec(QStringLiteral("UPDATE %1 SET logo=CASE WHEN ?='' THEN NULL ELSE logo END, trailer=NULLIF(?,''), extras=? WHERE id=?")
+                  .arg(table), {logo, trailer, kExtrasVersion, id});
+}
+
+// Logos, trailers and backdrop paths for titles matched before they existed.
+void Library::fetchExtras()
+{
+    if (!m_tmdb.isConfigured())
+        return;
+    const QVariantList movies = m_db.rows("SELECT id, tmdb_id FROM items WHERE kind='movie' AND missing=0 AND tmdb_id>0 "
+                                          "AND meta_state=? AND extras<?", {MetaDone, kExtrasVersion});
+    const QVariantList shows = m_db.rows("SELECT id, tmdb_id FROM shows WHERE tmdb_id>0 AND meta_state=? AND extras<? "
+                                         "AND id IN (SELECT show_id FROM items WHERE missing=0)", {MetaDone, kExtrasVersion});
+    for (const auto &[list, table] : {std::pair{movies, QStringLiteral("items")}, std::pair{shows, QStringLiteral("shows")}}) {
+        for (const QVariant &v : list) {
+            const int id = v.toMap().value("id").toInt();
+            const QString key = table + ':' + QString::number(id);
+            if (m_extrasPending.contains(key))
+                continue;
+            m_extrasPending.insert(key);
+            auto done = [this, table, id, key](bool ok, const QJsonObject &json) {
+                m_extrasPending.remove(key);
+                if (ok)
+                    applyExtras(table, id, json);
+                scheduleChanged();
+            };
+            if (table == QLatin1String("items"))
+                m_tmdb.movie(v.toMap().value("tmdb_id").toInt(), done);
+            else
+                m_tmdb.tv(v.toMap().value("tmdb_id").toInt(), done);
+        }
+    }
+}
+
+// The screen changed size class (e.g. docked to a TV): fetch every TMDB
+// backdrop again at the size that suits it.
+void Library::resizeBackdrops()
+{
+    const QString size = backdropSize();
+    if (m_settings->backdropSize() == size)
+        return;
+    m_settings->setBackdropSize(size);
+    for (const char *table : {"items", "shows"}) {
+        for (const QVariant &v : m_db.rows(QStringLiteral("SELECT id, fanart_path FROM %1 WHERE COALESCE(fanart_path,'')<>''")
+                                               .arg(QLatin1String(table)))) {
+            const QVariantMap r = v.toMap();
+            setImage(QLatin1String(table), r.value("id").toInt(), "fanart",
+                     TmdbClient::imageUrl(r.value("fanart_path").toString(), size));
+        }
+    }
+}
+
+// Content hashes for files known before hashes existed, a batch at a time
+// in the background, so they can be recognized after a move.
+void Library::hashNext()
+{
+    if (m_hashing || m_playing)
+        return;
+    const QVariantList rows = m_db.rows("SELECT id, path FROM items WHERE missing=0 AND fhash IS NULL AND size>0 LIMIT 20");
+    if (rows.isEmpty())
+        return;
+    m_hashing = true;
+    QList<QPair<int, QString>> batch;
+    for (const QVariant &v : rows)
+        batch.append({v.toMap().value("id").toInt(), v.toMap().value("path").toString()});
+    auto *watcher = new QFutureWatcher<QList<QPair<int, QString>>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
+        m_db.transaction();
+        for (const auto &[id, hash] : watcher->result())
+            m_db.exec("UPDATE items SET fhash=? WHERE id=?", {hash.isEmpty() ? QStringLiteral("-") : hash, id});
+        m_db.commit();
+        watcher->deleteLater();
+        m_hashing = false;
+        QTimer::singleShot(200, this, &Library::hashNext);
+    });
+    watcher->setFuture(QtConcurrent::run(&m_framePool, [batch]() {
+        QList<QPair<int, QString>> out;
+        for (const auto &[id, path] : batch)
+            out.append({id, FileHash::of(path)});
+        return out;
+    }));
 }
 
 void Library::processMovie(int id)
@@ -458,12 +711,10 @@ void Library::fetchMovieDetails(int id, int tmdbId)
                        genreNames(m.value("genres").toArray()).join(", "), MetaDone, id});
             // Only fill in what's missing, and never artwork chosen by hand
             // (including "none").
-            const QVariantMap r = m_db.row("SELECT poster, fanart, art_locked FROM items WHERE id=?", {id});
-            const int locked = r.value("art_locked").toInt();
-            if (r.value("poster").toString().isEmpty() && !(locked & 1))
+            const QVariantMap r = m_db.row("SELECT poster, art_locked FROM items WHERE id=?", {id});
+            if (r.value("poster").toString().isEmpty() && !(r.value("art_locked").toInt() & 1))
                 setImage("items", id, "poster", TmdbClient::imageUrl(m.value("poster_path").toString(), "w342"));
-            if (r.value("fanart").toString().isEmpty() && !(locked & 2))
-                setImage("items", id, "fanart", TmdbClient::imageUrl(m.value("backdrop_path").toString(), "w1280"));
+            applyExtras("items", id, m);
         }
         metaTaskDone();
     });
@@ -562,12 +813,10 @@ void Library::fetchShowDetails(int showId, int tmdbId)
                       {tmdbId, title, sortKey(title), yearOf(t.value("first_air_date").toString()).toInt(),
                        t.value("overview").toString(), t.value("vote_average").toDouble(),
                        genreNames(t.value("genres").toArray()).join(", "), MetaDone, showId});
-            const QVariantMap r = m_db.row("SELECT poster, fanart, art_locked FROM shows WHERE id=?", {showId});
-            const int locked = r.value("art_locked").toInt();
-            if (r.value("poster").toString().isEmpty() && !(locked & 1))
+            const QVariantMap r = m_db.row("SELECT poster, art_locked FROM shows WHERE id=?", {showId});
+            if (r.value("poster").toString().isEmpty() && !(r.value("art_locked").toInt() & 1))
                 setImage("shows", showId, "poster", TmdbClient::imageUrl(t.value("poster_path").toString(), "w342"));
-            if (r.value("fanart").toString().isEmpty() && !(locked & 2))
-                setImage("shows", showId, "fanart", TmdbClient::imageUrl(t.value("backdrop_path").toString(), "w1280"));
+            applyExtras("shows", showId, t);
             fetchSeasons(showId, tmdbId);
         }
         metaTaskDone();
@@ -637,12 +886,14 @@ void Library::refreshMetadata(const QString &type, int id)
     if (type == "movie") {
         m_db.exec("UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
                   "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
+                  "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
                   "runtime=0, year=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?", {id});
         processMovie(id);
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
         m_db.exec("UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
                   "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
+                  "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
                   "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?", {showId});
         m_db.exec("UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 WHERE show_id=?", {showId});
         m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
@@ -670,7 +921,7 @@ void Library::artworkOptions(const QString &type, int id)
         emit artworkOptionsReady({{"error", tr("Identify this title first to choose its artwork.")}});
         return;
     }
-    const QVariantMap cur = m_db.row(QStringLiteral("SELECT poster, fanart, art_locked FROM %1 WHERE id=?").arg(table), {row});
+    const QVariantMap cur = m_db.row(QStringLiteral("SELECT poster, fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table), {row});
     m_tmdb.images(table == "shows", tmdbId, [this, cur](bool ok, const QJsonObject &json) {
         if (!ok) {
             emit artworkOptionsReady({{"error", tr("Couldn't load artwork from TMDB.")}});
@@ -683,7 +934,8 @@ void Library::artworkOptions(const QString &type, int id)
                 const QString path = o.value("file_path").toString();
                 if (path.isEmpty()) continue;
                 out.append(QVariantMap{{"path", path}, {"thumb", TmdbClient::imageUrl(path, thumbSize)},
-                                       {"lang", o.value("iso_639_1").toString()}});
+                                       {"lang", o.value("iso_639_1").toString()},
+                                       {"width", o.value("width").toInt()}, {"height", o.value("height").toInt()}});
                 if (out.size() >= 60) break;
             }
             return out;
@@ -692,9 +944,12 @@ void Library::artworkOptions(const QString &type, int id)
         const QVariantList backdrops = list(json.value("backdrops").toArray(), "w300");
         // Which option is in use: "none" when cleared by hand, the TMDB path
         // when the cached file matches one, else "" (e.g. a local poster.jpg).
-        auto current = [this](const QVariantList &opts, const QString &file, bool none, const QStringList &sizes) -> QString {
+        auto current = [this](const QVariantList &opts, const QString &file, bool none, const QStringList &sizes,
+                              const QString &knownPath = {}) -> QString {
             if (none && file.isEmpty())
                 return QStringLiteral("none");
+            if (!knownPath.isEmpty() && !file.isEmpty())
+                return knownPath;
             for (const QVariant &v : opts) {
                 const QString path = v.toMap().value("path").toString();
                 for (const QString &size : sizes)
@@ -706,7 +961,8 @@ void Library::artworkOptions(const QString &type, int id)
         const int locked = cur.value("art_locked").toInt();
         emit artworkOptionsReady({{"posters", posters}, {"backdrops", backdrops},
                                   {"currentPoster", current(posters, cur.value("poster").toString(), locked & 1, {"w342", "w500"})},
-                                  {"currentBackdrop", current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280"})}});
+                                  {"currentBackdrop", current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280", "original"},
+                                                            cur.value("fanart_path").toString())}});
     });
 }
 
@@ -718,15 +974,19 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
         // "None": no image, and keep it that way when metadata is refreshed.
         m_db.exec(QStringLiteral("UPDATE %1 SET %2='', art_locked=art_locked|%3 WHERE id=?")
                       .arg(table, poster ? "poster" : "fanart").arg(poster ? 1 : 2), {row});
+        if (!poster)
+            m_db.exec(QStringLiteral("UPDATE %1 SET fanart_path=NULL WHERE id=?").arg(table), {row});
         scheduleChanged();
         return;
     }
-    const QString url = TmdbClient::imageUrl(path, poster ? "w500" : "w1280");
-    m_images.fetch(url, [this, table, row, poster](const QString &local) {
+    const QString url = TmdbClient::imageUrl(path, poster ? QStringLiteral("w500") : backdropSize());
+    m_images.fetch(url, [this, table, row, poster, path](const QString &local) {
         if (local.isEmpty())
             return;
         m_db.exec(QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id=?")
                       .arg(table, poster ? "poster" : "fanart").arg(poster ? 1 : 2), {local, row});
+        if (!poster)
+            m_db.exec(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, row});
         scheduleChanged();
     });
 }
@@ -734,7 +994,7 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
 void Library::resetArtwork(const QString &type, int id)
 {
     const auto [table, row] = artTarget(m_db, type, id);
-    m_db.exec(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL WHERE id=?").arg(table), {row});
+    m_db.exec(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL, fanart_path=NULL WHERE id=?").arg(table), {row});
     refreshMetadata(table == "items" ? "movie" : "show", row);
 }
 
@@ -744,8 +1004,10 @@ void Library::setPlaying(bool p)
         return;
     m_playing = p;
     emit playingChanged();
-    if (!p)
+    if (!p) {
         QTimer::singleShot(3000, this, &Library::nextFrame);
+        QTimer::singleShot(4000, this, &Library::hashNext);
+    }
 }
 
 // Takes a still from the next episode that has none (no TMDB still, no
@@ -1036,6 +1298,8 @@ QVariantMap Library::movieCard(const QVariantMap &r)
         {"year", year},
         {"poster", fileUrl(r.value("poster").toString())},
         {"fanart", fileUrl(r.value("fanart").toString())},
+        {"logo", fileUrl(r.value("logo").toString())},
+        {"trailer", r.value("trailer").toString()},
         {"overview", r.value("overview").toString()},
         {"genres", r.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
@@ -1073,6 +1337,8 @@ QVariantMap Library::showCard(const QVariantMap &r)
         {"year", displayYear(r)},
         {"poster", fileUrl(r.value("poster").toString())},
         {"fanart", fileUrl(r.value("fanart").toString())},
+        {"logo", fileUrl(r.value("logo").toString())},
+        {"trailer", r.value("trailer").toString()},
         {"overview", r.value("overview").toString()},
         {"genres", r.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
@@ -1122,6 +1388,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"still", fileUrl(!r.value("still").toString().isEmpty() ? r.value("still").toString()
                           : r.value("frame").toString() == "-" ? QString() : r.value("frame").toString())},
         {"fanart", fileUrl(show.value("fanart").toString())},
+        {"logo", fileUrl(show.value("logo").toString())},
         {"overview", r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
         {"genres", show.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},

@@ -96,6 +96,16 @@ void Database::migrate()
         exec("ALTER TABLE items ADD COLUMN frame TEXT");
         exec("PRAGMA user_version = 4");
     }
+    // v5: TMDB extras (logo, trailer, the backdrop's TMDB path so it can be
+    // fetched at another size) and a content hash that follows moved files.
+    if (version < 5) {
+        for (const char *table : {"items", "shows"}) {
+            for (const char *col : {"fanart_path TEXT", "logo TEXT", "trailer TEXT", "extras INT DEFAULT 0"})
+                exec(QStringLiteral("ALTER TABLE %1 ADD COLUMN %2").arg(QLatin1String(table), QLatin1String(col)));
+        }
+        exec("ALTER TABLE items ADD COLUMN fhash TEXT");
+        exec("PRAGMA user_version = 5");
+    }
 }
 
 QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)

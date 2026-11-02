@@ -148,6 +148,12 @@ private:
     void fetchSeasons(int showId, int tmdbId);
     void localEpisodeMetadata(int showId);
     void setImage(const QString &table, int id, const QString &column, const QString &url);
+    // TMDB backdrop size for the largest connected screen.
+    QString backdropSize() const;
+    void applyExtras(const QString &table, int id, const QJsonObject &json);
+    void fetchExtras();
+    void resizeBackdrops();
+    void hashNext();
     void metaTaskDone();
 
     QVariantMap movieCard(const QVariantMap &r);
@@ -185,4 +191,6 @@ private:
     bool m_playing = false;
     QThreadPool m_chapterPool;
     QSet<QString> m_chapterPending;
+    QSet<QString> m_extrasPending;   // "table:id" with a TMDB request in flight
+    bool m_hashing = false;
 };

@@ -118,14 +118,27 @@ void TmdbClient::searchTv(const QString &title, int year, Callback cb)
     get("/search/tv", q, std::move(cb));
 }
 
+QUrlQuery TmdbClient::withExtras() const
+{
+    // Logos, backdrops and trailers in the metadata language, English and
+    // without text, in the same request.
+    const QString lang = m_lang.section('-', 0, 0);
+    const QString langs = lang == "en" ? QStringLiteral("en,null") : lang + ",en,null";
+    QUrlQuery q;
+    q.addQueryItem("append_to_response", "images,videos");
+    q.addQueryItem("include_image_language", langs);
+    q.addQueryItem("include_video_language", langs);
+    return q;
+}
+
 void TmdbClient::movie(int id, Callback cb)
 {
-    get(QStringLiteral("/movie/%1").arg(id), {}, std::move(cb));
+    get(QStringLiteral("/movie/%1").arg(id), withExtras(), std::move(cb));
 }
 
 void TmdbClient::tv(int id, Callback cb)
 {
-    get(QStringLiteral("/tv/%1").arg(id), {}, std::move(cb));
+    get(QStringLiteral("/tv/%1").arg(id), withExtras(), std::move(cb));
 }
 
 void TmdbClient::season(int tvId, int season, Callback cb)
