@@ -1,11 +1,14 @@
 #include <QDir>
 #include <QFile>
 #include <QSignalSpy>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 
 #include "core/AppSettings.h"
+#include "core/Database.h"
 #include "core/Library.h"
 
 // Watch state follows files that move, and stays while a drive is away.
@@ -112,6 +115,111 @@ private slots:
         const QVariantMap back = card(lib, "Alien");
         QCOMPARE(back.value("id").toInt(), id);
         QVERIFY(back.value("watched").toBool());
+    }
+
+    void deletingShowInSharedFolderKeepsOtherFiles()
+    {
+        // Loose episodes in "Downloads" next to a movie: removing the show
+        // must list (and delete) only its own files, never the folder.
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Downloads/Lost.S01E01.mkv", 'e');
+        write(r, "Downloads/Lost.S01E02.mkv", 'f');
+        write(r, "Downloads/Heat.1995.mkv", 'g');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        // The show takes the folder's name here: that folder is what must survive.
+        const int show = card(lib, "Downloads").value("id").toInt();
+        QVERIFY(show > 0);
+        const QStringList paths = lib.removalInfo("show", show).value("paths").toStringList();
+        QCOMPARE(paths.size(), 2);
+        for (const QString &p : paths)
+            QVERIFY2(p.endsWith(".mkv") && p.contains("Lost.S01E0"), qPrintable(p));
+
+        QVERIFY(lib.removeTitle("show", show, true));
+        QVERIFY(QFileInfo::exists(QDir(r).filePath("Downloads/Heat.1995.mkv")));
+        QVERIFY(!QFileInfo::exists(QDir(r).filePath("Downloads/Lost.S01E01.mkv")));
+    }
+
+    void showInOwnFolderIsRemovedWithIt()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'h');
+        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'i');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int show = card(lib, "Lost").value("id").toInt();
+        const QStringList paths = lib.removalInfo("show", show).value("paths").toStringList();
+        QCOMPARE(paths, QStringList{QDir::cleanPath(QDir(r).filePath("Lost"))});
+    }
+
+    void failedDeleteKeepsTitle()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Films/Alien.1979.mkv", 'j');
+        write(r, "Films/Up.2009.mkv", 'k');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int id = card(lib, "Alien").value("id").toInt();
+        lib.setWatched("movie", id, true);
+        const QString dir = QDir(r).filePath("Films");
+        QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);   // read-only folder
+        if (QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly))
+            QSKIP("running as root: permissions are not enforced");
+        const bool removed = lib.removeTitle("movie", id, true);
+        QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        QVERIFY(!removed);
+        QVERIFY(QFileInfo::exists(QDir(dir).filePath("Alien.1979.mkv")));
+        QVERIFY(lib.details("movie", id).value("watched").toBool());
+    }
+
+    void upgradesOldDatabase()
+    {
+        // A version 4 database (before logos, trailers and hashes) is
+        // upgraded in place and keeps its data.
+        QTemporaryDir data;
+        QDir().mkpath(data.path() + "/data");
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "old");
+            db.setDatabaseName(data.path() + "/data/library.sqlite");
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("CREATE TABLE items(id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, "
+                           "show_id INT DEFAULT 0, season INT DEFAULT 0, episode INT DEFAULT 0, episode_end INT DEFAULT -1, "
+                           "guess_title TEXT, guess_year INT, title TEXT, sort_title TEXT, year INT, overview TEXT, "
+                           "poster TEXT, fanart TEXT, still TEXT, tmdb_id INT DEFAULT 0, runtime INT DEFAULT 0, "
+                           "rating REAL DEFAULT 0, genres TEXT, air_date TEXT, size INT DEFAULT 0, mtime INT DEFAULT 0, "
+                           "added_at INT DEFAULT 0, meta_state INT DEFAULT 0, locked INT DEFAULT 0, missing INT DEFAULT 0, "
+                           "favorite INT DEFAULT 0, watched INT DEFAULT 0, position REAL DEFAULT 0, duration REAL DEFAULT 0, "
+                           "last_played INT DEFAULT 0, play_count INT DEFAULT 0, sub_delay REAL DEFAULT 0, sid TEXT, aid TEXT, "
+                           "sub_file TEXT, category TEXT DEFAULT '', hidden INT DEFAULT 0, art_locked INT DEFAULT 0, frame TEXT)"));
+            QVERIFY(q.exec("INSERT INTO items(path, kind, guess_title, watched) VALUES('/gone/Alien.mkv', 'movie', 'Alien', 1)"));
+            QVERIFY(q.exec("PRAGMA user_version = 4"));
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("old");
+        Database db;
+        QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 5);
+        QCOMPARE(db.scalar("SELECT watched FROM items WHERE guess_title='Alien'").toInt(), 1);
+        QVERIFY(db.scalar("SELECT COUNT(fhash) + COUNT(logo) + COUNT(extras) FROM items").isValid());
     }
 };
 
