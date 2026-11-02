@@ -88,6 +88,8 @@ FocusScope {
         Column {
             width: info.width - (poster.visible ? poster.width + info.spacing : 0)
             spacing: Theme.px(12)
+            // Buttons line up with the cover's bottom edge.
+            anchors.bottom: parent.bottom
 
             TitleLogo {
                 width: parent.width
@@ -129,7 +131,7 @@ FocusScope {
             ListView {
                 id: actions
                 width: parent.width
-                height: Theme.px(52)
+                height: Theme.px(44)   // exactly the buttons' height (see the cover alignment)
                 orientation: ListView.Horizontal
                 spacing: Theme.px(12)
                 focus: true
@@ -148,9 +150,8 @@ FocusScope {
                         a.push({ key: "trailer", text: qsTr("Trailer"), icon: "film" })
                     a.push({ key: "watched", text: page.d.watched ? qsTr("Watched") : qsTr("Mark watched"), icon: "check", checked: page.d.watched })
                     a.push({ key: "favorite", text: page.d.favorite ? qsTr("Favorite") : qsTr("Add to favorites"), icon: "heart", checked: page.d.favorite })
-                    if (page.d.matched)
-                        a.push({ key: "artwork", text: qsTr("Change artwork…"), icon: "image" })
-                    else
+                    // Change artwork lives in the ⋯ menu.
+                    if (!page.d.matched)
                         a.push({ key: "identify", text: qsTr("Identify…"), icon: "edit" })
                     a.push({ key: "more", text: "", icon: "more" })
                     return a
