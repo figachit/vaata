@@ -19,11 +19,13 @@ public:
     void setApiKey(const QString &key) { m_key = key.trimmed(); }
     void setLanguage(const QString &lang) { m_lang = lang; }
     bool isConfigured() const { return !m_key.isEmpty(); }
+    QString language() const { return m_lang; }
 
     void get(const QString &path, QUrlQuery query, Callback cb);
 
     void searchMovie(const QString &title, int year, Callback cb);
     void searchTv(const QString &title, int year, Callback cb);
+    // Details with images (logos, backdrops) and videos (trailers) appended.
     void movie(int id, Callback cb);
     void tv(int id, Callback cb);
     void season(int tvId, int season, Callback cb);
@@ -42,6 +44,7 @@ private:
         Callback cb;
     };
     void pump();
+    QUrlQuery withExtras() const;
 
     QNetworkAccessManager *m_nam;
     QString m_key;

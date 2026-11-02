@@ -82,6 +82,9 @@ SidePanel {
           } },
         { key: "hideWatched", label: qsTr("Hide watched"), value: function() { return panel.opts.hideWatched ? qsTr("On") : qsTr("Off") },
           adjust: function() { panel.setOpt("hideWatched", !panel.opts.hideWatched) } },
+        { key: "fadeWatched", label: qsTr("Fade watched"), detail: function() { return qsTr("Dim titles you've seen") },
+          value: function() { return panel.opts.fadeWatched ? qsTr("On") : qsTr("Off") },
+          adjust: function() { panel.setOpt("fadeWatched", !panel.opts.fadeWatched) } },
         { key: "reset", label: qsTr("Reset to defaults"), value: function() { return "" },
           action: function() { panel.opts = {}; settings.setGridOptions(panel.category, {}) } },
     ]

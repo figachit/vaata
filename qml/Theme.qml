@@ -18,7 +18,7 @@ QtObject {
     readonly property color good: "#46A758"
     readonly property color scrim: "#CC0B0D11"
 
-    readonly property string font: "Noto Sans"
+    readonly property string font: "Inter"
     readonly property int fontSmall: px(13)
     readonly property int fontBody: px(16)
     readonly property int fontTitle: px(22)

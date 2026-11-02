@@ -8,6 +8,7 @@ FocusScope {
     property string text
     property string icon
     property bool primary: false
+    property bool danger: false        // destructive action: red
     property bool checked: false
     property bool flat: false          // no background until focused/hovered
     property string tip                // label shown above an icon button when focused or hovered
@@ -33,7 +34,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.lit ? (root.primary ? Theme.accent : Theme.text)
+        color: root.lit ? (root.danger ? Theme.danger : root.primary ? Theme.accent : Theme.text)
                                 : root.hovered ? Qt.rgba(1, 1, 1, 0.24)
                                 : root.flat ? "transparent"
                                 : (root.primary ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.10))
@@ -42,7 +43,8 @@ FocusScope {
         Behavior on color { ColorAnimation { duration: Theme.anim } }
     }
 
-    readonly property color fg: root.lit ? Theme.accentText : Theme.text
+    readonly property color fg: root.lit ? (root.danger ? "white" : Theme.accentText)
+                                         : root.danger ? Theme.danger : Theme.text
 
     Row {
         id: row

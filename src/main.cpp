@@ -1,5 +1,6 @@
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -17,6 +18,7 @@
 #include "input/CecDevice.h"
 #include "input/GamepadSdl.h"
 #include "input/KeyInjector.h"
+#include "player/TrailerResolver.h"
 #include "subs/OpenSubtitlesClient.h"
 
 namespace {
@@ -123,6 +125,9 @@ int main(int argc, char *argv[])
     app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
     app.setDesktopFileName("org.kinazala.Kinazala");
 
+    for (const char *f : {"Regular", "SemiBold", "Bold"})
+        QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(f)));
+
     // libmpv requires the C numeric locale.
     std::setlocale(LC_NUMERIC, "C");
 
@@ -148,6 +153,7 @@ int main(int argc, char *argv[])
     CecDevice cec(&keys);
     ScreenInhibitor inhibitor;
     OpenSubtitlesClient opensubs(&settings);
+    TrailerResolver trailers;
 
     if (settings.cecEnabled())
         cec.start();
@@ -164,6 +170,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("keyInjector", &keys);
     ctx->setContextProperty("inhibitor", &inhibitor);
     ctx->setContextProperty("opensubs", &opensubs);
+    ctx->setContextProperty("trailers", &trailers);
     ctx->setContextProperty("startFullScreen", !cli.isSet(windowed));
     // Gaming Mode runs under gamescope; Desktop Mode is a normal KDE session.
     ctx->setContextProperty("gamingMode", qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"));

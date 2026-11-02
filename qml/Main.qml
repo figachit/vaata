@@ -51,13 +51,14 @@ Window {
     function startPlayer(itemId, position) {
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
+    function openTrailer(key, title) { stack.push(trailerComp, { youtubeKey: key, title: title }) }
     function openHidden() { stack.push(hiddenComp) }
     function openRemoved() { stack.push(removedComp) }
     function openArtwork(type, id, title) { stack.push(artworkComp, { type: type, itemId: id, title: title }) }
 
     // Everything you can do with a title, from anywhere a poster is shown
     // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page).
-    function titleMenu(card) {
+    function titleMenu(card, fromDetails) {
         if (!card || card.type === "more") return
         var type = card.type === "movie" ? "movie" : "show"
         var id = card.type === "episode" ? card.showId : card.id
@@ -76,21 +77,31 @@ Window {
                 list.push({ text: label ? qsTr("Play %1").arg(label) : qsTr("Play"), action: function() { startPlayer(playId, 0) } })
             }
         }
-        list.push({ text: qsTr("Open title page"), action: function() { openDetails(type, id) } })
+        if (!fromDetails)
+            list.push({ text: qsTr("Open title page"), action: function() { openDetails(type, id) } })
         list.push({ text: d.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
                     action: function() { library.setWatched(type, id, !d.watched) } })
         list.push({ text: d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
                     action: function() { library.toggleFavorite(type, id) } })
+        if (d.matched)
+            list.push({ text: qsTr("Change artwork…"), action: function() { openArtwork(type, id, d.title) } })
+        else
+            list.push({ text: qsTr("Identify…"), action: function() { openIdentify(type, id, d.title, d.year) } })
+        list.push({ text: qsTr("More…"), action: function() { moreMenu(type, id, d) } })
+        dialog.open(d.title, d.subtitle || "", list)
+    }
+    // Less frequent actions, behind More… in the title menu.
+    function moreMenu(type, id, d) {
+        var list = []
+        if (d.matched)
+            list.push({ text: qsTr("Identify…"), action: function() { openIdentify(type, id, d.title, d.year) } })
         list.push({ text: qsTr("Move to category…"), action: function() { categoryMenu(type, id, d.title, d.category || "") } })
         list.push({ text: d.hidden ? qsTr("Unhide") : qsTr("Hide"), action: function() {
             library.setHidden(type, id, !d.hidden)
             toast(d.hidden ? qsTr("“%1” is visible again").arg(d.title)
                            : qsTr("“%1” hidden. Settings → Hidden titles brings it back.").arg(d.title))
         } })
-        if (d.matched)
-            list.push({ text: qsTr("Change poster or backdrop…"), action: function() { openArtwork(type, id, d.title) } })
-        list.push({ text: qsTr("Identify…"), action: function() { openIdentify(type, id, d.title, d.year) } })
-        list.push({ text: qsTr("Remove from library…"), action: function() { removeMenu(type, id, d.title) } })
+        list.push({ text: qsTr("Remove from library…"), danger: true, action: function() { removeMenu(type, id, d.title) } })
         dialog.open(d.title, d.subtitle || "", list)
     }
     // Remove a title for good: out of the library (files kept, never re-added),
@@ -115,7 +126,7 @@ Window {
                             qsTr("%n file(s), %1, will be deleted permanently:", "", info.files).arg(Theme.formatSize(info.bytes))
                             + "\n" + where + "\n" + qsTr("This can't be undone."), [
                     { text: qsTr("Cancel"), action: null },
-                    { text: qsTr("Delete permanently"), action: function() {
+                    { text: qsTr("Delete permanently"), danger: true, action: function() {
                         library.removeTitle(type, id, true)
                         toast(qsTr("“%1” deleted").arg(title))
                         leave()
@@ -191,6 +202,7 @@ Window {
     Component { id: folderComp; FolderPicker {} }
     Component { id: identifyComp; Identify {} }
     Component { id: playerComp; Player {} }
+    Component { id: trailerComp; TrailerPlayer {} }
     Component { id: hiddenComp; HiddenTitles {} }
     Component { id: removedComp; RemovedTitles {} }
     Component { id: artworkComp; ArtworkPicker {} }

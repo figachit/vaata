@@ -10,6 +10,7 @@ Item {
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
     property bool showFavorite: true
+    property bool showWatched: true   // off when the grid fades watched titles instead
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -81,7 +82,7 @@ Item {
 
         // Watched badge
         Rectangle {
-            visible: root.card.watched === true
+            visible: root.card.watched === true && root.showWatched
             anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
             width: Theme.px(24); height: width; radius: width / 2
             color: Theme.good

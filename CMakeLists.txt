@@ -25,6 +25,7 @@ add_library(kinazala_core STATIC
     src/core/Library.cpp
     src/core/AppSettings.cpp
     src/core/FrameGrabber.cpp
+    src/core/FileHash.cpp
 )
 target_include_directories(kinazala_core PUBLIC src)
 target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
@@ -33,6 +34,7 @@ qt_add_executable(kinazala
     src/main.cpp
     src/player/MpvItem.cpp
     src/player/MpvNode.cpp
+    src/player/TrailerResolver.cpp
     src/input/GamepadSdl.cpp
     src/input/CecDevice.cpp
     src/input/KeyInjector.cpp
@@ -76,6 +78,15 @@ qt_add_qml_module(kinazala
         qml/RemovedTitles.qml
         qml/ButtonGlyph.qml
         qml/HiddenTitles.qml
+        qml/TitleLogo.qml
+        qml/TrailerPlayer.qml
+)
+
+# Inter (SIL Open Font License, fonts/OFL.txt), https://rsms.me/inter/
+qt_add_resources(kinazala "fonts"
+    PREFIX "/fonts"
+    BASE fonts
+    FILES fonts/Inter-Regular.ttf fonts/Inter-SemiBold.ttf fonts/Inter-Bold.ttf
 )
 
 target_include_directories(kinazala PRIVATE src/player)
@@ -95,7 +106,7 @@ install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/met
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()
-foreach(t tst_filenameparser tst_scanner)
+foreach(t tst_filenameparser tst_scanner tst_library)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     add_test(NAME ${t} COMMAND ${t})

@@ -16,6 +16,7 @@ struct ScanEntry {
     QString path;      // file (or disc folder) to play
     qint64 size = 0;
     qint64 mtime = 0;  // seconds since epoch
+    QString hash;      // FileHash, filled by Library only when it may help match a moved file
     QString title;     // movie title, or episode title guess
     int year = 0;
     // Episodes only

@@ -1,6 +1,7 @@
 #include "OpenSubtitlesClient.h"
 
 #include "core/AppSettings.h"
+#include "core/FileHash.h"
 
 #include <QDir>
 #include <QFile>
@@ -12,11 +13,9 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrlQuery>
-#include <QtEndian>
 
 namespace {
 const QByteArray kUserAgent = "Kinazala v0.1.0";
-constexpr qint64 kChunk = 64 * 1024;
 }
 
 OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
@@ -114,19 +113,7 @@ QString OpenSubtitlesClient::languages() const
 
 QString OpenSubtitlesClient::fileHash(const QString &path)
 {
-    QFile f(path);
-    const qint64 size = f.size();
-    if (size < kChunk || !f.open(QIODevice::ReadOnly))
-        return {};
-    quint64 hash = quint64(size);
-    auto sum = [&hash](const QByteArray &buf) {
-        for (qsizetype i = 0; i + 8 <= buf.size(); i += 8)
-            hash += qFromLittleEndian<quint64>(buf.constData() + i);
-    };
-    sum(f.read(kChunk));
-    f.seek(size - kChunk);
-    sum(f.read(kChunk));
-    return QStringLiteral("%1").arg(hash, 16, 16, QLatin1Char('0'));
+    return FileHash::of(path);
 }
 
 QNetworkRequest OpenSubtitlesClient::request(const QString &path) const

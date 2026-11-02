@@ -7,6 +7,9 @@ FocusScope {
     readonly property var sorts: [{ k: "title", t: qsTr("Title") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Date added") }]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
 
+    readonly property var logoModes: [{ k: "both", t: qsTr("Home and title page") }, { k: "home", t: qsTr("Home only") },
+                                      { k: "details", t: qsTr("Title page only") }, { k: "off", t: qsTr("Off") }]
+
     function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
     function cycle(list, value, dir) {
         var i = list.indexOf(value)
@@ -108,6 +111,10 @@ FocusScope {
                  action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
 
         r.push({ header: true, label: qsTr("Home screen") })
+        r.push({ label: qsTr("Title logos"),
+                 value: function() { return page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0].t },
+                 detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
+                 adjust: function(dir) { settings.titleLogos = page.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
                  detail: qsTr("Titles you hid from the title menu; unhide them here"),
                  action: function() { app.openHidden() } })
