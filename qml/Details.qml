@@ -48,19 +48,33 @@ FocusScope {
     }
     // A little darker than home: text and buttons sit on top of the art here.
     Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.3 }
+    // The info sits at the bottom: fade the art to dark there, and a little
+    // from the left behind the text.
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * 0.55
+        height: parent.height * 0.75
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.6; color: Theme.bg }
+            GradientStop { position: 0.45; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.75) }
+            GradientStop { position: 0.75; color: Theme.bg }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.6) }
+            GradientStop { position: 0.6; color: "transparent" }
         }
     }
 
     // --- Info --------------------------------------------------------------
     Row {
         id: info
-        anchors { left: parent.left; leftMargin: Theme.gutter; top: parent.top; topMargin: Theme.px(48); right: parent.right; rightMargin: Theme.gutter }
+        // Bottom of the screen, over the dark fade: above the hints for a
+        // movie, above the season tabs and episodes for a show.
+        anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
+                  bottom: page.isShow ? seasonsCol.top : hints.top; bottomMargin: page.isShow ? Theme.px(24) : Theme.px(20) }
         spacing: Theme.px(32)
 
         PosterCard {
@@ -68,6 +82,7 @@ FocusScope {
             card: page.d
             showLabel: false
             visible: !page.isShow || page.height > Theme.px(700)
+            anchors.bottom: parent.bottom
         }
 
         Column {
@@ -171,6 +186,7 @@ FocusScope {
 
     // --- Seasons & episodes -------------------------------------------------
     Column {
+        id: seasonsCol
         visible: page.isShow
         anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(16) }
         spacing: Theme.px(14)
