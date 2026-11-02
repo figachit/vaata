@@ -1,0 +1,42 @@
+# Kinazala C++ style: the style the code is written in.
+# Check: scripts/check.sh format   Apply: scripts/check.sh fix
+BasedOnStyle: WebKit
+Standard: c++20
+ColumnLimit: 130
+IndentWidth: 4
+AccessModifierOffset: -4
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+  AfterClass: false
+  AfterStruct: false
+  AfterEnum: false
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+  BeforeCatch: false
+  BeforeLambdaBody: false
+  SplitEmptyFunction: true
+BreakConstructorInitializers: BeforeComma
+ConstructorInitializerIndentWidth: 4
+NamespaceIndentation: None
+FixNamespaceComments: true
+PointerAlignment: Right
+ReferenceAlignment: Right
+SpaceBeforeCpp11BracedList: false
+Cpp11BracedListStyle: true
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLambdasOnASingleLine: All
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+IncludeBlocks: Preserve
+SortIncludes: CaseSensitive
+AlignAfterOpenBracket: Align
+AlignOperands: DontAlign
+BreakBeforeBinaryOperators: All
+AlignTrailingComments: false
+SpacesBeforeTrailingComments: 1
+ReflowComments: false
+MaxEmptyLinesToKeep: 1

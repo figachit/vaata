@@ -1,0 +1,50 @@
+name: Checks
+
+# Build, tests and code checks on every push and pull request.
+# Formatting, clang-tidy and qmllint only report for now (continue-on-error):
+# they become required once the code has been reformatted and the remaining
+# warnings are fixed. Run the same checks locally with scripts/check.sh.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same Qt as the Flatpak (KDE runtime 6.11), so qmllint knows its types.
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.*'
+          cache: true
+
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
+            libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
+            libgl-dev libxkbcommon-dev clang-format clang-tidy
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Tests
+        run: scripts/check.sh test
+
+      - name: qmllint
+        continue-on-error: true
+        run: scripts/check.sh qml
+
+      - name: clang-format
+        continue-on-error: true
+        run: scripts/check.sh format
+
+      - name: clang-tidy
+        continue-on-error: true
+        run: scripts/check.sh tidy
