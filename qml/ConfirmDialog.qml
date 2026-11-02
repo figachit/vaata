@@ -88,7 +88,8 @@ FocusScope {
                 delegate: Button {
                     width: buttons.width
                     text: modelData.text
-                    primary: index === 0
+                    danger: modelData.danger === true
+                    primary: index === 0 && !danger
                     // B closes the dialog like Cancel; shown only as extra help.
                     hint: modelData.action === null ? "B" : ""
                     hintOnDemand: true
