@@ -12,6 +12,8 @@ SidePanel {
     property var onlineResults: []
     property string onlineStatus: ""
     property bool searchedOnline: false
+    property string searchFor: ""       // video the last search was for
+    property string downloadFor: ""     // video the running download is for
     signal closed()
     signal subtitleAdded(string path)
     onDismissRequested: close()
@@ -28,6 +30,13 @@ SidePanel {
     function close() {
         open = false
         closed()
+    }
+    // A new video (Play next): the old search results are for the old one.
+    onInfoChanged: {
+        searchedOnline = false
+        onlineResults = []
+        onlineStatus = ""
+        if (tab === 2 && open) searchOnline()
     }
 
     readonly property var tracks: {
@@ -188,7 +197,8 @@ SidePanel {
         Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
         Keys.onLeftPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, -1, e.isAutoRepeat)
         Keys.onRightPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, 1, e.isAutoRepeat)
-        Keys.onReturnPressed: activate()
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
+        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
         function activate() {
             if (panel.styleRows[currentIndex].key === "reset") {
                 mpv.setProp("sub-delay", 0)
@@ -203,6 +213,7 @@ SidePanel {
     // --- Online --------------------------------------------------------------
     function searchOnline() {
         searchedOnline = true
+        searchFor = info.path || ""
         onlineResults = []
         if (!opensubs.configured) {
             onlineStatus = qsTr("Add an OpenSubtitles API key in Settings to search online.")
@@ -211,15 +222,20 @@ SidePanel {
         onlineStatus = qsTr("Searching…")
         opensubs.search(info.path, info.searchTitle || info.title, info.season || 0, info.episode || 0)
     }
+    // Always listening, also while closed: an answer that arrives after B
+    // must still end "Searching…" and add a finished download.
     Connections {
         target: opensubs
-        enabled: panel.open
         function onResults(items) {
+            if (panel.searchFor !== (panel.info.path || "")) return   // answer for the previous video
             panel.onlineResults = items
             panel.onlineStatus = items.length ? "" : qsTr("No subtitles found.")
         }
         function onError(message) { panel.onlineStatus = message }
         function onDownloaded(path) {
+            const forVideo = panel.downloadFor
+            panel.downloadFor = ""
+            if (forVideo !== panel.info.path) return   // video changed meanwhile; the file is kept next to it
             panel.onlineStatus = qsTr("Downloaded")
             panel.subtitleAdded(path)
         }
@@ -250,11 +266,13 @@ SidePanel {
             onClicked: { onlineList.forceActiveFocus(); onlineList.currentIndex = index; onlineList.activate() }
         }
         Keys.onUpPressed: if (currentIndex <= 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        Keys.onReturnPressed: activate()
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
+        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
         function activate() {
             var r = panel.onlineResults[currentIndex]
             if (r && !opensubs.busy) {
                 panel.onlineStatus = qsTr("Downloading…")
+                panel.downloadFor = panel.info.path
                 opensubs.download(r.fileId, panel.info.path, r.language)
             }
         }

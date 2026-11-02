@@ -27,6 +27,8 @@ FocusScope {
     property bool isEpisode: false
     property bool autoplay: true       // after the episode: play the next one
     property bool showTrackButtons: true  // Subtitles / Audio (off for trailers)
+    property bool canGoto: true        // current time opens "Go to time" (off for trailers)
+    readonly property Item firstTime: canGoto ? posItem : durItem
     property bool chaptersPeek: false  // opened with the mouse wheel
     property bool chaptersLoaded: false
     readonly property bool chaptersOpen: hasChapters && (chapterList.activeFocus || chaptersPeek)
@@ -74,6 +76,7 @@ FocusScope {
     property Item lastButton: playBtn
     function focusChapters() {
         for (var k = 0; k < buttons.length; ++k) if (buttons[k].activeFocus) lastButton = buttons[k]
+        chaptersLoaded = true   // the model first: setting it later resets the index to 0
         var cur = osd.mpv ? osd.mpv.chapter : 0
         chapterList.currentIndex = Math.max(0, cur)
         chapterList.positionViewAtIndex(chapterList.currentIndex, ListView.Center)
@@ -96,18 +99,18 @@ FocusScope {
             var dir = e.key === Qt.Key_Left ? -1 : 1
             if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat)
             else if (zone === "controls") moveButton(dir)
-            else if (zone === "times") (dir < 0 ? posItem : durItem).forceActiveFocus()
+            else if (zone === "times") (dir < 0 ? firstTime : durItem).forceActiveFocus()
             break   // in "chapters" the list moves itself
         case Qt.Key_Up:
             if (volumeFocused) osd.volumeStep(1)
             else if (zone === "chapters") lastButton.forceActiveFocus()
             else if (zone === "controls") focusZone("bar")
-            else if (zone === "bar") posItem.forceActiveFocus()
+            else if (zone === "bar") firstTime.forceActiveFocus()
             else if (zone === "times") focusZone("top")
             break
         case Qt.Key_Down:
             if (volumeFocused) osd.volumeStep(-1)
-            else if (zone === "top") posItem.forceActiveFocus()
+            else if (zone === "top") firstTime.forceActiveFocus()
             else if (zone === "times") focusZone("bar")
             else if (zone === "bar") focusZone("controls")
             else if (zone === "controls" && hasChapters) focusChapters()
@@ -115,7 +118,7 @@ FocusScope {
         case Qt.Key_Return: case Qt.Key_Enter:
             if (e.isAutoRepeat) break
             if (zone === "bar") osd.action("pause")
-            else if (posItem.activeFocus) osd.action("goto")
+            else if (posItem.activeFocus && canGoto) osd.action("goto")
             else if (durItem.activeFocus) osd.toggleRemaining()
             else if (zone === "chapters" && osd.mpv.chapters[chapterList.currentIndex])
                 osd.chapterSeek(osd.mpv.chapters[chapterList.currentIndex].time)
@@ -252,6 +255,7 @@ FocusScope {
                 id: chip
                 property string text
                 property bool dim: false
+                property bool interactive: true
                 signal clicked()
                 width: chipText.implicitWidth + Theme.px(16)
                 height: parent.height
@@ -272,6 +276,7 @@ FocusScope {
                 }
                 MouseArea {
                     id: chipMouse
+                    enabled: chip.interactive
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
@@ -281,12 +286,14 @@ FocusScope {
             TimeChip {
                 id: posItem
                 x: -Theme.px(8)
-                focus: true
+                focus: osd.canGoto
+                interactive: osd.canGoto
                 text: Theme.formatTime(bottom.pos)
                 onClicked: osd.action("goto")
             }
             TimeChip {
                 id: durItem
+                focus: !osd.canGoto
                 anchors.right: parent.right
                 anchors.rightMargin: -Theme.px(8)
                 dim: true
@@ -444,6 +451,11 @@ FocusScope {
             clip: false
             visible: osd.hasChapters
             model: osd.chaptersLoaded && osd.mpv ? osd.mpv.chapters : []
+            // New chapters (first peek with the wheel, next episode): start at the playing one.
+            onCountChanged: if (count > 0 && !activeFocus) {
+                currentIndex = Math.max(0, Math.min(count - 1, osd.mpv ? osd.mpv.chapter : 0))
+                positionViewAtIndex(currentIndex, ListView.Center)
+            }
             highlightRangeMode: ListView.ApplyRange
             preferredHighlightBegin: Theme.gutter
             preferredHighlightEnd: width - Theme.gutter - Theme.px(220)

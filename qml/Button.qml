@@ -53,7 +53,9 @@ FocusScope {
         Behavior on color { ColorAnimation { duration: Theme.anim } }
     }
 
-    readonly property color fg: root.lit ? (root.danger ? "white" : Theme.accentText)
+    // Matches the background drawn above: accent (primary), red (danger)
+    // or the light pill of a focused plain button.
+    readonly property color fg: root.lit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
                                          : root.danger ? Theme.danger : Theme.text
 
     Row {

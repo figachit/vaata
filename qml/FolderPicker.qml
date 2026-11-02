@@ -13,7 +13,8 @@ FocusScope {
             return out
         }
         out.push({ kind: "use", name: qsTr("Use this folder"), path: path })
-        out.push({ kind: "up", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
+        if (path !== "/")
+            out.push({ kind: "up", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
         var d = library.listDirs(path)
         for (var j = 0; j < d.length; ++j) out.push({ kind: "dir", name: d[j].name, path: d[j].path })
         return out
@@ -59,13 +60,15 @@ FocusScope {
             current: ListView.isCurrentItem && list.activeFocus
             onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
         }
-        Keys.onReturnPressed: activate()
+        // Held A must not keep opening folders.
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
+        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
         function activate() {
             var e = page.entries[currentIndex]
             if (!e) return
             if (e.kind === "use") {
-                settings.addRoot(e.path, "auto")
-                app.toast(qsTr("Added %1").arg(e.path))
+                app.toast(settings.addRoot(e.path, "auto") ? qsTr("Added %1").arg(e.path)
+                                                          : qsTr("%1 is already in the library").arg(e.path))
                 app.back()
             } else {
                 page.open(e.path)
@@ -83,8 +86,10 @@ FocusScope {
     Keys.onEscapePressed: {
         if (path === "") app.back()
         else {
+            // Back to the list of places at a place or at "/" (above Home via
+            // Up one level), so B always gets out in the end.
             var quick = library.quickLocations().map(function(q) { return q.path })
-            open(quick.indexOf(path) >= 0 ? "" : (path.substring(0, path.lastIndexOf("/")) || "/"))
+            open(quick.indexOf(path) >= 0 || path === "/" ? "" : (path.substring(0, path.lastIndexOf("/")) || "/"))
         }
     }
 }

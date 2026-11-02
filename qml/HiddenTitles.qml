@@ -78,7 +78,7 @@ FocusScope {
                 onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(page.items[cell.index]) }
             }
         }
-        Keys.onReturnPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat && currentIndex >= 0) app.titleMenu(page.items[currentIndex]) }
         Keys.onEnterPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
         Keys.onMenuPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
     }

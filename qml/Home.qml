@@ -34,20 +34,23 @@ FocusScope {
         if (Theme.syncKeys(featuredKeys, f, Theme.cardKey))
             row.currentIndex = Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
         loadGrid()
+        refreshCounts()
         Qt.callLater(focusContent)
     }
+    // Switching category only reloads that grid; the counts on the tabs
+    // change with the library or the options, not with the tab.
     function loadGrid() {
         gridItems = library.browseGrid(category, settings.gridOptions(category))
         Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
         optionsSummary = gridOptions.summary(settings.gridOptions(category))
-        refreshCounts()
     }
     property var counts: ({})
     property string optionsSummary: ""
     function refreshCounts() {
         var c = {}
         for (var i = 0; i < categories.length; ++i)
-            c[categories[i].k] = library.browseGrid(categories[i].k, settings.gridOptions(categories[i].k)).length
+            c[categories[i].k] = categories[i].k === category ? gridItems.length
+                               : library.browseGrid(categories[i].k, settings.gridOptions(categories[i].k)).length
         counts = c
     }
     // row 0: sort (Y), 2: genre filter (X)
@@ -61,7 +64,7 @@ FocusScope {
     }
     Connections {
         target: settings
-        function onGridOptionsChanged() { home.loadGrid() }
+        function onGridOptionsChanged() { home.loadGrid(); home.refreshCounts() }
     }
     Component.onCompleted: refresh()
 

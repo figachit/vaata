@@ -14,7 +14,6 @@ FocusScope {
     // A frame of this file is on screen (false while it opens).
     property bool started: false
 
-    readonly property real remaining: mpv.duration - mpv.position
     readonly property bool hasNext: (info.nextId || -1) > 0
     readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < mpv.chapters.length ? mpv.chapters[mpv.chapter] : null
     readonly property bool inIntro: chapterNow !== null && /^(intro|opening|op|recap|previously)/i.test(chapterNow.title || "")
@@ -68,7 +67,10 @@ FocusScope {
     }
     function playNext() {
         if (!hasNext) return
-        library.saveProgress(itemId, mpv.duration, mpv.duration)   // counts as watched
+        nextCard.countdown = 15   // the old file's time is still shown until the next one loads
+        save()                    // track choices for this episode
+        library.saveProgress(itemId, mpv.duration, mpv.duration)   // counts as watched, from the start
+        itemId = 0                // saved: load() must not save the credits position over it
         load(info.nextId, 0)
     }
 
@@ -265,7 +267,6 @@ FocusScope {
     // Mouse: move to show the controls, click to pause (or close an open
     // panel), double-click for fullscreen, wheel for volume.
     MouseArea {
-        id: videoMouse
         anchors.fill: parent
         hoverEnabled: true
         onPositionChanged: player.showOsd()
@@ -286,7 +287,7 @@ FocusScope {
         }
     }
 
-    Timer { id: saveTimer; interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
+    Timer { interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
     Timer {
         id: osdTimer
@@ -416,7 +417,7 @@ FocusScope {
     // autoplay on, the next episode starts by itself after a countdown.
     Rectangle {
         id: nextCard
-        visible: player.hasNext && !player.nextDismissed && player.panel === "" && !osd.chaptersOpen
+        visible: player.started && player.hasNext && !player.nextDismissed && player.panel === "" && !osd.chaptersOpen
                  && mpv.position >= player.creditsStart
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
@@ -433,7 +434,7 @@ FocusScope {
             running: nextCard.visible && settings.autoplayNext && !mpv.paused
             interval: 1000
             repeat: true
-            onTriggered: if (--nextCard.countdown <= 0) player.playNext()
+            onTriggered: if (--nextCard.countdown == 0) player.playNext()   // once, not on every later tick
         }
         MouseArea { anchors.fill: parent }   // clicks on the card don't pause the video
 
@@ -447,7 +448,8 @@ FocusScope {
                     width: Theme.px(128); height: Theme.px(72); radius: Theme.radius
                     color: Theme.surfaceHi
                     clip: true
-                    Image { anchors.fill: parent; source: player.nextInfo.still || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                    Image { anchors.fill: parent; source: player.nextInfo.still || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                            sourceSize.width: width * 2 }   // a backdrop-sized still for a small card
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter

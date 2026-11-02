@@ -205,7 +205,6 @@ Window {
     // Everything keyboard-driven lives in this scope; a key no page accepted
     // bubbles up to it.
     FocusScope {
-        id: keyRoot
         anchors.fill: parent
         focus: true
         Keys.onPressed: (e) => { app.keyMissed(e); e.accepted = false }

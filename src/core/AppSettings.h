@@ -67,7 +67,8 @@ public:
     // TMDB key from settings, falling back to $KINAZALA_TMDB_KEY.
     QString effectiveTmdbKey() const;
 
-    Q_INVOKABLE void addRoot(const QString &path, const QString &kind);
+    // False when the folder is already a library folder.
+    Q_INVOKABLE bool addRoot(const QString &path, const QString &kind);
     Q_INVOKABLE void removeRoot(int index);
     Q_INVOKABLE void setRootKind(int index, const QString &kind);
     // Per-category grid options: {sort, reverse, genre, decade, hideWatched}.

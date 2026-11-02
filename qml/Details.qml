@@ -245,7 +245,6 @@ FocusScope {
             break
         case "favorite": pulseKey = key; library.toggleFavorite(type === "movie" ? "movie" : "show", d.id); break
         case "more": app.titleMenu({ type: type === "movie" ? "movie" : "show", id: d.id }, true); break
-        case "artwork": app.openArtwork(type === "movie" ? "movie" : "show", d.id, d.title); break
         case "identify": app.openIdentify(type === "movie" ? "movie" : "show", d.id, d.title, d.year); break
         }
     }

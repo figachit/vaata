@@ -18,7 +18,7 @@ FocusScope {
     MpvItem {
         id: mpv
         anchors.fill: parent
-        onFileLoaded: { page.started = true; loadTimeout.stop() }
+        onFileLoaded: { page.started = true; page.error = ""; loadTimeout.stop() }
         onEofChanged: if (eof && page.started) app.back()
         onPausedChanged: if (paused) page.showOsd(); else osdTimer.restart()
     }
@@ -78,7 +78,10 @@ FocusScope {
     Timer {
         id: loadTimeout
         interval: 20000
-        onTriggered: if (!page.started) page.error = qsTr("Trailer couldn't load")
+        onTriggered: if (!page.started) {
+            mpv.stop()   // a late load must not play under the message
+            page.error = qsTr("Trailer couldn't load")
+        }
     }
 
     // Loading / buffering: the title logo (or name) breathes.
@@ -99,7 +102,7 @@ FocusScope {
             text: qsTr("Trailer couldn't load")
             color: "white"
             font.family: Theme.font
-            font.pixelSize: page.error !== "" || !page.started ? Theme.fontTitle : Theme.px(30)
+            font.pixelSize: Theme.fontTitle
             horizontalAlignment: Text.AlignHCenter
             width: Math.min(implicitWidth, page.width - Theme.gutter * 2)
             wrapMode: Text.Wrap
@@ -134,6 +137,7 @@ FocusScope {
         title: page.title
         subtitle: qsTr("Trailer")
         showTrackButtons: false
+        canGoto: false
         volume: app.volume
         muted: app.muted
         showRemaining: app.showRemaining

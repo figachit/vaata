@@ -58,13 +58,13 @@ SidePanel {
     }
     // A one-line summary for the options button on the category bar.
     function summary(o) {
-        var s = sorts.filter(function(x) { return x.k === (o.sort || "title") })[0].t
+        var s = (sorts.filter(function(x) { return x.k === (o.sort || "title") })[0] || sorts[0]).t
         var f = (o.genre ? 1 : 0) + (o.decade ? 1 : 0) + (o.hideWatched ? 1 : 0)
         return f === 0 ? s : f === 1 ? qsTr("%1 · 1 filter").arg(s) : qsTr("%1 · %2 filters").arg(s).arg(f)
     }
 
     readonly property var rows: [
-        { key: "sort", label: qsTr("Sort by"), value: function() { return panel.sorts.filter(function(x) { return x.k === panel.sort })[0].t },
+        { key: "sort", label: qsTr("Sort by"), value: function() { return (panel.sorts.filter(function(x) { return x.k === panel.sort })[0] || panel.sorts[0]).t },
           adjust: function(d) { panel.setOpt("sort", panel.cycle(panel.sorts.map(function(x) { return x.k }), panel.sort, d)) } },
         { key: "reverse", label: qsTr("Order"), value: function() { return panel.orderText() },
           adjust: function() { panel.setOpt("reverse", !panel.opts.reverse) } },

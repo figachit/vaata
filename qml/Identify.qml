@@ -23,6 +23,16 @@ FocusScope {
         return m && m[1].length > 0 ? { title: m[1].trim(), year: parseInt(m[2]) } : { title: kb.text.trim(), year: 0 }
     }
 
+    // Uses the typed text as the title (no TMDB match).
+    function saveTitle() {
+        if ((page.parsed.title || "").trim() === "") {
+            app.toast(qsTr("Type a title first"))
+            return
+        }
+        library.setManualTitle(page.type, page.itemId, page.parsed.title, page.parsed.year)
+        app.toast(qsTr("Title saved"))
+        app.back()
+    }
     function search() {
         if (!library.metadataOnline || parsed.title === "") return
         searching = true
@@ -64,7 +74,7 @@ FocusScope {
             id: kb
             focus: true
             doneLabel: library.metadataOnline ? qsTr("Search") : qsTr("Save")
-            onDone: library.metadataOnline ? page.search() : saveBtn.activated()
+            onDone: library.metadataOnline ? page.search() : page.saveTitle()
             onExitDown: originList.count > 0 ? originList.forceActiveFocus() : saveBtn.forceActiveFocus()
             onExitRight: if (resultList.count > 0) resultList.forceActiveFocus()
         }
@@ -110,11 +120,7 @@ FocusScope {
         Button {
             id: saveBtn
             text: qsTr("Use “%1” as title").arg(page.parsed.title)
-            onActivated: {
-                library.setManualTitle(page.type, page.itemId, page.parsed.title, page.parsed.year)
-                app.toast(qsTr("Title saved"))
-                app.back()
-            }
+            onActivated: page.saveTitle()
             Keys.onUpPressed: originList.count > 0 ? originList.forceActiveFocus() : kb.forceActiveFocus()
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
@@ -147,9 +153,18 @@ FocusScope {
                 id: thumb
                 x: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(66); height: Theme.px(99)
+                sourceSize.width: width * 2
                 source: modelData.poster
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
+                // No poster, or it didn't load: a placeholder, not an empty box.
+                Icon {
+                    anchors.centerIn: parent
+                    visible: thumb.status !== Image.Ready
+                    name: "image"
+                    size: Theme.px(26)
+                    color: Theme.textFaint
+                }
             }
             Column {
                 anchors { left: thumb.right; leftMargin: Theme.px(14); right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }

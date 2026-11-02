@@ -51,15 +51,16 @@ QString AppSettings::effectiveTmdbKey() const
     return k.isEmpty() ? qEnvironmentVariable("KINAZALA_TMDB_KEY") : k;
 }
 
-void AppSettings::addRoot(const QString &path, const QString &kind)
+bool AppSettings::addRoot(const QString &path, const QString &kind)
 {
     const QString clean = QDir::cleanPath(path);
     QVariantList r = roots();
     for (const QVariant &v : r)
         if (v.toMap().value("path").toString() == clean)
-            return;
+            return false;
     r.append(QVariantMap{{"path", clean}, {"kind", kind}});
     setRoots(r);
+    return true;
 }
 
 void AppSettings::removeRoot(int index)
