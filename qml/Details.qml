@@ -112,7 +112,8 @@ FocusScope {
                 elide: Text.ElideRight
             }
             Text {
-                width: parent.width
+                // A readable measure (about 65 characters per line), not the full width.
+                width: Math.min(parent.width, Theme.fontBody * 34)
                 text: page.focusedEpisode
                       ? page.focusedEpisode.code + " · " + page.focusedEpisode.episodeTitle + "\n" + (page.focusedEpisode.overview || "")
                       : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
