@@ -14,8 +14,9 @@ Item {
     // the ✓ badge) until focused or hovered.
     readonly property bool fadeWatched: settings.fadeWatched
     readonly property bool showWatched: !fadeWatched
-    opacity: fadeWatched && card.watched === true && !focused && !hovered ? 0.35 : 1
-    Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+    // Dimmed with a dark layer over the art (not transparency, which would
+    // let the backdrop show through the cover).
+    readonly property bool dimmed: fadeWatched && card.watched === true && !focused && !hovered
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -68,6 +69,14 @@ Item {
             asynchronous: true
             cache: true
             fillMode: Image.PreserveAspectCrop
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.radius
+            color: Theme.bg
+            opacity: root.dimmed ? 0.65 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
 
         // Progress
@@ -125,6 +134,8 @@ Item {
     }
 
     Column {
+        opacity: root.dimmed ? 0.45 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         visible: root.showLabel
         anchors { top: frame.bottom; topMargin: Theme.px(12); left: parent.left; right: parent.right }
         spacing: Theme.px(1)
