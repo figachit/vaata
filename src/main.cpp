@@ -1,5 +1,6 @@
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -122,6 +123,9 @@ int main(int argc, char *argv[])
     app.setOrganizationName("kinazala");
     app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
     app.setDesktopFileName("org.kinazala.Kinazala");
+
+    for (const char *f : {"Regular", "SemiBold", "Bold"})
+        QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(f)));
 
     // libmpv requires the C numeric locale.
     std::setlocale(LC_NUMERIC, "C");

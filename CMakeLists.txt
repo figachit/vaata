@@ -78,6 +78,13 @@ qt_add_qml_module(kinazala
         qml/HiddenTitles.qml
 )
 
+# Inter (SIL Open Font License, fonts/OFL.txt), https://rsms.me/inter/
+qt_add_resources(kinazala "fonts"
+    PREFIX "/fonts"
+    BASE fonts
+    FILES fonts/Inter-Regular.ttf fonts/Inter-SemiBold.ttf fonts/Inter-Bold.ttf
+)
+
 target_include_directories(kinazala PRIVATE src/player)
 target_link_libraries(kinazala PRIVATE kinazala_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
 target_compile_definitions(kinazala PRIVATE KINAZALA_VERSION="${PROJECT_VERSION}")
