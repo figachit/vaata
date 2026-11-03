@@ -3,7 +3,7 @@
 #
 #   scripts/check.sh          all checks
 #   scripts/check.sh format   C++ formatting (clang-format)
-#   scripts/check.sh fix      apply C++ formatting
+#   scripts/check.sh fix      apply C++ formatting (all files, or the ones given)
 #   scripts/check.sh tidy     clang-tidy (bugs, performance)
 #   scripts/check.sh qml      qmllint (Qt 6.5+ build)
 #   scripts/check.sh test     unit tests
@@ -18,6 +18,16 @@ what=${1:-all}
 
 cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp'; }
 
+# The same clang-format as CI, so formatting doesn't depend on the machine.
+CLANG_FORMAT_VERSION=18.1.8
+need_clang_format() {
+    if ! command -v clang-format >/dev/null 2>&1 \
+        || ! clang-format --version | grep -q " $CLANG_FORMAT_VERSION"; then
+        echo "Needs clang-format $CLANG_FORMAT_VERSION: pip install --user clang-format==$CLANG_FORMAT_VERSION" >&2
+        exit 2
+    fi
+}
+
 need_build() {
     if [ ! -f "$BUILD/CMakeCache.txt" ]; then
         echo "No build in $BUILD/. Configure one first (see the top of this script) or set BUILD=." >&2
@@ -26,13 +36,19 @@ need_build() {
 }
 
 format() {
+    need_clang_format
     echo "== clang-format"
     cpp_files | xargs clang-format --dry-run -Werror
 }
 
 fix() {
+    need_clang_format
     echo "== clang-format (applying)"
-    cpp_files | xargs clang-format -i
+    if [ $# -gt 0 ]; then
+        clang-format -i "$@"
+    else
+        cpp_files | xargs clang-format -i
+    fi
 }
 
 tidy() {
@@ -67,7 +83,7 @@ test_() {
 
 case "$what" in
     format) format ;;
-    fix) fix ;;
+    fix) shift; fix "$@" ;;
     tidy) tidy ;;
     qml) qml ;;
     test) test_ ;;

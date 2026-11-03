@@ -1,0 +1,15 @@
+# Git hooks (https://github.com/evilmartians/lefthook). Set up once per clone:
+#   pip install --user lefthook clang-format==18.1.8 && lefthook install
+pre-commit:
+  commands:
+    # Format the C++ files being committed and add the result to the commit.
+    clang-format:
+      glob: "*.{cpp,h}"
+      run: scripts/check.sh fix {staged_files}
+      stage_fixed: true
+
+pre-push:
+  commands:
+    # Last line of defence: nothing unformatted leaves this clone.
+    clang-format:
+      run: scripts/check.sh format
