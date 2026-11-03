@@ -28,6 +28,8 @@ Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `qml` / `test` befor
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user lefthook clang-format==18.1.8 && lefthook install`.
   Commits then format their C++ files automatically, and a push with unformatted code is refused. Never push
   to `main` directly: go through a pull request so CI runs first.
+- Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
+  (`scripts/claude-format-hook.sh`, clang-format 18.1.8; without it, a note says the file wasn't formatted).
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
 - qmllint: `.qmllint.ini`; runs the `all_qmllint` build target, and any warning fails. Unqualified access is
   off because the C++ objects are context properties. For a lookup that is dynamic on purpose, end the line
