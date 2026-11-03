@@ -184,6 +184,9 @@ the pause glyph 30 px. Anything else uses a token.
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
 - **Watched:** a ✓ badge, or with Settings → Fade watched, a dark layer over the art until focused.
+- **Shading over art** (`Scrim`): every fade from dark to clear eases in and out (smoothstep, 11 stops). A
+  straight two-stop ramp changes at a constant rate and then stops where it meets solid or clear, and the eye
+  sees that kink as a light band. Don't hand-write `GradientStop` ramps for shading; use `Scrim`.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`: a new page fades in over the old one,
   which must not show through and then vanish when the fade ends.
 - **Lists** (Settings): section headers have room above them and sit on their group; rows scroll out under soft

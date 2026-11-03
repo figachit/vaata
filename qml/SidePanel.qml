@@ -39,14 +39,12 @@ FocusScope {
         onWheel: (w) => w.accepted = true
     }
 
-    Rectangle {
+    Scrim {
         anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: "#990B0D11" }
-            GradientStop { position: 0.12; color: "#E60B0D11" }
-            GradientStop { position: 1.0; color: "#F20B0D11" }
-        }
+        horizontal: true
+        from: 0.6
+        to: 0.95
+        end: 0.3
     }
 
     Text {

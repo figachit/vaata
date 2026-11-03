@@ -228,23 +228,17 @@ FocusScope {
     }
 
     // Rows scroll out under soft edges instead of being cut mid-line.
-    Rectangle {
+    Scrim {
         anchors { left: list.left; right: list.right; top: list.top }
         height: Theme.px(24)
         visible: !list.atYBeginning
-        gradient: Gradient {
-            GradientStop { position: 0; color: Theme.bg }
-            GradientStop { position: 1; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) }
-        }
     }
-    Rectangle {
+    Scrim {
         anchors { left: list.left; right: list.right; bottom: list.bottom }
         height: Theme.px(40)
         visible: !list.atYEnd
-        gradient: Gradient {
-            GradientStop { position: 0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) }
-            GradientStop { position: 1; color: Theme.bg }
-        }
+        from: 0
+        to: 1
     }
 
     HintBar {

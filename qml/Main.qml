@@ -77,6 +77,16 @@ Window {
         var id = card.type === "episode" ? card.showId : card.id
         var d = library.details(type, id)
         if (d.id === undefined) return
+        if (fromDetails) {
+            // The title page's ⋯ button: only what the page has no button for
+            // (play, watched, favorite and Identify are there already), and
+            // the More… items directly, not one menu deeper.
+            var rest = []
+            if (d.matched)
+                rest.push({ text: qsTr("Change artwork…"), action: function() { openArtwork(type, id, d.title) } })
+            dialog.open(d.title, d.subtitle || "", rest.concat(moreItems(type, id, d)))
+            return
+        }
         var playId = card.type === "episode" ? card.id : d.playId
         var pos = playId > 0 ? (library.playInfo(playId).position || 0) : 0
         var label = card.type === "episode" ? card.code : (type === "show" ? d.playLabel : "")
@@ -90,8 +100,7 @@ Window {
                 list.push({ text: label ? qsTr("Play %1").arg(label) : qsTr("Play"), action: function() { startPlayer(playId, 0) } })
             }
         }
-        if (!fromDetails)
-            list.push({ text: qsTr("Open title page"), action: function() { openDetails(type, id) } })
+        list.push({ text: qsTr("Open title page"), action: function() { openDetails(type, id) } })
         list.push({ text: d.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
                     action: function() { library.setWatched(type, id, !d.watched) } })
         list.push({ text: d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
@@ -117,6 +126,7 @@ Window {
         }
         list.push({ text: ep.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
                     action: function() { library.setWatched("episode", ep.id, !ep.watched) } })
+        list.push({ text: qsTr("File info…"), action: function() { showFileInfo(ep.id) } })
         list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
                     action: function() {
                         library.toggleEpisodeFavorite(ep.id)
@@ -125,11 +135,69 @@ Window {
         dialog.open((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
     }
 
-    // Less frequent actions, behind More… in the title menu.
-    function moreMenu(type, id, d) {
+    // File info: the probe reads the file in the background; the dialog
+    // opens when it answers (only for the file asked for last).
+    property int fileInfoId: 0
+    function showFileInfo(itemId) {
+        fileInfoId = itemId
+        library.requestFileInfo(itemId)
+    }
+    function fileInfoText(f) {
+        var lines = []
+        var parts = String(f.path).split("/")
+        lines.push(parts.pop())
+        lines.push(parts.join("/"))
+        if (!f.container) {
+            lines.push("", qsTr("The file can't be read. Is its drive connected?"))
+            return lines.join("\n")
+        }
+        var facts = [Theme.formatSize(f.size), f.container]
+        if (f.duration > 0) facts.push(Theme.formatTime(f.duration))
+        if (f.bitrate > 0) facts.push((f.bitrate / 1e6).toFixed(1) + " Mb/s")
+        lines.push(facts.join(" · "), "")
+        var track = function(t, extra) {
+            var p = []
+            if (t.language) p.push(t.language.toUpperCase())
+            p.push(t.codec)
+            p = p.concat(extra)
+            if (t.title) p.push("“" + t.title + "”")
+            return p.join(" ")
+        }
+        var v = (f.video || []).map(function(t) {
+            var x = [t.width + "×" + t.height]
+            if (t.fps > 0) x.push(Math.round(t.fps * 1000) / 1000 + " fps")
+            if (t.hdr) x.push("HDR")
+            return t.codec + " · " + x.join(" · ")
+        })
+        var a = (f.audio || []).map(function(t) { return track(t, [t.channels]) })
+        var s = (f.subtitles || []).map(function(t) { return track(t, []) })
+        lines.push(qsTr("Video: %1").arg(v.length ? v.join(", ") : qsTr("none")))
+        lines.push(qsTr("Audio: %1").arg(a.length ? a.join(", ") : qsTr("none")))
+        lines.push(qsTr("Subtitles: %1").arg(s.length ? s.join(", ") : qsTr("none")))
+        return lines.join("\n")
+    }
+    Connections {
+        target: library
+        function onFileInfoReady(itemId, info) {
+            if (itemId !== app.fileInfoId) return
+            app.fileInfoId = 0
+            var p = library.playInfo(itemId)
+            var title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
+            dialog.open(title, app.fileInfoText(info), [{ text: qsTr("Close"), action: null }], null, { details: true })
+        }
+    }
+
+    // Less frequent actions, behind More… in the title menu (and listed
+    // directly in the title page's ⋯ menu).
+    function moreMenu(type, id, d) { dialog.open(d.title, d.subtitle || "", moreItems(type, id, d)) }
+    function moreItems(type, id, d) {
         var list = []
         if (d.matched)
             list.push({ text: qsTr("Identify…"), action: function() { openIdentify(type, id, d.title, d.year) } })
+        // A show's file: the episode Play would start.
+        var fileId = type === "movie" ? id : (d.playId || 0)
+        if (fileId > 0)
+            list.push({ text: qsTr("File info…"), action: function() { showFileInfo(fileId) } })
         list.push({ text: qsTr("Move to category…"), action: function() { categoryMenu(type, id, d.title, d.category || "") } })
         list.push({ text: d.hidden ? qsTr("Unhide") : qsTr("Hide"), action: function() {
             library.setHidden(type, id, !d.hidden)
@@ -137,7 +205,7 @@ Window {
                            : qsTr("“%1” hidden. Settings → Hidden titles brings it back.").arg(d.title))
         } })
         list.push({ text: qsTr("Remove from library…"), danger: true, action: function() { removeMenu(type, id, d.title) } })
-        dialog.open(d.title, d.subtitle || "", list)
+        return list
     }
     // Remove a title for good: out of the library (files kept, never re-added),
     // or with its files deleted from disk after a second confirmation.

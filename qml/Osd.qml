@@ -15,15 +15,14 @@ FocusScope {
     id: osd
     property var mpv
     property string title
-    property string subtitle
-    property string info               // codec / decoder line
     property bool shown: false
     property bool hasNext: false
     property real volume: 100
     property bool muted: false
     property real seekPreview: -1      // target while scrubbing (held ◀▶ or mouse drag); -1 = none
     property bool showRemaining: true  // right-hand time: remaining or total
-    property string videoPath          // for chapter thumbnails
+    property string videoPath          // for chapter thumbnails; its file name shows under the title
+    property string subtitle           // in place of the file name (the trailer player: "Trailer")
     property bool isEpisode: false
     property bool autoplay: true       // after the episode: play the next one
     property bool showTrackButtons: true  // Subtitles / Audio (off for trailers)
@@ -137,13 +136,14 @@ FocusScope {
     }
 
     // --- Top -----------------------------------------------------------------
-    Rectangle {
+    // Dark enough behind both lines (title and file name) on bright video:
+    // nearly solid down to their baseline, then a long fade.
+    Scrim {
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: Theme.px(130)
-        gradient: Gradient {
-            GradientStop { position: 0; color: "#B3000000" }
-            GradientStop { position: 1; color: "transparent" }
-        }
+        height: Theme.px(200)
+        tone: "black"
+        from: 0.85
+        start: 0.3
     }
     FocusScope {
         id: topZone
@@ -171,12 +171,15 @@ FocusScope {
                     font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                     font.weight: Font.Bold
                 }
+                // The file itself, for telling versions apart (as "Ends at").
                 Text {
                     visible: text !== ""
-                    text: osd.subtitle
+                    width: Math.min(implicitWidth, osd.width * 0.55)
+                    text: osd.subtitle || osd.videoPath.split("/").pop()
                     color: Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontBody
+                    elide: Text.ElideMiddle
                 }
             }
         }
@@ -196,30 +199,23 @@ FocusScope {
             anchors.right: parent.right
             visible: osd.mpv && osd.mpv.duration > 0
             text: osd.mpv ? qsTr("Ends at %1").arg(Qt.formatTime(new Date(clock.now.getTime() + (osd.mpv.duration - osd.mpv.position) * 1000 / Math.max(0.1, osd.mpv.speed)), "hh:mm")) : ""
-            color: Theme.textFaint
+            color: Theme.textDim
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
-        }
-        Text {
-            anchors.right: parent.right
-            text: osd.info
-            color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
+            font.pixelSize: Theme.fontBody
         }
     }
 
     // --- Bottom: times, seek bar, buttons, chapters -------------------------
     // One block that slides up to reveal the chapter row.
-    Rectangle {
+    Scrim {
         y: bottomBar.y - Theme.px(110)
         width: parent.width
         height: parent.height - y
-        gradient: Gradient {
-            GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: Math.min(0.9, Theme.px(140) / Math.max(1, osd.height - (bottomBar.y - Theme.px(110)))); color: "#C0000000" }
-            GradientStop { position: 1; color: "#E6000000" }
-        }
+        tone: "black"
+        from: 0
+        to: 0.9
+        // Dark well before the controls, then even to the bottom edge.
+        end: Math.min(1, Theme.px(200) / Math.max(1, height))
     }
 
     Item {

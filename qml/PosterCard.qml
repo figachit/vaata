@@ -42,7 +42,8 @@ Item {
     readonly property bool showWatched: !fadeWatched
     // Dimmed with a dark layer over the art (not transparency, which would
     // let the backdrop show through the cover).
-    readonly property bool dimmed: fadeWatched && card.watched === true && !focused && !hoverShown
+    property bool fadeWhenWatched: true   // off on the title page's big cover
+    readonly property bool dimmed: fadeWhenWatched && fadeWatched && card.watched === true && !focused && !hoverShown
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)

@@ -14,10 +14,8 @@ FocusScope {
 
     function refresh() {
         var first = d.id === undefined
-        var actionIndex = actions.currentIndex
+        keepFocusedAction()
         d = library.details(type, itemId)
-        // The actions model is rebuilt from `d`; keep the focused button.
-        Qt.callLater(function() { actions.currentIndex = Math.max(0, Math.min(actionIndex, actions.count - 1)) })
         if (first && isShow && d.seasons) {
             // Open on the season of the episode we'd play next.
             for (var i = 0; i < d.seasons.length; ++i)
@@ -44,9 +42,49 @@ FocusScope {
         }
     }
 
-    // A Watched/Favorite press rebuilds the buttons; the new one with this
-    // key pulses its icon so the change registers.
-    property string pulseKey: ""
+    // The action buttons. The list only changes when a button comes or
+    // goes (Resume after watching, a trailer found), not on every refresh:
+    // a string only notifies when it really changes, so the buttons aren't
+    // rebuilt (and don't blink) when Watched or Favorite flips.
+    readonly property string actionKeys: {
+        var a = [d.resume ? "resume" : "play"]
+        if (d.resume) a.push("restart")
+        if (d.trailer) a.push("trailer")
+        a.push("watched", "favorite")
+        if (d.id !== undefined && !d.matched) a.push("identify")   // Change artwork lives in the ⋯ menu
+        a.push("more")
+        return a.join(",")
+    }
+    readonly property var actionList: actionKeys.split(",")
+    // Focus stays on the same button when others come or go. The key is
+    // taken before `d` changes (a new model resets the list to its start);
+    // Play and Resume stand in for each other.
+    property string restoreKey: ""
+    function keepFocusedAction() {
+        var i = actions.currentIndex
+        restoreKey = i >= 0 && i < actionList.length ? actionList[i] : ""
+    }
+    onActionKeysChanged: Qt.callLater(function() {
+        var k = page.restoreKey
+        var i = page.actionList.indexOf(k)
+        if (i < 0 && (k === "play" || k === "restart")) i = page.actionList.indexOf("resume")
+        if (i < 0 && k === "resume") i = page.actionList.indexOf("play")
+        actions.currentIndex = Math.max(0, i)
+    })
+    function actionText(k) {
+        switch (k) {
+        case "play": return isShow && d.playLabel ? qsTr("Play %1").arg(d.playLabel) : qsTr("Play")
+        case "resume": return qsTr("Resume %1").arg(isShow ? d.playLabel : Theme.formatTime(d.position))
+        case "restart": return qsTr("Start over")
+        case "trailer": return qsTr("Trailer")
+        case "watched": return d.watched ? qsTr("Watched") : qsTr("Mark watched")
+        case "favorite": return d.favorite ? qsTr("Favorite") : qsTr("Add to favorites")
+        case "identify": return qsTr("Identify…")
+        }
+        return ""
+    }
+    readonly property var actionIcons: ({ play: "play", resume: "play", restart: "restart", trailer: "film", watched: "check",
+                                          favorite: "heart", identify: "edit", more: "more" })
 
     // Season change: the episodes slide out the way you went and the new
     // season's slide in (like home's categories). Tabs follow at once.
@@ -102,14 +140,12 @@ FocusScope {
     Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.3 }
     // The info sits at the bottom: fade the art to dark there. No shade
     // from the left: the whole picture shows above the info.
-    Rectangle {
+    Scrim {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: parent.height * 0.75
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.45; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.75) }
-            GradientStop { position: 0.75; color: Theme.bg }
-        }
+        from: 0
+        to: 1
+        end: 0.7
     }
 
     // --- Info --------------------------------------------------------------
@@ -131,6 +167,7 @@ FocusScope {
             card: page.d
             showLabel: false
             showCount: false   // the season tabs carry the counts here
+            fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
             visible: !page.isShow || page.height > Theme.px(700)
             artHeight: infoCol.height
             artWidth: Math.round(infoCol.height * 2 / 3)
@@ -201,50 +238,42 @@ FocusScope {
                 focus: true
                 interactive: false
                 keyNavigationEnabled: true
-                model: {
-                    var a = []
-                    var playText = page.isShow && page.d.playLabel ? qsTr("Play %1").arg(page.d.playLabel) : qsTr("Play")
-                    if (page.d.resume)
-                        a.push({ key: "resume", text: qsTr("Resume %1").arg(page.isShow ? page.d.playLabel : Theme.formatTime(page.d.position)), icon: "play", primary: true })
-                    else
-                        a.push({ key: "play", text: playText, icon: "play", primary: true })
-                    if (page.d.resume)
-                        a.push({ key: "restart", text: qsTr("Start over"), icon: "restart" })
-                    if (page.d.trailer)
-                        a.push({ key: "trailer", text: qsTr("Trailer"), icon: "film" })
-                    a.push({ key: "watched", text: page.d.watched ? qsTr("Watched") : qsTr("Mark watched"), icon: "check", checked: page.d.watched })
-                    a.push({ key: "favorite", text: page.d.favorite ? qsTr("Favorite") : qsTr("Add to favorites"), icon: "heart", checked: page.d.favorite })
-                    // Change artwork lives in the ⋯ menu.
-                    if (!page.d.matched)
-                        a.push({ key: "identify", text: qsTr("Identify…"), icon: "edit" })
-                    a.push({ key: "more", text: "", icon: "more" })
-                    return a
-                }
+                model: page.actionList
                 delegate: Button {
-                    text: modelData.text
-                    icon: modelData.icon
-                    primary: modelData.primary === true
-                    checked: modelData.checked === true
+                    id: actionBtn
+                    required property string modelData
+                    text: page.actionText(modelData)
+                    icon: page.actionIcons[modelData]
+                    primary: modelData === "play" || modelData === "resume"
+                    checked: modelData === "watched" ? page.d.watched === true : modelData === "favorite" ? page.d.favorite === true : false
                     focus: ListView.isCurrentItem
-                    onActivated: page.action(modelData.key)
-                    Component.onCompleted: if (modelData.key === page.pulseKey) { page.pulseKey = ""; pulse() }
+                    onActivated: page.action(modelData, actionBtn)
                 }
                 Keys.onDownPressed: if (page.isShow) seasonTabs.forceActiveFocus()
             }
         }
     }
 
-    function action(key) {
+    // Watched and Favorite change the page at once (the library's refresh
+    // comes in batches, about 0.4 s later, and then agrees).
+    function action(key, button) {
         switch (key) {
         case "play": app.startPlayer(d.playId, 0); break
         case "resume": app.startPlayer(d.playId, d.position || library.playInfo(d.playId).position); break
         case "restart": app.startPlayer(d.playId, 0); break
         case "trailer": app.openTrailer(d.trailer, d.title, d.logo); break
         case "watched":
-            pulseKey = key
+            if (button) button.pulse()
+            keepFocusedAction()
             library.setWatched(type === "movie" ? "movie" : "show", d.id, !d.watched)
+            // Either way the position goes back to the start, so Resume goes too.
+            d = Object.assign({}, d, { watched: !d.watched, resume: false, position: 0 })
             break
-        case "favorite": pulseKey = key; library.toggleFavorite(type === "movie" ? "movie" : "show", d.id); break
+        case "favorite":
+            if (button) button.pulse()
+            library.toggleFavorite(type === "movie" ? "movie" : "show", d.id)
+            d = Object.assign({}, d, { favorite: !d.favorite })
+            break
         case "more": app.titleMenu({ type: type === "movie" ? "movie" : "show", id: d.id }, true); break
         case "identify": app.openIdentify(type === "movie" ? "movie" : "show", d.id, d.title, d.year); break
         }

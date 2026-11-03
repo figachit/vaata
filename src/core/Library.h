@@ -78,6 +78,9 @@ public:
     Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden);
     // What removing a title involves: {paths: [files/folders], files, bytes}.
     Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
+    // Reads one video file's format and streams in the background (see
+    // MediaProbe) and answers with fileInfoReady.
+    Q_INVOKABLE void requestFileInfo(int itemId);
     // Takes a title out of the library for good: its files/folders are
     // excluded from future scans (Settings → Removed titles undoes it).
     // With deleteFiles the files are also deleted from disk.
@@ -131,6 +134,7 @@ signals:
     void identifyResults(const QVariantList &results);
     // Titles found again after their drive was away; `drive` is its name, or empty.
     void titlesReturned(int titles, const QString &drive);
+    void fileInfoReady(int itemId, const QVariantMap &info);
 
 private:
     void applyScan(const QList<ScanEntry> &entries);

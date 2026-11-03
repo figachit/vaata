@@ -339,9 +339,8 @@ FocusScope {
         id: osd
         anchors.fill: parent
         mpv: mpv
-        title: player.info.title || ""
-        subtitle: player.info.subtitle || ""
-        info: (mpv.videoCodec ? mpv.videoCodec.split(" ")[0] + " · " : "") + (mpv.hwdec && mpv.hwdec !== "no" ? "HW " + mpv.hwdec : "SW decode")
+        // An episode goes by its own code and name, not the show's.
+        title: player.info.kind === "episode" ? (player.info.code || "") + " · " + (player.info.episodeTitle || "") : (player.info.title || "")
         hasNext: player.hasNext
         volume: app.volume
         muted: app.muted

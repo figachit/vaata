@@ -124,9 +124,11 @@ three frames between 20% and 60% of the episode (past intros, before credits) ar
 most detailed one wins. This runs in the background, one file at a time, and pauses while a video plays.
 On a show's page, the backdrop changes to the focused episode's picture as you move through the episodes.
 
-**Title menu.** Hold A on any poster, press ☰, long-press with the mouse or touchscreen, or use the ⋯ button
-on a title page. It has Play/Resume, Start over, Open title page, Mark as watched, Favorites,
-**Move to category** (Automatic, Movies, Series, Other), **Hide**, **Change poster or backdrop** and Identify.
+**Title menu.** Hold A on any poster, press ☰, or long-press with the mouse or touchscreen. It has Play/Resume,
+Start over, Open title page, Mark as watched, Favorites, **Move to category** (Automatic, Movies, Series, Other),
+**Hide**, **Change poster or backdrop**, Identify and **File info** (size, container, video, audio and subtitle
+tracks; for a show, the episode Play would start). A title page's ⋯ button lists only what the page has no
+button for.
 The artwork page lists every poster and backdrop TMDB has for an identified title (textless, your metadata
 language and English) with the one in use marked; A uses one, the *None* tile removes it (the title card or
 aurora shows instead), X goes back to the default. Chosen artwork survives *Re-identify*. Hidden titles disappear from

@@ -1,0 +1,121 @@
+#include "MediaProbe.h"
+
+#include <QFileInfo>
+#include <QHash>
+
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/dict.h>
+}
+
+namespace {
+
+QString tag(const AVStream *s, const char *key)
+{
+    const AVDictionaryEntry *e = av_dict_get(s->metadata, key, nullptr, 0);
+    return e ? QString::fromUtf8(e->value) : QString();
+}
+
+// The names people know, not FFmpeg's internal ones.
+QString codecName(AVCodecID id)
+{
+    static const QHash<int, QString> known{
+        {AV_CODEC_ID_H264, QStringLiteral("H.264")},
+        {AV_CODEC_ID_HEVC, QStringLiteral("HEVC")},
+        {AV_CODEC_ID_AV1, QStringLiteral("AV1")},
+        {AV_CODEC_ID_VP9, QStringLiteral("VP9")},
+        {AV_CODEC_ID_MPEG2VIDEO, QStringLiteral("MPEG-2")},
+        {AV_CODEC_ID_MPEG4, QStringLiteral("MPEG-4")},
+        {AV_CODEC_ID_AAC, QStringLiteral("AAC")},
+        {AV_CODEC_ID_AC3, QStringLiteral("Dolby Digital")},
+        {AV_CODEC_ID_EAC3, QStringLiteral("Dolby Digital Plus")},
+        {AV_CODEC_ID_TRUEHD, QStringLiteral("Dolby TrueHD")},
+        {AV_CODEC_ID_DTS, QStringLiteral("DTS")},
+        {AV_CODEC_ID_FLAC, QStringLiteral("FLAC")},
+        {AV_CODEC_ID_MP3, QStringLiteral("MP3")},
+        {AV_CODEC_ID_OPUS, QStringLiteral("Opus")},
+        {AV_CODEC_ID_SUBRIP, QStringLiteral("SRT")},
+        {AV_CODEC_ID_ASS, QStringLiteral("ASS")},
+        {AV_CODEC_ID_HDMV_PGS_SUBTITLE, QStringLiteral("PGS")},
+        {AV_CODEC_ID_DVD_SUBTITLE, QStringLiteral("VobSub")},
+    };
+    const auto it = known.constFind(id);
+    if (it != known.constEnd())
+        return *it;
+    const AVCodecDescriptor *d = avcodec_descriptor_get(id);
+    return d ? QString::fromUtf8(d->name).toUpper() : QStringLiteral("?");
+}
+
+QString channels(int n)
+{
+    switch (n) {
+    case 1:
+        return QStringLiteral("Mono");
+    case 2:
+        return QStringLiteral("Stereo");
+    case 6:
+        return QStringLiteral("5.1");
+    case 8:
+        return QStringLiteral("7.1");
+    default:
+        return QStringLiteral("%1 ch").arg(n);
+    }
+}
+
+} // namespace
+
+QVariantMap MediaProbe::probe(const QString &path)
+{
+    QVariantMap out{{"path", path}, {"size", QFileInfo(path).size()}};
+    AVFormatContext *ctx = nullptr;
+    if (avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, nullptr) < 0)
+        return out;
+    // Enough to know the frame rate; the codecs come from the headers.
+    ctx->max_analyze_duration = 2 * AV_TIME_BASE;
+    if (avformat_find_stream_info(ctx, nullptr) < 0) {
+        avformat_close_input(&ctx);
+        return out;
+    }
+    out["container"] = QString::fromUtf8(ctx->iformat->long_name ? ctx->iformat->long_name : ctx->iformat->name);
+    if (ctx->duration > 0)
+        out["duration"] = double(ctx->duration) / AV_TIME_BASE;
+    if (ctx->bit_rate > 0)
+        out["bitrate"] = qint64(ctx->bit_rate);
+
+    QVariantList video, audio, subtitles;
+    for (unsigned i = 0; i < ctx->nb_streams; ++i) {
+        const AVStream *s = ctx->streams[i];
+        const AVCodecParameters *p = s->codecpar;
+        if (s->disposition & AV_DISPOSITION_ATTACHED_PIC)
+            continue; // cover art, not a video track
+        QVariantMap m{{"codec", codecName(p->codec_id)},
+                      {"language", tag(s, "language")},
+                      {"title", tag(s, "title")},
+                      {"default", (s->disposition & AV_DISPOSITION_DEFAULT) != 0}};
+        switch (p->codec_type) {
+        case AVMEDIA_TYPE_VIDEO:
+            m["width"] = p->width;
+            m["height"] = p->height;
+            if (s->avg_frame_rate.num > 0 && s->avg_frame_rate.den > 0)
+                m["fps"] = av_q2d(s->avg_frame_rate);
+            m["hdr"] = p->color_trc == AVCOL_TRC_SMPTE2084 || p->color_trc == AVCOL_TRC_ARIB_STD_B67;
+            video.append(m);
+            break;
+        case AVMEDIA_TYPE_AUDIO:
+            m["channels"] = channels(p->ch_layout.nb_channels);
+            audio.append(m);
+            break;
+        case AVMEDIA_TYPE_SUBTITLE:
+            subtitles.append(m);
+            break;
+        default:
+            break;
+        }
+    }
+    out["video"] = video;
+    out["audio"] = audio;
+    out["subtitles"] = subtitles;
+    avformat_close_input(&ctx);
+    return out;
+}

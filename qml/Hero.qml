@@ -69,22 +69,18 @@ Item {
 
     // Keep text and tiles readable: dark at the left and bottom. (Nothing
     // sits at the top any more, so the top isn't shaded.)
-    Rectangle {
+    Scrim {
         anchors.fill: parent
         visible: root.sideShade
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.85) }
-            GradientStop { position: 0.55; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.25) }
-            GradientStop { position: 1.0; color: "transparent" }
-        }
+        horizontal: true
+        from: 0.85
+        end: 0.9
     }
-    Rectangle {
+    Scrim {
         anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.5; color: "transparent" }
-            GradientStop { position: 1.0; color: Theme.bg }
-        }
+        from: 0
+        to: 1
+        start: 0.45
     }
     Rectangle {
         anchors.fill: parent

@@ -27,6 +27,7 @@ add_library(kinazala_core STATIC
     src/core/AppSettings.cpp
     src/core/FrameGrabber.cpp
     src/core/FileHash.cpp
+    src/core/MediaProbe.cpp
 )
 target_include_directories(kinazala_core PUBLIC src)
 target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
@@ -68,6 +69,7 @@ qt_add_qml_module(kinazala
         qml/Button.qml
         qml/LoadingLogo.qml
         qml/GlassPanel.qml
+        qml/Scrim.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
         qml/HintBar.qml

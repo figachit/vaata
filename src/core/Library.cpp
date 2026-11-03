@@ -4,6 +4,7 @@
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
+#include "MediaProbe.h"
 #include "NfoReader.h"
 
 #include <QDateTime>
@@ -1758,6 +1759,19 @@ qint64 pathSize(const QString &path)
     return total;
 }
 } // namespace
+
+void Library::requestFileInfo(int itemId)
+{
+    const QString path = m_db.scalar("SELECT path FROM items WHERE id=?", {itemId}).toString();
+    if (path.isEmpty())
+        return;
+    auto *watcher = new QFutureWatcher<QVariantMap>(this);
+    connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher, itemId]() {
+        emit fileInfoReady(itemId, watcher->result());
+        watcher->deleteLater();
+    });
+    watcher->setFuture(QtConcurrent::run([path]() { return MediaProbe::probe(path); }));
+}
 
 QVariantMap Library::removalInfo(const QString &type, int id)
 {
