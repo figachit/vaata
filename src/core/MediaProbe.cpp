@@ -50,16 +50,11 @@ QString codecName(AVCodecID id)
 QString channels(int n)
 {
     switch (n) {
-    case 1:
-        return QStringLiteral("Mono");
-    case 2:
-        return QStringLiteral("Stereo");
-    case 6:
-        return QStringLiteral("5.1");
-    case 8:
-        return QStringLiteral("7.1");
-    default:
-        return QStringLiteral("%1 ch").arg(n);
+    case 1: return QStringLiteral("Mono");
+    case 2: return QStringLiteral("Stereo");
+    case 6: return QStringLiteral("5.1");
+    case 8: return QStringLiteral("7.1");
+    default: return QStringLiteral("%1 ch").arg(n);
     }
 }
 
@@ -106,11 +101,8 @@ QVariantMap MediaProbe::probe(const QString &path)
             m["channels"] = channels(p->ch_layout.nb_channels);
             audio.append(m);
             break;
-        case AVMEDIA_TYPE_SUBTITLE:
-            subtitles.append(m);
-            break;
-        default:
-            break;
+        case AVMEDIA_TYPE_SUBTITLE: subtitles.append(m); break;
+        default: break;
         }
     }
     out["video"] = video;

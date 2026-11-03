@@ -23,7 +23,13 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 
 Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `qml` / `test` before committing. CI
 (`.github/workflows/checks.yml`) runs the same on pull requests and on `main`; every check must pass.
-- C++ formatting: `.clang-format` (WebKit-based, 130 columns). Run `scripts/check.sh fix` before committing.
+- C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 18.1.8 exactly (other
+  versions format differently): `pip install --user clang-format==18.1.8`.
+- Git hooks: `lefthook.yml`. Once per clone: `pip install --user lefthook clang-format==18.1.8 && lefthook install`.
+  Commits then format their C++ files automatically, and a push with unformatted code is refused. Never push
+  to `main` directly: go through a pull request so CI runs first.
+- Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
+  (`scripts/claude-format-hook.sh`, clang-format 18.1.8; without it, a note says the file wasn't formatted).
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
 - qmllint: `.qmllint.ini`; runs the `all_qmllint` build target, and any warning fails. Unqualified access is
   off because the C++ objects are context properties. For a lookup that is dynamic on purpose, end the line

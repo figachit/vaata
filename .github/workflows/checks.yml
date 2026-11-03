@@ -12,7 +12,7 @@ jobs:
   checks:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Same Qt as the Flatpak (KDE runtime 6.11), so qmllint knows its types.
       - uses: jurplel/install-qt-action@v4
@@ -25,7 +25,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
             libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
-            libgl-dev libxkbcommon-dev clang-format clang-tidy
+            libgl-dev libxkbcommon-dev clang-tidy
+          # Pinned, the same version as the lefthook hooks (scripts/check.sh).
+          pip install clang-format==18.1.8
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
