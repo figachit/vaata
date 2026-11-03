@@ -1,17 +1,24 @@
 import QtQuick
 
-// Sort and filter options for one home category, kept per category.
-// ▲▼ choose a row, ◀▶ (or A) change it; every change applies at once.
-SidePanel {
+// Sort and filter options for one home category, kept per category: a
+// modal over the grid, like the title menu (hold A). ▲▼ choose a row, ◀▶
+// (or A) change it; every change applies at once. B closes.
+FocusScope {
     id: panel
-    title: qsTr("Sort & filter")
     property string category
     property string categoryName
     property var opts: ({})
     property var facets: ({ genres: [], decades: [] })
     property Item returnFocus: null
     signal closed()
-    onDismissRequested: close()
+
+    anchors.fill: parent
+    // Fades in with the box settling from slightly small, as ConfirmDialog.
+    property bool open: false
+    visible: open || opacity > 0
+    enabled: open
+    opacity: open ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: panel.open ? 180 : 120 } }
 
     readonly property var sorts: [
         { k: "title", t: qsTr("Name") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Recently added") },
@@ -56,7 +63,7 @@ SidePanel {
         }
         return ""
     }
-    // A one-line summary for the options button on the category bar.
+    // A one-line summary for the sort & filter button under the grid.
     function summary(o) {
         var s = (sorts.filter(function(x) { return x.k === (o.sort || "title") })[0] || sorts[0]).t
         var f = (o.genre ? 1 : 0) + (o.decade ? 1 : 0) + (o.hideWatched ? 1 : 0)
@@ -86,46 +93,83 @@ SidePanel {
           action: function() { panel.opts = {}; settings.setGridOptions(panel.category, {}) } },
     ]
 
-    Text {
-        id: sub
-        anchors { left: parent.left; leftMargin: Theme.px(8) }
-        text: panel.categoryName
-        color: Theme.textDim
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
-    }
+    Rectangle { anchors.fill: parent; color: Theme.scrim }
+    MouseArea { anchors.fill: parent; onClicked: panel.close(); onWheel: (w) => w.accepted = true }
 
-    ListView {
-        id: list
-        anchors { top: sub.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.top }
-        clip: true
-        spacing: Theme.px(2)
-        model: panel.rows
-        delegate: SettingRow {
-            width: list.width
-            label: modelData.label
-            detail: modelData.detail ? modelData.detail() : ""
-            value: panel.opts !== undefined ? modelData.value() : ""
-            adjustable: modelData.adjust !== undefined
-            current: ListView.isCurrentItem && list.activeFocus
-            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
-            onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; modelData.adjust(dir) }
-        }
-        function activate() {
-            var r = panel.rows[currentIndex]
-            if (r.action) r.action()
-            else if (r.adjust) r.adjust(1)
-        }
-        Keys.onLeftPressed: { var r = panel.rows[currentIndex]; if (r.adjust) r.adjust(-1) }
-        Keys.onRightPressed: { var r = panel.rows[currentIndex]; if (r.adjust) r.adjust(1) }
-        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
-        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-    }
+    Rectangle {
+        anchors.centerIn: parent
+        width: Theme.px(520)
+        height: col.implicitHeight + Theme.px(56)
+        radius: Theme.radius * 2
+        color: Theme.surface
+        scale: panel.open || Theme.reduceMotion ? 1 : 0.96
+        Behavior on scale { NumberAnimation { duration: panel.open ? 200 : 120; easing.type: Theme.enterEasing } }
+        MouseArea { anchors.fill: parent; onWheel: (w) => w.accepted = true }   // clicks on the box don't close it
 
-    HintBar {
-        id: hint
-        anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
-        hints: [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+        Column {
+            id: col
+            anchors.centerIn: parent
+            width: parent.width - Theme.px(56)
+            spacing: Theme.px(6)
+            Text {
+                width: parent.width
+                text: qsTr("Sort & filter")
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                width: parent.width
+                text: panel.categoryName
+                color: Theme.textDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Item { width: 1; height: Theme.px(10) }
+
+            ListView {
+                id: list
+                width: parent.width
+                height: contentHeight
+                interactive: false
+                spacing: Theme.px(2)
+                model: panel.rows
+                delegate: SettingRow {
+                    width: list.width
+                    label: modelData.label
+                    detail: modelData.detail ? modelData.detail() : ""
+                    value: panel.opts !== undefined ? modelData.value() : ""
+                    adjustable: modelData.adjust !== undefined
+                    current: ListView.isCurrentItem && list.activeFocus
+                    onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
+                    onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; modelData.adjust(dir) }
+                }
+                function activate() {
+                    var r = panel.rows[currentIndex]
+                    if (r.action) r.action()
+                    else if (r.adjust) r.adjust(1)
+                }
+                Keys.onUpPressed: currentIndex = (currentIndex - 1 + count) % count
+                Keys.onDownPressed: currentIndex = (currentIndex + 1) % count
+                Keys.onLeftPressed: { var r = panel.rows[currentIndex]; if (r.adjust) r.adjust(-1) }
+                Keys.onRightPressed: { var r = panel.rows[currentIndex]; if (r.adjust) r.adjust(1) }
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
+                Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
+            }
+
+            // Hints only take room when they show (they are on demand).
+            Item { width: 1; height: Theme.px(10); visible: boxHints.shown }
+            HintBar {
+                id: boxHints
+                visible: shown
+                anchors.horizontalCenter: parent.horizontalCenter
+                hints: [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+            }
+        }
     }
 
     Keys.onPressed: (e) => {

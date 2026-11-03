@@ -2,6 +2,9 @@ import QtQuick
 
 FocusScope {
     id: page
+    // Opaque, so Home doesn't show through while this page fades in over it
+    // (and then vanish at once when the fade ends).
+    Rectangle { anchors.fill: parent; color: Theme.bg }
 
     readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var sorts: [{ k: "title", t: qsTr("Title") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Date added") }]
@@ -153,7 +156,9 @@ FocusScope {
 
     Text {
         id: heading
-        x: Theme.gutter
+        // Lined up with the rows' text, not the screen edge: the list is a
+        // centred column.
+        x: list.x + Theme.px(14)
         y: Theme.px(32)
         text: qsTr("Settings")
         color: Theme.text
@@ -165,7 +170,7 @@ FocusScope {
 
     ListView {
         id: list
-        anchors { top: heading.bottom; topMargin: Theme.px(18); bottom: hints.top; bottomMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
+        anchors { top: heading.bottom; topMargin: Theme.px(4); bottom: hints.top; bottomMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
         width: Math.min(parent.width - Theme.gutter * 2, Theme.px(860))
         clip: true
         focus: true
@@ -219,6 +224,26 @@ FocusScope {
         Keys.onPressed: (e) => {
             var r = page.rows[currentIndex]
             if (e.key === Qt.Key_F2 && r && r.remove) { r.remove(); e.accepted = true }
+        }
+    }
+
+    // Rows scroll out under soft edges instead of being cut mid-line.
+    Rectangle {
+        anchors { left: list.left; right: list.right; top: list.top }
+        height: Theme.px(24)
+        visible: !list.atYBeginning
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.bg }
+            GradientStop { position: 1; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) }
+        }
+    }
+    Rectangle {
+        anchors { left: list.left; right: list.right; bottom: list.bottom }
+        height: Theme.px(40)
+        visible: !list.atYEnd
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0) }
+            GradientStop { position: 1; color: Theme.bg }
         }
     }
 

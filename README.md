@@ -109,11 +109,12 @@ keyboard. ▲▼ change hours/minutes/seconds, ◀▶ pick the field, A jumps; o
 
 **Home.** ◀▶ move along the row, ▼ goes to the categories and the grid (◀▶ or LB/RB switch category),
 B or ▲ at the top returns to the row. The last tile of the row, *Browse all*, opens the grid too.
+Search sits at the left end of the category bar and Settings at the right (◀ past the first tab, ▶ past the last).
 *Other* lists titles from library folders whose type is set to **Other** in Settings (home videos, clips…).
 Titles without artwork get an aurora backdrop in the colour of their title card.
 
 **Sort & filter.** Each category tab shows how many titles it has. In the grid, **Y** (Sort) and **X** (Filter)
-open a side panel, as in Steam's library; the button at the right of the category bar does the same.
+open a Sort & filter dialog; the button at the bottom right of the grid (▼ from its last row) does the same.
 Sort by name, year, recently added, unwatched first or runtime (and reverse it), filter by genre or decade,
 and hide watched titles. Settings are kept per category. Favorites always come first in the grid;
 the featured row ignores them.

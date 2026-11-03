@@ -93,14 +93,15 @@ FocusScope {
     // without a still keep the show's backdrop (or its aurora).
     Hero {
         anchors.fill: parent
+        sideShade: false
         card: page.focusedEpisode && page.focusedEpisode.still
               ? { still: page.focusedEpisode.still, title: page.d.title || "" }
               : (page.d.id !== undefined ? page.d : null)
     }
     // A little darker than home: text and buttons sit on top of the art here.
     Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.3 }
-    // The info sits at the bottom: fade the art to dark there. (The left
-    // side already has the backdrop's own shade.)
+    // The info sits at the bottom: fade the art to dark there. No shade
+    // from the left: the whole picture shows above the info.
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: parent.height * 0.75

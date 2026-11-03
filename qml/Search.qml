@@ -3,6 +3,9 @@ import QtQuick
 // Search and browse the whole library: keyboard on top, poster grid below.
 FocusScope {
     id: page
+    // Opaque, so Home doesn't show through while this page fades in over it
+    // (and then vanish at once when the fade ends).
+    Rectangle { anchors.fill: parent; color: Theme.bg }
     property var results: []
     property string filter: "all"   // all, movies, shows
     property string initialText: ""

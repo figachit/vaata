@@ -4,6 +4,9 @@ import QtQuick
 // Unhide brings a title back.
 FocusScope {
     id: page
+    // Opaque, so Home doesn't show through while this page fades in over it
+    // (and then vanish at once when the fade ends).
+    Rectangle { anchors.fill: parent; color: Theme.bg }
     property var items: []
 
     function refresh() {

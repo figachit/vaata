@@ -19,7 +19,9 @@ Rectangle {
     signal adjust(int dir)
 
     // A long description wraps to a second line; the row grows by that line.
-    height: header ? Theme.px(36)
+    // A header has room above it, so groups read as groups; its label sits
+    // at the bottom, next to the rows it names.
+    height: header ? Theme.px(52)
           : detail !== "" ? Theme.px(62) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount))
           : Theme.px(48)
     radius: Theme.radius
@@ -37,8 +39,8 @@ Rectangle {
     Text {
         anchors { left: parent.left; leftMargin: Theme.px(14); right: statusIcon.visible ? statusIcon.left : valueText.left; rightMargin: Theme.px(10)
                   top: parent.top; topMargin: root.detail !== "" ? Theme.px(9) : 0
-                  bottom: root.detail !== "" ? undefined : parent.bottom }
-        verticalAlignment: Text.AlignVCenter
+                  bottom: root.detail !== "" ? undefined : parent.bottom; bottomMargin: root.header ? Theme.px(8) : 0 }
+        verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
         height: root.detail !== "" ? implicitHeight : undefined
         text: (root.selected ? "●  " : "") + root.label
         color: root.header ? Theme.textFaint : root.current ? Theme.bg : Theme.text

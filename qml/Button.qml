@@ -25,6 +25,11 @@ FocusScope {
     readonly property bool lit: activeFocus || selected
     readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
     readonly property bool iconOnly: text === ""
+    // For secondary buttons that shouldn't compete with the content (Home's
+    // Search and Settings): a dim icon at rest, brighter on hover, and the
+    // label slides out beside the icon only while focused.
+    property bool subtle: false
+    readonly property bool collapsed: subtle && !activeFocus
     signal activated()
 
     // One quick pop of the icon to confirm a toggle took effect (Details
@@ -41,8 +46,13 @@ FocusScope {
     scale: mouse.pressed ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
 
-    implicitWidth: iconOnly ? implicitHeight : row.implicitWidth + Theme.px(36)
+    implicitWidth: iconOnly || collapsed ? implicitHeight
+                 : subtle ? row.x + row.implicitWidth + Theme.px(18)
+                 : row.implicitWidth + Theme.px(36)
     implicitHeight: Theme.px(44)
+    Behavior on implicitWidth { enabled: root.subtle; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
+    // The label of a subtle button is cut off while the pill is narrow.
+    clip: subtle
     activeFocusOnTab: true
 
     Rectangle {
@@ -60,11 +70,15 @@ FocusScope {
     // Matches the background drawn above: accent (primary), red (danger)
     // or the light pill of a focused plain button.
     readonly property color fg: root.lit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
-                                         : root.danger ? Theme.danger : Theme.text
+                                         : root.danger ? Theme.danger
+                                         : root.subtle && !root.hovered ? Theme.textDim : Theme.text
 
     Row {
         id: row
-        anchors.centerIn: parent
+        // A subtle button keeps its icon where it sits in the round pill
+        // and lets the label grow to the right of it.
+        x: root.subtle ? (root.implicitHeight - iconItem.size) / 2 : (parent.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(8)
         ButtonGlyph {
             visible: root.hintShown
@@ -90,6 +104,8 @@ FocusScope {
         Text {
             id: label
             visible: !root.iconOnly
+            opacity: root.collapsed ? 0 : 1
+            Behavior on opacity { enabled: root.subtle; NumberAnimation { duration: Theme.move(160) } }
             text: root.text
             color: root.fg
             font.family: Theme.font

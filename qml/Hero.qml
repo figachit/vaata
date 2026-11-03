@@ -7,6 +7,9 @@ Item {
     id: root
     property var card: null
     property bool dimmed: false     // darker while browsing the grid
+    // Shade the left side, where Home's title and text sit over the art.
+    // The title page keeps its text at the bottom and turns this off.
+    property bool sideShade: true
 
     property bool flip: false
     // The first backdrop of a page appears at once (it's usually the image
@@ -64,9 +67,11 @@ Item {
     Layer { id: a; front: !root.flip }
     Layer { id: b; front: root.flip }
 
-    // Keep text and tiles readable: dark at the left and bottom.
+    // Keep text and tiles readable: dark at the left and bottom. (Nothing
+    // sits at the top any more, so the top isn't shaded.)
     Rectangle {
         anchors.fill: parent
+        visible: root.sideShade
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.85) }
@@ -77,8 +82,6 @@ Item {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55) }
-            GradientStop { position: 0.2; color: "transparent" }
             GradientStop { position: 0.5; color: "transparent" }
             GradientStop { position: 1.0; color: Theme.bg }
         }

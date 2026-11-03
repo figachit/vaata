@@ -55,7 +55,7 @@ FocusScope {
     }
     // row 0: sort (Y), 2: genre filter (X)
     function openOptions(row) {
-        var from = grid.activeFocus ? grid : tabsFocus
+        var from = grid.activeFocus ? grid : optionsBtn.activeFocus ? optionsBtn : tabsFocus
         gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
     }
     Connections {
@@ -70,7 +70,7 @@ FocusScope {
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || topBar.activeFocus || catBar.activeFocus || grid.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || optionsBtn.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) addBtn.forceActiveFocus()
     }
@@ -173,49 +173,24 @@ FocusScope {
                 onWheel: (w) => { if (w.angleDelta.y < 0 && row.count > 0) home.enterBrowse() }
             }
 
-            FocusScope {
-                id: topBar
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: Theme.px(64)
-                Button {
-                    id: searchBtn
-                    x: Theme.gutter
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Search")
-                    icon: "search"
-                    hint: "Y"
-                    hintOnDemand: true
-                    flat: true
-                    focus: true
-                    KeyNavigation.right: settingsBtn
-                    onActivated: app.openSearch()
+            // Background work (scanning, fetching artwork), top left. A pill
+            // of its own: there is no bar or shade up here to read it on.
+            Rectangle {
+                x: Theme.gutter
+                y: Theme.px(20)
+                visible: library.status !== ""
+                width: statusText.implicitWidth + Theme.px(24)
+                height: Theme.px(32)
+                radius: height / 2
+                color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.6)
+                Text {
+                    id: statusText
+                    anchors.centerIn: parent
+                    text: library.status
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
                 }
-                Row {
-                    anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
-                    spacing: Theme.px(16)
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: library.status
-                        color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                    }
-                    Button {
-                        id: settingsBtn
-                        text: qsTr("Settings")
-                        icon: "settings"
-                        hint: "VIEW"
-                        hintOnDemand: true
-                        flat: true
-                        KeyNavigation.left: searchBtn
-                        onActivated: app.openSettings()
-                    }
-                }
-                Keys.onDownPressed: { if (row.count > 0) row.forceActiveFocus(); else addBtn.forceActiveFocus() }
-                property Item last: searchBtn
-                function enter() { last.forceActiveFocus() }
-                Connections { target: searchBtn; function onActiveFocusChanged() { if (searchBtn.activeFocus) topBar.last = searchBtn } }
-                Connections { target: settingsBtn; function onActiveFocusChanged() { if (settingsBtn.activeFocus) topBar.last = settingsBtn } }
             }
 
             // Title info for the focused tile.
@@ -342,7 +317,6 @@ FocusScope {
                 Keys.onReturnPressed: (e) => rowHold.pressed(e)
                 Keys.onEnterPressed: (e) => rowHold.pressed(e)
                 Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) rowHold.released(e) }
-                Keys.onUpPressed: topBar.enter()
                 Keys.onDownPressed: home.enterBrowse()
                 Keys.onPressed: (e) => {
                     var c = home.featured[currentIndex]
@@ -395,7 +369,8 @@ FocusScope {
                         onActivated: app.openFolderPicker()
                     }
                 }
-                Keys.onUpPressed: topBar.enter()
+                // Search and Settings are in the bar below.
+                Keys.onDownPressed: searchBtn.forceActiveFocus()
             }
         }
 
@@ -406,7 +381,6 @@ FocusScope {
             z: 2                       // over the grid, which scrolls under it
             width: parent.width
             height: Theme.px(68)
-            visible: row.count > 0
 
             // Frosted while browsing: the grid shows through, blurred. The
             // grid section starts at the bar's top, so the bar's area in it
@@ -426,16 +400,47 @@ FocusScope {
                     else if (w.angleDelta.y < 0 && !home.browsing) home.enterBrowse()
                 }
             }
-            // Focus target for the tabs (◀▶ switch category; ▶ past the last
-            // goes to the options button).
+            // Focus target for the tabs (◀▶ switch category; past the first
+            // goes to Search, past the last to Settings).
             Item {
                 id: tabsFocus
                 focus: true
-                Keys.onLeftPressed: home.switchCategory(-1)
+                Keys.onLeftPressed: {
+                    if (home.categoryIndex(home.category) > 0) home.switchCategory(-1)
+                    else searchBtn.forceActiveFocus()
+                }
                 Keys.onRightPressed: {
                     if (home.categoryIndex(home.category) < home.categories.length - 1) home.switchCategory(1)
-                    else if (optionsBtn.visible) optionsBtn.forceActiveFocus()
+                    else settingsBtn.forceActiveFocus()
                 }
+            }
+            // Search at the left end of the bar, Settings at the right: always
+            // there, on the hero screen and while browsing.
+            Button {
+                id: searchBtn
+                x: Theme.gutter
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Search")
+                icon: "search"
+                // Y is Search on the hero screen; while browsing it sorts.
+                hint: home.browsing ? "" : "Y"
+                hintOnDemand: true
+                flat: true
+                subtle: true   // least important in the bar: the categories lead
+                onActivated: app.openSearch()
+                Keys.onRightPressed: { if (tabs.visible) tabsFocus.forceActiveFocus(); else settingsBtn.forceActiveFocus() }
+            }
+            Button {
+                id: settingsBtn
+                anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
+                text: qsTr("Settings")
+                icon: "settings"
+                hint: "VIEW"
+                hintOnDemand: true
+                flat: true
+                subtle: true
+                onActivated: app.openSettings()
+                Keys.onLeftPressed: { if (tabs.visible) tabsFocus.forceActiveFocus(); else searchBtn.forceActiveFocus() }
             }
             // L1 / R1 at the ends of the tabs, as in Steam.
             ButtonGlyph {
@@ -450,6 +455,7 @@ FocusScope {
             }
             Row {
                 id: tabs
+                visible: row.count > 0
                 anchors.centerIn: parent
                 spacing: Theme.px(10)
                 Repeater {
@@ -507,23 +513,14 @@ FocusScope {
                     }
                 }
             }
-            // Sort & filter for the current category.
-            Button {
-                id: optionsBtn
-                visible: home.browsing
-                anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
-                flat: true
-                icon: "sliders"
-                hint: "Y"
-                hintOnDemand: true
-                text: home.optionsSummary
-                onActivated: home.openOptions(0)
-                Keys.onLeftPressed: tabsFocus.forceActiveFocus()
+            Keys.onUpPressed: {
+                if (home.browsing) home.leaveBrowse()
+                else if (row.count > 0) row.forceActiveFocus()
+                else addBtn.forceActiveFocus()
             }
-            Keys.onUpPressed: home.leaveBrowse()
-            Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus()
-            Keys.onReturnPressed: if (grid.count > 0) grid.forceActiveFocus()
-            Keys.onEnterPressed: if (grid.count > 0) grid.forceActiveFocus()
+            Keys.onDownPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
+            Keys.onReturnPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
+            Keys.onEnterPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
             Keys.onPressed: (e) => {
                 if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter
                 else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
@@ -581,16 +578,18 @@ FocusScope {
                         // evenly on both sides.
                         x: Theme.gutter - gap / 2 + Math.floor((span - width) / 2)
                         width: cellWidth * columns
-                        bottomMargin: Theme.px(56)
+                        bottomMargin: bottomBar.height + Theme.px(8)   // the last row clears the bottom strip
                         cellWidth: Math.floor(span / columns)
                         cellHeight: Math.round(coverWidth * 1.5) + Theme.px(72)
                         model: gridKeys
                         keyNavigationEnabled: true
-                        // Down into a shorter last row lands on its last item instead of doing nothing.
+                        // Down into a shorter last row lands on its last item;
+                        // down from the last row goes to sort & filter.
                         Keys.onDownPressed: {
                             var cols = columns
                             if (currentIndex + cols < count) moveCurrentIndexDown()
                             else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
+                            else optionsBtn.forceActiveFocus()
                         }
                         // Only ever scroll vertically; a trackpad swipe could
                         // otherwise shift the columns sideways.
@@ -709,27 +708,54 @@ FocusScope {
         z: 50
     }
 
-    // While browsing, the hints sit on a frosted strip across the bottom
-    // that the grid scrolls under (only while they are shown). Not on the
-    // hero screen, where the category bar takes the bottom edge.
+    // While browsing, a frosted strip across the bottom that the grid
+    // scrolls under: the hints at its left, sort & filter at its right.
+    // Not on the hero screen, where the category bar takes the bottom edge.
     GlassPanel {
+        id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: hints.height + Theme.px(28)
+        height: Theme.px(60)
         sourceItem: gridSection
         sourceRect: Qt.rect(0, gridSection.height - height, width, height)
-        opacity: home.browsing && hints.shown ? 1 : 0
+        opacity: home.browsing ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
+    }
+    // Sort & filter for the current category (Y sorts, X filters).
+    // ▼ from the grid's last row reaches it; ▲ or B goes back.
+    Button {
+        id: optionsBtn
+        anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: bottomBar.verticalCenter }
+        opacity: bottomBar.opacity
+        visible: opacity > 0
+        flat: true
+        icon: "sliders"
+        hint: "Y"
+        hintOnDemand: true
+        text: home.optionsSummary
+        onActivated: home.openOptions(0)
+        Keys.onUpPressed: { if (grid.count > 0) grid.forceActiveFocus(); else tabsFocus.forceActiveFocus() }
+        Keys.onPressed: (e) => {
+            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) {
+                if (grid.count > 0) grid.forceActiveFocus(); else tabsFocus.forceActiveFocus()
+                e.accepted = true
+            } else if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }   // X: filter
+            else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }     // Y: sort
+        }
     }
 
     HintBar {
         id: hints
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(14) }
+        // Browsing: at the left of the bottom strip. Hero screen: top
+        // right, where the old top bar was (the category bar has the
+        // bottom edge).
+        x: home.browsing ? Theme.gutter : parent.width - Theme.gutter - width
+        y: home.browsing ? bottomBar.y + (bottomBar.height - height) / 2 : Theme.px(24)
         visible: home.browsing || row.activeFocus
         // Search (Y), Sort (Y) and the category keys (L1/R1) are on the
         // buttons themselves.
         hints: row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }]
-               : catBar.activeFocus
+               : catBar.activeFocus || optionsBtn.activeFocus
                ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
     }
