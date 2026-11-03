@@ -1,0 +1,238 @@
+# Kinazala design
+
+How Kinazala looks and moves, and why. The values live in `qml/Theme.qml`; this file explains the roles and
+rules behind them. Update both together.
+
+## The idea
+
+A ten-foot, controller-first library on a dark frame. The artwork (posters, backdrops, logos) carries the
+colour and the mood; the interface stays neutral and quiet around it, with one accent the user chooses.
+Two kinds of screens:
+
+- **Browsing** (Home, title page, artwork): the art leads. Backdrops fill the screen, covers are the content.
+- **Operating** (Settings, side panels, dialogs, player controls): scanability and clear focus come first.
+
+Reference points are Steam's Big Picture / Steam Deck library (glass bars, pill tabs, controller hints),
+without copying it.
+
+## Character
+
+Kinazala's emotional range is calm and confident, like a good home cinema: it remembers where you were and has
+the next thing ready.
+
+**Thesis:** Kinazala should feel like it's paying attention: it knows what you watched, what's next, and when
+you'll finish.
+
+Delight comes from being one step ahead at the moments that matter, never from decoration:
+
+- **Proportional to the moment.** Things that happen every day (opening the app, favoriting, marking watched)
+  get quiet, certain feedback only. Rare, earned moments (finishing a season or a show, the first scan of a new
+  library, a drive coming back) may say a little more.
+- **Never in the way.** No sound, nothing that blocks or delays the task, nothing that can't be dismissed at
+  once; it must still feel right the hundredth time.
+- **Truthful.** Progress shows real counts; wording never claims more than the app knows ("That's the last
+  episode", not "You've watched everything").
+- **Kinazala's own materials:** the show's logo and backdrop, the aurora, the accent, plain short sentences. No
+  stock whimsy, no exclamation marks.
+
+The moments in the app now:
+
+- **End of a season:** the Up next card reads "That's Season 1 · Up next"; autoplay carries on as usual.
+- **End of a show:** the final frame dims under the show's logo and "That's the last episode."; back to the show
+  by itself after a few seconds, or at once with A or B.
+- **Empty library:** the aurora (in the accent's hue) behind "Your library is empty"; the folder picker lists SD
+  cards and USB drives first.
+- **First scan done:** "Your library is ready: 31 movies, 1 series".
+- **Working:** "Getting artwork and details · 12 left" counts titles, not requests.
+- **A drive comes back:** "SanDisk is back: 33 titles, with your progress". Watch state was kept all along; the
+  toast says so.
+- **Errors** lead with what happened and the likely cause, in plain words ("Couldn't play this file. It may be
+  damaged, or on a drive that was removed.").
+
+## Sizing
+
+Everything is sized for the Steam Deck (1280×800, 7") and scales with `Theme.px()` for TVs (see Layout).
+Check every change fullscreen at 1280×800: a window on the desktop is shorter (1280×722) and hides problems.
+
+## Colour
+
+### Strategy
+
+Restrained: a near-black canvas, three text levels, one accent. The accent marks what you act on and where
+things stand (actions, progress, selection, the rating). It is not decoration: if everything is accent,
+nothing is. No artwork-derived tints and no extra brand colours; the posters already supply colour.
+
+### Roles
+
+| Token | Value | Role |
+|---|---|---|
+| `bg` | `#0B0D11` | Canvas |
+| `surface` | `#161A21` | Panels, dialogs, empty tiles |
+| `surfaceHi` | `#222833` | Raised surfaces, toasts |
+| `text` | `#F2F4F7` | Primary text, values, the details line |
+| `textDim` | `#A3ACB9` | Secondary text: descriptions, unselected tabs |
+| `textFaint` | `#7E8796` | Captions and metadata: years, runtimes, setting descriptions, section headers |
+| `accent` | user choice | Primary action, progress, selection, the ★ rating |
+| `accentText` | computed | Text on accent fills |
+| `danger` | `#E5484D` | Red text and icons |
+| `dangerFill` | `#D13438` | Filled destructive buttons (white label) |
+| `good` | `#46A758` | Watched ✓, valid status |
+| `scrim` | `#CC0B0D11` | Behind dialogs |
+
+Accents (Settings → Accent colour): Amber `#F5A524` (default), Coral `#FF6B5B`, Rose `#F0609E`,
+Violet `#9D7BFF`, Sky `#3BA7FF`, Mint `#2FD4A0`.
+
+Translucent white fills, by role (never as literal `Qt.rgba` in a screen):
+
+| Token | Alpha | Role |
+|---|---|---|
+| `fillSubtle` | 0.08 | Quiet resting tiles (keyboard keys, time fields), list-row hover |
+| `fillControl` | 0.10 | Resting buttons, tab hover |
+| `fillSelected` | 0.16 | Selected while focus is elsewhere (tabs, chips); hover on stronger items |
+| `fillStrong` | 0.24 | Button hover, focused quiet tile |
+| `track` | 0.25 | Empty part of progress and volume bars |
+| `hairline` | 0.12 | Thin borders on dark panels |
+
+### Where the accent goes
+
+- **Yes:** the primary button (Play / Resume), progress and volume bars, the seek offset while scrubbing,
+  "In use", "Now" and "Up next" labels, the unwatched-episode count, the keyboard's Results key, the ★ rating.
+- **No:** metadata lines (they are `text`, with only the rating in accent: `Theme.metaLine()`), setting values
+  (`text`), paths and other plain information.
+
+### Contrast
+
+WCAG AA, checked with computed ratios, not by eye: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bold) and for
+icons, controls and focus indicators.
+
+| Pair | Ratio |
+|---|---|
+| `text` / `textDim` / `textFaint` on `bg` | 17.6 / 8.5 / 5.4 |
+| `textFaint` on `surface` / `surfaceHi` | 4.8 / 4.1 (captions on raised surfaces only) |
+| `accentText` (dark) on the six accents | 5.9 – 9.8 |
+| White on `dangerFill` | 4.9 |
+| Count on the focused tab pill (black 60%) | 5.5 |
+
+- `accentText` picks whichever of dark (`accentInk`) or white contrasts more with the accent
+  (`Theme.contrast()`); a new accent needs no special case.
+- A colour that fills (a button) and a colour for text are separate tokens when one value can't pass both
+  (`danger` / `dangerFill`).
+- Colour is never the only signal: badges have text or a shape (✓, ♥, "In use"), destructive buttons a label.
+
+## Typography
+
+### Family and weights
+
+Inter only, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font, so every text uses it
+without naming it. Three weights, each with a job:
+
+- **Bold:** page and row titles, category tabs, badges.
+- **SemiBold** (`Font.DemiBold`): buttons, cover titles, setting values, labels.
+- **Regular:** body and secondary text.
+
+No other weights: anything else would be synthesized.
+
+### Scale
+
+| Token | px at 1280×800 | Role |
+|---|---|---|
+| `fontCaption` | 12 | Badges, metadata under covers, timecodes, the player's codec line |
+| `fontSmall` | 13 | Hints, section headers, setting descriptions (the smallest reading text) |
+| `fontBody` | 16 | Body, buttons, list rows, descriptions |
+| `fontTitle` | 22 | Row and section titles, dialog titles |
+| `fontPage` | 32 | Page titles (Settings, Search, Artwork, Identify, …) |
+| `fontHero` | 40 | Title names where there is no logo |
+
+Deliberate exceptions: category tabs 17 px Bold (the Steam-style tabs), cover placeholder titles 18 px,
+the pause glyph 30 px. Anything else uses a token.
+
+### Rules
+
+- Reading text is never below 13 px; 12 px is for captions and data only.
+- Descriptions keep a readable measure: about 65 characters per line (`fontBody * 34` wide on the title page).
+  Line spacing there is `lineHeight: 1.15`, which is 1.39× the font size with Inter's own 1.21 line metrics.
+- All-caps labels get `Theme.capsSpacing` (1 px) of letter spacing.
+- Numbers that change in place or line up (times, counts) use tabular figures: `font.features: { "tnum": 1 }`.
+- Long text shortens with an ellipsis (titles, headings) or wraps to a fixed number of lines (descriptions,
+  setting descriptions: two lines), never overflows.
+- Hierarchy uses size, weight and colour together; adjacent roles differ in more than one.
+
+## Layout
+
+- `Theme.px(v)` scales a 1280×800 design value to the screen (`min(width / 1280, height / 800)`, at least 0.6).
+  All sizes go through it.
+- `gutter` 48 px on the sides of every screen; `radius` 8 px for tiles, panels and buttons' corners.
+- **Home grid** fills the width between the gutters: the column count keeps covers nearest 150 px, then
+  whole-pixel cells stretch them slightly (under ±8%) so the columns end exactly at both gutters. Fractional
+  cell widths make the grid drop a column; keep cells whole pixels.
+- **Covers** are 2:3, backdrops and stills 16:9. Images are decoded at their displayed size
+  (`sourceSize.width ≈ shown width × 1.15`); TMDB posters are fetched at w342, so covers stay sharp up to ~340 px.
+- **Title page:** the cover is as tall as the info column beside it, so its top meets the logo and its bottom
+  the buttons.
+- **Artwork picker:** two titled rows that scroll sideways, Covers then Backdrops.
+
+## Surfaces and states
+
+- **Focus:** the focused item grows by about 16 px (whatever its size) and gets a 3 px `text`-coloured ring that
+  sits *outside* the image (radius + 3). Outlines drawn on top of a square image show its corners past their
+  rounded ones; keep rings and the accent "In use" outline outside.
+- **Covers are square-cornered images** inside rounded frames and rings.
+- **Pills** for tabs and selections: focused = `text` fill with dark text; selected while focus is elsewhere =
+  `fillSelected` with `text`; hover = `fillControl`.
+- **Glass bars** (`GlassPanel`): the Home category bar and the bottom hint strip while browsing. A blurred,
+  tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
+  62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
+- **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
+- **Watched:** a ✓ badge, or with Settings → Fade watched, a dark layer over the art until focused.
+
+## Motion
+
+Motion explains what happened and where you are; it never makes you wait. With a controller you move fast, so
+there are no scroll reveals, parallax or staggered grid entrances.
+
+### Timing
+
+| Duration | Use |
+|---|---|
+| 100–160 ms | Feedback: focus zoom (`Theme.anim` = 160), badge pop, exits |
+| 180–300 ms | State changes: page fade, dialogs, side panels, toasts, hint fades |
+| 380–500 ms | Layout and backdrop changes: Home scrolling to the grid, backdrop cross-fade |
+| ~450 ms | The one signature entrance: the title page |
+
+Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement, `Theme.enterEasing`
+(`OutQuint`, close to `cubic-bezier(0.16, 1, 0.3, 1)`) for entrances. No bounce or elastic curves.
+
+### Patterns
+
+- **Title page entrance** (signature): the backdrop is already up, so only the info arrives: it rises 24 px
+  while fading in (450 ms), the episodes 60 ms later. Going back is a quick fade.
+- **Hold A:** a bar fills on the focused card until the title menu opens (550 ms). It appears only after 150 ms
+  so a tap doesn't flash it; the card sinks slightly while held.
+- **Toggles:** ✓ / ♥ / count badges pop in (scale 0.6 → 1, 150 ms) and fade out (100 ms); the Watched or
+  Favorite button's icon pulses once.
+- **Category and season changes:** the content slides out the way you went (120 / 100 ms) and the new set slides
+  in (220 ms); tabs follow at once.
+- **Dialogs:** the scrim fades in (180 ms) and the box settles from 96% (200 ms); closing is a 120 ms fade.
+  Focus moves at once: input never waits for an animation.
+- **Toasts** drop in 10 px from the top edge and fade out.
+- **Loading / buffering:** the title's logo (or name) breathes in the middle of the screen (opacity 1 ↔ 0.25,
+  1.4 s each way). It waits 0.6 s while a file opens and 1 s mid-playback, so short stalls never show it; over a
+  stalled frame the picture dims behind it.
+
+### Reduce motion
+
+Settings → Reduce motion. Everything that travels (slides, pops, zooms, the title page rise) uses
+`Theme.move(ms)`, which is 0 when reduced: the change happens in place. Fades, the hold bar and the loading
+pulse stay, because they carry feedback. Every new animation that moves something uses `Theme.move()`.
+
+### Cost
+
+Animate opacity, scale and position only. Blur stays inside the glass bars (half resolution, live only while
+shown); nothing blurs or filters full-screen layers while video plays.
+
+## Checking a change
+
+- Fullscreen at 1280×800 (`flatpak run org.kinazala.Kinazala --script "…; shot <file>"`), plus a TV size when
+  layout changes.
+- New colour pairs: compute the contrast ratio.
+- `scripts/check.sh` before committing (qmllint must be clean).
