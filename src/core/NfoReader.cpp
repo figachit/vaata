@@ -56,23 +56,38 @@ NfoData read(const QString &nfoPath)
                 continue;
             if (name == u"uniqueid")
                 uniqueIdType = xml.attributes().value("type").toString();
-            const QString text = (name == u"ratings") ? QString() : xml.readElementText(QXmlStreamReader::SkipChildElements).trimmed();
+            const QString text
+                = (name == u"ratings") ? QString() : xml.readElementText(QXmlStreamReader::SkipChildElements).trimmed();
             if (name != u"ratings")
                 --depth; // readElementText consumed the end element
-            if (name == u"title") d.title = text;
-            else if (name == u"year") d.year = text.left(4).toInt();
-            else if (name == u"premiered" || name == u"aired") { if (!d.year) d.year = text.left(4).toInt(); }
-            else if (name == u"plot") d.plot = text;
-            else if (name == u"outline") { if (d.plot.isEmpty()) d.plot = text; }
-            else if (name == u"runtime") d.runtime = text.toInt();
-            else if (name == u"tmdbid") d.tmdbId = text.toInt();
-            else if (name == u"imdbid" || name == u"id") { if (text.startsWith("tt")) d.imdbId = text; }
-            else if (name == u"uniqueid") {
-                if (uniqueIdType == "tmdb") d.tmdbId = text.toInt();
-                else if (uniqueIdType == "imdb") d.imdbId = text;
-            }
-            else if (name == u"rating") d.rating = text.toDouble();
-            else if (name == u"genre") genres << text;
+            if (name == u"title")
+                d.title = text;
+            else if (name == u"year")
+                d.year = text.left(4).toInt();
+            else if (name == u"premiered" || name == u"aired") {
+                if (!d.year)
+                    d.year = text.left(4).toInt();
+            } else if (name == u"plot")
+                d.plot = text;
+            else if (name == u"outline") {
+                if (d.plot.isEmpty())
+                    d.plot = text;
+            } else if (name == u"runtime")
+                d.runtime = text.toInt();
+            else if (name == u"tmdbid")
+                d.tmdbId = text.toInt();
+            else if (name == u"imdbid" || name == u"id") {
+                if (text.startsWith("tt"))
+                    d.imdbId = text;
+            } else if (name == u"uniqueid") {
+                if (uniqueIdType == "tmdb")
+                    d.tmdbId = text.toInt();
+                else if (uniqueIdType == "imdb")
+                    d.imdbId = text;
+            } else if (name == u"rating")
+                d.rating = text.toDouble();
+            else if (name == u"genre")
+                genres << text;
         } else if (tok == QXmlStreamReader::EndElement) {
             --depth;
         }
@@ -84,8 +99,14 @@ NfoData read(const QString &nfoPath)
         static const QRegularExpression tmdbUrl(R"(themoviedb\.org/(?:movie|tv)/(\d+))");
         static const QRegularExpression imdbUrl(R"(imdb\.com/title/(tt\d+))");
         const QString s = QString::fromUtf8(bytes);
-        if (auto m = tmdbUrl.match(s); m.hasMatch()) { d.tmdbId = m.captured(1).toInt(); d.valid = true; }
-        if (auto m = imdbUrl.match(s); m.hasMatch()) { d.imdbId = m.captured(1); d.valid = true; }
+        if (auto m = tmdbUrl.match(s); m.hasMatch()) {
+            d.tmdbId = m.captured(1).toInt();
+            d.valid = true;
+        }
+        if (auto m = imdbUrl.match(s); m.hasMatch()) {
+            d.imdbId = m.captured(1);
+            d.valid = true;
+        }
     }
     return d;
 }

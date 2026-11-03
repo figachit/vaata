@@ -198,9 +198,7 @@ void MpvItem::onMpvEvents()
             qInfo().noquote() << "mpv[" << m->prefix << "]" << QString::fromUtf8(m->text).trimmed();
             break;
         }
-        case MPV_EVENT_FILE_LOADED:
-            emit fileLoaded();
-            break;
+        case MPV_EVENT_FILE_LOADED: emit fileLoaded(); break;
         case MPV_EVENT_END_FILE: {
             auto *e = static_cast<mpv_event_end_file *>(ev->data);
             QString reason;
@@ -213,8 +211,7 @@ void MpvItem::onMpvEvents()
             emit endFile(reason);
             break;
         }
-        default:
-            break;
+        default: break;
         }
     }
 }
@@ -227,20 +224,49 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
     auto flag = [&]() { return has && *static_cast<int *>(data); };
     auto str = [&]() { return has ? QString::fromUtf8(*static_cast<char **>(data)) : QString(); };
 
-    if (n == "time-pos") { m_position = dbl(); emit positionChanged(); }
-    else if (n == "duration") { m_duration = dbl(); emit durationChanged(); }
-    else if (n == "pause") { m_paused = flag(); emit pausedChanged(); }
-    else if (n == "paused-for-cache") { m_buffering = flag(); emit bufferingChanged(); }
-    else if (n == "eof-reached") { m_eof = flag(); emit eofChanged(); }
-    else if (n == "track-list") { m_tracks = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList(); emit tracksChanged(); }
-    else if (n == "chapter-list") { m_chapters = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList(); emit chaptersChanged(); }
-    else if (n == "chapter") { m_chapter = has ? int(*static_cast<int64_t *>(data)) : -1; emit chapterChanged(); }
-    else if (n == "sid") { m_sid = str(); emit sidChanged(); }
-    else if (n == "aid") { m_aid = str(); emit aidChanged(); }
-    else if (n == "sub-delay") { m_subDelay = dbl(); emit subDelayChanged(); }
-    else if (n == "speed") { m_speed = has ? dbl() : 1.0; emit speedChanged(); }
-    else if (n == "hwdec-current") { m_hwdec = str(); emit hwdecChanged(); }
-    else if (n == "video-codec") { m_videoCodec = str(); emit hwdecChanged(); }
+    if (n == "time-pos") {
+        m_position = dbl();
+        emit positionChanged();
+    } else if (n == "duration") {
+        m_duration = dbl();
+        emit durationChanged();
+    } else if (n == "pause") {
+        m_paused = flag();
+        emit pausedChanged();
+    } else if (n == "paused-for-cache") {
+        m_buffering = flag();
+        emit bufferingChanged();
+    } else if (n == "eof-reached") {
+        m_eof = flag();
+        emit eofChanged();
+    } else if (n == "track-list") {
+        m_tracks = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList();
+        emit tracksChanged();
+    } else if (n == "chapter-list") {
+        m_chapters = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList();
+        emit chaptersChanged();
+    } else if (n == "chapter") {
+        m_chapter = has ? int(*static_cast<int64_t *>(data)) : -1;
+        emit chapterChanged();
+    } else if (n == "sid") {
+        m_sid = str();
+        emit sidChanged();
+    } else if (n == "aid") {
+        m_aid = str();
+        emit aidChanged();
+    } else if (n == "sub-delay") {
+        m_subDelay = dbl();
+        emit subDelayChanged();
+    } else if (n == "speed") {
+        m_speed = has ? dbl() : 1.0;
+        emit speedChanged();
+    } else if (n == "hwdec-current") {
+        m_hwdec = str();
+        emit hwdecChanged();
+    } else if (n == "video-codec") {
+        m_videoCodec = str();
+        emit hwdecChanged();
+    }
 }
 
 void MpvItem::setPaused(bool p)

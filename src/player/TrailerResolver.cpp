@@ -11,7 +11,7 @@
 namespace {
 QString ytDlp()
 {
-    const QString bundled = QCoreApplication::applicationDirPath() + "/yt-dlp";
+    QString bundled = QCoreApplication::applicationDirPath() + "/yt-dlp";
     if (QFileInfo::exists(bundled))
         return bundled;
     return QStandardPaths::findExecutable("yt-dlp");
@@ -53,7 +53,7 @@ void TrailerResolver::resolve(const QString &key)
         QString video, audio;
         const QJsonArray parts = info.value("requested_formats").toArray();
         if (parts.size() >= 2) {
-            for (const QJsonValue &v : parts) {
+            for (const auto &v : parts) {
                 const QJsonObject f = v.toObject();
                 (f.value("vcodec").toString() == QLatin1String("none") ? audio : video) = f.value("url").toString();
             }
@@ -72,10 +72,10 @@ void TrailerResolver::resolve(const QString &key)
     // A stalled network must not leave the page waiting forever.
     QTimer::singleShot(60000, p, [p]() {
         if (p->state() != QProcess::NotRunning)
-            p->kill();   // finished() reports it as a failure
+            p->kill(); // finished() reports it as a failure
     });
     // Up to 1080p; AV1 last, the Steam Deck can't decode it in hardware.
-    p->start(exe, {"--no-playlist", "--no-warnings", "-j",
-                   "-f", "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b",
-                   "https://www.youtube.com/watch?v=" + key});
+    p->start(exe,
+             {"--no-playlist", "--no-warnings", "-j", "-f", "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b",
+              "https://www.youtube.com/watch?v=" + key});
 }

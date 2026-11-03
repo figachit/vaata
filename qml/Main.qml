@@ -136,7 +136,8 @@ Window {
         var leave = function() {
             // Don't stay on the page of a title that no longer exists.
             var cur = stack.currentItem
-            if (cur && cur.itemId !== undefined && stack.depth > 1) back()
+            // Any page can be on top, so this is a dynamic lookup.
+            if (cur && cur.itemId !== undefined && stack.depth > 1) back() // qmllint disable missing-property
         }
         dialog.open(qsTr("Remove “%1”?").arg(title),
                     qsTr("It disappears from Kinazala and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back."), [

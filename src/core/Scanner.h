@@ -7,25 +7,25 @@
 struct LibraryRoot {
     QString path;
     QString kind = "auto"; // "auto", "movies", "tv" or "other" (scanned like auto)
-    QStringList excluded;  // files/folders removed from the library; skipped
+    QStringList excluded; // files/folders removed from the library; skipped
 };
 
 struct ScanEntry {
     enum Kind { Movie, Episode };
     Kind kind = Movie;
-    QString path;      // file (or disc folder) to play
+    QString path; // file (or disc folder) to play
     qint64 size = 0;
-    qint64 mtime = 0;  // seconds since epoch
-    QString hash;      // FileHash, filled by Library only when it may help match a moved file
-    QString title;     // movie title, or episode title guess
+    qint64 mtime = 0; // seconds since epoch
+    QString hash; // FileHash, filled by Library only when it may help match a moved file
+    QString title; // movie title, or episode title guess
     int year = 0;
     // Episodes only
-    QString showKey;   // stable grouping key (show folder path or root#title)
+    QString showKey; // stable grouping key (show folder path or root#title)
     QString showTitle;
     int showYear = 0;
-    QString showDir;   // empty when episodes sit loose in the root
+    QString showDir; // empty when episodes sit loose in the root
     int season = 1;
-    int episode = 0;   // Scanner gives files without a number the next free one
+    int episode = 0; // Scanner gives files without a number the next free one
     int episodeEnd = -1;
 };
 
@@ -33,4 +33,4 @@ struct ScanEntry {
 namespace Scanner {
 QList<ScanEntry> scan(const QList<LibraryRoot> &roots);
 QList<ScanEntry> scanRoot(const LibraryRoot &root);
-}
+} // namespace Scanner

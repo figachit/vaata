@@ -7,17 +7,22 @@
 #include "Scanner.h"
 
 // Persistent preferences, exposed to QML as the `settings` context property.
-#define KZ_SETTING(Type, name, Name, key, def)                                       \
-    Q_PROPERTY(Type name READ name WRITE set##Name NOTIFY name##Changed)             \
-public:                                                                              \
-    Type name() const { return m_s.value(key, def).value<Type>(); }                  \
-    void set##Name(const Type &v)                                                    \
-    {                                                                                \
-        if (name() == v) return;                                                     \
-        m_s.setValue(key, v);                                                        \
-        emit name##Changed();                                                        \
-    }                                                                                \
-    Q_SIGNAL void name##Changed();                                                   \
+#define KZ_SETTING(Type, name, Name, key, def)                                                                                   \
+    Q_PROPERTY(Type name READ name WRITE set##Name NOTIFY name##Changed)                                                         \
+public:                                                                                                                          \
+    Type name() const                                                                                                            \
+    {                                                                                                                            \
+        return m_s.value(key, def).value<Type>();                                                                                \
+    }                                                                                                                            \
+    void set##Name(const Type &v)                                                                                                \
+    {                                                                                                                            \
+        if (name() == v)                                                                                                         \
+            return;                                                                                                              \
+        m_s.setValue(key, v);                                                                                                    \
+        emit name##Changed();                                                                                                    \
+    }                                                                                                                            \
+    Q_SIGNAL void name##Changed();                                                                                               \
+                                                                                                                                 \
 private:
 
 class AppSettings : public QObject {
@@ -80,5 +85,5 @@ signals:
     void rootsChanged();
 
 private:
-    mutable QSettings m_s;   // reading an array moves its group cursor
+    mutable QSettings m_s; // reading an array moves its group cursor
 };

@@ -73,7 +73,16 @@ private slots:
         lib.setWatched("movie", heat.value("id").toInt(), true);
         lib.toggleFavorite("show", lost.value("id").toInt());
         const int ep1 = lib.details("show", lost.value("id").toInt())
-                            .value("seasons").toList().value(0).toMap().value("episodes").toList().value(0).toMap().value("id").toInt();
+                            .value("seasons")
+                            .toList()
+                            .value(0)
+                            .toMap()
+                            .value("episodes")
+                            .toList()
+                            .value(0)
+                            .toMap()
+                            .value("id")
+                            .toInt();
         lib.saveProgress(ep1, 600, 2400);
 
         // Movie moved to another folder; show folder renamed.
@@ -180,7 +189,7 @@ private slots:
         const int id = card(lib, "Alien").value("id").toInt();
         lib.setWatched("movie", id, true);
         const QString dir = QDir(r).filePath("Films");
-        QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);   // read-only folder
+        QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner); // read-only folder
         if (QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly))
             QSKIP("running as root: permissions are not enforced");
         const bool removed = lib.removeTitle("movie", id, true);
@@ -201,15 +210,16 @@ private slots:
             db.setDatabaseName(data.path() + "/data/library.sqlite");
             QVERIFY(db.open());
             QSqlQuery q(db);
-            QVERIFY(q.exec("CREATE TABLE items(id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, "
-                           "show_id INT DEFAULT 0, season INT DEFAULT 0, episode INT DEFAULT 0, episode_end INT DEFAULT -1, "
-                           "guess_title TEXT, guess_year INT, title TEXT, sort_title TEXT, year INT, overview TEXT, "
-                           "poster TEXT, fanart TEXT, still TEXT, tmdb_id INT DEFAULT 0, runtime INT DEFAULT 0, "
-                           "rating REAL DEFAULT 0, genres TEXT, air_date TEXT, size INT DEFAULT 0, mtime INT DEFAULT 0, "
-                           "added_at INT DEFAULT 0, meta_state INT DEFAULT 0, locked INT DEFAULT 0, missing INT DEFAULT 0, "
-                           "favorite INT DEFAULT 0, watched INT DEFAULT 0, position REAL DEFAULT 0, duration REAL DEFAULT 0, "
-                           "last_played INT DEFAULT 0, play_count INT DEFAULT 0, sub_delay REAL DEFAULT 0, sid TEXT, aid TEXT, "
-                           "sub_file TEXT, category TEXT DEFAULT '', hidden INT DEFAULT 0, art_locked INT DEFAULT 0, frame TEXT)"));
+            QVERIFY(
+                q.exec("CREATE TABLE items(id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, "
+                       "show_id INT DEFAULT 0, season INT DEFAULT 0, episode INT DEFAULT 0, episode_end INT DEFAULT -1, "
+                       "guess_title TEXT, guess_year INT, title TEXT, sort_title TEXT, year INT, overview TEXT, "
+                       "poster TEXT, fanart TEXT, still TEXT, tmdb_id INT DEFAULT 0, runtime INT DEFAULT 0, "
+                       "rating REAL DEFAULT 0, genres TEXT, air_date TEXT, size INT DEFAULT 0, mtime INT DEFAULT 0, "
+                       "added_at INT DEFAULT 0, meta_state INT DEFAULT 0, locked INT DEFAULT 0, missing INT DEFAULT 0, "
+                       "favorite INT DEFAULT 0, watched INT DEFAULT 0, position REAL DEFAULT 0, duration REAL DEFAULT 0, "
+                       "last_played INT DEFAULT 0, play_count INT DEFAULT 0, sub_delay REAL DEFAULT 0, sid TEXT, aid TEXT, "
+                       "sub_file TEXT, category TEXT DEFAULT '', hidden INT DEFAULT 0, art_locked INT DEFAULT 0, frame TEXT)"));
             QVERIFY(q.exec("INSERT INTO items(path, kind, guess_title, watched) VALUES('/gone/Alien.mkv', 'movie', 'Alien', 1)"));
             QVERIFY(q.exec("PRAGMA user_version = 4"));
             db.close();

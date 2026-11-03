@@ -2,8 +2,8 @@
 
 #include <QElapsedTimer>
 #include <QHash>
-#include <QSet>
 #include <QObject>
+#include <QSet>
 #include <QTimer>
 
 // Every input source (gamepad, CEC remote) is translated into ordinary Qt key
@@ -53,7 +53,7 @@ private:
     QHash<int, QTimer *> m_repeat;
     QElapsedTimer m_clock;
     QHash<int, qint64> m_lastInjected; // key -> ms timestamp of our last press
-    QHash<int, qint64> m_lastReal;     // key -> ms timestamp of last keyboard press
-    QSet<int> m_droppedReal;           // keys whose real press we swallowed
-    QSet<int> m_silent;                // gamepad presses we didn't forward
+    QHash<int, qint64> m_lastReal; // key -> ms timestamp of last keyboard press
+    QSet<int> m_droppedReal; // keys whose real press we swallowed
+    QSet<int> m_silent; // gamepad presses we didn't forward
 };

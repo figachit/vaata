@@ -9,10 +9,10 @@ void ScreenInhibitor::setActive(bool on)
 {
     if (on == active())
         return;
-    QDBusInterface iface("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
-                         "org.freedesktop.ScreenSaver", QDBusConnection::sessionBus());
+    QDBusInterface iface("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver", "org.freedesktop.ScreenSaver",
+                         QDBusConnection::sessionBus());
     if (!iface.isValid()) {
-        if (!on) {   // the service went away: nothing left to undo
+        if (!on) { // the service went away: nothing left to undo
             m_cookie = 0;
             emit activeChanged();
         }
@@ -22,7 +22,7 @@ void ScreenInhibitor::setActive(bool on)
         const QDBusReply<uint> reply = iface.call("Inhibit", "Kinazala", "Playing video");
         if (!reply.isValid()) {
             qWarning() << "Screen saver inhibit failed:" << reply.error().message();
-            return;   // still inactive: nothing changed
+            return; // still inactive: nothing changed
         }
         m_cookie = reply.value();
     } else {

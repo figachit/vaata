@@ -21,7 +21,7 @@ public:
     bool isConfigured() const { return !m_key.isEmpty(); }
     QString language() const { return m_lang; }
 
-    void get(const QString &path, QUrlQuery query, Callback cb);
+    void get(const QString &path, const QUrlQuery &query, Callback cb);
 
     void searchMovie(const QString &title, int year, Callback cb);
     void searchTv(const QString &title, int year, Callback cb);
@@ -33,7 +33,7 @@ public:
     void images(bool tv, int id, Callback cb);
 
     // Checks a key against /authentication; cb gets the HTTP status (0 = no network).
-    void verify(const QString &key, std::function<void(int status)> cb);
+    void verify(const QString &key, const std::function<void(int status)> &cb);
 
     static QString imageUrl(const QString &path, const QString &size);
 

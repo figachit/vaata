@@ -216,8 +216,8 @@ FocusScope {
         function onNightModeChanged() { player.applyAudio() }
     }
     Connections {
-        target: Qt.application
-        function onStateChanged() { if (Qt.application.state !== Qt.ApplicationActive) player.save() }
+        target: Application
+        function onStateChanged() { if (Application.state !== Qt.ApplicationActive) player.save() }
     }
 
     MpvItem {

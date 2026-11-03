@@ -147,7 +147,7 @@ private:
     QList<QPair<QString, int>> matchQueries(const QString &title, int year, const QStringList &rawNames) const;
     // Runs the queries until one has results; done(tmdbId), 0 = nothing
     // found, -1 = network error (left for a later attempt).
-    void searchChain(bool tv, QList<QPair<QString, int>> queries, std::function<void(int)> done);
+    void searchChain(bool tv, QList<QPair<QString, int>> queries, const std::function<void(int)> &done);
     // Identify: tries the queries in turn until one has results.
     void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries);
     void fetchShowDetails(int showId, int tmdbId);
@@ -197,7 +197,7 @@ private:
     bool m_playing = false;
     QThreadPool m_chapterPool;
     QSet<QString> m_chapterPending;
-    QSet<QString> m_extrasPending;   // "table:id" with a TMDB request in flight
+    QSet<QString> m_extrasPending; // "table:id" with a TMDB request in flight
     bool m_hashing = false;
-    bool m_metaAgain = false;        // startMetadata() asked for while a pass runs
+    bool m_metaAgain = false; // startMetadata() asked for while a pass runs
 };

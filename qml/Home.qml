@@ -410,6 +410,7 @@ FocusScope {
                 Repeater {
                     model: home.categories
                     Rectangle {
+                        id: tabPill
                         readonly property bool sel: home.category === modelData.k
                         readonly property bool lit: sel && tabsFocus.activeFocus
                         height: Theme.px(44)
@@ -425,7 +426,7 @@ FocusScope {
                             spacing: Theme.px(8)
                             Text {
                                 text: modelData.t
-                                color: parent.parent.lit ? Theme.bg : parent.parent.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
+                                color: tabPill.lit ? Theme.bg : tabPill.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
                                 font.family: Theme.font
                                 font.pixelSize: Theme.px(17)
                                 font.weight: Font.Bold
@@ -439,7 +440,7 @@ FocusScope {
                                 // the name, just dimmer.
                                 text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
                                 visible: text !== ""
-                                color: parent.parent.lit ? Qt.rgba(0, 0, 0, 0.5) : Theme.textFaint
+                                color: tabPill.lit ? Qt.rgba(0, 0, 0, 0.5) : Theme.textFaint
                                 font.family: Theme.font
                                 font.pixelSize: Theme.px(17)
                                 font.weight: Font.DemiBold

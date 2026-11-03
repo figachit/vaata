@@ -27,17 +27,21 @@ private slots:
         QTest::newRow("episode word") << "Planet Earth Episode 4.mkv" << "Planet Earth" << 0 << -1 << 4;
         QTest::newRow("wordy") << "Sherlock Season 2 Episode 3.mkv" << "Sherlock" << 0 << 2 << 3;
         QTest::newRow("web-dl") << "Oppenheimer.2023.WEB-DL.1080p.mkv" << "Oppenheimer" << 2023 << -1 << -1;
-        QTest::newRow("year range") << "The.Pink.Panther_Classic.Cartoon.Collection.1964-1980.BDRip_[teko]" << "The Pink Panther Classic Cartoon Collection" << 1964 << -1 << -1;
+        QTest::newRow("year range") << "The.Pink.Panther_Classic.Cartoon.Collection.1964-1980.BDRip_[teko]"
+                                    << "The Pink Panther Classic Cartoon Collection" << 1964 << -1 << -1;
         // Real-world release names.
         QTest::newRow("dot before year") << "Асфальтовые джунгли.1950" << "Асфальтовые джунгли" << 1950 << -1 << -1;
         QTest::newRow("size") << "Большие неприятности_1,46.avi" << "Большие неприятности" << 0 << -1 << -1;
         QTest::newRow("size gb") << "Вся президентская рать (1976) 1.46 Гб.avi" << "Вся президентская рать" << 1976 << -1 << -1;
         QTest::newRow("by group") << "Trois.couleurs-Blanc_by.Atropos.mkv" << "Trois couleurs-Blanc" << 0 << -1 << -1;
         QTest::newRow("bracket alt") << "Noroi [Проклятие (демона)] (2005).mkv" << "Noroi" << 2005 << -1 << -1;
-        QTest::newRow("web-dlrip") << "Mucheniya.na.ostrovah.2022.WEB-DLRip.AVC.mkv" << "Mucheniya na ostrovah" << 2022 << -1 << -1;
-        QTest::newRow("voice tags") << "Gilda_1946_DVO_AVO_Original_Eng_Sub_Rus_Eng.BDRip-AVC_by_Indigo-child.mkv" << "Gilda" << 1946 << -1 << -1;
+        QTest::newRow("web-dlrip") << "Mucheniya.na.ostrovah.2022.WEB-DLRip.AVC.mkv" << "Mucheniya na ostrovah" << 2022 << -1
+                                   << -1;
+        QTest::newRow("voice tags") << "Gilda_1946_DVO_AVO_Original_Eng_Sub_Rus_Eng.BDRip-AVC_by_Indigo-child.mkv" << "Gilda"
+                                    << 1946 << -1 << -1;
         QTest::newRow("hdrip group") << "Rambo.First.Blood.HDRip.Kubik.v.Kube.mkv" << "Rambo First Blood" << 0 << -1 << -1;
-        QTest::newRow("criterion") << "La.Dolce.Vita.Federico.Fellini.1960.Criterion.bdrip-avc.mkv" << "La Dolce Vita Federico Fellini" << 1960 << -1 << -1;
+        QTest::newRow("criterion") << "La.Dolce.Vita.Federico.Fellini.1960.Criterion.bdrip-avc.mkv"
+                                   << "La Dolce Vita Federico Fellini" << 1960 << -1 << -1;
         QTest::newRow("country tag kept") << "The Office (US)" << "The Office (US)" << 0 << -1 << -1;
         QTest::newRow("underscores") << "blade_runner_2049_2017_remux.mkv" << "blade runner 2049" << 2017 << -1 << -1;
     }
@@ -56,10 +60,7 @@ private slots:
         QCOMPARE(p.episode, episode);
     }
 
-    void multiEpisodeEnd()
-    {
-        QCOMPARE(FilenameParser::parse("Show.Name.S01E01-E02.mkv").episodeEnd, 2);
-    }
+    void multiEpisodeEnd() { QCOMPARE(FilenameParser::parse("Show.Name.S01E01-E02.mkv").episodeEnd, 2); }
 
     void seasonFolders()
     {

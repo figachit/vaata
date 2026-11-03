@@ -8,7 +8,7 @@ namespace {
 constexpr int kRepeatDelayMs = 380;
 constexpr int kRepeatIntervalMs = 90;
 constexpr qint64 kDuplicateWindowMs = 150;
-}
+} // namespace
 
 KeyInjector::KeyInjector(QObject *parent)
     : QObject(parent)
@@ -76,8 +76,8 @@ void KeyInjector::send(int key, bool press, bool autorepeat)
         text = "\r";
     else if (key == Qt::Key_Space)
         text = " ";
-    QCoreApplication::postEvent(w, new QKeyEvent(press ? QEvent::KeyPress : QEvent::KeyRelease, key,
-                                                 Qt::NoModifier, text, autorepeat));
+    QCoreApplication::postEvent(
+        w, new QKeyEvent(press ? QEvent::KeyPress : QEvent::KeyRelease, key, Qt::NoModifier, text, autorepeat));
 }
 
 void KeyInjector::press(int key, bool repeatable, const QString &mode)
@@ -114,7 +114,7 @@ void KeyInjector::release(int key)
     if (!m_repeat.contains(key))
         return;
     if (QTimer *t = m_repeat.take(key)) {
-        t->stop();   // no repeat after the release
+        t->stop(); // no repeat after the release
         t->deleteLater();
     }
     if (m_silent.remove(key))

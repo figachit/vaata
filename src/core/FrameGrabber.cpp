@@ -33,13 +33,15 @@ double score(const QImage &img)
     const double mean = sum / n;
     const double sd = std::sqrt(std::max(0.0, sum2 / n - mean * mean));
     double s = sd;
-    if (mean < 35) s -= (35 - mean) * 2;
-    if (mean > 220) s -= (mean - 220) * 2;
+    if (mean < 35)
+        s -= (35 - mean) * 2;
+    if (mean > 220)
+        s -= (mean - 220) * 2;
     return s;
 }
 
 struct Decoder {
-    Q_DISABLE_COPY_MOVE(Decoder)   // owns the FFmpeg handles
+    Q_DISABLE_COPY_MOVE(Decoder) // owns the FFmpeg handles
     Decoder() = default;
     AVFormatContext *fmt = nullptr;
     AVCodecContext *ctx = nullptr;
@@ -80,8 +82,8 @@ QImage frameAt(Decoder &d, double seconds, int width)
 
         const int w = width;
         const int h = std::max(2, int(std::lround(double(width) * d.frame->height / std::max(1, d.frame->width))) & ~1);
-        d.sws = sws_getCachedContext(d.sws, d.frame->width, d.frame->height, AVPixelFormat(d.frame->format),
-                                     w, h, AV_PIX_FMT_RGB24, SWS_BILINEAR, nullptr, nullptr, nullptr);
+        d.sws = sws_getCachedContext(d.sws, d.frame->width, d.frame->height, AVPixelFormat(d.frame->format), w, h,
+                                     AV_PIX_FMT_RGB24, SWS_BILINEAR, nullptr, nullptr, nullptr);
         if (!d.sws)
             return {};
         QImage img(w, h, QImage::Format_RGB888);
@@ -142,7 +144,7 @@ bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int w
 
     const double duration = d.fmt->duration > 0 ? double(d.fmt->duration) / AV_TIME_BASE : 0;
     // Three points spread over 20-60%, shifted per file so episodes differ.
-    const double jitter = (seed % 1000) / 1000.0 * 0.1;   // 0 .. 0.1
+    const double jitter = (seed % 1000) / 1000.0 * 0.1; // 0 .. 0.1
     const double fractions[] = {0.2 + jitter, 0.35 + jitter, 0.5 + jitter};
 
     QImage best;
