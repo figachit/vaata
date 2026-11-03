@@ -117,7 +117,7 @@ FocusScope {
                                 width: Theme.px(84)
                                 height: Theme.px(72)
                                 radius: Theme.radius
-                                color: fieldCol.cur ? Theme.text : Qt.rgba(1, 1, 1, 0.08)
+                                color: fieldCol.cur ? Theme.text : Theme.fillSubtle
                                 Text {
                                     anchors.centerIn: parent
                                     text: (root.parts[index] < 10 ? "0" : "") + root.parts[index]

@@ -11,6 +11,18 @@ FocusScope {
     readonly property var season: isShow && d.seasons && d.seasons.length > 0 ? d.seasons[Math.min(seasonIndex, d.seasons.length - 1)] : null
     readonly property var episodes: season ? season.episodes : []
     readonly property var focusedEpisode: episodeList.activeFocus && episodeList.currentIndex >= 0 ? episodes[episodeList.currentIndex] : null
+    // The episode the episode block describes: the focused one, else the one
+    // Play starts, so the block never empties and the page never jumps.
+    readonly property var nextEpisode: {
+        var ss = d.seasons || []
+        for (var i = 0; i < ss.length; ++i) {
+            if (ss[i].favorites) continue
+            for (var j = 0; j < ss[i].episodes.length; ++j)
+                if (ss[i].episodes[j].id === d.playId) return ss[i].episodes[j]
+        }
+        return null
+    }
+    readonly property var shownEpisode: focusedEpisode || nextEpisode
 
     function refresh() {
         var first = d.id === undefined
@@ -137,6 +149,7 @@ FocusScope {
             id: poster
             card: page.d
             showLabel: false
+            showCount: false   // the season tabs carry the counts here
             visible: !page.isShow || page.height > Theme.px(700)
             artHeight: infoCol.height
             artWidth: Math.round(infoCol.height * 2 / 3)
@@ -161,31 +174,73 @@ FocusScope {
             }
             Text {
                 width: parent.width
-                text: {
-                    var p = []
-                    if (page.d.subtitle) p.push(page.d.subtitle)
-                    if (page.d.rating > 0) p.push("★ " + page.d.rating.toFixed(1))
-                    if (page.d.genres) p.push(page.d.genres)
-                    return p.join("   ·   ")
-                }
-                color: Theme.accent
+                text: Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
+                // Plain text colour; the accent is kept for the rating.
+                textFormat: Text.StyledText
+                color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
+            // The movie's or the series' own description; it doesn't change
+            // with the focused episode (that has its own block below).
             Text {
                 // A readable measure (about 65 characters per line), not the full width.
                 width: Math.min(parent.width, Theme.fontBody * 34)
-                text: page.focusedEpisode
-                      ? page.focusedEpisode.code + " · " + page.focusedEpisode.episodeTitle + "\n" + (page.focusedEpisode.overview || "")
-                      : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
+                text: page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : "")
                 color: Theme.textDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
                 lineHeight: 1.15
                 wrapMode: Text.Wrap
-                maximumLineCount: page.isShow ? 4 : 7
+                maximumLineCount: page.isShow ? 2 : 7
                 elide: Text.ElideRight
+            }
+
+            // Shows: the episode in focus (or the one Play starts): code and
+            // title, date and runtime, its own description. Fixed height, so
+            // moving between episodes never shifts the page.
+            Column {
+                id: episodeBlock
+                visible: page.isShow && !!page.shownEpisode
+                width: Math.min(parent.width, Theme.fontBody * 34)
+                spacing: Theme.px(4)
+                topPadding: Theme.px(6)
+                readonly property var ep: page.shownEpisode
+                Text {
+                    width: parent.width
+                    text: episodeBlock.ep ? episodeBlock.ep.code + "  " + episodeBlock.ep.episodeTitle : ""
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    // Keeps its line when empty, so the block's height holds.
+                    width: parent.width
+                    text: Theme.episodeFacts(episodeBlock.ep)
+                    color: Theme.textFaint
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                }
+                Text {
+                    id: episodeOverview
+                    width: parent.width
+                    // Always three lines tall (empty ones too).
+                    height: Math.ceil(overviewMetrics.lineSpacing * lineHeight) * 3
+                    verticalAlignment: Text.AlignTop
+                    readonly property bool missing: !!episodeBlock.ep && !episodeBlock.ep.episodeOverview
+                    text: missing ? qsTr("No description for this episode.") : (episodeBlock.ep ? episodeBlock.ep.episodeOverview : "")
+                    color: missing ? Theme.textFaint : Theme.textDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    lineHeight: 1.15
+                    wrapMode: Text.Wrap
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    FontMetrics { id: overviewMetrics; font: episodeOverview.font }
+                }
             }
 
             Item { width: 1; height: Theme.px(6) }
@@ -271,17 +326,35 @@ FocusScope {
             delegate: Rectangle {
                 readonly property bool sel: index === page.tabIndex
                 height: seasonTabs.height
-                width: tabText.implicitWidth + Theme.px(28)
+                id: seasonTab
+                readonly property bool lit: sel && seasonTabs.activeFocus
+                width: tabRow.implicitWidth + Theme.px(28)
                 radius: height / 2
-                color: sel && seasonTabs.activeFocus ? Theme.text : sel ? Qt.rgba(1, 1, 1, 0.18) : "transparent"
-                Text {
-                    id: tabText
+                color: lit ? Theme.text : sel ? Theme.fillSelected : "transparent"
+                // Name, then the number of episodes: same size, dimmer (as
+                // the categories on Home).
+                Row {
+                    id: tabRow
                     anchors.centerIn: parent
-                    text: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
-                    color: parent.sel && seasonTabs.activeFocus ? Theme.bg : parent.sel ? Theme.text : Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    font.weight: Font.DemiBold
+                    spacing: Theme.px(8)
+                    Text {
+                        id: tabText
+                        text: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
+                        color: seasonTab.lit ? Theme.bg : seasonTab.sel ? Theme.text : Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        anchors.baseline: tabText.baseline
+                        text: modelData.episodes ? modelData.episodes.length : ""
+                        visible: text !== "" && text !== "0"
+                        color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontBody
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                    }
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.goSeason(index) }
             }

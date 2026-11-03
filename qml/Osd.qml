@@ -203,7 +203,7 @@ FocusScope {
             text: osd.info
             color: Theme.textFaint
             font.family: Theme.font
-            font.pixelSize: Theme.px(11)
+            font.pixelSize: Theme.fontCaption
         }
     }
 
@@ -262,7 +262,7 @@ FocusScope {
                 Rectangle {
                     anchors.fill: parent
                     radius: height / 2
-                    color: chip.activeFocus ? Theme.text : chipMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                    color: chip.activeFocus ? Theme.text : chipMouse.containsMouse ? Theme.fillSelected : "transparent"
                 }
                 Text {
                     id: chipText
@@ -315,7 +315,7 @@ FocusScope {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                 height: barZone.activeFocus || seekMouse.containsMouse ? Theme.px(7) : Theme.px(5)
                 radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.25)
+                color: Theme.track
                 readonly property real frac: bottomBar.dur > 0 ? Math.min(1, bottomBar.pos / bottomBar.dur) : 0
                 Rectangle {
                     width: parent.width * track.frac
@@ -353,7 +353,7 @@ FocusScope {
                     radius: Theme.px(8)
                     color: "#F0161A21"
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.15)
+                    border.color: Theme.hairline
                     Column {
                         id: bubbleCol
                         anchors.centerIn: parent
@@ -495,7 +495,7 @@ FocusScope {
                         anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }
                         width: nowText.implicitWidth + Theme.px(12); height: Theme.px(20); radius: height / 2
                         color: Theme.accent
-                        Text { id: nowText; anchors.centerIn: parent; text: qsTr("Now"); color: Theme.accentText; font.pixelSize: Theme.px(11); font.bold: true }
+                        Text { id: nowText; anchors.centerIn: parent; text: qsTr("Now"); color: Theme.accentText; font.pixelSize: Theme.fontCaption; font.bold: true }
                     }
                     Rectangle {
                         anchors { fill: parent; margins: -Theme.px(3) }
@@ -528,7 +528,7 @@ FocusScope {
                         text: Theme.formatTime(chapterTile.modelData.time)
                         color: Theme.textFaint
                         font.family: Theme.font
-                        font.pixelSize: Theme.px(12)
+                        font.pixelSize: Theme.fontCaption
                         font.features: { "tnum": 1 }
                     }
                 }

@@ -138,7 +138,7 @@ FocusScope {
                         width: kb.keyWidth(modelData)
                         height: kb.keySize
                         radius: Theme.px(6)
-                        color: cur ? Theme.text : (modelData === "done" ? Theme.accent : (modelData === "⇧" && kb.shift ? Theme.surfaceHi : Qt.rgba(1, 1, 1, 0.08)))
+                        color: cur ? Theme.text : (modelData === "done" ? Theme.accent : (modelData === "⇧" && kb.shift ? Theme.surfaceHi : Theme.fillSubtle))
                         // Controller shortcut for this key (X deletes, Y types a
                         // space, ☰ finishes), in the corner like Steam's keyboard.
                         ButtonGlyph {

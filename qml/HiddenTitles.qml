@@ -22,7 +22,7 @@ FocusScope {
         text: qsTr("Hidden titles")
         color: Theme.text
         font.family: Theme.font
-        font.pixelSize: Theme.fontHero * 0.8
+        font.pixelSize: Theme.fontPage
         font.weight: Font.Bold
     }
     Text {

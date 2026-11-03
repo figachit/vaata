@@ -30,12 +30,12 @@ FocusScope {
             text: qsTr("Add a library folder")
             color: Theme.text
             font.family: Theme.font
-            font.pixelSize: Theme.fontHero * 0.8
+            font.pixelSize: Theme.fontPage
             font.weight: Font.Bold
         }
         Text {
             text: page.path === "" ? qsTr("Choose a location") : page.path
-            color: Theme.accent
+            color: Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
         }

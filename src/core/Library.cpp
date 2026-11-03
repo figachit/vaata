@@ -220,14 +220,15 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         qint64 mtime;
         QString hash;
         int showId;
+        bool missing;
     };
     QHash<QString, Known> known;
     {
-        QSqlQuery q = m_db.exec("SELECT id, path, size, mtime, fhash, show_id FROM items");
+        QSqlQuery q = m_db.exec("SELECT id, path, size, mtime, fhash, show_id, missing FROM items");
         while (q.next())
             known.insert(q.value(1).toString(),
                          {q.value(0).toInt(), q.value(2).toLongLong(), q.value(3).toLongLong(), q.value(4).toString(),
-                          q.value(5).toInt()});
+                          q.value(5).toInt(), q.value(6).toBool()});
     }
     QHash<QString, int> showIds;
     {
@@ -271,6 +272,9 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     QSet<int> moved; // item ids that followed their file
     QHash<int, int> movedFromShow; // item id -> show it belonged to
     int added = 0;
+    int returnedMovies = 0;
+    QSet<int> returnedShows;
+    QString returnedFrom;
     for (const ScanEntry &e : entries) {
         if (seen.contains(e.path))
             continue;
@@ -307,6 +311,15 @@ void Library::applyScan(const QList<ScanEntry> &entries)
                        e.mtime, e.mtime, e.hash});
             ++added;
         } else {
+            // Back after its drive was away (unplugged SD card): count the
+            // title once, a show for all its episodes, and note the drive.
+            if (it->missing && !moved.contains(it->id)) {
+                if (kind == QLatin1String("movie"))
+                    ++returnedMovies;
+                else
+                    returnedShows.insert(showId);
+                returnedFrom = driveName(e.path);
+            }
             m_db.exec("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, size=?, mtime=?, "
                       "guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
                       "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
@@ -353,7 +366,9 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         return;
     }
 
-    setStatus(added ? tr("Found %n new item(s)", nullptr, added) : QString());
+    setStatus(added == 0 ? QString() : added == 1 ? tr("Found 1 new file") : tr("Found %1 new files").arg(added));
+    if (const int titles = returnedMovies + int(returnedShows.size()); titles > 0)
+        emit titlesReturned(titles, returnedFrom);
     updateWatcher();
     scheduleChanged();
     startMetadata();
@@ -391,6 +406,17 @@ void Library::updateWatcher()
 // Metadata
 // ---------------------------------------------------------------------------
 
+// "Getting artwork and details · 12 left": titles (movies and shows) still
+// waiting, not lookups, which include images and seasons.
+QString Library::metadataStatus()
+{
+    const int left = m_db.scalar("SELECT (SELECT COUNT(*) FROM items WHERE kind='movie' AND missing=0 AND meta_state=0) + "
+                                 "(SELECT COUNT(DISTINCT s.id) FROM shows s JOIN items i ON i.show_id=s.id "
+                                 " WHERE i.missing=0 AND (s.meta_state=0 OR i.meta_state=0))")
+                         .toInt();
+    return left > 0 ? tr("Getting artwork and details · %1 left").arg(left) : tr("Getting artwork and details…");
+}
+
 void Library::metaTaskDone()
 {
     if (--m_metaPending <= 0) {
@@ -400,6 +426,8 @@ void Library::metaTaskDone()
             m_metaAgain = false;
             QTimer::singleShot(0, this, &Library::startMetadata);
         }
+    } else {
+        setStatus(metadataStatus());
     }
     scheduleChanged();
 }
@@ -419,7 +447,7 @@ void Library::startMetadata()
                                          "WHERE i.missing=0 AND (s.meta_state=0 OR i.meta_state=0)");
     if (movies.isEmpty() && shows.isEmpty())
         return;
-    setStatus(tr("Fetching metadata…"));
+    setStatus(metadataStatus());
     for (const QVariant &v : movies)
         processMovie(v.toMap().value("id").toInt());
     for (const QVariant &v : shows)
@@ -935,7 +963,7 @@ void Library::refreshMetadata(const QString &type, int id)
         m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
         processShow(showId);
     }
-    setStatus(m_metaPending > 0 ? tr("Fetching metadata…") : QString());
+    setStatus(m_metaPending > 0 ? metadataStatus() : QString());
     scheduleChanged();
 }
 
@@ -1484,6 +1512,8 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"logo", fileUrl(show.value("logo").toString())},
         {"overview",
          r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
+        // The episode's own, empty when it has none (the title page shows the series overview separately).
+        {"episodeOverview", r.value("overview").toString()},
         {"genres", show.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
         {"runtime", runtimeText(r.value("runtime").toInt())},
@@ -2076,6 +2106,18 @@ QVariantList Library::listDirs(const QString &path)
     return out;
 }
 
+// The drive a path is on, by its mount folder: "/run/media/deck/SanDisk/x" → "SanDisk".
+// Empty for paths on the internal disk.
+QString Library::driveName(const QString &path)
+{
+    const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.size() > 3 && parts.at(0) == QLatin1String("run") && parts.at(1) == QLatin1String("media"))
+        return parts.at(3);
+    if (parts.size() > 1 && (parts.at(0) == QLatin1String("media") || parts.at(0) == QLatin1String("mnt")))
+        return parts.at(1);
+    return {};
+}
+
 QVariantList Library::quickLocations()
 {
     QVariantList out;
@@ -2083,15 +2125,16 @@ QVariantList Library::quickLocations()
         if (QFileInfo(path).isDir())
             out.append(QVariantMap{{"name", name}, {"path", path}});
     };
-    const QString home = QDir::homePath();
-    add(tr("Home"), home);
-    add(tr("Videos"), QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
-    add(tr("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
-    // SD cards and USB drives (SteamOS mounts them under /run/media).
+    // SD cards and USB drives first (SteamOS mounts them under /run/media):
+    // that is where a Deck's library usually lives.
     for (const QStorageInfo &s : QStorageInfo::mountedVolumes()) {
         const QString root = s.rootPath();
         if (root.startsWith("/run/media/") || root.startsWith("/media/") || root.startsWith("/mnt/"))
             add(s.displayName().isEmpty() ? root : s.displayName(), root);
     }
+    const QString home = QDir::homePath();
+    add(tr("Home"), home);
+    add(tr("Videos"), QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
+    add(tr("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
     return out;
 }

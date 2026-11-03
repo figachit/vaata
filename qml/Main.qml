@@ -36,6 +36,17 @@ Window {
     function back() { if (stack.depth > 1) stack.pop() }
     function toast(msg) { toastItem.show(msg) }
 
+    // Titles back after their drive was away (an SD card plugged in again):
+    // their watch state was kept all along, so say so.
+    Connections {
+        target: library
+        function onTitlesReturned(titles, drive) {
+            var what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
+            app.toast(drive !== "" ? qsTr("%1 is back: %2, with your progress").arg(drive).arg(what)
+                                   : qsTr("%1 back, with your progress").arg(what))
+        }
+    }
+
     // Ask resume / start over when there is a saved position.
     function playItem(itemId, card) {
         var info = library.playInfo(itemId)

@@ -10,6 +10,7 @@ Item {
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
     property bool showFavorite: true
+    property bool showCount: true     // unwatched-episode count on show covers
     // A / Enter held on this card (HoldAction.down): a bar fills toward the
     // title menu, which opens when it is full. A tap releases before the
     // bar shows, so it doesn't flash on every press.
@@ -106,7 +107,7 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
             height: Theme.px(4)
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, 0.25)
+            color: Theme.track
             Rectangle {
                 width: parent.width * Math.min(1, root.card.progress || 0)
                 height: parent.height
@@ -149,7 +150,7 @@ Item {
         // Unwatched episode count for shows
         Rectangle {
             id: countBadge
-            readonly property bool shown: root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
+            readonly property bool shown: root.showCount && root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
             visible: opacity > 0
             opacity: shown ? 1 : 0
             scale: shown || Theme.reduceMotion ? 1 : 0.6
@@ -158,7 +159,7 @@ Item {
             anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
             width: Math.max(height, countText.implicitWidth + Theme.px(10)); height: Theme.px(22); radius: height / 2
             color: Theme.accent
-            Text { id: countText; anchors.centerIn: parent; text: root.card.unwatched || ""; color: Theme.accentText; font.pixelSize: Theme.px(12); font.bold: true }
+            Text { id: countText; anchors.centerIn: parent; text: root.card.unwatched || ""; color: Theme.accentText; font.pixelSize: Theme.fontCaption; font.bold: true }
         }
         // Favourite
         Text {
@@ -207,10 +208,10 @@ Item {
         }
         Text {
             width: parent.width
-            text: root.landscape ? (root.card.runtime || "") : (root.card.type === "episode" ? (root.card.code || "") : (root.card.subtitle || ""))
+            text: root.landscape ? Theme.episodeFacts(root.card) : (root.card.type === "episode" ? (root.card.code || "") : (root.card.subtitle || ""))
             color: Theme.textFaint
             font.family: Theme.font
-            font.pixelSize: Theme.px(12)
+            font.pixelSize: Theme.fontCaption
             elide: Text.ElideRight
         }
     }

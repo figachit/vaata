@@ -109,6 +109,48 @@ FocusScope {
         card: home.focusedCard
         dimmed: home.browsing
     }
+    // An empty library still looks like Kinazala: the aurora that stands in
+    // for missing artwork, in the accent's hue.
+    Aurora {
+        anchors.fill: parent
+        visible: row.count === 0
+        base: Theme.accent
+    }
+
+    // The first scan of an empty library: once it is done, say what it found
+    // (unfiltered counts, not the tabs', which follow each category's filters).
+    property bool firstScan: false
+    Connections {
+        target: library
+        function onScanningChanged() {
+            if (library.scanning) {
+                if (row.count === 0) home.firstScan = true
+            } else if (home.firstScan) {
+                home.firstScan = false
+                welcomeTimer.restart()   // after the grid has picked up the new titles
+            }
+        }
+        // A drive coming back also empties-then-fills Home; that's a return
+        // (Main says so), not a new library.
+        function onTitlesReturned() {
+            home.firstScan = false
+            welcomeTimer.stop()
+        }
+    }
+    Timer {
+        id: welcomeTimer
+        interval: 600
+        onTriggered: {
+            var movies = library.browseGrid("movies", {}).length
+            var shows = library.browseGrid("shows", {}).length
+            var other = library.browseGrid("other", {}).length
+            var parts = []
+            if (movies > 0) parts.push(movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(movies))
+            if (shows > 0) parts.push(shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(shows))
+            if (other > 0) parts.push(other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(other))
+            if (parts.length > 0) app.toast(qsTr("Your library is ready: %1").arg(parts.join(", ")))
+        }
+    }
 
     // Everything that scrolls: hero section, category bar, grid.
     Item {
@@ -196,14 +238,13 @@ FocusScope {
                     text: {
                         var c = parent.c
                         if (!c) return ""
-                        var p = []
-                        if (c.type === "episode") p.push(c.code + " · " + c.episodeTitle)
-                        else if (c.runtimeText) p.push(c.runtimeText)
-                        if (c.rating > 0) p.push("★ " + c.rating.toFixed(1))
-                        if (c.genres) p.push(c.genres)
-                        return p.join("   ·   ")
+                        var first = c.type === "episode" ? c.code + " · " + c.episodeTitle : (c.runtimeText || "")
+                        return Theme.metaLine(first, c.rating, c.genres)
                     }
-                    color: Theme.accent
+                    // Plain text colour; the accent is kept for the rating
+                    // (and for actions and progress elsewhere).
+                    textFormat: Text.StyledText
+                    color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontBody
                     elide: Text.ElideRight
@@ -259,7 +300,7 @@ FocusScope {
                         width: tile.width
                         height: row.tileH
                         radius: Theme.radius
-                        color: tile.isFocused ? Qt.rgba(1, 1, 1, 0.22) : tileMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                        color: tile.isFocused ? Theme.fillStrong : tileMouse.containsMouse ? Theme.fillSelected : Theme.fillSubtle
                         border.width: tile.isFocused ? Theme.px(3) : 0
                         border.color: Theme.text
                         scale: tile.isFocused ? 1.07 : 1
@@ -417,8 +458,8 @@ FocusScope {
                         width: tabRow.implicitWidth + Theme.px(44)
                         radius: height / 2
                         color: lit ? Theme.text
-                             : sel && home.browsing ? Qt.rgba(1, 1, 1, 0.18)
-                             : tabMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : "transparent"
+                             : sel && home.browsing ? Theme.fillSelected
+                             : tabMouse.containsMouse ? Theme.fillControl : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.anim } }
                         Row {
                             id: tabRow
@@ -431,7 +472,7 @@ FocusScope {
                                 font.pixelSize: Theme.px(17)
                                 font.weight: Font.Bold
                                 font.capitalization: Font.AllUppercase
-                                font.letterSpacing: Theme.px(1)
+                                font.letterSpacing: Theme.capsSpacing
                             }
                             // Number of titles in the category (with its filters).
                             Text {
@@ -440,7 +481,7 @@ FocusScope {
                                 // the name, just dimmer.
                                 text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
                                 visible: text !== ""
-                                color: tabPill.lit ? Qt.rgba(0, 0, 0, 0.5) : Theme.textFaint
+                                color: tabPill.lit ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint   // 5.5:1 on the pill
                                 font.family: Theme.font
                                 font.pixelSize: Theme.px(17)
                                 font.weight: Font.DemiBold

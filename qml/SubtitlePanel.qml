@@ -69,7 +69,7 @@ SidePanel {
                 height: Theme.px(34)
                 width: tabLabel.implicitWidth + Theme.px(24)
                 radius: height / 2
-                color: sel && tabFocus.activeFocus ? Theme.text : sel ? Qt.rgba(1, 1, 1, 0.16) : "transparent"
+                color: sel && tabFocus.activeFocus ? Theme.text : sel ? Theme.fillSelected : "transparent"
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor

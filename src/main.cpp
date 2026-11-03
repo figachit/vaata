@@ -1,5 +1,6 @@
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
 #include <QMouseEvent>
@@ -140,6 +141,9 @@ int main(int argc, char *argv[])
 
     for (const char *f : {"Regular", "SemiBold", "Bold"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(f)));
+    // Inter for every text, also the ones that don't name a family (badges,
+    // glyph labels); otherwise those fall back to the system font.
+    QGuiApplication::setFont(QFont(QStringLiteral("Inter")));
 
     // libmpv requires the C numeric locale.
     std::setlocale(LC_NUMERIC, "C");

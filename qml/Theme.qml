@@ -11,7 +11,8 @@ QtObject {
     readonly property color surfaceHi: "#222833"
     readonly property color text: "#F2F4F7"
     readonly property color textDim: "#A3ACB9"
-    readonly property color textFaint: "#6B7380"
+    // 5.4:1 on bg, 4.8:1 on surface: small metadata and captions use it.
+    readonly property color textFaint: "#7E8796"
     // Accent colour, chosen in Settings (Main.qml binds accentName).
     property string accentName: "amber"
     readonly property var accents: [
@@ -27,18 +28,54 @@ QtObject {
         return accents[0]
     }
     readonly property color accent: accentEntry(accentName).c
-    // Text on accent-coloured surfaces: dark on light accents, white otherwise.
-    readonly property color accentText: (0.299 * accent.r + 0.587 * accent.g + 0.114 * accent.b) > 0.62
-                                        ? "#1A1205" : "#FFFFFF"
-    readonly property color danger: "#E5484D"
+    // Text on accent-coloured surfaces: whichever of dark or white has the
+    // higher contrast with the accent (dark for all the current accents).
+    readonly property color accentInk: "#1A1205"
+    readonly property color accentText: contrast(accentInk, accent) >= contrast("white", accent) ? accentInk : "white"
+
+    // WCAG relative luminance and contrast ratio.
+    function luminance(c) {
+        var col = Qt.color(c)
+        function ch(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * ch(col.r) + 0.7152 * ch(col.g) + 0.0722 * ch(col.b)
+    }
+    function contrast(a, b) {
+        var la = luminance(a), lb = luminance(b)
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+    }
+    readonly property color danger: "#E5484D"        // red text and icons
+    readonly property color dangerFill: "#D13438"    // filled buttons: white label at 4.9:1
     readonly property color good: "#46A758"
     readonly property color scrim: "#CC0B0D11"
 
+    // Translucent white fills over the dark UI, by role.
+    readonly property color fillSubtle: Qt.rgba(1, 1, 1, 0.08)    // quiet resting tiles, row hover
+    readonly property color fillControl: Qt.rgba(1, 1, 1, 0.10)   // resting buttons, tab hover
+    readonly property color fillSelected: Qt.rgba(1, 1, 1, 0.16)  // selected while focus is elsewhere; hover
+    readonly property color fillStrong: Qt.rgba(1, 1, 1, 0.24)    // button hover, focused quiet tile
+    readonly property color track: Qt.rgba(1, 1, 1, 0.25)         // empty part of progress bars
+    readonly property color hairline: Qt.rgba(1, 1, 1, 0.12)      // thin borders on dark panels
+
+    // A metadata line (e.g. "2020 · 1h 25m · ★ 6.6 · Drama") as styled text:
+    // the parts in the text colour, only the rating in the accent.
+    function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    function metaLine(first, rating, last) {
+        var p = []
+        if (first) p.push(escapeHtml(first))
+        if (rating > 0) p.push("<font color=\"" + accent + "\">★ " + rating.toFixed(1) + "</font>")
+        if (last) p.push(escapeHtml(last))
+        return p.join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
+    }
+
     readonly property string font: "Inter"
+    readonly property int fontCaption: px(12)   // badges, metadata under covers, timecodes
     readonly property int fontSmall: px(13)
     readonly property int fontBody: px(16)
     readonly property int fontTitle: px(22)
+    readonly property int fontPage: px(32)      // page titles (Settings, Search, Artwork, …)
     readonly property int fontHero: px(40)
+    // Letter spacing for all-caps labels, which read cramped without it.
+    readonly property real capsSpacing: px(1)
 
     readonly property int gutter: px(48)
     readonly property int radius: px(8)
@@ -80,6 +117,18 @@ QtObject {
         if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB"
         if (bytes >= 1048576) return Math.round(bytes / 1048576) + " MB"
         return Math.max(1, Math.round(bytes / 1024)) + " KB"
+    }
+
+    // "1978-10-12" → "12 Oct 1978" (empty for a missing or partial date).
+    function formatDate(iso) {
+        if (!iso || iso.length < 10) return ""
+        var d = Date.fromLocaleString(Qt.locale("C"), iso.slice(0, 10), "yyyy-MM-dd")
+        return isNaN(d.getTime()) ? "" : d.toLocaleDateString(Qt.locale(), "d MMM yyyy")
+    }
+    // An episode's date and runtime: "12 Oct 1978 · 7m".
+    function episodeFacts(ep) {
+        if (!ep) return ""
+        return [formatDate(ep.airDate), ep.runtime || ""].filter(function(s) { return s !== "" }).join(" · ")
     }
 
     function formatTime(sec) {

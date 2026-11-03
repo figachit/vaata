@@ -23,7 +23,7 @@ Rectangle {
           : detail !== "" ? Theme.px(62) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount))
           : Theme.px(48)
     radius: Theme.radius
-    color: current ? Theme.text : hovered && !header ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+    color: current ? Theme.text : hovered && !header ? Theme.fillSubtle : "transparent"
 
     MouseArea {
         id: mouse
@@ -46,6 +46,7 @@ Rectangle {
         font.pixelSize: root.header ? Theme.fontSmall : Theme.fontBody
         font.weight: root.header || root.selected ? Font.DemiBold : Font.Normal
         font.capitalization: root.header ? Font.AllUppercase : Font.MixedCase
+        font.letterSpacing: root.header ? Theme.capsSpacing : 0
         elide: Text.ElideMiddle
     }
     Text {
@@ -56,7 +57,7 @@ Rectangle {
         text: root.detail
         color: root.current ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
         font.family: Theme.font
-        font.pixelSize: Theme.px(12)
+        font.pixelSize: Theme.fontSmall   // reading text: not smaller than 13 px
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
@@ -73,7 +74,7 @@ Rectangle {
         id: valueText
         anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
         text: root.adjustable && (root.current || root.hovered) ? "◀  " + root.value + "  ▶" : root.value
-        color: root.current ? Theme.bg : Theme.accent
+        color: root.current ? Theme.bg : Theme.text   // values read as content, not as actions
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold

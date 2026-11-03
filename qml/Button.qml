@@ -44,10 +44,10 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.lit ? (root.danger ? Theme.danger : root.primary ? Theme.accent : Theme.text)
-                                : root.hovered ? Qt.rgba(1, 1, 1, 0.24)
+        color: root.lit ? (root.danger ? Theme.dangerFill : root.primary ? Theme.accent : Theme.text)
+                                : root.hovered ? Theme.fillStrong
                                 : root.flat ? "transparent"
-                                : (root.primary ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.10))
+                                : (root.primary ? Theme.fillSelected : Theme.fillControl)
         border.width: root.checked && !root.lit ? Theme.px(2) : 0
         border.color: Theme.accent
         Behavior on color { ColorAnimation { duration: Theme.anim } }

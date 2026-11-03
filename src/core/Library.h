@@ -129,10 +129,14 @@ signals:
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
     void identifyResults(const QVariantList &results);
+    // Titles found again after their drive was away; `drive` is its name, or empty.
+    void titlesReturned(int titles, const QString &drive);
 
 private:
     void applyScan(const QList<ScanEntry> &entries);
     void setStatus(const QString &s);
+    QString metadataStatus();
+    static QString driveName(const QString &path);
     void scheduleChanged();
     void updateWatcher();
 

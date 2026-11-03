@@ -85,6 +85,7 @@ FocusScope {
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall
             font.capitalization: Font.AllUppercase
+            font.letterSpacing: Theme.capsSpacing
         }
         ListView {
             id: originList
@@ -99,7 +100,7 @@ FocusScope {
                 width: originList.width
                 height: Theme.px(40)
                 radius: Theme.radius
-                color: cur ? Theme.text : originMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06)
+                color: cur ? Theme.text : originMouse.containsMouse ? Theme.fillSelected : Theme.fillSubtle
                 Text {
                     anchors { fill: parent; leftMargin: Theme.px(12); rightMargin: Theme.px(12) }
                     verticalAlignment: Text.AlignVCenter

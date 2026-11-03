@@ -43,7 +43,7 @@ FocusScope {
                 text: kb.text === "" ? qsTr("Search movies and shows") : kb.displayText
                 color: kb.text === "" ? Theme.textFaint : Theme.text
                 font.family: Theme.font
-                font.pixelSize: Theme.fontHero * 0.8
+                font.pixelSize: Theme.fontPage
                 font.weight: Font.Bold
                 elide: Text.ElideLeft
             }

@@ -13,6 +13,8 @@ FocusScope {
     property bool restored: false
     // A frame of this file is on screen (false while it opens).
     property bool started: false
+    // The last episode of a show just ended: the end card is up.
+    property bool finished: false
 
     readonly property bool hasNext: (info.nextId || -1) > 0
     readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < mpv.chapters.length ? mpv.chapters[mpv.chapter] : null
@@ -26,6 +28,7 @@ FocusScope {
         nextDismissed = false
         restored = false
         started = false
+        finished = false
         subFile = info.subFile || ""
         mpv.setProp("sub-delay", info.subDelay || 0)
         mpv.loadFile(info.path, start)
@@ -253,11 +256,13 @@ FocusScope {
             // "Watch credits" only postpones: with autoplay on, the next
             // episode still starts when this one ends.
             if (player.hasNext && settings.autoplayNext) player.playNext()
+            else if (player.info.kind === "episode" && !player.hasNext) player.finish()
             else exitTimer.start()
         }
         onEndFile: (reason) => {
             if (reason.indexOf("error") === 0) {
-                app.toast(qsTr("Cannot play this file (%1)").arg(reason))
+                console.warn("Playback failed:", reason, player.info.path)
+                app.toast(qsTr("Couldn't play this file. It may be damaged, or on a drive that was removed."))
                 exitTimer.start()
             }
         }
@@ -289,6 +294,16 @@ FocusScope {
 
     Timer { interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
+
+    // The last episode of a show has ended: a quiet end card over the final
+    // frame (the show's logo, "That's the last episode."), then back to the
+    // show by itself. A or B leaves at once.
+    function finish() {
+        finished = true
+        hideOsd()
+        finishTimer.start()
+    }
+    Timer { id: finishTimer; interval: 7000; onTriggered: player.exit() }
     Timer {
         id: osdTimer
         interval: 4000
@@ -309,7 +324,7 @@ FocusScope {
     // Paused indicator
     Rectangle {
         anchors.centerIn: parent
-        visible: mpv.paused && player.panel === "" && !loadingLogo.visible
+        visible: mpv.paused && player.panel === "" && !loadingLogo.visible && !player.finished
         width: Theme.px(88); height: width; radius: width / 2
         color: "#99000000"
         Text {
@@ -382,7 +397,7 @@ FocusScope {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(160); height: Theme.px(6); radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.25)
+                color: Theme.track
                 Rectangle {
                     width: parent.width * (app.muted ? 0 : Math.min(1, app.volume / 130))
                     height: parent.height; radius: height / 2
@@ -426,7 +441,7 @@ FocusScope {
         radius: Theme.radius * 1.5
         color: "#EE161A21"
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.12)
+        border.color: Theme.hairline
 
         property int countdown: 15
         onVisibleChanged: countdown = 15
@@ -455,7 +470,11 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.px(440) - Theme.px(32) - Theme.px(128) - Theme.px(14)
                     spacing: Theme.px(2)
-                    Text { text: qsTr("Up next"); color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold }
+                    Text {
+                        // The last episode of a season: say so, the next season follows.
+                        text: player.info.season > 0 && player.nextInfo.season > player.info.season
+                              ? qsTr("That's Season %1 · Up next").arg(player.info.season) : qsTr("Up next")
+                        color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold }
                     Text {
                         width: parent.width
                         text: (player.nextInfo.code || "") + (player.nextInfo.episodeTitle ? " · " + player.nextInfo.episodeTitle : "")
@@ -480,6 +499,64 @@ FocusScope {
                     text: qsTr("Watch credits")
                     onActivated: { player.nextDismissed = true; player.forceActiveFocus() }
                 }
+            }
+        }
+    }
+
+    // End of the show (see finish()).
+    Item {
+        id: endCard
+        anchors.fill: parent
+        z: 5
+        visible: opacity > 0
+        opacity: player.finished ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 400 } }
+        Rectangle { anchors.fill: parent; color: "#B3000000" }   // dims the final frame
+        MouseArea { anchors.fill: parent; enabled: player.finished; onClicked: player.exit() }
+        Column {
+            anchors.centerIn: parent
+            width: Math.min(parent.width * 0.6, Theme.px(640))
+            spacing: Theme.px(20)
+            // The logo settles in, a little slower than routine motion: this
+            // happens once per show.
+            transform: Translate {
+                y: player.finished ? 0 : Theme.px(16)
+                Behavior on y { NumberAnimation { duration: Theme.move(700); easing.type: Theme.enterEasing } }
+            }
+            TitleLogo {
+                width: parent.width
+                maxLogoWidth: width
+                maxLogoHeight: Theme.px(180)
+                centered: true
+                title: player.info.title || ""
+                logo: player.info.logo || ""
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("That's the last episode.")
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontTitle
+                font.weight: Font.DemiBold
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: (player.info.code || "") + (player.info.episodeTitle ? " · " + player.info.episodeTitle : "")
+                color: Theme.textDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                elide: Text.ElideRight
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                primary: true
+                hint: "A"
+                hintOnDemand: true
+                text: qsTr("Back to the show")
+                selected: player.finished      // drawn focused; the player handles the keys
+                onActivated: player.exit()
             }
         }
     }
@@ -510,6 +587,13 @@ FocusScope {
 
     // Keys reach the player when the overlay is hidden, or fall through from it.
     Keys.onPressed: (e) => {
+        if (player.finished) {
+            // A or B (or any key a remote sends for them) leaves; nothing else.
+            if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace, Qt.Key_MediaStop].indexOf(e.key) >= 0)
+                player.exit()
+            e.accepted = true
+            return
+        }
         if (nextCard.visible) {
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { player.playNext(); e.accepted = true; return }
             if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back) { player.nextDismissed = true; e.accepted = true; return }
