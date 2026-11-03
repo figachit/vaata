@@ -5,3 +5,4 @@ repo/
 *.flatpak
 *.user
 .flatpak-build/
+build-lint/
