@@ -22,12 +22,12 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 ## Code checks
 
 Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `qml` / `test` before committing. CI
-(`.github/workflows/checks.yml`) runs the same on every push.
-- C++ formatting: `.clang-format` (the existing style, 130 columns). Format only the lines you touch until the
-  one-time reformat has landed, so diffs stay reviewable.
+(`.github/workflows/checks.yml`) runs the same on pull requests and on `main`; every check must pass.
+- C++ formatting: `.clang-format` (WebKit-based, 130 columns). Run `scripts/check.sh fix` before committing.
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
-- qmllint: `.qmllint.ini`; runs as the `all_qmllint` build target. Unqualified access is off because the C++
-  objects are context properties.
+- qmllint: `.qmllint.ini`; runs the `all_qmllint` build target, and any warning fails. Unqualified access is
+  off because the C++ objects are context properties. For a lookup that is dynamic on purpose, end the line
+  with `// qmllint disable <category>`; for a clang-tidy false alarm, `// NOLINT(<check>): reason`.
 - No qmlformat: it can't keep the compact QML style below.
 
 ## Reviews with the Qt skills

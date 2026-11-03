@@ -134,8 +134,9 @@ bool Database::migrate()
     // v5: TMDB extras (logo, trailer, the backdrop's TMDB path so it can be
     // fetched at another size) and a content hash that follows moved files.
     if (version < 5
-        && !step(5, both("fanart_path TEXT") + both("logo TEXT") + both("trailer TEXT") + both("extras INT DEFAULT 0")
-                        + QStringList{"ALTER TABLE items ADD COLUMN fhash TEXT"}))
+        && !step(5,
+                 both("fanart_path TEXT") + both("logo TEXT") + both("trailer TEXT") + both("extras INT DEFAULT 0")
+                     + QStringList{"ALTER TABLE items ADD COLUMN fhash TEXT"}))
         return false;
     return true;
 }

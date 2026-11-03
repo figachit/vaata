@@ -102,12 +102,13 @@ FocusScope {
                             font.pixelSize: Theme.fontHero
                         }
                         Column {
+                            id: fieldCol
                             readonly property bool cur: root.field === index && root.activeFocus
                             spacing: Theme.px(2)
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "▲"
-                                color: upMouse.containsMouse || parent.cur ? Theme.text : Theme.textFaint
+                                color: upMouse.containsMouse || fieldCol.cur ? Theme.text : Theme.textFaint
                                 font.pixelSize: Theme.fontSmall
                                 MouseArea { id: upMouse; anchors { fill: parent; margins: -Theme.px(10) } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: { root.field = index; root.step(index, 1) } }
@@ -116,11 +117,11 @@ FocusScope {
                                 width: Theme.px(84)
                                 height: Theme.px(72)
                                 radius: Theme.radius
-                                color: parent.cur ? Theme.text : Qt.rgba(1, 1, 1, 0.08)
+                                color: fieldCol.cur ? Theme.text : Qt.rgba(1, 1, 1, 0.08)
                                 Text {
                                     anchors.centerIn: parent
                                     text: (root.parts[index] < 10 ? "0" : "") + root.parts[index]
-                                    color: parent.parent.cur ? Theme.bg : Theme.text
+                                    color: fieldCol.cur ? Theme.bg : Theme.text
                                     font.family: Theme.font
                                     font.pixelSize: Theme.fontHero
                                     font.weight: Font.Bold
@@ -135,7 +136,7 @@ FocusScope {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "▼"
-                                color: downMouse.containsMouse || parent.cur ? Theme.text : Theme.textFaint
+                                color: downMouse.containsMouse || fieldCol.cur ? Theme.text : Theme.textFaint
                                 font.pixelSize: Theme.fontSmall
                                 MouseArea { id: downMouse; anchors { fill: parent; margins: -Theme.px(10) } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                             onClicked: { root.field = index; root.step(index, -1) } }

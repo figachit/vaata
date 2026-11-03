@@ -17,24 +17,31 @@ namespace {
 int keyForUiCommand(int code)
 {
     switch (code) {
-    case 0x00: return Qt::Key_Return;        // Select
-    case 0x2B: return Qt::Key_Return;        // Enter
+    case 0x00: return Qt::Key_Return; // Select
+    case 0x2B: return Qt::Key_Return; // Enter
     case 0x01: return Qt::Key_Up;
     case 0x02: return Qt::Key_Down;
     case 0x03: return Qt::Key_Left;
     case 0x04: return Qt::Key_Right;
-    case 0x09: case 0x0A: case 0x0B: case 0x71: // Root / Setup / Contents menu, Blue
+    case 0x09:
+    case 0x0A:
+    case 0x0B:
+    case 0x71: // Root / Setup / Contents menu, Blue
         return Qt::Key_Menu;
-    case 0x0D: return Qt::Key_Escape;        // Exit / Back
-    case 0x35: return Qt::Key_Info;          // Display information
-    case 0x51: case 0x72: return Qt::Key_F1; // Subtitles, Red
-    case 0x73: return Qt::Key_F2;            // Green
-    case 0x74: return Qt::Key_F3;            // Yellow
-    case 0x30: return Qt::Key_PageUp;        // Channel up
-    case 0x31: return Qt::Key_PageDown;      // Channel down
-    case 0x44: case 0x60: return Qt::Key_MediaPlay;
-    case 0x46: case 0x61: return Qt::Key_MediaTogglePlayPause; // Pause, Pause-Play function
-    case 0x45: case 0x64: return Qt::Key_MediaStop;
+    case 0x0D: return Qt::Key_Escape; // Exit / Back
+    case 0x35: return Qt::Key_Info; // Display information
+    case 0x51:
+    case 0x72: return Qt::Key_F1; // Subtitles, Red
+    case 0x73: return Qt::Key_F2; // Green
+    case 0x74: return Qt::Key_F3; // Yellow
+    case 0x30: return Qt::Key_PageUp; // Channel up
+    case 0x31: return Qt::Key_PageDown; // Channel down
+    case 0x44:
+    case 0x60: return Qt::Key_MediaPlay;
+    case 0x46:
+    case 0x61: return Qt::Key_MediaTogglePlayPause; // Pause, Pause-Play function
+    case 0x45:
+    case 0x64: return Qt::Key_MediaStop;
     case 0x48: return Qt::Key_AudioRewind;
     case 0x49: return Qt::Key_AudioForward;
     case 0x4B: return Qt::Key_MediaNext;
@@ -48,8 +55,8 @@ int keyForUiCommand(int code)
 
 bool repeatable(int key)
 {
-    return key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Left || key == Qt::Key_Right
-        || key == Qt::Key_AudioRewind || key == Qt::Key_AudioForward;
+    return key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_AudioRewind
+        || key == Qt::Key_AudioForward;
 }
 
 } // namespace
@@ -131,7 +138,7 @@ void CecDevice::stop()
     if (m_fd < 0)
         return;
     m_keys->releaseAll();
-    m_heldKey = 0;   // released above; the next press must go through
+    m_heldKey = 0; // released above; the next press must go through
     delete m_readNotifier;
     delete m_eventNotifier;
     m_readNotifier = m_eventNotifier = nullptr;
@@ -232,20 +239,13 @@ void CecDevice::handleMessage(const unsigned char *msg, int len)
             m_keys->release(m_heldKey);
         m_heldKey = 0;
         break;
-    case CEC_MSG_MENU_REQUEST:
-        reply({CEC_MSG_MENU_STATUS, CEC_OP_MENU_STATE_ACTIVATED});
-        break;
-    case CEC_MSG_GIVE_DECK_STATUS:
-        reply({CEC_MSG_DECK_STATUS, CEC_OP_DECK_INFO_PLAY});
-        break;
-    case CEC_MSG_REQUEST_ACTIVE_SOURCE:
-        announceActiveSource();
-        break;
+    case CEC_MSG_MENU_REQUEST: reply({CEC_MSG_MENU_STATUS, CEC_OP_MENU_STATE_ACTIVATED}); break;
+    case CEC_MSG_GIVE_DECK_STATUS: reply({CEC_MSG_DECK_STATUS, CEC_OP_DECK_INFO_PLAY}); break;
+    case CEC_MSG_REQUEST_ACTIVE_SOURCE: announceActiveSource(); break;
     case CEC_MSG_SET_STREAM_PATH:
         if (len >= 4 && ((msg[2] << 8) | msg[3]) == m_physAddr)
             announceActiveSource();
         break;
-    default:
-        break;
+    default: break;
     }
 }

@@ -44,7 +44,7 @@ signals:
 
 private:
     QNetworkRequest request(const QString &path) const;
-    void withToken(std::function<void()> next);
+    void withToken(const std::function<void()> &next);
     void doDownload(int fileId, const QString &videoPath, const QString &language);
     void setBusy(bool b);
     QString languages() const;
@@ -57,5 +57,5 @@ private:
     QString m_keyStatus = "none";
     QString m_loginStatus = "none";
     int m_verifySerial = 0;
-    QTimer m_verifyTimer;   // coalesces edits of key/user/password
+    QTimer m_verifyTimer; // coalesces edits of key/user/password
 };

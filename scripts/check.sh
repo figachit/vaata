@@ -50,7 +50,13 @@ tidy() {
 qml() {
     need_build
     echo "== qmllint"
-    cmake --build "$BUILD" --target all_qmllint
+    # The build target succeeds even with warnings: count them ourselves.
+    out=$(cmake --build "$BUILD" --target all_qmllint 2>&1) || { echo "$out"; return 1; }
+    echo "$out"
+    if echo "$out" | grep -q "^Warning:"; then
+        echo "qmllint: $(echo "$out" | grep -c "^Warning:") warning(s)" >&2
+        return 1
+    fi
 }
 
 test_() {

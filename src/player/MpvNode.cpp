@@ -10,14 +10,10 @@ namespace MpvNode {
 QVariant toVariant(const mpv_node *node)
 {
     switch (node->format) {
-    case MPV_FORMAT_STRING:
-        return QString::fromUtf8(node->u.string);
-    case MPV_FORMAT_FLAG:
-        return bool(node->u.flag);
-    case MPV_FORMAT_INT64:
-        return qlonglong(node->u.int64);
-    case MPV_FORMAT_DOUBLE:
-        return node->u.double_;
+    case MPV_FORMAT_STRING: return QString::fromUtf8(node->u.string);
+    case MPV_FORMAT_FLAG: return bool(node->u.flag);
+    case MPV_FORMAT_INT64: return qlonglong(node->u.int64);
+    case MPV_FORMAT_DOUBLE: return node->u.double_;
     case MPV_FORMAT_NODE_ARRAY: {
         QVariantList list;
         const mpv_node_list *l = node->u.list;
@@ -32,8 +28,7 @@ QVariant toVariant(const mpv_node *node)
             map.insert(QString::fromUtf8(l->keys[i]), toVariant(&l->values[i]));
         return map;
     }
-    default:
-        return {};
+    default: return {};
     }
 }
 
@@ -128,24 +123,21 @@ void Builder::set(mpv_node *dst, const QVariant &src)
 void Builder::free(mpv_node *dst)
 {
     switch (dst->format) {
-    case MPV_FORMAT_STRING:
-        delete[] dst->u.string;
-        break;
+    case MPV_FORMAT_STRING: delete[] dst->u.string; break;
     case MPV_FORMAT_NODE_ARRAY:
     case MPV_FORMAT_NODE_MAP: {
         mpv_node_list *l = dst->u.list;
         for (int i = 0; i < l->num; ++i) {
             if (l->keys)
                 delete[] l->keys[i];
-            free(&l->values[i]);
+            free(&l->values[i]); // NOLINT(clang-analyzer-unix.Malloc): each element once; the analyzer can't tell them apart
         }
         delete[] l->keys;
-        delete[] l->values;
+        delete[] l->values; // NOLINT(clang-analyzer-unix.Malloc): see above
         delete l;
         break;
     }
-    default:
-        break;
+    default: break;
     }
     dst->format = MPV_FORMAT_NONE;
 }

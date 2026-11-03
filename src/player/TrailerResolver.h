@@ -18,8 +18,7 @@ public:
 
 signals:
     // On success video is set (audio when separate); otherwise error is.
-    void resolved(const QString &key, const QString &video, const QString &audio,
-                  const QString &userAgent, const QString &error);
+    void resolved(const QString &key, const QString &video, const QString &audio, const QString &userAgent, const QString &error);
 
 private:
     QPointer<QProcess> m_proc;

@@ -27,8 +27,14 @@ OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
     connect(&m_verifyTimer, &QTimer::timeout, this, &OpenSubtitlesClient::verify);
     connect(settings, &AppSettings::osApiKeyChanged, this, &OpenSubtitlesClient::configuredChanged);
     connect(settings, &AppSettings::osApiKeyChanged, &m_verifyTimer, qOverload<>(&QTimer::start));
-    connect(settings, &AppSettings::osUserChanged, this, [this]() { m_token.clear(); m_verifyTimer.start(); });
-    connect(settings, &AppSettings::osPasswordChanged, this, [this]() { m_token.clear(); m_verifyTimer.start(); });
+    connect(settings, &AppSettings::osUserChanged, this, [this]() {
+        m_token.clear();
+        m_verifyTimer.start();
+    });
+    connect(settings, &AppSettings::osPasswordChanged, this, [this]() {
+        m_token.clear();
+        m_verifyTimer.start();
+    });
 }
 
 void OpenSubtitlesClient::verify()
@@ -36,8 +42,10 @@ void OpenSubtitlesClient::verify()
     const int serial = ++m_verifySerial;
     auto classify = [](QNetworkReply *r) -> QString {
         const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status >= 200 && status < 300) return "valid";
-        if (status == 401 || status == 403) return "invalid";
+        if (status >= 200 && status < 300)
+            return "valid";
+        if (status == 401 || status == 403)
+            return "invalid";
         return "offline";
     };
     if (!configured()) {
@@ -54,10 +62,11 @@ void OpenSubtitlesClient::verify()
     QNetworkReply *keyReply = m_nam.get(request("/infos/formats"));
     connect(keyReply, &QNetworkReply::finished, this, [this, keyReply, serial, classify]() {
         keyReply->deleteLater();
-        if (serial != m_verifySerial) return;
+        if (serial != m_verifySerial)
+            return;
         m_keyStatus = classify(keyReply);
         if (m_keyStatus != "valid" && m_loginStatus == "checking")
-            m_loginStatus = m_keyStatus == "offline" ? "offline" : "none";   // can't log in without a key
+            m_loginStatus = m_keyStatus == "offline" ? "offline" : "none"; // can't log in without a key
         emit statusChanged();
         if (m_keyStatus != "valid" || m_loginStatus != "checking")
             return;
@@ -66,7 +75,8 @@ void OpenSubtitlesClient::verify()
         QNetworkReply *login = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
         connect(login, &QNetworkReply::finished, this, [this, login, serial, classify]() {
             login->deleteLater();
-            if (serial != m_verifySerial) return;
+            if (serial != m_verifySerial)
+                return;
             m_loginStatus = classify(login);
             const QJsonObject o = QJsonDocument::fromJson(login->readAll()).object();
             if (m_loginStatus == "valid") {
@@ -172,7 +182,8 @@ void OpenSubtitlesClient::search(const QString &videoPath, const QString &title,
             const QJsonObject file = files.first().toObject();
             out.append(QVariantMap{
                 {"fileId", file.value("file_id").toInt()},
-                {"name", a.value("release").toString().isEmpty() ? file.value("file_name").toString() : a.value("release").toString()},
+                {"name",
+                 a.value("release").toString().isEmpty() ? file.value("file_name").toString() : a.value("release").toString()},
                 {"language", a.value("language").toString()},
                 {"downloads", a.value("download_count").toInt()},
                 {"hearingImpaired", a.value("hearing_impaired").toBool()},
@@ -189,7 +200,7 @@ void OpenSubtitlesClient::search(const QString &videoPath, const QString &title,
     });
 }
 
-void OpenSubtitlesClient::withToken(std::function<void()> next)
+void OpenSubtitlesClient::withToken(const std::function<void()> &next)
 {
     const QString user = m_settings->osUser().trimmed();
     if (!m_token.isEmpty() || user.isEmpty()) {
@@ -198,6 +209,8 @@ void OpenSubtitlesClient::withToken(std::function<void()> next)
     }
     const QJsonObject body{{"username", user}, {"password", m_settings->osPassword()}};
     QNetworkReply *reply = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
+    // The slot object belongs to the connection, not a leak.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
     connect(reply, &QNetworkReply::finished, this, [this, reply, next]() {
         reply->deleteLater();
         const bool netError = reply->error() != QNetworkReply::NoError;
@@ -257,7 +270,8 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
             }
             const QByteArray data = file->readAll();
             const QFileInfo vi(videoPath);
-            const QString name = QStringLiteral("%1.%2.%3").arg(vi.completeBaseName(), language.isEmpty() ? "sub" : language, ext);
+            const QString name
+                = QStringLiteral("%1.%2.%3").arg(vi.completeBaseName(), language.isEmpty() ? "sub" : language, ext);
             // Prefer next to the video; fall back to our cache for read-only media.
             QStringList targets{vi.absoluteDir().filePath(name)};
             const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/subtitles";

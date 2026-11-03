@@ -7,7 +7,7 @@
 namespace {
 constexpr int kMaxInFlight = 4;
 const char *kBase = "https://api.themoviedb.org/3";
-}
+} // namespace
 
 TmdbClient::TmdbClient(QNetworkAccessManager *nam, QObject *parent)
     : QObject(parent)
@@ -22,7 +22,7 @@ QString TmdbClient::imageUrl(const QString &path, const QString &size)
     return QStringLiteral("https://image.tmdb.org/t/p/%1%2").arg(size, path);
 }
 
-void TmdbClient::get(const QString &path, QUrlQuery query, Callback cb)
+void TmdbClient::get(const QString &path, const QUrlQuery &query, Callback cb)
 {
     if (!isConfigured()) {
         cb(false, {});
@@ -40,7 +40,7 @@ void TmdbClient::images(bool tv, int id, Callback cb)
     get(QStringLiteral("/%1/%2/images").arg(tv ? "tv" : "movie").arg(id), q, std::move(cb));
 }
 
-void TmdbClient::verify(const QString &rawKey, std::function<void(int)> cb)
+void TmdbClient::verify(const QString &rawKey, const std::function<void(int)> &cb)
 {
     const QString key = rawKey.trimmed();
     const bool bearer = key.size() > 40;

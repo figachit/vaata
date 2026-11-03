@@ -23,35 +23,47 @@ void readShortcuts(const QByteArray &b, int &i, QList<quint32> &ids, int depth)
         if (type == 0x08)
             break;
         const int keyEnd = b.indexOf('\0', i);
-        if (keyEnd < 0) { i = b.size(); return; }
+        if (keyEnd < 0) {
+            i = b.size();
+            return;
+        }
         const QString key = QString::fromUtf8(b.mid(i, keyEnd - i)).toLower();
         i = keyEnd + 1;
         if (type == 0x00) {
-            if (depth >= 8) {   // real files nest 3 deep: stop on a corrupt one
+            if (depth >= 8) { // real files nest 3 deep: stop on a corrupt one
                 i = b.size();
                 return;
             }
             readShortcuts(b, i, ids, depth + 1);
         } else if (type == 0x01) {
             const int end = b.indexOf('\0', i);
-            if (end < 0) { i = b.size(); return; }
+            if (end < 0) {
+                i = b.size();
+                return;
+            }
             const QString value = QString::fromUtf8(b.mid(i, end - i));
             i = end + 1;
-            if (key == "exe") exe = value;
-            else if (key == "launchoptions") options = value;
+            if (key == "exe")
+                exe = value;
+            else if (key == "launchoptions")
+                options = value;
         } else if (type == 0x02) {
-            if (i + 4 > b.size()) { i = b.size(); return; }
-            const quint32 v = quint32(uchar(b[i])) | quint32(uchar(b[i + 1])) << 8
-                            | quint32(uchar(b[i + 2])) << 16 | quint32(uchar(b[i + 3])) << 24;
+            if (i + 4 > b.size()) {
+                i = b.size();
+                return;
+            }
+            const quint32 v = quint32(uchar(b[i])) | quint32(uchar(b[i + 1])) << 8 | quint32(uchar(b[i + 2])) << 16
+                | quint32(uchar(b[i + 3])) << 24;
             i += 4;
-            if (key == "appid") appId = v;
+            if (key == "appid")
+                appId = v;
         } else {
-            i = b.size();   // unknown type: stop rather than misread
+            i = b.size(); // unknown type: stop rather than misread
             return;
         }
     }
-    if (depth >= 2 && appId != 0
-        && (exe + ' ' + options).contains(QLatin1String("org.kinazala.Kinazala")) && !ids.contains(appId))
+    if (depth >= 2 && appId != 0 && (exe + ' ' + options).contains(QLatin1String("org.kinazala.Kinazala"))
+        && !ids.contains(appId))
         ids << appId;
 }
 
@@ -67,8 +79,7 @@ QString buildStamp()
                 return QString::fromLatin1(line.mid(11).trimmed());
     }
     const QFileInfo exe(QCoreApplication::applicationFilePath());
-    return QCoreApplication::applicationVersion() + '-'
-         + QString::number(exe.lastModified().toSecsSinceEpoch());
+    return QCoreApplication::applicationVersion() + '-' + QString::number(exe.lastModified().toSecsSinceEpoch());
 }
 
 } // namespace
@@ -82,7 +93,7 @@ void installForShortcut()
     const quint64 gameId = qEnvironmentVariable("SteamGameId").toULongLong(&ok);
     if (ok && gameId != 0) {
         const quint32 appId = (gameId >> 32) ? quint32(gameId >> 32) : quint32(gameId);
-        if (appId >= 0x80000000u)   // shortcut ids have the top bit set
+        if (appId >= 0x80000000u) // shortcut ids have the top bit set
             ids << appId;
     }
     // Also any Steam shortcut that runs Kinazala, checked once per installed
@@ -91,8 +102,7 @@ void installForShortcut()
     QSettings settings;
     const QString stamp = buildStamp();
     const bool newBuild = settings.value("steam/artworkBuild").toString() != stamp;
-    for (const QString &root : {QDir::homePath() + "/.local/share/Steam/userdata",
-                                QDir::homePath() + "/.steam/steam/userdata"}) {
+    for (const QString &root : {QDir::homePath() + "/.local/share/Steam/userdata", QDir::homePath() + "/.steam/steam/userdata"}) {
         for (const QFileInfo &u : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
             if (!newBuild)
                 break;
@@ -120,15 +130,14 @@ void installFor(quint32 appId)
     const QString id = QString::number(appId);
     // source file -> Steam's name for it
     const QList<QPair<QString, QString>> files = {
-        {"grid-portrait.png", id + "p"},   // library capsule
-        {"header.png", id},                // wide capsule
+        {"grid-portrait.png", id + "p"}, // library capsule
+        {"header.png", id}, // wide capsule
         {"hero.png", id + "_hero"},
         {"logo.png", id + "_logo"},
     };
 
     QStringList userDirs;
-    for (const QString &root : {QDir::homePath() + "/.local/share/Steam/userdata",
-                                QDir::homePath() + "/.steam/steam/userdata"}) {
+    for (const QString &root : {QDir::homePath() + "/.local/share/Steam/userdata", QDir::homePath() + "/.steam/steam/userdata"}) {
         for (const QFileInfo &u : QDir(root).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
             const QString canon = u.canonicalFilePath();
             if (QFileInfo::exists(canon + "/config") && !userDirs.contains(canon))

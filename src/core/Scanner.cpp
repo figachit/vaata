@@ -13,17 +13,15 @@ constexpr qint64 kSampleMaxSize = 300LL * 1024 * 1024;
 
 bool isSample(const QFileInfo &fi)
 {
-    static const QRegularExpression re(R"((^|[\s._\-\[\(])sample([\s._\-\]\)]|$))",
-                                       QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression re(R"((^|[\s._\-\[\(])sample([\s._\-\]\)]|$))", QRegularExpression::CaseInsensitiveOption);
     return fi.size() < kSampleMaxSize && re.match(fi.completeBaseName()).hasMatch();
 }
 
 // "Breaking.Bad.S01.1080p.WEB" or "Show Name Season 2 Complete" style folders.
 int seasonPackNumber(const QString &folder)
 {
-    static const QRegularExpression re(
-        R"((?:^|[\s._\-\[])(?:s|season[\s._]?)(\d{1,2})(?:$|[\s._\-\]])(?!.*\be\d))",
-        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression re(R"((?:^|[\s._\-\[])(?:s|season[\s._]?)(\d{1,2})(?:$|[\s._\-\]])(?!.*\be\d))",
+                                       QRegularExpression::CaseInsensitiveOption);
     const auto m = re.match(folder);
     return m.hasMatch() ? m.captured(1).toInt() : -1;
 }
@@ -60,11 +58,11 @@ QHash<QString, int> numberedCollection(const QFileInfoList &files)
             continue;
         const int n = m.captured(1).toInt();
         if (seen.contains(n))
-            return {};   // repeated numbers: not an episode sequence
+            return {}; // repeated numbers: not an episode sequence
         seen.insert(n);
         out.insert(fi.fileName(), n);
     }
-    if (out.size() < kMinFiles || out.size() * 5 < files.size() * 4)   // at least 80%
+    if (out.size() < kMinFiles || out.size() * 5 < files.size() * 4) // at least 80%
         return {};
     return out;
 }
@@ -106,7 +104,7 @@ struct Walker {
         e.path = fi.absoluteFilePath();
         e.size = fi.size();
         e.mtime = fi.lastModified().toSecsSinceEpoch();
-        e.episode = p.episode;   // -1 = no number; numbered after the walk
+        e.episode = p.episode; // -1 = no number; numbered after the walk
         e.episodeEnd = p.episodeEnd;
         e.season = p.season >= 0 ? p.season : (folderSeason >= 0 ? folderSeason : 1);
 
@@ -171,8 +169,8 @@ struct Walker {
 
         // A folder of numbered files ("001_Title.avi", "02 - Title.mkv",
         // "03.mkv") is a series even without SxxEyy markers.
-        const QHash<QString, int> numbered = root.kind == "movies" || isRoot(dirPath)
-                                                 ? QHash<QString, int>() : numberedCollection(files);
+        const QHash<QString, int> numbered
+            = root.kind == "movies" || isRoot(dirPath) ? QHash<QString, int>() : numberedCollection(files);
 
         for (const QFileInfo &fi : files) {
             const ParsedName p = FilenameParser::parse(fi.fileName());

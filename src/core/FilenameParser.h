@@ -7,7 +7,7 @@
 struct ParsedName {
     QString title;
     int year = 0;
-    int season = -1;   // -1 = not an episode
+    int season = -1; // -1 = not an episode
     int episode = -1;
     int episodeEnd = -1; // for S01E01-E02 style multi-episode files
     bool isEpisode() const { return episode >= 0; }
@@ -39,4 +39,4 @@ bool isVideoFile(const QString &fileName);
 // Folders that hold bonus material rather than the main feature.
 bool isExtrasFolder(const QString &folderName);
 
-}
+} // namespace FilenameParser

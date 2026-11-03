@@ -1,9 +1,7 @@
 name: Checks
 
-# Build, tests and code checks on every push and pull request.
-# Formatting, clang-tidy and qmllint only report for now (continue-on-error):
-# they become required once the code has been reformatted and the remaining
-# warnings are fixed. Run the same checks locally with scripts/check.sh.
+# Build, tests and code checks on every push to main and every pull request.
+# All of them must pass. Run the same checks locally with scripts/check.sh.
 
 on:
   push:
@@ -39,13 +37,10 @@ jobs:
         run: scripts/check.sh test
 
       - name: qmllint
-        continue-on-error: true
         run: scripts/check.sh qml
 
       - name: clang-format
-        continue-on-error: true
         run: scripts/check.sh format
 
       - name: clang-tidy
-        continue-on-error: true
         run: scripts/check.sh tidy

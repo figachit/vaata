@@ -2,9 +2,9 @@
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QMouseEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QMouseEvent>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QStandardPaths>
@@ -36,17 +36,21 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
     if (cmd == "wait") {
         delay = arg.toInt();
     } else if (cmd == "hold") {
-        static const QHash<QString, int> dirs{{"Up", Qt::Key_Up}, {"Down", Qt::Key_Down}, {"Left", Qt::Key_Left}, {"Right", Qt::Key_Right}, {"Return", Qt::Key_Return}};
+        static const QHash<QString, int> dirs{{"Up", Qt::Key_Up},
+                                              {"Down", Qt::Key_Down},
+                                              {"Left", Qt::Key_Left},
+                                              {"Right", Qt::Key_Right},
+                                              {"Return", Qt::Key_Return}};
         const int key = dirs.value(arg.section(' ', 0, 0), Qt::Key_unknown);
         const int ms = arg.section(' ', 1, 1).toInt();
         keys->press(key, true);
         QTimer::singleShot(ms, keys, [keys, key]() { keys->release(key); });
     } else if (cmd == "key" || cmd == "pad" || cmd == "real" || cmd == "dup" || cmd == "dupr") {
         static const QHash<QString, int> names{
-            {"Up", Qt::Key_Up}, {"Down", Qt::Key_Down}, {"Left", Qt::Key_Left}, {"Right", Qt::Key_Right},
-            {"Return", Qt::Key_Return}, {"Escape", Qt::Key_Escape}, {"F1", Qt::Key_F1}, {"F2", Qt::Key_F2},
-            {"F3", Qt::Key_F3}, {"Menu", Qt::Key_Menu}, {"PageUp", Qt::Key_PageUp}, {"PageDown", Qt::Key_PageDown},
-            {"Space", Qt::Key_Space}, {"F10", Qt::Key_F10}, {"F11", Qt::Key_F11}, {"Backspace", Qt::Key_Backspace},
+            {"Up", Qt::Key_Up},         {"Down", Qt::Key_Down},     {"Left", Qt::Key_Left},     {"Right", Qt::Key_Right},
+            {"Return", Qt::Key_Return}, {"Escape", Qt::Key_Escape}, {"F1", Qt::Key_F1},         {"F2", Qt::Key_F2},
+            {"F3", Qt::Key_F3},         {"Menu", Qt::Key_Menu},     {"PageUp", Qt::Key_PageUp}, {"PageDown", Qt::Key_PageDown},
+            {"Space", Qt::Key_Space},   {"F10", Qt::Key_F10},       {"F11", Qt::Key_F11},       {"Backspace", Qt::Key_Backspace},
         };
         // Single characters are typed as text ("real h").
         const bool isChar = arg.size() == 1;
@@ -63,9 +67,11 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
         // dup: controller press and keyboard press at the same moment (Steam
         // desktop layout); dupr: keyboard first.
         if (cmd == "dup" || cmd == "dupr") {
-            if (cmd == "dupr") postReal();
+            if (cmd == "dupr")
+                postReal();
             keys->press(key, false);
-            if (cmd == "dup") postReal();
+            if (cmd == "dup")
+                postReal();
             QTimer::singleShot(30, keys, [keys, key]() { keys->release(key); });
         } else if (cmd == "key") {
             keys->tap(key);
@@ -78,24 +84,25 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
         }
     } else if (cmd == "click" || cmd == "rclick" || cmd == "move") {
         auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
-        if (!w) {   // QML failed to load
+        if (!w) { // QML failed to load
             QTimer::singleShot(delay, [=]() { runScript(steps, index + 1, keys, engine); });
             return;
         }
         const QPointF p(arg.section(' ', 0, 0).toDouble(), arg.section(' ', 1, 1).toDouble());
         const Qt::MouseButton b = cmd == "rclick" ? Qt::RightButton : Qt::LeftButton;
         if (cmd == "move") {
-            QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseMove, p, w->mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier));
+            QCoreApplication::postEvent(
+                w, new QMouseEvent(QEvent::MouseMove, p, w->mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier));
         } else {
             QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseButtonPress, p, w->mapToGlobal(p), b, b, Qt::NoModifier));
-            QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseButtonRelease, p, w->mapToGlobal(p), b, Qt::NoButton, Qt::NoModifier));
+            QCoreApplication::postEvent(
+                w, new QMouseEvent(QEvent::MouseButtonRelease, p, w->mapToGlobal(p), b, Qt::NoButton, Qt::NoModifier));
         }
     } else if (cmd == "activate") {
         if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
             w->requestActivate();
     } else if (cmd == "focus") {
-        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
-        {
+        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0))) {
             QStringList chain;
             for (QQuickItem *i = w->activeFocusItem(); i; i = i->parentItem())
                 chain << QString::fromLatin1(i->metaObject()->className());
@@ -163,9 +170,8 @@ int main(int argc, char *argv[])
 
     if (settings.cecEnabled())
         cec.start();
-    QObject::connect(&settings, &AppSettings::cecEnabledChanged, &cec, [&]() {
-        settings.cecEnabled() ? cec.start() : cec.stop();
-    });
+    QObject::connect(&settings, &AppSettings::cecEnabledChanged, &cec,
+                     [&]() { settings.cecEnabled() ? cec.start() : cec.stop(); });
 
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
@@ -182,8 +188,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("gamingMode", qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"));
     ctx->setContextProperty("appVersion", app.applicationVersion());
 
-    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app,
-                     []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
+    QObject::connect(
+        &engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Kinazala", "Main");
 
     library.rescan();

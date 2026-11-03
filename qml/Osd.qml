@@ -210,18 +210,18 @@ FocusScope {
     // --- Bottom: times, seek bar, buttons, chapters -------------------------
     // One block that slides up to reveal the chapter row.
     Rectangle {
-        y: bottom.y - Theme.px(110)
+        y: bottomBar.y - Theme.px(110)
         width: parent.width
         height: parent.height - y
         gradient: Gradient {
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: Math.min(0.9, Theme.px(140) / Math.max(1, osd.height - (bottom.y - Theme.px(110)))); color: "#C0000000" }
+            GradientStop { position: Math.min(0.9, Theme.px(140) / Math.max(1, osd.height - (bottomBar.y - Theme.px(110)))); color: "#C0000000" }
             GradientStop { position: 1; color: "#E6000000" }
         }
     }
 
     Item {
-        id: bottom
+        id: bottomBar
         width: parent.width
         readonly property real baseH: Theme.px(26 + 8 + 30 + 18 + 48 + 24)
         readonly property real stripH: osd.hasChapters ? Theme.px(210) : 0
@@ -288,7 +288,7 @@ FocusScope {
                 x: -Theme.px(8)
                 focus: osd.canGoto
                 interactive: osd.canGoto
-                text: Theme.formatTime(bottom.pos)
+                text: Theme.formatTime(bottomBar.pos)
                 onClicked: osd.action("goto")
             }
             TimeChip {
@@ -297,7 +297,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.rightMargin: -Theme.px(8)
                 dim: true
-                text: osd.showRemaining ? "-" + Theme.formatTime(bottom.dur - bottom.pos) : Theme.formatTime(bottom.dur)
+                text: osd.showRemaining ? "-" + Theme.formatTime(bottomBar.dur - bottomBar.pos) : Theme.formatTime(bottomBar.dur)
                 onClicked: osd.toggleRemaining()
             }
         }
@@ -316,7 +316,7 @@ FocusScope {
                 height: barZone.activeFocus || seekMouse.containsMouse ? Theme.px(7) : Theme.px(5)
                 radius: height / 2
                 color: Qt.rgba(1, 1, 1, 0.25)
-                readonly property real frac: bottom.dur > 0 ? Math.min(1, bottom.pos / bottom.dur) : 0
+                readonly property real frac: bottomBar.dur > 0 ? Math.min(1, bottomBar.pos / bottomBar.dur) : 0
                 Rectangle {
                     width: parent.width * track.frac
                     height: parent.height
@@ -326,8 +326,8 @@ FocusScope {
                 Repeater {
                     model: osd.mpv ? osd.mpv.chapters : []
                     Rectangle {
-                        visible: bottom.dur > 0 && modelData.time > 1
-                        x: parent.width * modelData.time / Math.max(1, bottom.dur) - width / 2
+                        visible: bottomBar.dur > 0 && modelData.time > 1
+                        x: parent.width * modelData.time / Math.max(1, bottomBar.dur) - width / 2
                         anchors.verticalCenter: parent.verticalCenter
                         width: Theme.px(3); height: Theme.px(11)
                         color: "#CCFFFFFF"
@@ -384,9 +384,9 @@ FocusScope {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     function frac(m) { return Math.max(0, Math.min(1, m.x / track.width)) }
-                    onPressed: (m) => { barZone.forceActiveFocus(); osd.seekPreview = bottom.dur * frac(m); osd.activity() }
-                    onPositionChanged: (m) => { if (pressed) { osd.seekPreview = bottom.dur * frac(m); osd.activity() } }
-                    onReleased: (m) => { osd.mpv.seek(bottom.dur * frac(m), true); osd.seekPreview = -1 }
+                    onPressed: (m) => { barZone.forceActiveFocus(); osd.seekPreview = bottomBar.dur * frac(m); osd.activity() }
+                    onPositionChanged: (m) => { if (pressed) { osd.seekPreview = bottomBar.dur * frac(m); osd.activity() } }
+                    onReleased: (m) => { osd.mpv.seek(bottomBar.dur * frac(m), true); osd.seekPreview = -1 }
                     onCanceled: osd.seekPreview = -1
                 }
             }
@@ -443,7 +443,7 @@ FocusScope {
             id: chapterList
             y: controlsZone.y + controlsZone.height + Theme.px(28)
             width: parent.width
-            height: bottom.stripH - Theme.px(36)
+            height: bottomBar.stripH - Theme.px(36)
             orientation: ListView.Horizontal
             spacing: Theme.px(16)
             leftMargin: Theme.gutter

@@ -1,4 +1,6 @@
 # Bug and performance checks; style is left to clang-format and review.
+# cplusplus.NewDelete is off: it reports a use-after-free inside Qt's own
+# QWeakPointer (QPointer) that isn't one.
 # Run: scripts/check.sh tidy   (needs a build dir with compile_commands.json)
 Checks: >
   -*,
@@ -9,6 +11,7 @@ Checks: >
   -bugprone-assignment-in-if-condition,
   -bugprone-branch-clone,
   clang-analyzer-*,
+  -clang-analyzer-cplusplus.NewDelete,
   performance-*,
   -performance-enum-size,
   misc-redundant-expression,

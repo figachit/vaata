@@ -21,7 +21,7 @@ bool onSteamDeck()
     if (!f.open(QIODevice::ReadOnly))
         return false;
     const QByteArray name = f.readAll().trimmed();
-    return name == "Jupiter" || name == "Galileo";   // LCD and OLED models
+    return name == "Jupiter" || name == "Galileo"; // LCD and OLED models
 }
 
 #ifdef KINAZALA_HAVE_SDL3
@@ -47,12 +47,15 @@ int keyForButton(int button)
 bool isRepeatable(int key)
 {
     switch (key) {
-    case Qt::Key_Up: case Qt::Key_Down: case Qt::Key_Left: case Qt::Key_Right:
-    case Qt::Key_PageUp: case Qt::Key_PageDown:
-    case Qt::Key_AudioRewind: case Qt::Key_AudioForward:
-        return true;
-    default:
-        return false;
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+    case Qt::Key_Left:
+    case Qt::Key_Right:
+    case Qt::Key_PageUp:
+    case Qt::Key_PageDown:
+    case Qt::Key_AudioRewind:
+    case Qt::Key_AudioForward: return true;
+    default: return false;
     }
 }
 #endif
@@ -135,17 +138,15 @@ void GamepadSdl::poll()
             if (SDL_Gamepad *pad = SDL_OpenGamepad(ev.gdevice.which)) {
                 ++m_count;
                 // Steam Input virtual gamepad: Valve vendor id, product 0x11ff.
-                m_pads.insert(ev.gdevice.which, SDL_GetGamepadVendor(pad) == 0x28de
-                                                    && SDL_GetGamepadProduct(pad) == 0x11ff);
+                m_pads.insert(ev.gdevice.which, SDL_GetGamepadVendor(pad) == 0x28de && SDL_GetGamepadProduct(pad) == 0x11ff);
                 m_name = QString::fromUtf8(SDL_GetGamepadName(pad));
                 switch (SDL_GetGamepadType(pad)) {
-                case SDL_GAMEPAD_TYPE_PS3: case SDL_GAMEPAD_TYPE_PS4: case SDL_GAMEPAD_TYPE_PS5:
-                    m_style = "playstation"; break;
+                case SDL_GAMEPAD_TYPE_PS3:
+                case SDL_GAMEPAD_TYPE_PS4:
+                case SDL_GAMEPAD_TYPE_PS5: m_style = "playstation"; break;
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
-                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
-                    m_style = "nintendo"; break;
-                default:
-                    m_style = "xbox"; break;
+                case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: m_style = "nintendo"; break;
+                default: m_style = "xbox"; break;
                 }
                 // On a Steam Deck the built-in controls (directly or through
                 // Steam's virtual pad) are labelled A/B/X/Y with L1/R1.
@@ -198,19 +199,13 @@ void GamepadSdl::poll()
             case SDL_GAMEPAD_AXIS_LEFTY:
                 setAxisKey(StickY, v < -threshold ? Qt::Key_Up : v > threshold ? Qt::Key_Down : 0);
                 break;
-            case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
-                setAxisKey(TriggerL, v > kTriggerThreshold ? Qt::Key_AudioRewind : 0);
-                break;
-            case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
-                setAxisKey(TriggerR, v > kTriggerThreshold ? Qt::Key_AudioForward : 0);
-                break;
-            default:
-                break;
+            case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: setAxisKey(TriggerL, v > kTriggerThreshold ? Qt::Key_AudioRewind : 0); break;
+            case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: setAxisKey(TriggerR, v > kTriggerThreshold ? Qt::Key_AudioForward : 0); break;
+            default: break;
             }
             break;
         }
-        default:
-            break;
+        default: break;
         }
     }
 #endif

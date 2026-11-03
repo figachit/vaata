@@ -8,8 +8,8 @@ namespace {
 const QSet<QString> &videoExtensions()
 {
     static const QSet<QString> exts = {
-        "mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts", "mts", "wmv",
-        "flv", "mpg", "mpeg", "ogv", "vob", "divx", "3gp", "iso", "rmvb",
+        "mkv", "mp4", "m4v",  "avi", "mov", "webm", "ts",  "m2ts", "mts",  "wmv",
+        "flv", "mpg", "mpeg", "ogv", "vob", "divx", "3gp", "iso",  "rmvb",
     };
     return exts;
 }
@@ -45,7 +45,7 @@ const QRegularExpression &junkRe()
 
 QString cleanTitle(QString t)
 {
-    static const QRegularExpression openBracket(R"([\[\(\{][^\]\)\}]*$)");   // unterminated bracket at end
+    static const QRegularExpression openBracket(R"([\[\(\{][^\]\)\}]*$)"); // unterminated bracket at end
     static const QRegularExpression spaces(R"(\s+)");
     t.replace(openBracket, " ");
     t.replace(spaces, " ");
@@ -98,7 +98,8 @@ QStringList alternateTitles(const QString &name)
     for (int i = 0; i < s.size(); ++i) {
         const QChar c = s[i];
         if (c == '[' || c == '(') {
-            if (depth++ == 0) start = i + 1;
+            if (depth++ == 0)
+                start = i + 1;
         } else if ((c == ']' || c == ')') && depth > 0) {
             if (--depth == 0 && start > 0) {
                 const ParsedName p = parse(s.mid(start, i - start));
@@ -119,13 +120,12 @@ QString toCyrillic(const QString &latin)
         return {};
     // Longest sequences first.
     static const QList<QPair<QString, QString>> map = {
-        {"shch", "щ"}, {"sch", "щ"}, {"yo", "ё"}, {"zh", "ж"}, {"kh", "х"}, {"ts", "ц"}, {"ch", "ч"}, {"sh", "ш"},
-        {"iya", "ия"}, {"iye", "ие"}, {"iyu", "ию"},
-        {"yu", "ю"}, {"ya", "я"}, {"ye", "е"}, {"iy", "ий"}, {"yy", "ый"}, {"'", "ь"},
-        {"a", "а"}, {"b", "б"}, {"v", "в"}, {"g", "г"}, {"d", "д"}, {"e", "е"}, {"z", "з"}, {"i", "и"},
-        {"j", "й"}, {"k", "к"}, {"l", "л"}, {"m", "м"}, {"n", "н"}, {"o", "о"}, {"p", "п"}, {"r", "р"},
-        {"s", "с"}, {"t", "т"}, {"u", "у"}, {"f", "ф"}, {"h", "х"}, {"c", "к"}, {"y", "ы"}, {"w", "в"},
-        {"x", "кс"}, {"q", "к"},
+        {"shch", "щ"}, {"sch", "щ"},  {"yo", "ё"},   {"zh", "ж"}, {"kh", "х"}, {"ts", "ц"}, {"ch", "ч"},  {"sh", "ш"},
+        {"iya", "ия"}, {"iye", "ие"}, {"iyu", "ию"}, {"yu", "ю"}, {"ya", "я"}, {"ye", "е"}, {"iy", "ий"}, {"yy", "ый"},
+        {"'", "ь"},    {"a", "а"},    {"b", "б"},    {"v", "в"},  {"g", "г"},  {"d", "д"},  {"e", "е"},   {"z", "з"},
+        {"i", "и"},    {"j", "й"},    {"k", "к"},    {"l", "л"},  {"m", "м"},  {"n", "н"},  {"o", "о"},   {"p", "п"},
+        {"r", "р"},    {"s", "с"},    {"t", "т"},    {"u", "у"},  {"f", "ф"},  {"h", "х"},  {"c", "к"},   {"y", "ы"},
+        {"w", "в"},    {"x", "кс"},   {"q", "к"},
     };
     QStringList words;
     for (const QString &word : latin.toLower().split(' ', Qt::SkipEmptyParts)) {
@@ -143,12 +143,14 @@ QString toCyrillic(const QString &latin)
                     break;
                 }
             }
-            if (!hit) out += w[i++];
+            if (!hit)
+                out += w[i++];
         }
         words << out;
     }
     QString r = words.join(' ');
-    if (!r.isEmpty()) r[0] = r[0].toUpper();
+    if (!r.isEmpty())
+        r[0] = r[0].toUpper();
     return r;
 }
 
@@ -188,16 +190,14 @@ ParsedName parse(const QString &rawName)
     int cut = s.size();
 
     // --- Episode markers -------------------------------------------------
-    static const QRegularExpression sxe(
-        R"((?:^|[\s\-\[\(])s(\d{1,3})[\s.\-]?e(\d{1,4})(?:[\s\-]?e?(\d{1,4}))?(?=$|[^\d]))",
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression nxn(
-        R"((?:^|[\s\-\[\(])(\d{1,2})x(\d{1,3})(?=$|[^\d]))", QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression wordy(
-        R"((?:^|[\s\-])season[\s.]*(\d{1,3})[\s.\-]*(?:episode|ep)[\s.]*(\d{1,4}))",
-        QRegularExpression::CaseInsensitiveOption);
-    static const QRegularExpression epOnly(
-        R"((?:^|[\s\-\[])(?:episode|ep|e)[\s.]?(\d{1,4})(?=$|[^\d]))", QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression sxe(R"((?:^|[\s\-\[\(])s(\d{1,3})[\s.\-]?e(\d{1,4})(?:[\s\-]?e?(\d{1,4}))?(?=$|[^\d]))",
+                                        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression nxn(R"((?:^|[\s\-\[\(])(\d{1,2})x(\d{1,3})(?=$|[^\d]))",
+                                        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression wordy(R"((?:^|[\s\-])season[\s.]*(\d{1,3})[\s.\-]*(?:episode|ep)[\s.]*(\d{1,4}))",
+                                          QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression epOnly(R"((?:^|[\s\-\[])(?:episode|ep|e)[\s.]?(\d{1,4})(?=$|[^\d]))",
+                                           QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression animeDash(R"(\s-\s(\d{1,4})(?:v\d)?(?=$|[\s\[\(]))");
 
     QRegularExpressionMatch m;
@@ -229,8 +229,7 @@ ParsedName parse(const QString &rawName)
     static const QRegularExpression yearRe(R"([\(\[\s\-]((?:19|20)\d{2})(?=$|[\)\]\s\-]))");
     // A range ("Collection 1964-1980") is a span, not a release year: the
     // title ends where it starts.
-    static const QRegularExpression rangeRe(
-        R"([\(\[\s]((?:19|20)\d{2})\s?[-–]\s?(?:19|20)\d{2}(?=$|[\)\]\s]))");
+    static const QRegularExpression rangeRe(R"([\(\[\s]((?:19|20)\d{2})\s?[-–]\s?(?:19|20)\d{2}(?=$|[\)\]\s]))");
     auto it = yearRe.globalMatch(s);
     int yearPos = -1;
     const auto range = rangeRe.match(s);
@@ -256,9 +255,8 @@ ParsedName parse(const QString &rawName)
     if (jm.hasMatch() && jm.capturedStart(0) > 0)
         cut = qMin(cut, jm.capturedStart(0));
     // File sizes ("1,46", "[2.18]", "1.46 Гб") end the title too.
-    static const QRegularExpression sizeRe(
-        R"((?:^|[\s\[\(])\d{1,2}[.,]\d{1,2}(?:\s?(?:gb|mb|гб|мб))?(?=$|[\s\]\)]))",
-        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression sizeRe(R"((?:^|[\s\[\(])\d{1,2}[.,]\d{1,2}(?:\s?(?:gb|mb|гб|мб))?(?=$|[\s\]\)]))",
+                                           QRegularExpression::CaseInsensitiveOption);
     if (const auto sm = sizeRe.match(s); sm.hasMatch() && sm.capturedStart(0) > 0)
         cut = qMin(cut, sm.capturedStart(0));
     // A bracketed part after the title is an alternate title or a tag

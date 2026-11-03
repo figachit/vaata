@@ -29,4 +29,4 @@ QString findPoster(const QString &videoPathOrDir, bool isDir);
 QString findFanart(const QString &videoPathOrDir, bool isDir);
 QString findThumb(const QString &videoPath); // episode "<name>-thumb.jpg"
 
-}
+} // namespace NfoReader
