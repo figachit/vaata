@@ -11,18 +11,6 @@ FocusScope {
     readonly property var season: isShow && d.seasons && d.seasons.length > 0 ? d.seasons[Math.min(seasonIndex, d.seasons.length - 1)] : null
     readonly property var episodes: season ? season.episodes : []
     readonly property var focusedEpisode: episodeList.activeFocus && episodeList.currentIndex >= 0 ? episodes[episodeList.currentIndex] : null
-    // The episode the episode block describes: the focused one, else the one
-    // Play starts, so the block never empties and the page never jumps.
-    readonly property var nextEpisode: {
-        var ss = d.seasons || []
-        for (var i = 0; i < ss.length; ++i) {
-            if (ss[i].favorites) continue
-            for (var j = 0; j < ss[i].episodes.length; ++j)
-                if (ss[i].episodes[j].id === d.playId) return ss[i].episodes[j]
-        }
-        return null
-    }
-    readonly property var shownEpisode: focusedEpisode || nextEpisode
 
     function refresh() {
         var first = d.id === undefined
@@ -172,9 +160,13 @@ FocusScope {
                 logo: page.d.logo || ""
                 useLogo: settings.titleLogos === "both" || settings.titleLogos === "details"
             }
+            // One line and one description under the logo: the focused
+            // episode's while moving through episodes, else the title's own.
+            // Never both, so the page reads as one thing at a time.
             Text {
                 width: parent.width
-                text: Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
+                text: page.focusedEpisode ? Theme.episodeLine(page.focusedEpisode)
+                                          : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
                 // Plain text colour; the accent is kept for the rating.
                 textFormat: Text.StyledText
                 color: Theme.text
@@ -182,65 +174,26 @@ FocusScope {
                 font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
-            // The movie's or the series' own description; it doesn't change
-            // with the focused episode (that has its own block below).
             Text {
+                id: overview
                 // A readable measure (about 65 characters per line), not the full width.
                 width: Math.min(parent.width, Theme.fontBody * 34)
-                text: page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : "")
-                color: Theme.textDim
+                // Shows: always three lines tall, so moving between the series
+                // and its episodes never shifts the page.
+                height: page.isShow ? Math.ceil(overviewMetrics.lineSpacing * lineHeight) * 3 : implicitHeight
+                verticalAlignment: Text.AlignTop
+                readonly property var ep: page.focusedEpisode
+                readonly property bool missing: !!ep && !ep.episodeOverview
+                text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
+                         : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
+                color: missing ? Theme.textFaint : Theme.textDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
                 lineHeight: 1.15
                 wrapMode: Text.Wrap
-                maximumLineCount: page.isShow ? 2 : 7
+                maximumLineCount: page.isShow ? 3 : 7
                 elide: Text.ElideRight
-            }
-
-            // Shows: the episode in focus (or the one Play starts): code and
-            // title, date and runtime, its own description. Fixed height, so
-            // moving between episodes never shifts the page.
-            Column {
-                id: episodeBlock
-                visible: page.isShow && !!page.shownEpisode
-                width: Math.min(parent.width, Theme.fontBody * 34)
-                spacing: Theme.px(4)
-                topPadding: Theme.px(6)
-                readonly property var ep: page.shownEpisode
-                Text {
-                    width: parent.width
-                    text: episodeBlock.ep ? episodeBlock.ep.code + "  " + episodeBlock.ep.episodeTitle : ""
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-                Text {
-                    // Keeps its line when empty, so the block's height holds.
-                    width: parent.width
-                    text: Theme.episodeFacts(episodeBlock.ep)
-                    color: Theme.textFaint
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
-                }
-                Text {
-                    id: episodeOverview
-                    width: parent.width
-                    // Always three lines tall (empty ones too).
-                    height: Math.ceil(overviewMetrics.lineSpacing * lineHeight) * 3
-                    verticalAlignment: Text.AlignTop
-                    readonly property bool missing: !!episodeBlock.ep && !episodeBlock.ep.episodeOverview
-                    text: missing ? qsTr("No description for this episode.") : (episodeBlock.ep ? episodeBlock.ep.episodeOverview : "")
-                    color: missing ? Theme.textFaint : Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    lineHeight: 1.15
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 3
-                    elide: Text.ElideRight
-                    FontMetrics { id: overviewMetrics; font: episodeOverview.font }
-                }
+                FontMetrics { id: overviewMetrics; font: overview.font }
             }
 
             Item { width: 1; height: Theme.px(6) }

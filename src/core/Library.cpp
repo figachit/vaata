@@ -1512,7 +1512,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"logo", fileUrl(show.value("logo").toString())},
         {"overview",
          r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
-        // The episode's own, empty when it has none (the title page shows the series overview separately).
+        // The episode's own, empty when it has none (the title page then says so, not the series').
         {"episodeOverview", r.value("overview").toString()},
         {"genres", show.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},

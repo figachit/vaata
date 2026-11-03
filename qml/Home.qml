@@ -542,113 +542,127 @@ FocusScope {
             clip: true
             visible: row.count > 0
 
+            // Away from the grid the bar is clear over the backdrop, and a
+            // grid left scrolled would show its rows through it: the grid
+            // is cut off below the bar then, and runs under it (for the
+            // frosted copy) only while browsing.
             Item {
-                id: gridHolder
+                id: gridClip
+                y: home.browsing ? 0 : catBar.height
+                Behavior on y { NumberAnimation { duration: Theme.move(300); easing.type: Easing.OutCubic } }
                 width: parent.width
-                height: parent.height
+                height: parent.height - y
+                clip: true
 
-                GridView {
-                    id: grid
-                    // Fills the width between the gutters: as many columns as
-                    // keep covers nearest their usual 150 px (scaled), then the
-                    // covers stretch or shrink a little (under ±8%) so the
-                    // columns end exactly at both gutters. Half a gap sits
-                    // outside each edge column. (Placed with x and an exact
-                    // width, not left/right margins: margins kept a stale
-                    // offset when the window was resized after start-up.)
-                    readonly property real gap: Theme.px(24)
-                    readonly property real span: parent.width - Theme.gutter * 2 + gap
-                    readonly property int columns: Math.max(1, Math.round(span / (Theme.px(150) + gap)))
-                    readonly property real coverWidth: cellWidth - gap
-                    anchors { top: parent.top; bottom: parent.bottom }
-                    topMargin: catBar.height + Theme.px(12)
-                    // Whole-pixel cells: with fractional ones GridView's own
-                    // column count (floor(width / cellWidth)) can round down
-                    // and wrap a column early. The few spare pixels are split
-                    // evenly on both sides.
-                    x: Theme.gutter - gap / 2 + Math.floor((span - width) / 2)
-                    width: cellWidth * columns
-                    bottomMargin: Theme.px(56)
-                    cellWidth: Math.floor(span / columns)
-                    cellHeight: Math.round(coverWidth * 1.5) + Theme.px(72)
-                    model: gridKeys
-                    keyNavigationEnabled: true
-                    // Down into a shorter last row lands on its last item instead of doing nothing.
-                    Keys.onDownPressed: {
-                        var cols = columns
-                        if (currentIndex + cols < count) moveCurrentIndexDown()
-                        else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
-                    }
-                    // Only ever scroll vertically; a trackpad swipe could
-                    // otherwise shift the columns sideways.
-                    flickableDirection: Flickable.VerticalFlick
-                    // Delegates are created only for visible rows (plus this
-                    // buffer), so large libraries load progressively.
-                    cacheBuffer: Theme.px(600)
-                    highlightFollowsCurrentItem: true
-                    preferredHighlightBegin: topMargin + Theme.px(10)
-                    preferredHighlightEnd: height - Theme.px(80)
-                    highlightRangeMode: GridView.ApplyRange
-                    
-                    delegate: Item {
-                        id: cell
-                        required property int index
-                        readonly property bool isCurrent: GridView.isCurrentItem
-                        width: grid.cellWidth
-                        height: grid.cellHeight
-                        PosterCard {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: Theme.px(10)
-                            artWidth: grid.coverWidth
-                            artHeight: Math.round(grid.coverWidth * 1.5)
-                            card: home.gridItems[cell.index] || ({})
-                            focused: cell.isCurrent && grid.activeFocus
-                            holding: focused && gridHold.down
-                            pressed: cellMouse.pressed && !cellMouse.menuOpened
-                            hovered: cellMouse.containsMouse
-                        }
-                        MouseArea {
-                            id: cellMouse
-                            pressAndHoldInterval: 550   // as holding A
-                            property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
-                            onPressed: menuOpened = false
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.openCard(home.gridItems[cell.index]) }
-                            onPressAndHold: { cellMouse.menuOpened = true;  grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
-                        }
-                    }
+                Item {
+                    id: gridHolder
+                    y: -gridClip.y
+                    width: parent.width
+                    height: gridSection.height
 
-                    Keys.onUpPressed: (e) => {
-                        if (currentIndex < columns) tabsFocus.forceActiveFocus()
-                        else moveCurrentIndexUp()
-                    }
-                    HoldAction {
-                        id: gridHold
-                        onTap: if (grid.currentIndex >= 0) app.openCard(home.gridItems[grid.currentIndex])
-                        onHeld: app.titleMenu(home.gridItems[grid.currentIndex])
-                    }
-                    Keys.onReturnPressed: (e) => gridHold.pressed(e)
-                    Keys.onEnterPressed: (e) => gridHold.pressed(e)
-                    Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
-                    Keys.onPressed: (e) => {
-                        var c = home.gridItems[currentIndex]
-                        if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter (as in Steam)
-                        else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
-                        else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
-                            app.titleMenu(c)
-                            e.accepted = true
+                    GridView {
+                        id: grid
+                        // Fills the width between the gutters: as many columns as
+                        // keep covers nearest their usual 150 px (scaled), then the
+                        // covers stretch or shrink a little (under ±8%) so the
+                        // columns end exactly at both gutters. Half a gap sits
+                        // outside each edge column. (Placed with x and an exact
+                        // width, not left/right margins: margins kept a stale
+                        // offset when the window was resized after start-up.)
+                        readonly property real gap: Theme.px(24)
+                        readonly property real span: parent.width - Theme.gutter * 2 + gap
+                        readonly property int columns: Math.max(1, Math.round(span / (Theme.px(150) + gap)))
+                        readonly property real coverWidth: cellWidth - gap
+                        anchors { top: parent.top; bottom: parent.bottom }
+                        topMargin: catBar.height + Theme.px(12)
+                        // Whole-pixel cells: with fractional ones GridView's own
+                        // column count (floor(width / cellWidth)) can round down
+                        // and wrap a column early. The few spare pixels are split
+                        // evenly on both sides.
+                        x: Theme.gutter - gap / 2 + Math.floor((span - width) / 2)
+                        width: cellWidth * columns
+                        bottomMargin: Theme.px(56)
+                        cellWidth: Math.floor(span / columns)
+                        cellHeight: Math.round(coverWidth * 1.5) + Theme.px(72)
+                        model: gridKeys
+                        keyNavigationEnabled: true
+                        // Down into a shorter last row lands on its last item instead of doing nothing.
+                        Keys.onDownPressed: {
+                            var cols = columns
+                            if (currentIndex + cols < count) moveCurrentIndexDown()
+                            else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
+                        }
+                        // Only ever scroll vertically; a trackpad swipe could
+                        // otherwise shift the columns sideways.
+                        flickableDirection: Flickable.VerticalFlick
+                        // Delegates are created only for visible rows (plus this
+                        // buffer), so large libraries load progressively.
+                        cacheBuffer: Theme.px(600)
+                        highlightFollowsCurrentItem: true
+                        preferredHighlightBegin: topMargin + Theme.px(10)
+                        preferredHighlightEnd: height - Theme.px(80)
+                        highlightRangeMode: GridView.ApplyRange
+                        
+                        delegate: Item {
+                            id: cell
+                            required property int index
+                            readonly property bool isCurrent: GridView.isCurrentItem
+                            width: grid.cellWidth
+                            height: grid.cellHeight
+                            PosterCard {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: Theme.px(10)
+                                artWidth: grid.coverWidth
+                                artHeight: Math.round(grid.coverWidth * 1.5)
+                                card: home.gridItems[cell.index] || ({})
+                                focused: cell.isCurrent && grid.activeFocus
+                                holding: focused && gridHold.down
+                                pressed: cellMouse.pressed && !cellMouse.menuOpened
+                                hovered: cellMouse.containsMouse
+                            }
+                            MouseArea {
+                                id: cellMouse
+                                pressAndHoldInterval: 550   // as holding A
+                                property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
+                                onPressed: menuOpened = false
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.openCard(home.gridItems[cell.index]) }
+                                onPressAndHold: { cellMouse.menuOpened = true;  grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
+                            }
+                        }
+
+                        Keys.onUpPressed: (e) => {
+                            if (currentIndex < columns) tabsFocus.forceActiveFocus()
+                            else moveCurrentIndexUp()
+                        }
+                        HoldAction {
+                            id: gridHold
+                            onTap: if (grid.currentIndex >= 0) app.openCard(home.gridItems[grid.currentIndex])
+                            onHeld: app.titleMenu(home.gridItems[grid.currentIndex])
+                        }
+                        Keys.onReturnPressed: (e) => gridHold.pressed(e)
+                        Keys.onEnterPressed: (e) => gridHold.pressed(e)
+                        Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
+                        Keys.onPressed: (e) => {
+                            var c = home.gridItems[currentIndex]
+                            if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter (as in Steam)
+                            else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
+                            else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
+                                app.titleMenu(c)
+                                e.accepted = true
+                            }
                         }
                     }
-                }
-                // Wheel up at the top of the grid goes back to the row.
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.NoButton
-                    onWheel: (w) => {
-                        if (w.angleDelta.y > 0 && grid.atYBeginning) home.leaveBrowse()
-                        else w.accepted = false
+                    // Wheel up at the top of the grid goes back to the row.
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                        onWheel: (w) => {
+                            if (w.angleDelta.y > 0 && grid.atYBeginning) home.leaveBrowse()
+                            else w.accepted = false
+                        }
                     }
                 }
             }

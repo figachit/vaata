@@ -93,7 +93,7 @@ FocusScope {
                  detail: qsTr("When the file has an intro chapter"),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
         r.push({ label: qsTr("Night mode"), value: function() { return page.onOff(settings.nightMode) },
-                 detail: qsTr("Compress loud scenes, boost dialogue"),
+                 detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
 
         r.push({ header: true, label: qsTr("Online subtitles (OpenSubtitles.com)") })

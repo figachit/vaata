@@ -67,6 +67,17 @@ QtObject {
         return p.join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
     }
 
+    // The line under the logo for an episode, as StyledText: "S1:E3  Title
+    // · ★ 7.8 · 12 Oct 1978 · 45m" (the rating only when there is one).
+    function episodeLine(ep) {
+        if (!ep) return ""
+        var head = escapeHtml(ep.code || "")
+        if (ep.episodeTitle) head += "&nbsp;&nbsp;" + escapeHtml(ep.episodeTitle)
+        return [head,
+            ep.rating > 0 ? "<font color=\"" + accent + "\">★ " + ep.rating.toFixed(1) + "</font>" : "",
+            escapeHtml(episodeFacts(ep))].filter(function(s) { return s !== "" }).join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
+    }
+
     readonly property string font: "Inter"
     readonly property int fontCaption: px(12)   // badges, metadata under covers, timecodes
     readonly property int fontSmall: px(13)
