@@ -99,8 +99,8 @@ FocusScope {
     }
     // A little darker than home: text and buttons sit on top of the art here.
     Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.3 }
-    // The info sits at the bottom: fade the art to dark there, and a little
-    // from the left behind the text.
+    // The info sits at the bottom: fade the art to dark there. (The left
+    // side already has the backdrop's own shade.)
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: parent.height * 0.75
@@ -108,14 +108,6 @@ FocusScope {
             GradientStop { position: 0.0; color: "transparent" }
             GradientStop { position: 0.45; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.75) }
             GradientStop { position: 0.75; color: Theme.bg }
-        }
-    }
-    Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.6) }
-            GradientStop { position: 0.6; color: "transparent" }
         }
     }
 
