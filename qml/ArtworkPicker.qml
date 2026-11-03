@@ -99,6 +99,7 @@ FocusScope {
                 color: rowRoot.activeFocus ? Theme.text : Theme.textDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                 font.weight: Font.Bold
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
             }
@@ -109,6 +110,7 @@ FocusScope {
                 color: Theme.textFaint
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                 font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }
             }
@@ -130,8 +132,7 @@ FocusScope {
             preferredHighlightBegin: Theme.gutter
             preferredHighlightEnd: width - Theme.gutter - rowRoot.thumbW
             highlightMoveDuration: 200
-            boundsBehavior: Flickable.StopAtBounds
-            flickableDirection: Flickable.HorizontalFlick
+                        flickableDirection: Flickable.HorizontalFlick
             cacheBuffer: Theme.px(800)
             model: rowRoot.items.length
 
@@ -150,7 +151,7 @@ FocusScope {
                     radius: Theme.radius
                     color: Theme.surface
                     // Grow by about the same number of pixels whatever the width.
-                    scale: cell.focused ? 1 + Theme.px(16) / width : thumbMouse.containsMouse ? 1 + Theme.px(8) / width : 1
+                    scale: thumbMouse.pressed ? 1 - Theme.px(8) / width : cell.focused ? 1 + Theme.px(16) / width : (thumbMouse.containsMouse && app.hoverAt(thumbMouse)) ? 1 + Theme.px(8) / width : 1
                     Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
                     z: cell.focused ? 2 : 0
 
@@ -267,6 +268,7 @@ FocusScope {
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontPage
+        font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
         font.weight: Font.Bold
         elide: Text.ElideRight
     }

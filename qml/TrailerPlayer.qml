@@ -103,6 +103,7 @@ FocusScope {
             color: "white"
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
+            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
             horizontalAlignment: Text.AlignHCenter
             width: Math.min(implicitWidth, page.width - Theme.gutter * 2)
             wrapMode: Text.Wrap

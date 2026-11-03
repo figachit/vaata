@@ -159,6 +159,7 @@ FocusScope {
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontPage
+        font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
         font.weight: Font.Bold
     }
 
@@ -275,6 +276,7 @@ FocusScope {
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontTitle
+                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                     elide: Text.ElideLeft
                 }
             }

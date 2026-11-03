@@ -76,6 +76,10 @@ QtObject {
     readonly property int fontHero: px(40)
     // Letter spacing for all-caps labels, which read cramped without it.
     readonly property real capsSpacing: px(1)
+    // Large text reads too loose at Inter's default spacing: tighten it by
+    // 2% of the size (Inter's own size-specific tracking is about -0.02 em
+    // from 22 px up). Body and smaller text stay at 0.
+    function displaySpacing(size) { return -0.02 * size }
 
     readonly property int gutter: px(48)
     readonly property int radius: px(8)

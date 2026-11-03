@@ -14,7 +14,7 @@ Rectangle {
     property bool header: false
     // "valid" shows a green check before the value, "invalid"/"offline" a red ✕.
     property string status: ""
-    readonly property bool hovered: mouse.containsMouse
+    readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
     signal clicked()
     signal adjust(int dir)
 
@@ -23,7 +23,7 @@ Rectangle {
           : detail !== "" ? Theme.px(62) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount))
           : Theme.px(48)
     radius: Theme.radius
-    color: current ? Theme.text : hovered && !header ? Theme.fillSubtle : "transparent"
+    color: current ? Theme.text : mouse.pressed && !header ? Theme.fillSelected : hovered && !header ? Theme.fillSubtle : "transparent"
 
     MouseArea {
         id: mouse

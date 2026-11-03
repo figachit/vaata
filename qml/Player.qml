@@ -538,6 +538,7 @@ FocusScope {
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                 font.weight: Font.DemiBold
             }
             Text {

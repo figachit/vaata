@@ -139,6 +139,9 @@ FocusScope {
                         height: kb.keySize
                         radius: Theme.px(6)
                         color: cur ? Theme.text : (modelData === "done" ? Theme.accent : (modelData === "⇧" && kb.shift ? Theme.surfaceHi : Theme.fillSubtle))
+                        // Dips under the finger, so a tap registers before the key types.
+                        scale: keyMouse.pressed ? 0.94 : 1
+                        Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
                         // Controller shortcut for this key (X deletes, Y types a
                         // space, ☰ finishes), in the corner like Steam's keyboard.
                         ButtonGlyph {
@@ -169,6 +172,7 @@ FocusScope {
                             font.weight: Font.DemiBold
                         }
                         MouseArea {
+                            id: keyMouse
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
                             onClicked: { kb.typing = false; kb.row = keyRow.r; kb.col = index; kb.forceActiveFocus(); kb.press(modelData) }

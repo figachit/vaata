@@ -195,6 +195,18 @@ Window {
     // nothing (two presses within 4 s that no page handled), they fade in
     // for a while. Every page's HintBar follows `hintsShown`.
     property bool hintsShown: false
+    // Where the pointer really is (last movement or press), and whether the
+    // cursor is showing. Hover looks go through hoverAt(): a MouseArea's own
+    // containsMouse can stay true after a tap (Steam turns taps into mouse
+    // clicks that jump the pointer without "leaving" what it was over), so a
+    // tapped card would keep its outline.
+    property point pointerPos: Qt.point(-1, -1)
+    readonly property bool pointerShown: cursorTimer.running
+    function hoverAt(item) {
+        if (!pointerShown || !item) return false
+        var p = item.mapFromItem(null, pointerPos.x, pointerPos.y)
+        return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height
+    }
     property var missedKeys: []
     function keyMissed(e) {
         if (e.isAutoRepeat) return
@@ -268,14 +280,20 @@ Window {
                 var p = point.scenePosition
                 if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 3) return
                 last = p
-                cursorTimer.restart()
+                cursorTimer.restart()   // before the position, so hover checks see the cursor shown
+                app.pointerPos = p
                 keyInjector.noteMouse()
             }
             cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
         }
         // Any mouse press or touch: hide the button glyphs (passive, so the
         // UI underneath still gets the press).
-        PointHandler { onActiveChanged: if (active) keyInjector.noteMouse() }
+        PointHandler {
+            onActiveChanged: if (active) {
+                keyInjector.noteMouse()
+                app.pointerPos = point.scenePosition
+            }
+        }
         TapHandler {
             acceptedButtons: Qt.RightButton | Qt.BackButton
             onTapped: keyInjector.tap(Qt.Key_Escape)

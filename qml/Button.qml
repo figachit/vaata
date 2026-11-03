@@ -23,7 +23,7 @@ FocusScope {
     // keeps focus itself).
     property bool selected: false
     readonly property bool lit: activeFocus || selected
-    readonly property bool hovered: mouse.containsMouse
+    readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
     readonly property bool iconOnly: text === ""
     signal activated()
 
@@ -36,6 +36,10 @@ FocusScope {
         NumberAnimation { target: iconItem; property: "scale"; to: 1.35; duration: 110; easing.type: Easing.OutCubic }
         NumberAnimation { target: iconItem; property: "scale"; to: 1; duration: 180; easing.type: Easing.InOutCubic }
     }
+
+    // Touch or mouse: the pill dips the moment it's pressed, not on release.
+    scale: mouse.pressed ? 0.97 : 1
+    Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
 
     implicitWidth: iconOnly ? implicitHeight : row.implicitWidth + Theme.px(36)
     implicitHeight: Theme.px(44)

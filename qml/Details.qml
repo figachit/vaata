@@ -356,7 +356,9 @@ FocusScope {
                         font.features: { "tnum": 1 }
                     }
                 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.goSeason(index) }
+                scale: seasonMouse.pressed ? 0.96 : 1
+                Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
+                MouseArea { id: seasonMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.goSeason(index) }
             }
             Keys.onLeftPressed: page.goSeason(page.tabIndex - 1)
             Keys.onRightPressed: page.goSeason(page.tabIndex + 1)
@@ -393,14 +395,18 @@ FocusScope {
                 card: page.episodes[index] || ({})
                 focused: ListView.isCurrentItem && episodeList.activeFocus
                 holding: focused && episodeHold.down
+                pressed: epMouse.pressed && !epMouse.menuOpened
                 hovered: epMouse.containsMouse
                 MouseArea {
                     id: epMouse
+                    pressAndHoldInterval: 550   // as holding A
+                    property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
+                    onPressed: menuOpened = false
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: app.playItem(page.episodes[index].id)
-                    onPressAndHold: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
+                    onPressAndHold: { epMouse.menuOpened = true;  episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
                 }
             }
             // Tap A plays, hold A (or ☰) opens the episode menu.

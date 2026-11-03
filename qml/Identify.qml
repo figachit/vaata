@@ -67,6 +67,7 @@ FocusScope {
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
+            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
             font.weight: Font.Bold
             elide: Text.ElideLeft
         }
@@ -100,7 +101,7 @@ FocusScope {
                 width: originList.width
                 height: Theme.px(40)
                 radius: Theme.radius
-                color: cur ? Theme.text : originMouse.containsMouse ? Theme.fillSelected : Theme.fillSubtle
+                color: cur ? Theme.text : (originMouse.containsMouse && app.hoverAt(originMouse)) ? Theme.fillSelected : Theme.fillSubtle
                 Text {
                     anchors { fill: parent; leftMargin: Theme.px(12); rightMargin: Theme.px(12) }
                     verticalAlignment: Text.AlignVCenter

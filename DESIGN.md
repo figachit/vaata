@@ -206,8 +206,10 @@ Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement,
 
 - **Title page entrance** (signature): the backdrop is already up, so only the info arrives: it rises 24 px
   while fading in (450 ms), the episodes 60 ms later. Going back is a quick fade.
-- **Hold A:** a bar fills on the focused card until the title menu opens (550 ms). It appears only after 150 ms
-  so a tap doesn't flash it; the card sinks slightly while held.
+- **Hold** (A, a mouse button or a finger, the same for all): the accent draws itself around the card on the
+  focus ring's line, from the bottom-left corner up the left side and round, complete when the title menu opens
+  (550 ms). It starts after 150 ms so a tap doesn't flash it; the card sinks slightly while held. Released early,
+  it simply goes: the release is a tap and the title opens over it (or the press became a scroll).
 - **Toggles:** ✓ / ♥ / count badges pop in (scale 0.6 → 1, 150 ms) and fade out (100 ms); the Watched or
   Favorite button's icon pulses once.
 - **Category and season changes:** the content slides out the way you went (120 / 100 ms) and the new set slides

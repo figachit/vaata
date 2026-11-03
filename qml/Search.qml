@@ -44,6 +44,7 @@ FocusScope {
                 color: kb.text === "" ? Theme.textFaint : Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontPage
+                font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
                 font.weight: Font.Bold
                 elide: Text.ElideLeft
             }
@@ -109,15 +110,19 @@ FocusScope {
                 card: page.results[index] || ({})
                 focused: cell.isCurrent && grid.activeFocus
                 holding: focused && gridHold.down
+                pressed: gridMouse.pressed && !gridMouse.menuOpened
                 hovered: gridMouse.containsMouse
             }
             MouseArea {
                 id: gridMouse
+                pressAndHoldInterval: 550   // as holding A
+                property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
+                onPressed: menuOpened = false
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: { grid.currentIndex = index; grid.forceActiveFocus(); app.openCard(page.results[index]) }
-                onPressAndHold: { grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
+                onPressAndHold: { gridMouse.menuOpened = true;  grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
             }
         }
         flickableDirection: Flickable.VerticalFlick
@@ -149,6 +154,7 @@ FocusScope {
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontTitle
+        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
     }
 
     HintBar {

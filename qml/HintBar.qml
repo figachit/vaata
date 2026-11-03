@@ -36,7 +36,7 @@ Row {
                 }
                 Text {
                     text: modelData.text
-                    color: hintMouse.containsMouse ? Theme.text : Theme.textDim
+                    color: (hintMouse.containsMouse && app.hoverAt(hintMouse)) ? Theme.text : Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSmall
                     anchors.verticalCenter: parent.verticalCenter

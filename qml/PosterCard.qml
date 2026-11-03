@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 
 // 2:3 poster with focus ring, progress bar and watched badge. Falls back to a
 // generated title card when there is no artwork.
@@ -7,6 +8,9 @@ Item {
     property var card: ({})
     property bool focused: false
     property bool hovered: false
+    // Hover looks only while the cursor shows and is really over this card
+    // (see app.hoverAt).
+    readonly property bool hoverShown: hovered && app.hoverAt(root)
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
     property bool showFavorite: true
@@ -15,10 +19,16 @@ Item {
     // title menu, which opens when it is full. A tap releases before the
     // bar shows, so it doesn't flash on every press.
     property bool holding: false
+    property bool pressed: false        // touch / mouse press, until the menu opens (the delegate's MouseArea)
+    // Held by any means: the same bar and sink for A, a mouse button or a finger.
+    readonly property bool held: holding || pressed
     property int holdTime: 550
     property real holdFill: 0
-    onHoldingChanged: {
-        if (holding) holdAnim.restart()
+    // Released early, it is a tap and the title opens over the card; a press
+    // that turned into a scroll should just scroll. Either way the outline
+    // simply goes, with no animation of its own.
+    onHeldChanged: {
+        if (held) holdAnim.restart()
         else { holdAnim.stop(); holdFill = 0 }
     }
     SequentialAnimation {
@@ -32,7 +42,7 @@ Item {
     readonly property bool showWatched: !fadeWatched
     // Dimmed with a dark layer over the art (not transparency, which would
     // let the backdrop show through the cover).
-    readonly property bool dimmed: fadeWatched && card.watched === true && !focused && !hovered
+    readonly property bool dimmed: fadeWatched && card.watched === true && !focused && !hoverShown
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -48,12 +58,12 @@ Item {
         // Grow by about the same number of pixels whatever the tile width.
         readonly property real grow: Theme.px(16) / Math.max(1, root.artWidth)
         // Held: sinks back a little over the hold, like a button being pressed.
-        scale: root.holding && !Theme.reduceMotion ? 1 + grow * 0.3
-             : root.focused ? 1 + grow : root.hovered ? 1 + grow / 2 : 1.0
-        z: root.focused || root.hovered ? 2 : 0
+        scale: root.held && !Theme.reduceMotion ? 1 + grow * 0.3
+             : root.focused ? 1 + grow : root.hoverShown ? 1 + grow / 2 : 1.0
+        z: root.focused || root.hoverShown ? 2 : 0
         transformOrigin: Item.Center
         Behavior on scale {
-            NumberAnimation { duration: Theme.move(root.holding ? root.holdTime : Theme.anim); easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Theme.move(root.held ? root.holdTime : Theme.anim); easing.type: Easing.OutCubic }
         }
 
         Rectangle {
@@ -116,22 +126,6 @@ Item {
             }
         }
 
-        // Hold progress, over the track of the progress bar. Its own dark
-        // track keeps it readable on pale artwork.
-        Rectangle {
-            visible: root.holdFill > 0
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
-            height: Theme.px(4)
-            radius: height / 2
-            color: "#A6000000"
-            Rectangle {
-                width: parent.width * root.holdFill
-                height: parent.height
-                radius: height / 2
-                color: Theme.text
-            }
-        }
-
         // Watched badge
         Rectangle {
             // Badges pop in when the state changes and simply fade out.
@@ -185,8 +179,41 @@ Item {
             color: "transparent"
             border.width: Theme.px(3)
             border.color: Theme.text
-            opacity: root.focused ? 1 : root.hovered ? 0.5 : 0
+            opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+        }
+
+        // Hold progress: the accent draws itself around the cover on the
+        // focus ring's line, from the bottom-left corner up the left side and
+        // round, and is complete when the title menu opens.
+        Shape {
+            id: holdRing
+            visible: root.holdFill > 0
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            // The ring's centre line: 1.5 px outside the art, radius to match.
+            readonly property real o: Theme.px(3) / 2
+            readonly property real r: Theme.radius + o
+            readonly property real x0: -o
+            readonly property real y0: -o
+            readonly property real x1: width + o
+            readonly property real y1: height + o
+            ShapePath {
+                strokeColor: Theme.accent
+                strokeWidth: Theme.px(3)
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                trim.end: root.holdFill
+                startX: holdRing.x0; startY: holdRing.y1 - holdRing.r
+                PathLine { x: holdRing.x0; y: holdRing.y0 + holdRing.r }
+                PathArc { x: holdRing.x0 + holdRing.r; y: holdRing.y0; radiusX: holdRing.r; radiusY: holdRing.r }
+                PathLine { x: holdRing.x1 - holdRing.r; y: holdRing.y0 }
+                PathArc { x: holdRing.x1; y: holdRing.y0 + holdRing.r; radiusX: holdRing.r; radiusY: holdRing.r }
+                PathLine { x: holdRing.x1; y: holdRing.y1 - holdRing.r }
+                PathArc { x: holdRing.x1 - holdRing.r; y: holdRing.y1; radiusX: holdRing.r; radiusY: holdRing.r }
+                PathLine { x: holdRing.x0 + holdRing.r; y: holdRing.y1 }
+                PathArc { x: holdRing.x0; y: holdRing.y1 - holdRing.r; radiusX: holdRing.r; radiusY: holdRing.r }
+            }
         }
     }
 

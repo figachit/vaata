@@ -16,6 +16,7 @@ FocusScope {
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontPage
+        font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
         font.weight: Font.Bold
     }
     Text {
@@ -66,6 +67,7 @@ FocusScope {
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontTitle
+        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
     }
 
     HintBar {

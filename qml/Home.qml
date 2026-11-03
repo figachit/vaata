@@ -270,8 +270,7 @@ FocusScope {
                 preferredHighlightEnd: width - Theme.gutter - Theme.px(200)
                 highlightRangeMode: ListView.ApplyRange
                 highlightMoveDuration: 220
-                boundsBehavior: Flickable.StopAtBounds
-                onCountChanged: Qt.callLater(home.focusContent)
+                                onCountChanged: Qt.callLater(home.focusContent)
 
                 delegate: Item {
                     id: tile
@@ -292,6 +291,7 @@ FocusScope {
                         showFavorite: false
                         focused: tile.isFocused
                         holding: tile.isFocused && rowHold.down
+                        pressed: tileMouse.pressed && !tileMouse.menuOpened
                         hovered: tileMouse.containsMouse
                     }
                     // "Browse all" tile at the end of the row.
@@ -300,10 +300,10 @@ FocusScope {
                         width: tile.width
                         height: row.tileH
                         radius: Theme.radius
-                        color: tile.isFocused ? Theme.fillStrong : tileMouse.containsMouse ? Theme.fillSelected : Theme.fillSubtle
+                        color: tile.isFocused ? Theme.fillStrong : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? Theme.fillSelected : Theme.fillSubtle
                         border.width: tile.isFocused ? Theme.px(3) : 0
                         border.color: Theme.text
-                        scale: tile.isFocused ? 1.07 : 1
+                        scale: tileMouse.pressed ? 0.97 : tile.isFocused ? 1.07 : 1
                         Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
                         Column {
                             anchors.centerIn: parent
@@ -321,12 +321,15 @@ FocusScope {
                     }
                     MouseArea {
                         id: tileMouse
+                        pressAndHoldInterval: 550   // as holding A
+                        property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
+                        onPressed: menuOpened = false
                         width: tile.width
                         height: row.tileH
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); home.openFeatured(tile.card) }
-                        onPressAndHold: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
+                        onPressAndHold: { tileMouse.menuOpened = true;  row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
                     }
                 }
 
@@ -369,6 +372,7 @@ FocusScope {
                         color: Theme.text
                         font.family: Theme.font
                         font.pixelSize: Theme.fontTitle
+                        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                         font.weight: Font.DemiBold
                     }
                     Text {
@@ -459,15 +463,17 @@ FocusScope {
                         radius: height / 2
                         color: lit ? Theme.text
                              : sel && home.browsing ? Theme.fillSelected
-                             : tabMouse.containsMouse ? Theme.fillControl : "transparent"
+                             : (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.fillControl : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.anim } }
+                        scale: tabMouse.pressed ? 0.96 : 1
+                        Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
                         Row {
                             id: tabRow
                             anchors.centerIn: parent
                             spacing: Theme.px(8)
                             Text {
                                 text: modelData.t
-                                color: tabPill.lit ? Theme.bg : tabPill.sel || tabMouse.containsMouse ? Theme.text : Theme.textDim
+                                color: tabPill.lit ? Theme.bg : tabPill.sel || (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.text : Theme.textDim
                                 font.family: Theme.font
                                 font.pixelSize: Theme.px(17)
                                 font.weight: Font.Bold
@@ -583,8 +589,7 @@ FocusScope {
                     preferredHighlightBegin: topMargin + Theme.px(10)
                     preferredHighlightEnd: height - Theme.px(80)
                     highlightRangeMode: GridView.ApplyRange
-                    boundsBehavior: Flickable.StopAtBounds
-
+                    
                     delegate: Item {
                         id: cell
                         required property int index
@@ -599,15 +604,19 @@ FocusScope {
                             card: home.gridItems[cell.index] || ({})
                             focused: cell.isCurrent && grid.activeFocus
                             holding: focused && gridHold.down
+                            pressed: cellMouse.pressed && !cellMouse.menuOpened
                             hovered: cellMouse.containsMouse
                         }
                         MouseArea {
                             id: cellMouse
+                            pressAndHoldInterval: 550   // as holding A
+                            property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
+                            onPressed: menuOpened = false
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.openCard(home.gridItems[cell.index]) }
-                            onPressAndHold: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
+                            onPressAndHold: { cellMouse.menuOpened = true;  grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
                         }
                     }
 

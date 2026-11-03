@@ -38,6 +38,10 @@ Item {
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontHero
+        font.letterSpacing: Theme.displaySpacing(Theme.fontHero)
+        // Two-line titles: about 1.05 × the size (Inter's own spacing is 1.21,
+        // loose for large text).
+        lineHeight: 0.87
         font.weight: Font.Bold
         wrapMode: Text.Wrap
         maximumLineCount: 2

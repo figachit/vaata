@@ -168,6 +168,7 @@ FocusScope {
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontTitle
+                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                     font.weight: Font.Bold
                 }
                 Text {
@@ -188,6 +189,7 @@ FocusScope {
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
+            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
             Timer { id: clock; property date now: new Date(); interval: 10000; running: osd.visible; repeat: true; triggeredOnStart: true; onTriggered: now = new Date() }
         }
         Text {
@@ -262,7 +264,7 @@ FocusScope {
                 Rectangle {
                     anchors.fill: parent
                     radius: height / 2
-                    color: chip.activeFocus ? Theme.text : chipMouse.containsMouse ? Theme.fillSelected : "transparent"
+                    color: chip.activeFocus ? Theme.text : (chipMouse.containsMouse && app.hoverAt(chipMouse)) ? Theme.fillSelected : "transparent"
                 }
                 Text {
                     id: chipText
@@ -313,7 +315,7 @@ FocusScope {
             Rectangle {
                 id: track
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                height: barZone.activeFocus || seekMouse.containsMouse ? Theme.px(7) : Theme.px(5)
+                height: barZone.activeFocus || (seekMouse.containsMouse && app.hoverAt(seekMouse)) ? Theme.px(7) : Theme.px(5)
                 radius: height / 2
                 color: Theme.track
                 readonly property real frac: bottomBar.dur > 0 ? Math.min(1, bottomBar.pos / bottomBar.dur) : 0
@@ -363,6 +365,7 @@ FocusScope {
                             color: Theme.text
                             font.family: Theme.font
                             font.pixelSize: Theme.fontTitle
+                            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                             font.weight: Font.Bold
                             font.features: { "tnum": 1 }
                         }
@@ -482,7 +485,7 @@ FocusScope {
                     height: width * 9 / 16
                     radius: Theme.radius
                     color: Theme.surface
-                    scale: chapterTile.isCurrent ? 1.06 : tileMouse.containsMouse ? 1.03 : 1
+                    scale: chapterTile.isCurrent ? 1.06 : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? 1.03 : 1
                     Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim) } }
                     Image {
                         anchors.fill: parent
