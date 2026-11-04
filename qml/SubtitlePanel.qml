@@ -6,6 +6,11 @@ import QtQuick
 SidePanel {
     id: panel
     title: qsTr("Subtitles")
+    // The card fits the open tab and grows or shrinks when the tab changes.
+    bodyHeight: tabRow.height + (tab === 0 ? Theme.px(14) + trackList.contentHeight
+                                 : tab === 1 ? Theme.px(14) + styleList.contentHeight
+                                 : onlineList.anchors.topMargin + Math.max(onlineList.contentHeight, 0))
+                + (hint.shown ? hint.height + Theme.px(12) : 0)
     property var mpv
     property var info: ({})
     property int tab: 0                // 0 tracks, 1 style, 2 online
@@ -115,7 +120,7 @@ SidePanel {
     ListView {
         id: trackList
         visible: panel.tab === 0
-        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.top }
+        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
         spacing: Theme.px(2)
         model: panel.tracks
@@ -181,7 +186,7 @@ SidePanel {
     ListView {
         id: styleList
         visible: panel.tab === 1
-        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.top }
+        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
         spacing: Theme.px(2)
         model: panel.styleRows
@@ -253,7 +258,7 @@ SidePanel {
     ListView {
         id: onlineList
         visible: panel.tab === 2
-        anchors { top: tabRow.bottom; topMargin: Theme.px(panel.onlineStatus !== "" ? 60 : 14); left: parent.left; right: parent.right; bottom: hint.top }
+        anchors { top: tabRow.bottom; topMargin: Theme.px(panel.onlineStatus !== "" ? 60 : 14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
         spacing: Theme.px(2)
         model: panel.onlineResults
@@ -280,6 +285,7 @@ SidePanel {
 
     HintBar {
         id: hint
+        visible: shown   // takes room only while it shows (hints are on demand)
         anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
         hints: panel.tab === 1
                ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]

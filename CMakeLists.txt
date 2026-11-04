@@ -110,6 +110,8 @@ qt_add_qml_module(kinazala
         qml/GlassPanel.qml
         qml/Scrim.qml
         qml/HoldRing.qml
+        qml/RoundedImage.qml
+        qml/FileInfoDialog.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
         qml/HintBar.qml

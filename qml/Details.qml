@@ -175,6 +175,7 @@ FocusScope {
             showLabel: false
             showCount: false   // the season tabs carry the counts here
             fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
+            showFavorite: false      // so does the Favorite button's red heart
             visible: !page.isShow || page.height > Theme.px(700)
             artHeight: infoCol.height
             artWidth: Math.round(infoCol.height * 2 / 3)

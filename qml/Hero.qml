@@ -7,6 +7,7 @@ Item {
     id: root
     property var card: null
     property bool dimmed: false     // darker while browsing the grid
+    property real dimLevel: 0.88    // how dark `dimmed` is
     // Shade the left side, where Home's title and text sit over the art.
     // The title page keeps its text at the bottom and turns this off.
     property bool sideShade: true
@@ -85,7 +86,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         color: Theme.bg
-        opacity: root.dimmed ? 0.88 : 0
+        opacity: root.dimmed ? root.dimLevel : 0
         Behavior on opacity { NumberAnimation { duration: 300 } }
     }
 }

@@ -142,40 +142,6 @@ Window {
         fileInfoId = itemId
         library.requestFileInfo(itemId)
     }
-    function fileInfoText(f) {
-        var lines = []
-        var parts = String(f.path).split("/")
-        lines.push(parts.pop())
-        lines.push(parts.join("/"))
-        if (!f.container) {
-            lines.push("", qsTr("The file can't be read. Is its drive connected?"))
-            return lines.join("\n")
-        }
-        var facts = [Theme.formatSize(f.size), f.container]
-        if (f.duration > 0) facts.push(Theme.formatTime(f.duration))
-        if (f.bitrate > 0) facts.push((f.bitrate / 1e6).toFixed(1) + " Mb/s")
-        lines.push(facts.join(" · "), "")
-        var track = function(t, extra) {
-            var p = []
-            if (t.language) p.push(t.language.toUpperCase())
-            p.push(t.codec)
-            p = p.concat(extra)
-            if (t.title) p.push("“" + t.title + "”")
-            return p.join(" ")
-        }
-        var v = (f.video || []).map(function(t) {
-            var x = [t.width + "×" + t.height]
-            if (t.fps > 0) x.push(Math.round(t.fps * 1000) / 1000 + " fps")
-            if (t.hdr) x.push("HDR")
-            return t.codec + " · " + x.join(" · ")
-        })
-        var a = (f.audio || []).map(function(t) { return track(t, [t.channels]) })
-        var s = (f.subtitles || []).map(function(t) { return track(t, []) })
-        lines.push(qsTr("Video: %1").arg(v.length ? v.join(", ") : qsTr("none")))
-        lines.push(qsTr("Audio: %1").arg(a.length ? a.join(", ") : qsTr("none")))
-        lines.push(qsTr("Subtitles: %1").arg(s.length ? s.join(", ") : qsTr("none")))
-        return lines.join("\n")
-    }
     Connections {
         target: library
         function onFileInfoReady(itemId, info) {
@@ -183,7 +149,7 @@ Window {
             app.fileInfoId = 0
             var p = library.playInfo(itemId)
             var title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
-            dialog.open(title, app.fileInfoText(info), [{ text: qsTr("Close"), action: null }], null, { details: true })
+            fileInfoDialog.open(title, info)
         }
     }
 
@@ -330,6 +296,7 @@ Window {
     Component { id: artworkComp; ArtworkPicker {} }
 
     ConfirmDialog { id: dialog }
+    FileInfoDialog { id: fileInfoDialog }
     Toast { id: toastItem }
     }
 

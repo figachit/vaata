@@ -2,6 +2,7 @@
 
 #include <QFileInfo>
 #include <QHash>
+#include <QLocale>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -47,6 +48,17 @@ QString codecName(AVCodecID id)
     return d ? QString::fromUtf8(d->name).toUpper() : QStringLiteral("?");
 }
 
+// "rus" → "Russian" (as the player's track lists say it); the code when unknown.
+QString languageName(const QString &code)
+{
+    if (code.isEmpty())
+        return {};
+    const QLocale::Language lang = QLocale::codeToLanguage(code, QLocale::AnyLanguageCode);
+    if (lang == QLocale::AnyLanguage || lang == QLocale::C)
+        return code.toUpper();
+    return QLocale::languageToString(lang);
+}
+
 QString channels(int n)
 {
     switch (n) {
@@ -84,8 +96,10 @@ QVariantMap MediaProbe::probe(const QString &path)
         const AVCodecParameters *p = s->codecpar;
         if (s->disposition & AV_DISPOSITION_ATTACHED_PIC)
             continue; // cover art, not a video track
+        const QString lang = tag(s, "language");
         QVariantMap m{{"codec", codecName(p->codec_id)},
-                      {"language", tag(s, "language")},
+                      {"language", lang},
+                      {"languageName", languageName(lang)},
                       {"title", tag(s, "title")},
                       {"default", (s->disposition & AV_DISPOSITION_DEFAULT) != 0}};
         switch (p->codec_type) {

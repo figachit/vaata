@@ -114,7 +114,7 @@ Search sits at the left end of the category bar and Settings at the right (◀ p
 Titles without artwork get an aurora backdrop in the colour of their title card.
 
 **Sort & filter.** Each category tab shows how many titles it has. In the grid, **Y** (Sort) and **X** (Filter)
-open a Sort & filter dialog; the button at the bottom right of the grid (▼ from its last row) does the same.
+open a Sort & filter dialog; so does holding A on a category tab (or a long press on it).
 Sort by name, year, recently added, unwatched first or runtime (and reverse it), filter by genre or decade,
 and hide watched titles. Settings are kept per category. Favorites always come first in the grid;
 the featured row ignores them.

@@ -1,8 +1,6 @@
 import QtQuick
 
-// Modal choice dialog. open(title, message, [{text, action}], cancelAction, options)
-// options.details: a wider box with the message left-aligned, for facts
-// listed line by line (File info).
+// Modal choice dialog. open(title, message, [{text, action}], cancelAction)
 FocusScope {
     id: root
     property string title
@@ -10,7 +8,6 @@ FocusScope {
     property var choices: []
     property var onCancel: null
     property Item returnFocus: null
-    property bool details: false
 
     anchors.fill: parent
     // Fades in with the box settling from slightly small; closes faster.
@@ -23,12 +20,11 @@ FocusScope {
     Behavior on opacity { NumberAnimation { duration: root.shown ? 180 : 120 } }
     z: 900
 
-    function open(t, msg, list, cancel, opts) {
+    function open(t, msg, list, cancel) {
         title = t
         message = msg || ""
         choices = list
         onCancel = cancel || null
-        details = !!(opts && opts.details)
         returnFocus = parent.Window.activeFocusItem
         shown = true
         buttons.currentIndex = 0
@@ -51,7 +47,7 @@ FocusScope {
 
     Rectangle {
         anchors.centerIn: parent
-        width: root.details ? Theme.px(640) : Math.max(Theme.px(420), buttons.width + Theme.px(64))
+        width: Math.max(Theme.px(420), buttons.width + Theme.px(64))
         height: col.implicitHeight + Theme.px(56)
         radius: Theme.radius * 2
         color: Theme.surface
@@ -82,11 +78,10 @@ FocusScope {
                 color: Theme.textDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
-                lineHeight: root.details ? 1.2 : 1
-                horizontalAlignment: root.details ? Text.AlignLeft : Text.AlignHCenter
+                horizontalAlignment: Text.AlignHCenter
                 // Long paths have no spaces to break at.
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: root.details ? 16 : 12
+                maximumLineCount: 12
                 elide: Text.ElideRight
             }
             ListView {

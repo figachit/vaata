@@ -94,6 +94,9 @@ QtObject {
 
     readonly property int gutter: px(48)
     readonly property int radius: px(8)
+    // Covers, stills and artwork: just a hint of rounding (their rings and
+    // hold outlines sit 3 px outside, at this + 3).
+    readonly property int coverRadius: px(4)
     readonly property int anim: 160
     // Settings → Reduce motion: things that slide, pop or grow change in
     // place instead; fades and feedback stay. move(ms) is the duration for

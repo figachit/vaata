@@ -58,7 +58,7 @@ Item {
         Rectangle {
             id: placeholder
             anchors.fill: parent
-            radius: Theme.radius
+            radius: Theme.coverRadius
             color: Theme.tint(root.card.title || "")
             visible: img.status !== Image.Ready
             gradient: Gradient {
@@ -80,21 +80,18 @@ Item {
             }
         }
 
-        Image {
+        RoundedImage {
             id: img
             anchors.fill: parent
             source: root.art
-            sourceSize.width: root.artWidth * 1.15
+            sourceWidth: root.artWidth * 1.15
             asynchronous: true
             cache: true
-            fillMode: Image.PreserveAspectCrop
         }
 
         Rectangle {
             anchors.fill: parent
-            // Same corners as what's under it: artwork is square, the
-            // placeholder card rounded (else bright corners peek out).
-            radius: img.status === Image.Ready ? 0 : Theme.radius
+            radius: Theme.coverRadius   // the same corners as the art under it
             color: Theme.bg
             opacity: root.dimmed ? 0.65 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
@@ -164,7 +161,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Theme.px(3)
-            radius: Theme.radius + Theme.px(3)
+            radius: Theme.coverRadius + Theme.px(3)
             color: "transparent"
             border.width: Theme.px(3)
             border.color: Theme.text
@@ -173,7 +170,7 @@ Item {
         }
 
         // Hold progress around the cover (see HoldRing).
-        HoldRing { active: root.held; holdTime: root.holdTime }
+        HoldRing { active: root.held; holdTime: root.holdTime; radius: Theme.coverRadius }
     }
 
     Column {

@@ -176,7 +176,8 @@ the pause glyph 30 px. Anything else uses a token.
 - **Focus:** the focused item grows by about 16 px (whatever its size) and gets a 3 px `text`-coloured ring that
   sits *outside* the image (radius + 3). Outlines drawn on top of a square image show its corners past their
   rounded ones; keep rings and the accent "In use" outline outside.
-- **Covers are square-cornered images** inside rounded frames and rings.
+- **Covers, stills and artwork thumbnails** have slightly rounded corners (`coverRadius`, 4 px, drawn with a
+  mask by `RoundedImage`); their focus ring and hold outline sit 3 px outside at 7 px, so the curves are concentric.
 - **Pills** for tabs and selections: focused = `text` fill with dark text; selected while focus is elsewhere =
   `fillSelected` with `text`; hover = `fillControl`.
 - **Glass bars** (`GlassPanel`): the Home category bar and the bottom hint strip while browsing. A blurred,
@@ -192,7 +193,7 @@ the pause glyph 30 px. Anything else uses a token.
 - **Player cards** (Audio, Subtitles): a rounded card floating at the right, inset by the gutter, as tall as its
   content (at most ~70%), growing from the bottom-right buttons (scale 0.96 + fade). The video isn't dimmed, so
   subtitle size, position and colour changes show live; it stays clear of the bottom centre where subtitles sit.
-- **Browse all** (the row's last tile) keeps the previous tile's backdrop, dimmed as in the grid it opens, with
+- **Browse all** (the row's last tile) keeps the previous tile's backdrop, lightly dimmed (45%; the grid's is 88%), with
   "Browse all" and the library's counts above the row.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`: a new page fades in over the old one,
   which must not show through and then vanish when the fade ends.

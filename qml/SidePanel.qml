@@ -9,8 +9,7 @@ FocusScope {
     property bool open: false
     property string title
     // The body's natural height, if the panel knows it (Audio: its rows);
-    // -1 keeps the card at its full height (Subtitles: its tabs differ, and
-    // a card that resized between them would jump).
+    // -1 keeps the card at its full height.
     property real bodyHeight: -1
     // A click anywhere outside the open panel; each panel closes itself on it.
     signal dismissRequested()
@@ -19,6 +18,9 @@ FocusScope {
     readonly property real maxHeight: Math.min(parent.height * 0.72, Theme.px(600))
     width: Math.min(Theme.px(440), parent.width * 0.36)
     height: bodyHeight < 0 ? maxHeight : Math.min(maxHeight, body.y + bodyHeight + Theme.px(20))
+    // Content changes (another tab, results arriving) resize it smoothly;
+    // it opens at its size, without growing into it.
+    Behavior on height { enabled: root.open && root.opacity === 1; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
     x: parent.width - width - Theme.gutter
     y: parent.height - height - Theme.px(32)
     // Grows from its bottom-right corner, towards the buttons it came from;

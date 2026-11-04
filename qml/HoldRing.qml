@@ -10,7 +10,7 @@ Shape {
     id: ring
     property bool active: false
     property int holdTime: 550
-    property real radius: Theme.radius
+    property real radius: Theme.coverRadius
     property real progress: 0
 
     anchors.fill: parent

@@ -50,10 +50,8 @@ FocusScope {
     function loadGrid() {
         gridItems = library.browseGrid(category, settings.gridOptions(category))
         Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
-        optionsSummary = gridOptions.summary(settings.gridOptions(category))
     }
     property var counts: ({})
-    property string optionsSummary: ""
     function refreshCounts() {
         var opts = {}
         for (var i = 0; i < categories.length; ++i)
@@ -62,7 +60,7 @@ FocusScope {
     }
     // row 0: sort (Y), 2: genre filter (X)
     function openOptions(row) {
-        var from = grid.activeFocus ? grid : optionsBtn.activeFocus ? optionsBtn : tabsFocus
+        var from = grid.activeFocus ? grid : tabsFocus
         gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
     }
     // Library changes while another page is on top (the player saves its
@@ -82,7 +80,7 @@ FocusScope {
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || optionsBtn.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) addBtn.forceActiveFocus()
     }
@@ -120,6 +118,9 @@ FocusScope {
         anchors.fill: parent
         card: home.backdropCard
         dimmed: home.browsing || home.onBrowseAll
+        // Browse all: a light dim, enough to say "not a title"; the grid's
+        // is dark, for the covers on top of it.
+        dimLevel: home.browsing ? 0.88 : 0.45
     }
     // An empty library still looks like Kinazala: the aurora that stands in
     // for missing artwork, in the accent's hue.
@@ -313,7 +314,7 @@ FocusScope {
                         visible: tile.card.type === "more"
                         width: tile.width
                         height: row.tileH
-                        radius: Theme.radius
+                        radius: Theme.coverRadius
                         color: tile.isFocused ? Theme.fillStrong : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? Theme.fillSelected : Theme.fillSubtle
                         border.width: tile.isFocused ? Theme.px(3) : 0
                         border.color: Theme.text
@@ -659,13 +660,11 @@ FocusScope {
                         cellHeight: layout.cellHeight
                         model: gridKeys
                         keyNavigationEnabled: true
-                        // Down into a shorter last row lands on its last item;
-                        // down from the last row goes to sort & filter.
+                        // Down into a shorter last row lands on its last item instead of doing nothing.
                         Keys.onDownPressed: {
                             var cols = columns
                             if (currentIndex + cols < count) moveCurrentIndexDown()
                             else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
-                            else optionsBtn.forceActiveFocus()
                         }
                         // Only ever scroll vertically; a trackpad swipe could
                         // otherwise shift the columns sideways.
@@ -785,41 +784,19 @@ FocusScope {
         z: 50
     }
 
-    // While browsing, a frosted strip across the bottom that the grid
-    // scrolls under: the hints at its left, sort & filter at its right.
-    // Not on the hero screen, where the category bar takes the bottom edge.
+    // While browsing, the hints sit on a frosted strip across the bottom
+    // that the grid scrolls under (only while they show). Not on the hero
+    // screen, where the category bar takes the bottom edge. Sort & filter
+    // is a hold on a category tab, or Y / X.
     GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.px(60)
         sourceItem: gridSection
         sourceRect: Qt.rect(0, gridSection.height - height, width, height)
-        opacity: home.browsing ? 1 : 0
+        opacity: home.browsing && hints.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
     }
-    // Sort & filter for the current category (Y sorts, X filters).
-    // ▼ from the grid's last row reaches it; ▲ or B goes back.
-    Button {
-        id: optionsBtn
-        anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: bottomBar.verticalCenter }
-        opacity: bottomBar.opacity
-        visible: opacity > 0
-        flat: true
-        icon: "sliders"
-        hint: "Y"
-        hintOnDemand: true
-        text: home.optionsSummary
-        onActivated: home.openOptions(0)
-        Keys.onUpPressed: { if (grid.count > 0) grid.forceActiveFocus(); else tabsFocus.forceActiveFocus() }
-        Keys.onPressed: (e) => {
-            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) {
-                if (grid.count > 0) grid.forceActiveFocus(); else tabsFocus.forceActiveFocus()
-                e.accepted = true
-            } else if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }   // X: filter
-            else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }     // Y: sort
-        }
-    }
-
     HintBar {
         id: hints
         // Browsing: at the left of the bottom strip. Hero screen: top
@@ -834,7 +811,7 @@ FocusScope {
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }]
                : tabsFocus.activeFocus
                ? [{ btn: "A", text: qsTr("Hold: Sort & filter"), key: Qt.Key_F1 }, { btn: "B", text: qsTr("Back") }]
-               : catBar.activeFocus || optionsBtn.activeFocus
+               : catBar.activeFocus
                ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
     }

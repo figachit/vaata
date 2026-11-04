@@ -151,20 +151,19 @@ FocusScope {
                     anchors.centerIn: parent
                     width: rowRoot.thumbW
                     height: rowRoot.thumbH
-                    radius: Theme.radius
+                    radius: Theme.coverRadius
                     color: Theme.surface
                     // Grow by about the same number of pixels whatever the width.
                     scale: thumbMouse.pressed ? 1 - Theme.px(8) / width : cell.focused ? 1 + Theme.px(16) / width : (thumbMouse.containsMouse && app.hoverAt(thumbMouse)) ? 1 + Theme.px(8) / width : 1
                     Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
                     z: cell.focused ? 2 : 0
 
-                    Image {
+                    RoundedImage {
                         id: thumbImage
                         anchors.fill: parent
                         visible: !!cell.item && !cell.item.none
                         source: cell.item && !cell.item.none ? cell.item.thumb : ""
-                        sourceSize.width: rowRoot.thumbW * 1.15
-                        fillMode: Image.PreserveAspectCrop
+                        sourceWidth: rowRoot.thumbW * 1.15
                         asynchronous: true
                     }
                     // Couldn't load (offline, removed on TMDB): say so instead of a blank tile.
@@ -191,12 +190,11 @@ FocusScope {
                         }
                     }
                     // The image in use: accent outline and a badge. The
-                    // outline sits just outside the (square) image, like the
-                    // focus ring: drawn on it, the image's corners would show
-                    // past the outline's rounded ones.
+                    // outline sits just outside the image, like the focus
+                    // ring, its corners 3 px rounder than the image's.
                     Rectangle {
                         anchors { fill: parent; margins: -Theme.px(3) }
-                        radius: Theme.radius + Theme.px(3)
+                        radius: Theme.coverRadius + Theme.px(3)
                         color: "transparent"
                         border.width: Theme.px(3)
                         border.color: Theme.accent
@@ -228,7 +226,7 @@ FocusScope {
                     // Focus ring.
                     Rectangle {
                         anchors { fill: parent; margins: -Theme.px(3) }
-                        radius: Theme.radius + Theme.px(3)
+                        radius: Theme.coverRadius + Theme.px(3)
                         color: "transparent"
                         border.width: Theme.px(3)
                         border.color: Theme.text
