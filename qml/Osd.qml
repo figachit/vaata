@@ -423,6 +423,7 @@ FocusScope {
                     flat: true
                     icon: osd.autoplay ? "autoplay" : "stopAfter"
                     tip: osd.autoplay ? qsTr("After this episode: play the next") : qsTr("After this episode: stop")
+                    tipDelay: 0   // a live value: shown as soon as you move here
                     onActivated: osd.action("autoplay")
                 }
                 Button {
@@ -430,6 +431,7 @@ FocusScope {
                     flat: true
                     icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
                     tip: osd.muted ? qsTr("Muted · A to unmute") : qsTr("▲▼ Volume %1%").arg(Math.round(osd.volume))
+                    tipDelay: 0   // a live value: shown as soon as you move here
                     onActivated: osd.action("volume")
                 }
                 Button { id: subsBtn; visible: osd.showTrackButtons; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }

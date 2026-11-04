@@ -410,6 +410,16 @@ FocusScope {
             Item {
                 id: tabsFocus
                 focus: true
+                // A goes down to the grid; held, it opens Sort & filter for
+                // this category (hold = more options, as on a cover).
+                HoldAction {
+                    id: tabHold
+                    onTap: if (grid.count > 0) grid.forceActiveFocus()
+                    onHeld: home.openOptions(0)
+                }
+                Keys.onReturnPressed: (e) => tabHold.pressed(e)
+                Keys.onEnterPressed: (e) => tabHold.pressed(e)
+                Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) tabHold.released(e) }
                 Keys.onLeftPressed: {
                     if (home.categoryIndex(home.category) > 0) home.switchCategory(-1)
                     else searchBtn.forceActiveFocus()
@@ -446,6 +456,27 @@ FocusScope {
                 subtle: true
                 onActivated: app.openSettings()
                 Keys.onLeftPressed: { if (tabs.visible) tabsFocus.forceActiveFocus(); else searchBtn.forceActiveFocus() }
+                // Without a working TMDB key there are no posters, backdrops or
+                // descriptions: a red dot on the gear says Settings needs a look.
+                // Not while checking or offline (the key may be fine).
+                Rectangle {
+                    id: keyBadge
+                    readonly property bool shown: library.tmdbKeyStatus === "none" || library.tmdbKeyStatus === "invalid"
+                    // On the gear's top-right corner (inside the button, which clips).
+                    x: Theme.px(28)
+                    y: Theme.px(8)
+                    width: Theme.px(10)
+                    height: width
+                    radius: width / 2
+                    color: Theme.danger
+                    border.width: Theme.px(2)
+                    border.color: Theme.bg   // keeps it apart from the gear and the art behind
+                    visible: opacity > 0
+                    opacity: shown ? 1 : 0
+                    scale: shown || Theme.reduceMotion ? 1 : 0.6
+                    Behavior on opacity { NumberAnimation { duration: keyBadge.shown ? 150 : 100 } }
+                    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                }
             }
             // L1 / R1 at the ends of the tabs, as in Steam.
             ButtonGlyph {
@@ -476,7 +507,7 @@ FocusScope {
                              : sel && home.browsing ? Theme.fillSelected
                              : (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.fillControl : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.anim } }
-                        scale: tabMouse.pressed ? 0.96 : 1
+                        scale: tabMouse.pressed && !tabMouse.menuOpened ? 0.96 : 1
                         Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
                         Row {
                             id: tabRow
@@ -505,14 +536,29 @@ FocusScope {
                                 font.features: { "tnum": 1 }
                             }
                         }
+                        // Hold A on the lit tab, or press and hold it: the accent
+                        // draws round the pill and Sort & filter opens.
+                        HoldRing {
+                            radius: tabPill.radius
+                            active: (tabPill.lit && tabHold.down) || (tabMouse.pressed && !tabMouse.menuOpened)
+                        }
                         MouseArea {
                             id: tabMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
+                            pressAndHoldInterval: 550   // as holding A
+                            property bool menuOpened: false
+                            onPressed: menuOpened = false
                             onClicked: {
                                 if (!home.browsing) home.enterBrowse(modelData.k)
                                 else { home.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
+                            }
+                            onPressAndHold: {
+                                menuOpened = true
+                                if (!home.browsing) home.enterBrowse(modelData.k)
+                                else { home.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
+                                home.openOptions(0)
                             }
                         }
                     }
@@ -752,6 +798,8 @@ FocusScope {
         // buttons themselves.
         hints: row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }]
+               : tabsFocus.activeFocus
+               ? [{ btn: "A", text: qsTr("Hold: Sort & filter"), key: Qt.Key_F1 }, { btn: "B", text: qsTr("Back") }]
                : catBar.activeFocus || optionsBtn.activeFocus
                ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]

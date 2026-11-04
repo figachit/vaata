@@ -253,6 +253,7 @@ FocusScope {
                     icon: page.actionIcons[modelData]
                     primary: modelData === "play" || modelData === "resume"
                     checked: modelData === "watched" ? page.d.watched === true : modelData === "favorite" ? page.d.favorite === true : false
+                    checkedTint: modelData === "watched" ? Theme.good : modelData === "favorite" ? Theme.danger : "transparent"
                     focus: ListView.isCurrentItem
                     onActivated: page.action(modelData, actionBtn)
                 }

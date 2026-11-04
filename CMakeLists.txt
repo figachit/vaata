@@ -109,6 +109,7 @@ qt_add_qml_module(kinazala
         qml/LoadingLogo.qml
         qml/GlassPanel.qml
         qml/Scrim.qml
+        qml/HoldRing.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
         qml/HintBar.qml

@@ -11,7 +11,15 @@ FocusScope {
     property bool danger: false        // destructive action: red
     property bool checked: false
     property bool flat: false          // no background until focused/hovered
-    property string tip                // label shown above an icon button when focused or hovered
+    property string tip                // label shown above an icon button after resting on it
+    // How long focus or the pointer must rest before the tip shows: long
+    // enough for a remote, so moving across controls (or opening them, which
+    // focuses one) shows no labels. 0 for tips that carry a live value.
+    property int tipDelay: 1200
+    // A checked toggle that says its state with its icon's colour (Watched:
+    // green ✓, Favorite: red ♥) instead of the accent ring.
+    property color checkedTint: "transparent"
+    readonly property bool tinted: checked && checkedTint.a > 0
     // Gamepad button that triggers this action ("A", "B", "Y", …). Shown as
     // the device's glyph in place of the icon, like button prompts in games.
     property string hint
@@ -62,7 +70,7 @@ FocusScope {
                                 : root.hovered ? Theme.fillStrong
                                 : root.flat ? "transparent"
                                 : (root.primary ? Theme.fillSelected : Theme.fillControl)
-        border.width: root.checked && !root.lit ? Theme.px(2) : 0
+        border.width: root.checked && !root.lit && !root.tinted ? Theme.px(2) : 0
         border.color: Theme.accent
         Behavior on color { ColorAnimation { duration: Theme.anim } }
     }
@@ -90,7 +98,9 @@ FocusScope {
             id: iconItem
             visible: !root.hintShown && root.icon !== "" && has(root.icon)
             name: root.icon
-            color: root.fg
+            // On the light focused pill the green is darkened to keep 3:1.
+            color: !root.tinted ? root.fg : root.lit ? Qt.darker(root.checkedTint, 1.35) : root.checkedTint
+            Behavior on color { ColorAnimation { duration: Theme.anim } }
             size: root.iconOnly ? Theme.px(24) : Theme.px(20)
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -115,8 +125,19 @@ FocusScope {
         }
     }
 
+    readonly property bool tipWanted: tip !== "" && (activeFocus || hovered)
+    property bool tipShown: false
+    onTipWantedChanged: {
+        if (!tipWanted) { tipTimer.stop(); tipShown = false }
+        else if (tipDelay <= 0) tipShown = true
+        else tipTimer.restart()
+    }
+    Timer { id: tipTimer; interval: root.tipDelay; onTriggered: root.tipShown = root.tipWanted }
+
     Rectangle {
-        visible: root.tip !== "" && (root.activeFocus || root.hovered)
+        visible: opacity > 0
+        opacity: root.tipShown ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: root.tipShown ? 150 : 80 } }
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.px(10) }
         width: tipText.implicitWidth + Theme.px(16)
         height: tipText.implicitHeight + Theme.px(8)

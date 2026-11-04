@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 
 // 2:3 poster with focus ring, progress bar and watched badge. Falls back to a
 // generated title card when there is no artwork.
@@ -23,19 +22,6 @@ Item {
     // Held by any means: the same bar and sink for A, a mouse button or a finger.
     readonly property bool held: holding || pressed
     property int holdTime: 550
-    property real holdFill: 0
-    // Released early, it is a tap and the title opens over the card; a press
-    // that turned into a scroll should just scroll. Either way the outline
-    // simply goes, with no animation of its own.
-    onHeldChanged: {
-        if (held) holdAnim.restart()
-        else { holdAnim.stop(); holdFill = 0 }
-    }
-    SequentialAnimation {
-        id: holdAnim
-        PauseAnimation { duration: 150 }
-        NumberAnimation { target: root; property: "holdFill"; from: 0; to: 1; duration: root.holdTime - 150 }
-    }
     // Settings → Fade watched: watched titles/episodes are dimmed (instead of
     // the ✓ badge) until focused or hovered.
     readonly property bool fadeWatched: settings.fadeWatched
@@ -186,38 +172,8 @@ Item {
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
 
-        // Hold progress: the accent draws itself around the cover on the
-        // focus ring's line, from the bottom-left corner up the left side and
-        // round, and is complete when the title menu opens.
-        Shape {
-            id: holdRing
-            visible: root.holdFill > 0
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            // The ring's centre line: 1.5 px outside the art, radius to match.
-            readonly property real o: Theme.px(3) / 2
-            readonly property real r: Theme.radius + o
-            readonly property real x0: -o
-            readonly property real y0: -o
-            readonly property real x1: width + o
-            readonly property real y1: height + o
-            ShapePath {
-                strokeColor: Theme.accent
-                strokeWidth: Theme.px(3)
-                fillColor: "transparent"
-                capStyle: ShapePath.RoundCap
-                trim.end: root.holdFill
-                startX: holdRing.x0; startY: holdRing.y1 - holdRing.r
-                PathLine { x: holdRing.x0; y: holdRing.y0 + holdRing.r }
-                PathArc { x: holdRing.x0 + holdRing.r; y: holdRing.y0; radiusX: holdRing.r; radiusY: holdRing.r }
-                PathLine { x: holdRing.x1 - holdRing.r; y: holdRing.y0 }
-                PathArc { x: holdRing.x1; y: holdRing.y0 + holdRing.r; radiusX: holdRing.r; radiusY: holdRing.r }
-                PathLine { x: holdRing.x1; y: holdRing.y1 - holdRing.r }
-                PathArc { x: holdRing.x1 - holdRing.r; y: holdRing.y1; radiusX: holdRing.r; radiusY: holdRing.r }
-                PathLine { x: holdRing.x0 + holdRing.r; y: holdRing.y1 }
-                PathArc { x: holdRing.x0; y: holdRing.y1 - holdRing.r; radiusX: holdRing.r; radiusY: holdRing.r }
-            }
-        }
+        // Hold progress around the cover (see HoldRing).
+        HoldRing { active: root.held; holdTime: root.holdTime }
     }
 
     Column {

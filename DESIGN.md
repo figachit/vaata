@@ -183,6 +183,8 @@ the pause glyph 30 px. Anything else uses a token.
   tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
+- **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour
+  (green ✓, red ♥, as on the covers); no accent ring, so amber stays for the main action.
 - **Watched:** a ✓ badge, or with Settings → Fade watched, a dark layer over the art until focused.
 - **Shading over art** (`Scrim`): every fade from dark to clear eases in and out (smoothstep, 11 stops). A
   straight two-stop ramp changes at a constant rate and then stops where it meets solid or clear, and the eye
@@ -216,7 +218,11 @@ Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement,
 - **Hold** (A, a mouse button or a finger, the same for all): the accent draws itself around the card on the
   focus ring's line, from the bottom-left corner up the left side and round, complete when the title menu opens
   (550 ms). It starts after 150 ms so a tap doesn't flash it; the card sinks slightly while held. Released early,
-  it simply goes: the release is a tap and the title opens over it (or the press became a scroll).
+  it simply goes: the release is a tap and the title opens over it (or the press became a scroll). The same
+  ring (`HoldRing`) runs round a Home category tab, where a hold opens Sort & filter for that category.
+- **Tips** on icon buttons wait until focus or the pointer rests for 1.2 s (a remote moves slowly, and opening
+  the player's controls focuses one); moving away hides them at once. Tips that carry a live value (volume)
+  show as soon as you arrive.
 - **Toggles:** ✓ / ♥ / count badges pop in (scale 0.6 → 1, 150 ms) and fade out (100 ms); the Watched or
   Favorite button's icon pulses once.
 - **Category and season changes:** the content slides out the way you went (120 / 100 ms) and the new set slides
