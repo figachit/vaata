@@ -224,16 +224,28 @@ and maps remote buttons to the controls above. Settings → *HDMI-CEC TV remote*
 # Build dependencies once (stops before the app module)
 flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml
 # Iterate inside the SDK sandbox
-flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake -S . -B build -G Ninja && ninja -C build && (cd build && ctest)"
-flatpak build --filesystem=$PWD --filesystem=home --socket=x11 --share=ipc --device=dri --socket=pulseaudio --share=network build-dir build/kinazala --windowed
+flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake --preset dev && cmake --build --preset dev && ctest --preset dev"
+flatpak build --filesystem=$PWD --filesystem=home --socket=x11 --share=ipc --device=dri --socket=pulseaudio --share=network build-dir build/dev/kinazala --windowed
 ```
 
 Git hooks: `pip install --user lefthook clang-format==18.1.8 && lefthook install` once per clone; commits then
 format their C++ automatically and unformatted code can't be pushed.
 
+Presets (`CMakePresets.json`, CMake 3.25+): `cmake --preset <name> && cmake --build --preset <name> && ctest --preset
+<name>`, built in `build/<name>/`.
+- `dev`: Debug, the everyday build. `ci`: the same with warnings as errors, like CI.
+- `asan`: AddressSanitizer + UBSan (memory errors, undefined behavior). `tsan`: ThreadSanitizer (data races;
+  known false alarms in `tests/sanitizers/tsan.supp`).
+- `coverage`: then `scripts/check.sh coverage` writes `build/coverage/coverage.html` (needs `pip install gcovr`).
+- `profile`: optimized with frame pointers, for `perf record -g build/profile/kinazala` + hotspot (CPU) or
+  `heaptrack build/profile/kinazala` + heaptrack_gui (memory).
+- `release`: optimized.
+ccache and the mold linker are used when installed (`-DKINAZALA_FAST_TOOLS=OFF` turns that off).
+
 Code checks (the same ones CI runs on every push): `scripts/check.sh` for everything, or `format`, `fix`, `tidy`,
-`qml`, `test`. C++ style is `.clang-format`, clang-tidy checks are `.clang-tidy`, qmllint settings `.qmllint.ini`.
-`tidy`, `qml` and `test` need a CMake build directory (`build/`, or set `BUILD=`).
+`clazy`, `qml`, `test`. C++ style is `.clang-format`, clang-tidy checks are `.clang-tidy`, qmllint settings
+`.qmllint.ini`, clazy needs `clazy` installed. `tidy`, `clazy`, `qml` and `test` use `build/dev` (or set `BUILD=`).
+Editors: clangd picks up `.clangd` (the `build/dev` compile database, clang-tidy and clang-format).
 
 Developer flags: `--windowed`, `--add-folder <path>`, `--script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 Set `KINAZALA_MPV_DEBUG=1` for verbose mpv logs.

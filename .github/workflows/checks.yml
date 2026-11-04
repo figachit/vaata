@@ -1,7 +1,8 @@
 name: Checks
 
 # Build, tests and code checks on every push to main and every pull request.
-# All of them must pass. Run the same checks locally with scripts/check.sh.
+# All of them must pass. Run the same checks locally with scripts/check.sh and
+# the presets in CMakePresets.json.
 
 on:
   push:
@@ -25,24 +26,83 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
             libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
-            libgl-dev libxkbcommon-dev clang-tidy
+            libgl-dev libxkbcommon-dev clang-tidy clazy
           # Pinned, the same version as the lefthook hooks (scripts/check.sh).
           pip install clang-format==18.1.8
 
+      # Debug build with -Werror for Kinazala's own code.
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+        run: cmake --preset ci
 
       - name: Build
-        run: cmake --build build
+        run: cmake --build --preset ci
 
       - name: Tests
-        run: scripts/check.sh test
+        run: ctest --preset ci
 
       - name: qmllint
-        run: scripts/check.sh qml
+        run: BUILD=build/ci scripts/check.sh qml
 
       - name: clang-format
         run: scripts/check.sh format
 
       - name: clang-tidy
-        run: scripts/check.sh tidy
+        run: BUILD=build/ci scripts/check.sh tidy
+
+      - name: clazy
+        run: BUILD=build/ci scripts/check.sh clazy
+
+  # Tests under the sanitizers: memory errors and undefined behavior (asan),
+  # data races (tsan). See tests/sanitizers/ for known false alarms.
+  sanitizers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [asan, tsan]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.*'
+          cache: true
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
+            libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
+            libgl-dev libxkbcommon-dev
+      # Ubuntu's kernel randomizes mmap more than TSan accepts.
+      - name: Allow TSan's memory layout
+        if: matrix.preset == 'tsan'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  # Test coverage report: a summary on the run page, the HTML as an artifact.
+  coverage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.11.*'
+          cache: true
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
+            libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
+            libgl-dev libxkbcommon-dev
+          pip install gcovr
+      - run: cmake --preset coverage
+      - run: cmake --build --preset coverage
+      - run: scripts/check.sh coverage
+      - name: Summary
+        run: |
+          { echo '```'; cat build/coverage/coverage.txt | tail -n 20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build/coverage/coverage*.html

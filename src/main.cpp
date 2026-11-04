@@ -86,7 +86,7 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
     } else if (cmd == "click" || cmd == "rclick" || cmd == "move") {
         auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
         if (!w) { // QML failed to load
-            QTimer::singleShot(delay, [=]() { runScript(steps, index + 1, keys, engine); });
+            QTimer::singleShot(delay, engine, [=]() { runScript(steps, index + 1, keys, engine); });
             return;
         }
         const QPointF p(arg.section(' ', 0, 0).toDouble(), arg.section(' ', 1, 1).toDouble());
@@ -116,7 +116,7 @@ void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlAppli
         QCoreApplication::quit();
         return;
     }
-    QTimer::singleShot(delay, [=]() { runScript(steps, index + 1, keys, engine); });
+    QTimer::singleShot(delay, engine, [=]() { runScript(steps, index + 1, keys, engine); });
 }
 
 } // namespace

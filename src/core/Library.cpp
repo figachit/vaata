@@ -331,12 +331,9 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         m_db.exec("UPDATE shows SET added_at=MAX(added_at, ?) WHERE id=?", {it.value(), it.key()});
 
     // Anything not seen is missing (keeps watch state for unplugged SD cards).
-    int missing = 0;
     for (auto it = known.cbegin(); it != known.cend(); ++it) {
-        if (!seen.contains(it.key()) && !moved.contains(it->id)) {
+        if (!seen.contains(it.key()) && !moved.contains(it->id))
             m_db.exec("UPDATE items SET missing=1 WHERE id=?", {it->id});
-            ++missing;
-        }
     }
 
     // A show folder that moved or was renamed: the new show row holds only
@@ -502,7 +499,9 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json)
     // without language. TMDB lists the best voted first.
     QString logo;
     int logoRank = 3;
-    for (const auto &v : images.value("logos").toArray()) {
+    // Named const arrays: looping over a temporary would detach (copy) it.
+    const QJsonArray logos = images.value("logos").toArray();
+    for (const auto &v : logos) {
         const QJsonObject o = v.toObject();
         const QString path = o.value("file_path").toString();
         if (path.endsWith(QLatin1String(".png")) && langRank(o) < logoRank) {
@@ -514,7 +513,8 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json)
     // Trailer on YouTube: language, then trailer over teaser, then official.
     QString trailer;
     int trailerScore = 1000;
-    for (const auto &v : json.value("videos").toObject().value("results").toArray()) {
+    const QJsonArray videos = json.value("videos").toObject().value("results").toArray();
+    for (const auto &v : videos) {
         const QJsonObject o = v.toObject();
         const QString type = o.value("type").toString();
         if (o.value("site").toString() != QLatin1String("YouTube") || (type != "Trailer" && type != "Teaser"))
@@ -532,7 +532,8 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json)
     QString path = r.value("fanart_path").toString();
     if (path.isEmpty() && !fanart.isEmpty()) {
         QStringList candidates{json.value("backdrop_path").toString()};
-        for (const auto &v : images.value("backdrops").toArray())
+        const QJsonArray backdrops = images.value("backdrops").toArray();
+        for (const auto &v : backdrops)
             candidates << v.toObject().value("file_path").toString();
         for (const QString &c : std::as_const(candidates))
             for (const char *size : {"w1280", "original"})
@@ -567,8 +568,9 @@ void Library::fetchExtras()
     const QVariantList shows = m_db.rows("SELECT id, tmdb_id FROM shows WHERE tmdb_id>0 AND meta_state=? AND extras<? "
                                          "AND id IN (SELECT show_id FROM items WHERE missing=0)",
                                          {MetaDone, kExtrasVersion});
-    for (const auto &[list, table] : {std::pair{movies, QStringLiteral("items")}, std::pair{shows, QStringLiteral("shows")}}) {
-        for (const QVariant &v : list) {
+    for (const auto &entry : {std::pair{movies, QStringLiteral("items")}, std::pair{shows, QStringLiteral("shows")}}) {
+        const QString table = entry.second; // captured below, so not a structured binding
+        for (const QVariant &v : entry.first) {
             const int id = v.toMap().value("id").toInt();
             const QString key = table + ':' + QString::number(id);
             if (m_extrasPending.contains(key))
@@ -896,7 +898,8 @@ void Library::fetchSeasons(int showId, int tmdbId)
                           "(SELECT poster FROM seasons WHERE show_id=? AND season=?))",
                           {showId, season, js.value("name").toString(), js.value("overview").toString(), showId, season});
                 QHash<int, QJsonObject> byNumber;
-                for (const auto &e : js.value("episodes").toArray())
+                const QJsonArray episodes = js.value("episodes").toArray();
+                for (const auto &e : episodes)
                     byNumber.insert(e.toObject().value("episode_number").toInt(), e.toObject());
 
                 const QVariantList eps = m_db.rows(
@@ -980,7 +983,10 @@ QPair<QString, int> artTarget(Database &db, const QString &type, int id)
 
 void Library::artworkOptions(const QString &type, int id)
 {
-    const auto [table, row] = artTarget(m_db, type, id);
+    // Not a structured binding: lambdas below capture these (clang < 16 can't).
+    const auto target = artTarget(m_db, type, id);
+    const QString table = target.first;
+    const int row = target.second;
     const int tmdbId = m_db.scalar(QStringLiteral("SELECT tmdb_id FROM %1 WHERE id=?").arg(table), {row}).toInt();
     if (tmdbId <= 0 || !m_tmdb.isConfigured()) {
         emit artworkOptionsReady({{"error", tr("Identify this title first to choose its artwork.")}});
@@ -1041,7 +1047,10 @@ void Library::artworkOptions(const QString &type, int id)
 
 void Library::setArtwork(const QString &type, int id, const QString &kind, const QString &path)
 {
-    const auto [table, row] = artTarget(m_db, type, id);
+    // Not a structured binding: lambdas below capture these (clang < 16 can't).
+    const auto target = artTarget(m_db, type, id);
+    const QString table = target.first;
+    const int row = target.second;
     const bool poster = kind == "poster";
     if (path.isEmpty()) {
         // "None": no image, and keep it that way when metadata is refreshed.
@@ -1070,7 +1079,10 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
 
 void Library::resetArtwork(const QString &type, int id)
 {
-    const auto [table, row] = artTarget(m_db, type, id);
+    // Not a structured binding: lambdas below capture these (clang < 16 can't).
+    const auto target = artTarget(m_db, type, id);
+    const QString table = target.first;
+    const int row = target.second;
     m_db.exec(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL, fanart_path=NULL WHERE id=?").arg(table),
               {row});
     refreshMetadata(table == "items" ? "movie" : "show", row);
@@ -1336,7 +1348,8 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
     auto handle = [this, kind, tv, queries](bool ok, const QJsonObject &json) {
         QVariantList out;
         if (ok) {
-            for (const auto &v : json.value("results").toArray()) {
+            const QJsonArray results = json.value("results").toArray();
+            for (const auto &v : results) {
                 const QJsonObject r = v.toObject();
                 out.append(QVariantMap{
                     {"tmdbId", r.value("id").toInt()},

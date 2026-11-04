@@ -9,12 +9,12 @@
 
 namespace {
 
-const QStringList kImageExts = {"jpg", "jpeg", "png", "webp"};
+const char *const kImageExts[] = {"jpg", "jpeg", "png", "webp"};
 
 QString firstExisting(const QDir &dir, const QStringList &baseNames)
 {
     for (const QString &b : baseNames)
-        for (const QString &ext : kImageExts) {
+        for (const char *ext : kImageExts) {
             const QString p = dir.filePath(b + "." + ext);
             if (QFileInfo::exists(p))
                 return p;

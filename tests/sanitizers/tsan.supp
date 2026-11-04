@@ -1,0 +1,6 @@
+# ThreadSanitizer false alarms (libraries that aren't built with TSan, so it
+# can't see their locks). Each entry says why it is safe.
+
+# glibc serializes tzset() with its own lock; reached from QDateTime local
+# time (QFileInfo::lastModified in the scanner thread and the event loop).
+race:tzset_internal

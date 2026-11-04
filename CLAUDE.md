@@ -15,14 +15,20 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 ## Build and test
 
 - Device build and install: `./build.sh` (Flatpak). Developer loop inside the SDK: see README, Development.
-- Plain CMake (needs Qt 6.5+, libmpv, FFmpeg dev packages):
-  `cmake -S . -B build -G Ninja && cmake --build build && scripts/check.sh test`
+- Plain CMake (needs Qt 6.5+, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
+  `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
+  Other presets: `ci` (-Werror), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
+  `release`. ccache and mold are used when installed.
 - App test script: `kinazala --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 
 ## Code checks
 
-Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `qml` / `test` before committing. CI
-(`.github/workflows/checks.yml`) runs the same on pull requests and on `main`; every check must pass.
+Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
+(`build/dev` by default, `BUILD=` for another). CI (`.github/workflows/checks.yml`) runs the same on pull requests and on
+`main`, plus the tests under `asan` and `tsan` and a coverage report; every check must pass.
+- Warnings: `-Wall -Wextra` on our targets, errors in CI (`ci` preset). Fix them rather than silencing.
+- clazy: Qt checks, `level0,level1` without `qstring-ref` (it suggests Qt 5 API).
+- Sanitizers: a TSan false alarm from an uninstrumented library goes in `tests/sanitizers/tsan.supp` with a reason.
 - C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 18.1.8 exactly (other
   versions format differently): `pip install --user clang-format==18.1.8`.
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user lefthook clang-format==18.1.8 && lefthook install`.

@@ -15,7 +15,7 @@
 #include <QUrlQuery>
 
 namespace {
-const QByteArray kUserAgent = "Kinazala v0.1.0";
+constexpr char kUserAgent[] = "Kinazala v0.1.0";
 }
 
 OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
