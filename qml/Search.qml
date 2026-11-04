@@ -81,18 +81,22 @@ FocusScope {
 
     GridView {
         id: grid
-        // Whole columns only, no side margins: margins kept a stale offset
-        // when the window was resized after start-up (see Home.qml).
-        anchors { top: top.bottom; topMargin: Theme.px(28); left: parent.left; leftMargin: Theme.gutter - Theme.px(11); bottom: hints.top; bottomMargin: Theme.px(8) }
-        width: Math.max(1, Math.floor((parent.width - Theme.gutter * 2 + Theme.px(22)) / cellWidth)) * cellWidth
+        // Fills the width between the gutters (see CoverGridLayout). Placed
+        // with x and an exact width: margins kept a stale offset when the
+        // window was resized after start-up.
+        readonly property CoverGridLayout layout: CoverGridLayout { span: page.width - Theme.gutter * 2 }
+        readonly property int columns: layout.columns
+        anchors { top: top.bottom; topMargin: Theme.px(28) - layout.cardY + Theme.px(10); bottom: hints.top; bottomMargin: Theme.px(8) }
+        x: layout.x
+        width: layout.width
         clip: true
-        cellWidth: Theme.px(150) + Theme.px(22)
-        cellHeight: Theme.px(225) + Theme.px(70)
+        cellWidth: layout.cellWidth
+        cellHeight: layout.cellHeight
         model: resultKeys
         keyNavigationEnabled: true
         // Down into a shorter last row lands on its last item instead of doing nothing.
         Keys.onDownPressed: {
-            var cols = Math.max(1, Math.floor(width / cellWidth))
+            var cols = columns
             if (currentIndex + cols < count) moveCurrentIndexDown()
             else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
         }
@@ -109,7 +113,11 @@ FocusScope {
             width: grid.cellWidth
             height: grid.cellHeight
             PosterCard {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: grid.layout.cardY
+                artWidth: grid.layout.coverWidth
+                artHeight: grid.layout.coverHeight
+                showLabel: grid.layout.labels
                 card: page.results[index] || ({})
                 focused: cell.isCurrent && grid.activeFocus
                 holding: focused && gridHold.down
@@ -138,7 +146,7 @@ FocusScope {
         Keys.onEnterPressed: (e) => gridHold.pressed(e)
         Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
         Keys.onUpPressed: (e) => {
-            if (currentIndex < Math.floor(width / cellWidth)) kb.forceActiveFocus()
+            if (currentIndex < columns) kb.forceActiveFocus()
             else moveCurrentIndexUp()
         }
         Keys.onPressed: (e) => {

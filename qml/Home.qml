@@ -559,28 +559,19 @@ FocusScope {
 
                     GridView {
                         id: grid
-                        // Fills the width between the gutters: as many columns as
-                        // keep covers nearest their usual 150 px (scaled), then the
-                        // covers stretch or shrink a little (under ±8%) so the
-                        // columns end exactly at both gutters. Half a gap sits
-                        // outside each edge column. (Placed with x and an exact
-                        // width, not left/right margins: margins kept a stale
-                        // offset when the window was resized after start-up.)
-                        readonly property real gap: Theme.px(24)
-                        readonly property real span: parent.width - Theme.gutter * 2 + gap
-                        readonly property int columns: Math.max(1, Math.round(span / (Theme.px(150) + gap)))
-                        readonly property real coverWidth: cellWidth - gap
+                        // Fills the width between the gutters (see CoverGridLayout).
+                        // Placed with x and an exact width, not left/right margins:
+                        // margins kept a stale offset when the window was resized
+                        // after start-up.
+                        readonly property CoverGridLayout layout: CoverGridLayout { span: gridHolder.width - Theme.gutter * 2 }
+                        readonly property int columns: layout.columns
                         anchors { top: parent.top; bottom: parent.bottom }
-                        topMargin: catBar.height + Theme.px(12)
-                        // Whole-pixel cells: with fractional ones GridView's own
-                        // column count (floor(width / cellWidth)) can round down
-                        // and wrap a column early. The few spare pixels are split
-                        // evenly on both sides.
-                        x: Theme.gutter - gap / 2 + Math.floor((span - width) / 2)
-                        width: cellWidth * columns
+                        topMargin: catBar.height + Theme.px(12) - layout.cardY + Theme.px(10)
+                        x: layout.x
+                        width: layout.width
                         bottomMargin: bottomBar.height + Theme.px(8)   // the last row clears the bottom strip
-                        cellWidth: Math.floor(span / columns)
-                        cellHeight: Math.round(coverWidth * 1.5) + Theme.px(72)
+                        cellWidth: layout.cellWidth
+                        cellHeight: layout.cellHeight
                         model: gridKeys
                         keyNavigationEnabled: true
                         // Down into a shorter last row lands on its last item;
@@ -610,9 +601,10 @@ FocusScope {
                             height: grid.cellHeight
                             PosterCard {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                y: Theme.px(10)
-                                artWidth: grid.coverWidth
-                                artHeight: Math.round(grid.coverWidth * 1.5)
+                                y: grid.layout.cardY
+                                artWidth: grid.layout.coverWidth
+                                artHeight: grid.layout.coverHeight
+                                showLabel: grid.layout.labels
                                 card: home.gridItems[cell.index] || ({})
                                 focused: cell.isCurrent && grid.activeFocus
                                 holding: focused && gridHold.down
