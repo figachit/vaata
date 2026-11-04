@@ -11,3 +11,9 @@ race:tzset_internal
 # with TSan, so TSan doesn't see that lock.
 race:QCoreApplication::removePostedEvents
 race:QCoreApplicationPrivate::sendPostedEvents
+
+# QFuture's shared state: the worker stores the result under the future's
+# mutex, and the last QFuture to go away frees it after an atomic refcount
+# drop in libQt6Core (also invisible to TSan).
+race:QFutureInterface
+race:QtPrivate::ResultStoreBase
