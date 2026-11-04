@@ -68,12 +68,14 @@ tidy() {
 clazy_() {
     need_build
     command -v clazy-standalone >/dev/null 2>&1 || { echo "Needs clazy (e.g. apt install clazy)" >&2; exit 2; }
-    echo "== clazy"
+    echo "== clazy ($(clazy-standalone --version | head -n 1))"
+    # CLAZY_ARGS: extra options, e.g. older C++ headers (see checks.yml) when
+    # clazy's clang is older than the system's.
     # level0+1: Qt mistakes with few false alarms. qstring-ref suggests
     # leftRef() and friends, which Qt 6 removed.
-    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clazy-standalone -p "$BUILD" \
+    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
         -checks=level0,level1,no-qstring-ref --ignore-dirs='(/usr/|/Qt/|/build/)' 2>&1 || true)
-    echo "$out" | grep -E "warning:|error:" || true
+    printf '%s\n' "$out" | grep -E "warning:|error:" | head -n 100 || true
     if echo "$out" | grep -qE "warning:|error:"; then
         echo "clazy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
         return 1

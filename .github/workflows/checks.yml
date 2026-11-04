@@ -49,8 +49,15 @@ jobs:
       - name: clang-tidy
         run: BUILD=build/ci scripts/check.sh tidy
 
+      # Ubuntu's clazy uses an older clang that can't parse GCC 14's headers:
+      # give it GCC 13's (the compiler CI builds with).
       - name: clazy
         run: BUILD=build/ci scripts/check.sh clazy
+        env:
+          CLAZY_ARGS: >-
+            --extra-arg=-nostdinc++ --extra-arg=-isystem/usr/include/c++/13
+            --extra-arg=-isystem/usr/include/x86_64-linux-gnu/c++/13
+            --extra-arg=-isystem/usr/include/c++/13/backward
 
   # Tests under the sanitizers: memory errors and undefined behavior (asan),
   # data races (tsan). See tests/sanitizers/ for known false alarms.
