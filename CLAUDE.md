@@ -14,7 +14,8 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 
 ## Build and test
 
-- Device build and install: `./build.sh` (Flatpak). Developer loop inside the SDK: see README, Development.
+- Flatpak: `./build.sh install` builds and installs on the device; `./build.sh` writes the single-file
+  installer `kinazala.flatpak`. Developer loop inside the SDK: see README, Development.
 - Plain CMake (needs Qt 6.5+, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
   Other presets: `ci` (-Werror), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
