@@ -4,3 +4,10 @@
 # glibc serializes tzset() with its own lock; reached from QDateTime local
 # time (QFileInfo::lastModified in the scanner thread and the event loop).
 race:tzset_internal
+
+# Qt's posted-event queue: an event a worker thread posts (QFuture progress
+# and results) is later delivered or deleted by the receiver's thread. Qt
+# guards the queue with its own mutex inside libQt6Core, which isn't built
+# with TSan, so TSan doesn't see that lock.
+race:QCoreApplication::removePostedEvents
+race:QCoreApplicationPrivate::sendPostedEvents
