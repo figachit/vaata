@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QQuickFramebufferObject>
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
@@ -102,6 +103,10 @@ private:
     double m_pendingStart = 0;
 
     double m_position = 0;
+    // time-pos comes with every frame; QML hears about it a few times a
+    // second (and at once after a jump), which is plenty for the controls.
+    double m_emittedPosition = -1;
+    QElapsedTimer m_positionClock;
     double m_duration = 0;
     bool m_paused = false;
     bool m_buffering = false;

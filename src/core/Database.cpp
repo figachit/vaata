@@ -70,6 +70,7 @@ bool Database::open(const QString &path)
     exec("PRAGMA foreign_keys = OFF");
     if (!migrate()) {
         qWarning() << "Cannot upgrade database" << path;
+        m_statements.clear();
         m_db.close();
         return false;
     }
@@ -143,6 +144,8 @@ bool Database::migrate()
 
 QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)
 {
+    if (!sql.startsWith(QLatin1String("SELECT")))
+        ++m_writes;
     QSqlQuery q(m_db);
     q.setForwardOnly(true);
     if (!q.prepare(sql)) {
@@ -155,23 +158,67 @@ QSqlQuery Database::exec(const QString &sql, const QVariantList &binds)
     return q;
 }
 
+QSqlQuery *Database::cached(const QString &sql, const QVariantList &binds)
+{
+    std::shared_ptr<QSqlQuery> &q = m_statements[sql];
+    if (!q) {
+        q = std::make_shared<QSqlQuery>(m_db);
+        q->setForwardOnly(true);
+        if (!q->prepare(sql)) {
+            qWarning() << "SQL prepare failed:" << q->lastError().text() << sql;
+            m_statements.remove(sql);
+            return nullptr;
+        }
+    }
+    bindAll(*q, binds);
+    if (!q->exec()) {
+        qWarning() << "SQL exec failed:" << q->lastError().text() << sql;
+        q->finish();
+        return nullptr;
+    }
+    return q.get();
+}
+
+QVariant Database::write(const QString &sql, const QVariantList &binds)
+{
+    ++m_writes;
+    QSqlQuery *q = cached(sql, binds);
+    if (!q)
+        return {};
+    const QVariant id = q->lastInsertId();
+    q->finish();
+    return id;
+}
+
 QVariantList Database::rows(const QString &sql, const QVariantList &binds)
 {
-    QSqlQuery q = exec(sql, binds);
     QVariantList out;
-    while (q.next())
-        out.append(toMap(q));
+    if (QSqlQuery *q = cached(sql, binds)) {
+        while (q->next())
+            out.append(toMap(*q));
+        q->finish();
+    }
     return out;
 }
 
 QVariantMap Database::row(const QString &sql, const QVariantList &binds)
 {
-    QSqlQuery q = exec(sql, binds);
-    return q.next() ? toMap(q) : QVariantMap();
+    QVariantMap out;
+    if (QSqlQuery *q = cached(sql, binds)) {
+        if (q->next())
+            out = toMap(*q);
+        q->finish();
+    }
+    return out;
 }
 
 QVariant Database::scalar(const QString &sql, const QVariantList &binds)
 {
-    QSqlQuery q = exec(sql, binds);
-    return q.next() ? q.value(0) : QVariant();
+    QVariant out;
+    if (QSqlQuery *q = cached(sql, binds)) {
+        if (q->next())
+            out = q->value(0);
+        q->finish();
+    }
+    return out;
 }

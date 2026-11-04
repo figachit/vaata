@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC
 
 // Movie or show page. Shows get season tabs and an episode strip.
 FocusScope {
@@ -13,6 +14,7 @@ FocusScope {
     readonly property var focusedEpisode: episodeList.activeFocus && episodeList.currentIndex >= 0 ? episodes[episodeList.currentIndex] : null
 
     function refresh() {
+        stale = false
         var first = d.id === undefined
         keepFocusedAction()
         d = library.details(type, itemId)
@@ -118,9 +120,14 @@ FocusScope {
             NumberAnimation { target: episodeList; property: "opacity"; to: 1; duration: 220 }
         }
     }
+    // Library changes while another page is on top (the player saves its
+    // progress every few seconds) are caught up on when this page is back.
+    readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
+    property bool stale: false
+    onOnTopChanged: if (onTop && stale) refresh()
     Connections {
         target: library
-        function onRevisionChanged() { page.refresh() }
+        function onRevisionChanged() { if (page.onTop) page.refresh(); else page.stale = true }
     }
     onEpisodesChanged: Theme.syncKeys(episodeKeys, episodes, Theme.cardKey)
     ListModel { id: episodeKeys }

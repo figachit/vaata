@@ -56,6 +56,9 @@ public:
     // Grid of one category with options {sort: title|year|added|unwatched|runtime,
     // reverse, genre, decade, hideWatched}. Favorites always come first.
     Q_INVOKABLE QVariantList browseGrid(const QString &what, const QVariantMap &options);
+    // Number of titles per category, each with its own grid options:
+    // {category: options} in, {category: count} out.
+    Q_INVOKABLE QVariantMap gridCounts(const QVariantMap &optionsByCategory);
     // Filter choices for a category: {genres: [{name, count}], decades: [{decade, count}]}.
     Q_INVOKABLE QVariantMap gridFacets(const QString &what);
     Q_INVOKABLE QVariantMap details(const QString &type, int id);
@@ -171,12 +174,17 @@ private:
     void hashNext();
     void metaTaskDone();
 
-    QVariantMap movieCard(const QVariantMap &r);
-    QVariantMap showCard(const QVariantMap &r);
+    // brief: for lists, without the long text only the title page shows.
+    // counts: the show's episode totals when the caller already has them.
+    QVariantMap movieCard(const QVariantMap &r, bool brief = false);
+    QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr);
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);
     QVariantMap showRow(int id);
     QVariantList nextUp(const QSet<int> &excludeShows);
     QVariantList collect(const QString &what, bool hideWatched, bool hiddenOnly);
+    // Every title's card with its category in "section", built once and kept
+    // until the database or the library folders change.
+    const QVariantList &allCards(bool hiddenOnly);
     QStringList otherRoots() const;
     bool inOtherRoot(const QString &path, const QStringList &roots) const;
 
@@ -193,6 +201,12 @@ private:
     bool m_rescanPending = false;
     QString m_status;
     int m_revision = 0;
+    struct CardCache {
+        QVariantList cards;
+        quint64 writes = ~quint64(0);
+        QStringList otherRoots;
+    };
+    CardCache m_cards[2]; // shown titles, hidden ones
     int m_metaPending = 0;
     QString m_tmdbKeyStatus = "none";
     int m_verifySerial = 0;
