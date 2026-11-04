@@ -129,6 +129,9 @@ FocusScope {
                      var ks = Theme.accents.map(function(a) { return a.k })
                      settings.accentColor = page.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
+        r.push({ label: qsTr("Titles under covers"), value: function() { return page.onOff(settings.coverTitles) },
+                 detail: qsTr("Off shows only the covers in the grids"),
+                 action: function() { settings.coverTitles = !settings.coverTitles } })
         r.push({ label: qsTr("Fade watched"), value: function() { return page.onOff(settings.fadeWatched) },
                  detail: qsTr("Dim watched titles and episodes everywhere"),
                  action: function() { settings.fadeWatched = !settings.fadeWatched } })

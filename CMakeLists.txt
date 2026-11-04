@@ -92,6 +92,7 @@ qt_add_qml_module(kinazala
         qml/Theme.qml
         qml/Home.qml
         qml/PosterCard.qml
+        qml/CoverGridLayout.qml
         qml/Hero.qml
         qml/Details.qml
         qml/Player.qml

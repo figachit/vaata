@@ -56,8 +56,10 @@ Item {
         id: frame
         width: root.artWidth
         height: root.artHeight
-        // Grow by about the same number of pixels whatever the tile width.
-        readonly property real grow: Theme.px(16) / Math.max(1, root.artWidth)
+        // Grow by about the same number of pixels whatever the tile width:
+        // 5 px a side, so with the 3 px ring it stays clear of the title
+        // 12 px below.
+        readonly property real grow: Theme.px(10) / Math.max(1, root.artWidth)
         // Held: sinks back a little over the hold, like a button being pressed.
         scale: root.held && !Theme.reduceMotion ? 1 + grow * 0.3
              : root.focused ? 1 + grow : root.hoverShown ? 1 + grow / 2 : 1.0

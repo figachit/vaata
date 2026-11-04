@@ -40,19 +40,21 @@ FocusScope {
 
     GridView {
         id: grid
-        // Centred and exactly as wide as its columns (see Home.qml).
-        anchors { top: sub.bottom; topMargin: Theme.px(20); horizontalCenter: parent.horizontalCenter; bottom: hints.top; bottomMargin: Theme.px(8) }
-        readonly property int columns: Math.max(1, Math.floor((parent.width - Theme.gutter * 2) / cellWidth))
-        width: columns * cellWidth
+        // Fills the width between the gutters (see CoverGridLayout).
+        readonly property CoverGridLayout layout: CoverGridLayout { span: page.width - Theme.gutter * 2 }
+        readonly property int columns: layout.columns
+        anchors { top: sub.bottom; topMargin: Theme.px(20) - layout.cardY + Theme.px(10); bottom: hints.top; bottomMargin: Theme.px(8) }
+        x: layout.x
+        width: layout.width
         clip: true
         focus: true
-        cellWidth: Theme.px(150) + Theme.px(24)
-        cellHeight: Theme.px(225) + Theme.px(72)
+        cellWidth: layout.cellWidth
+        cellHeight: layout.cellHeight
         model: keys
         keyNavigationEnabled: true
         // Down into a shorter last row lands on its last item instead of doing nothing.
         Keys.onDownPressed: {
-            var cols = Math.max(1, Math.floor(width / cellWidth))
+            var cols = columns
             if (currentIndex + cols < count) moveCurrentIndexDown()
             else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
         }
@@ -68,7 +70,10 @@ FocusScope {
             height: grid.cellHeight
             PosterCard {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Theme.px(10)
+                y: grid.layout.cardY
+                artWidth: grid.layout.coverWidth
+                artHeight: grid.layout.coverHeight
+                showLabel: grid.layout.labels
                 card: page.items[cell.index] || ({})
                 focused: cell.isCurrent && grid.activeFocus
                 hovered: cellMouse.containsMouse

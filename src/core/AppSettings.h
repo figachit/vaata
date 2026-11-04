@@ -49,6 +49,8 @@ class AppSettings : public QObject {
     // Accent colour name (see Theme.qml) and dimming of watched titles everywhere.
     KZ_SETTING(QString, accentColor, AccentColor, "ui/accent", QStringLiteral("amber"))
     KZ_SETTING(bool, fadeWatched, FadeWatched, "ui/fadeWatched", false)
+    // Title and year under each cover in the grids; off shows covers only.
+    KZ_SETTING(bool, coverTitles, CoverTitles, "ui/coverTitles", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
     // Files and folders removed from the library (scans skip them).
