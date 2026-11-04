@@ -122,8 +122,8 @@ QtObject {
         if (same)
             return false
         model.clear()
-        for (var k = 0; k < arr.length; ++k)
-            model.append({ uid: keyFn(arr[k]) })
+        // One append for all rows: views then rebuild once, not per row.
+        model.append(arr.map(function(c) { return { uid: keyFn(c) } }))
         return true
     }
     function cardKey(c) { return c.type + ":" + c.id }

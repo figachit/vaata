@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC
 
 // Search and browse the whole library: keyboard on top, poster grid below.
 FocusScope {
@@ -11,6 +12,7 @@ FocusScope {
     property string initialText: ""
 
     function refresh() {
+        stale = false
         results = library.search(kb.text, filter)
     }
     onResultsChanged: Theme.syncKeys(resultKeys, results, Theme.cardKey)
@@ -20,7 +22,12 @@ FocusScope {
         refresh()
         kb.forceActiveFocus()
     }
-    Connections { target: library; function onRevisionChanged() { page.refresh() } }
+    // Library changes while another page is on top (the player saves its
+    // progress every few seconds) are caught up on when this page is back.
+    readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
+    property bool stale: false
+    onOnTopChanged: if (onTop && stale) refresh()
+    Connections { target: library; function onRevisionChanged() { if (page.onTop) page.refresh(); else page.stale = true } }
     ListModel { id: resultKeys }
 
     Row {

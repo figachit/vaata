@@ -19,6 +19,8 @@
 #include <QUrl>
 #include <QtConcurrent>
 #include <algorithm>
+#include <limits>
+#include <numeric>
 
 namespace {
 
@@ -100,6 +102,79 @@ QString sortKey(const QString &title)
     return FilenameParser::normalized(title);
 }
 
+// The sort key: stored with a matched or named title (every place that sets
+// the title sets it too); worked out for titles still shown by their file
+// name, whose name can change on a rescan.
+QString sortTitleOf(const QVariantMap &r)
+{
+    const QString stored = r.value("sort_title").toString();
+    return stored.isEmpty() || r.value("title").toString().isEmpty() ? sortKey(displayTitle(r)) : stored;
+}
+
+// Episode totals for show cards; add " WHERE ..." or " WHERE ... GROUP BY show_id".
+constexpr char kShowCountsSql[] = "SELECT show_id, COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons, "
+                                  "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes "
+                                  "FROM items";
+
+// Grid options a card must pass: {genre, decade, hideWatched}.
+bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
+{
+    if (opts.value("hideWatched").toBool() && c.value("watched").toBool())
+        return false;
+    const QString genre = opts.value("genre").toString();
+    if (!genre.isEmpty() && !c.value("genres").toString().split(", ").contains(genre, Qt::CaseInsensitive))
+        return false;
+    const int decade = opts.value("decade").toInt();
+    return decade <= 0 || c.value("year").toInt() / 10 * 10 == decade;
+}
+
+// Sorts cards by sort: title|year|added|unwatched|runtime, with favorites
+// first if asked. The keys are read out of each card once, not on every
+// comparison.
+void sortCards(QVariantList &cards, const QString &sort, bool reverse, bool favoritesFirst)
+{
+    struct Key {
+        bool favorite;
+        qint64 value; // the sort's own key, smaller first
+        QString title;
+    };
+    QList<Key> keys;
+    keys.reserve(cards.size());
+    for (const QVariant &v : std::as_const(cards)) {
+        const QVariantMap c = v.toMap();
+        qint64 value = 0;
+        if (sort == "year") {
+            const int y = c.value("year").toInt();
+            value = y == 0 ? std::numeric_limits<qint64>::max() : -y; // newest first, unknown last
+        } else if (sort == "added") {
+            value = -c.value("addedAt").toLongLong();
+        } else if (sort == "unwatched") {
+            // in progress, then not started, then watched
+            value = c.value("watched").toBool() ? 2 : c.value("progress").toDouble() > 0 ? 0 : 1;
+        } else if (sort == "runtime") {
+            const int m = c.value("runtimeMin").toInt();
+            value = m == 0 ? std::numeric_limits<qint64>::max() : m; // shortest first, unknown last
+        }
+        keys.append({favoritesFirst && c.value("favorite").toBool(), value, c.value("sortTitle").toString()});
+    }
+    QList<qsizetype> order(cards.size());
+    std::iota(order.begin(), order.end(), 0);
+    std::stable_sort(order.begin(), order.end(), [&](qsizetype ia, qsizetype ib) {
+        const Key &a = keys[ia], &b = keys[ib];
+        if (a.favorite != b.favorite)
+            return a.favorite; // favorites first, whatever the order
+        int cmp = a.value < b.value ? -1 : a.value > b.value ? 1 : 0;
+        if (cmp == 0)
+            cmp = a.title.compare(b.title);
+        return reverse ? cmp > 0 : cmp < 0;
+    });
+    QVariantList sorted;
+    sorted.reserve(cards.size());
+    for (qsizetype i : std::as_const(order))
+        sorted.append(cards[i]);
+    cards = sorted;
+}
+
 } // namespace
 
 Library::Library(AppSettings *settings, const QString &dataDir, const QString &cacheDir, QObject *parent)
@@ -118,7 +193,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_chapterPool.setMaxThreadCount(1);
     connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
         const bool ok = m_frameWatcher.result();
-        m_db.exec("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
+        m_db.write("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
         m_frameId = 0;
         // Refresh the UI in batches rather than once per still.
         if (++m_framesDone % 6 == 0)
@@ -234,14 +309,22 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         QString hash;
         int showId;
         bool missing;
+        // What the scan sets, to skip rows that wouldn't change.
+        QString kind;
+        int season, episode, episodeEnd;
+        QString guessTitle;
+        int guessYear;
+        bool locked;
     };
     QHash<QString, Known> known;
     {
-        QSqlQuery q = m_db.exec("SELECT id, path, size, mtime, fhash, show_id, missing FROM items");
+        QSqlQuery q = m_db.exec("SELECT id, path, size, mtime, fhash, show_id, missing, kind, season, episode, episode_end, "
+                                "guess_title, guess_year, locked FROM items");
         while (q.next())
             known.insert(q.value(1).toString(),
                          {q.value(0).toInt(), q.value(2).toLongLong(), q.value(3).toLongLong(), q.value(4).toString(),
-                          q.value(5).toInt(), q.value(6).toBool()});
+                          q.value(5).toInt(), q.value(6).toBool(), q.value(7).toString(), q.value(8).toInt(), q.value(9).toInt(),
+                          q.value(10).toInt(), q.value(11).toString(), q.value(12).toInt(), q.value(13).toBool()});
     }
     QHash<QString, int> showIds;
     {
@@ -297,10 +380,10 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         if (e.kind == ScanEntry::Episode) {
             showId = showIds.value(e.showKey);
             if (!showId) {
-                QSqlQuery q
-                    = m_db.exec("INSERT INTO shows(key, dir, guess_title, guess_year, sort_title, added_at) VALUES(?,?,?,?,?,?)",
-                                {e.showKey, e.showDir, e.showTitle, e.showYear, sortKey(e.showTitle), e.mtime});
-                showId = q.lastInsertId().toInt();
+                showId
+                    = m_db.write("INSERT INTO shows(key, dir, guess_title, guess_year, sort_title, added_at) VALUES(?,?,?,?,?,?)",
+                                 {e.showKey, e.showDir, e.showTitle, e.showYear, sortKey(e.showTitle), e.mtime})
+                          .toInt();
                 showIds.insert(e.showKey, showId);
                 newShows.insert(showId);
             }
@@ -314,14 +397,14 @@ void Library::applyScan(const QList<ScanEntry> &entries)
                 it = known.constFind(old);
                 moved.insert(it->id);
                 movedFromShow.insert(it->id, it->showId);
-                m_db.exec("UPDATE items SET path=?, fhash=COALESCE(NULLIF(?,''), fhash) WHERE id=?", {e.path, e.hash, it->id});
+                m_db.write("UPDATE items SET path=?, fhash=COALESCE(NULLIF(?,''), fhash) WHERE id=?", {e.path, e.hash, it->id});
             }
         }
         if (it == known.constEnd()) {
-            m_db.exec("INSERT INTO items(path, kind, show_id, season, episode, episode_end, guess_title, guess_year, "
-                      "sort_title, size, mtime, added_at, fhash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))",
-                      {e.path, kind, showId, e.season, e.episode, e.episodeEnd, e.title, e.year, sortKey(e.title), e.size,
-                       e.mtime, e.mtime, e.hash});
+            m_db.write("INSERT INTO items(path, kind, show_id, season, episode, episode_end, guess_title, guess_year, "
+                       "sort_title, size, mtime, added_at, fhash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))",
+                       {e.path, kind, showId, e.season, e.episode, e.episodeEnd, e.title, e.year, sortKey(e.title), e.size,
+                        e.mtime, e.mtime, e.hash});
             ++added;
         } else {
             // Back after its drive was away (unplugged SD card): count the
@@ -333,19 +416,24 @@ void Library::applyScan(const QList<ScanEntry> &entries)
                     returnedShows.insert(showId);
                 returnedFrom = driveName(e.path);
             }
-            m_db.exec("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, size=?, mtime=?, "
-                      "guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
-                      "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
-                      {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.title, e.year, it->id});
+            // Most files are just as they were: leave their row alone.
+            const bool same = !it->missing && !moved.contains(it->id) && it->kind == kind && it->showId == showId
+                && it->season == e.season && it->episode == e.episode && it->episodeEnd == e.episodeEnd && it->size == e.size
+                && it->mtime == e.mtime && (it->locked || (it->guessTitle == e.title && it->guessYear == e.year));
+            if (!same)
+                m_db.write("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, size=?, mtime=?, "
+                           "guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
+                           "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
+                           {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.title, e.year, it->id});
         }
     }
     for (auto it = showAdded.cbegin(); it != showAdded.cend(); ++it)
-        m_db.exec("UPDATE shows SET added_at=MAX(added_at, ?) WHERE id=?", {it.value(), it.key()});
+        m_db.write("UPDATE shows SET added_at=? WHERE id=? AND added_at<?", {it.value(), it.key(), it.value()});
 
     // Anything not seen is missing (keeps watch state for unplugged SD cards).
     for (auto it = known.cbegin(); it != known.cend(); ++it) {
-        if (!seen.contains(it.key()) && !moved.contains(it->id))
-            m_db.exec("UPDATE items SET missing=1 WHERE id=?", {it->id});
+        if (!it->missing && !seen.contains(it.key()) && !moved.contains(it->id))
+            m_db.write("UPDATE items SET missing=1 WHERE id=?", {it->id});
     }
 
     // A show folder that moved or was renamed: the new show row holds only
@@ -367,9 +455,9 @@ void Library::applyScan(const QList<ScanEntry> &entries)
             || m_db.scalar("SELECT COUNT(*) FROM items WHERE show_id=? AND missing=0", {oldId}).toInt() > 0)
             continue;
         const QVariantMap n = showRow(newId);
-        m_db.exec("UPDATE items SET show_id=? WHERE show_id=?", {oldId, newId});
-        m_db.exec("DELETE FROM shows WHERE id=?", {newId});
-        m_db.exec("UPDATE shows SET key=?, dir=? WHERE id=?", {n.value("key"), n.value("dir"), oldId});
+        m_db.write("UPDATE items SET show_id=? WHERE show_id=?", {oldId, newId});
+        m_db.write("DELETE FROM shows WHERE id=?", {newId});
+        m_db.write("UPDATE shows SET key=?, dir=? WHERE id=?", {n.value("key"), n.value("dir"), oldId});
     }
     if (!m_db.commit()) {
         setStatus(tr("Couldn't save the library (is the disk full?)"));
@@ -474,7 +562,7 @@ void Library::setImage(const QString &table, int id, const QString &column, cons
     ++m_metaPending;
     m_images.fetch(url, [this, table, id, column](const QString &local) {
         if (!local.isEmpty())
-            m_db.exec(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, column), {local, id});
+            m_db.write(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, column), {local, id});
         metaTaskDone();
     });
 }
@@ -555,7 +643,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json)
     if (fanart.isEmpty() && !(r.value("art_locked").toInt() & 2))
         path = json.value("backdrop_path").toString();
     if (!path.isEmpty()) {
-        m_db.exec(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, id});
+        m_db.write(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, id});
         const QString url = TmdbClient::imageUrl(path, backdropSize());
         if (m_images.localPathFor(url) != fanart)
             setImage(table, id, "fanart", url);
@@ -563,7 +651,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json)
 
     if (!logo.isEmpty())
         setImage(table, id, "logo", TmdbClient::imageUrl(logo, "w500"));
-    m_db.exec(
+    m_db.write(
         QStringLiteral("UPDATE %1 SET logo=CASE WHEN ?='' THEN NULL ELSE logo END, trailer=NULLIF(?,''), extras=? WHERE id=?")
             .arg(table),
         {logo, trailer, kExtrasVersion, id});
@@ -637,7 +725,7 @@ void Library::hashNext()
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
         m_db.transaction();
         for (const auto &[id, hash] : watcher->result())
-            m_db.exec("UPDATE items SET fhash=? WHERE id=?", {hash.isEmpty() ? QStringLiteral("-") : hash, id});
+            m_db.write("UPDATE items SET fhash=? WHERE id=?", {hash.isEmpty() ? QStringLiteral("-") : hash, id});
         const bool saved = m_db.commit();
         watcher->deleteLater();
         m_hashing = false;
@@ -665,25 +753,25 @@ void Library::processMovie(int id)
     if (!locked) {
         const NfoData nfo = NfoReader::read(NfoReader::findMovieNfo(path));
         if (nfo.valid) {
-            m_db.exec("UPDATE items SET title=?, year=?, overview=?, runtime=?, rating=?, genres=?, tmdb_id=? WHERE id=?",
-                      {nfo.title, nfo.year, nfo.plot, nfo.runtime, nfo.rating, nfo.genres, nfo.tmdbId, id});
+            m_db.write("UPDATE items SET title=?, year=?, overview=?, runtime=?, rating=?, genres=?, tmdb_id=? WHERE id=?",
+                       {nfo.title, nfo.year, nfo.plot, nfo.runtime, nfo.rating, nfo.genres, nfo.tmdbId, id});
             if (!nfo.title.isEmpty())
-                m_db.exec("UPDATE items SET sort_title=? WHERE id=?", {sortKey(nfo.title), id});
+                m_db.write("UPDATE items SET sort_title=? WHERE id=?", {sortKey(nfo.title), id});
             tmdbId = nfo.tmdbId;
         }
         const QString poster = NfoReader::findPoster(path, isDir);
         const QString fanart = NfoReader::findFanart(path, isDir);
         if (!poster.isEmpty())
-            m_db.exec("UPDATE items SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, id});
+            m_db.write("UPDATE items SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, id});
         if (!fanart.isEmpty())
-            m_db.exec("UPDATE items SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, id});
+            m_db.write("UPDATE items SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, id});
         if (!m_tmdb.isConfigured()) {
-            m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
+            m_db.write("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
             scheduleChanged();
             return;
         }
     } else if (!m_tmdb.isConfigured()) {
-        m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {MetaDone, id});
+        m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaDone, id});
         return;
     }
 
@@ -707,7 +795,7 @@ void Library::processMovie(int id)
                     if (tmdbId > 0)
                         fetchMovieDetails(id, tmdbId);
                     else if (tmdbId == 0)
-                        m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
+                        m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
                 });
 }
 
@@ -772,7 +860,7 @@ void Library::fetchMovieDetails(int id, int tmdbId)
         if (ok) {
             const QString title = m.value("title").toString();
             // Fill only what local NFO data didn't provide.
-            m_db.exec(
+            m_db.write(
                 "UPDATE items SET tmdb_id=?, "
                 "title=COALESCE(NULLIF(title,''), ?), sort_title=CASE WHEN title IS NULL OR title='' THEN ? ELSE sort_title END, "
                 "year=CASE WHEN year>0 THEN year ELSE ? END, overview=COALESCE(NULLIF(overview,''), ?), "
@@ -801,13 +889,13 @@ void Library::localEpisodeMetadata(int showId)
         const QString path = e.value("path").toString();
         const NfoData nfo = NfoReader::read(NfoReader::findEpisodeNfo(path));
         if (nfo.valid)
-            m_db.exec("UPDATE items SET title=?, overview=?, runtime=?, rating=? WHERE id=?",
-                      {nfo.title, nfo.plot, nfo.runtime, nfo.rating, id});
+            m_db.write("UPDATE items SET title=?, overview=?, runtime=?, rating=? WHERE id=?",
+                       {nfo.title, nfo.plot, nfo.runtime, nfo.rating, id});
         const QString thumb = NfoReader::findThumb(path);
         if (!thumb.isEmpty())
-            m_db.exec("UPDATE items SET still=? WHERE id=?", {thumb, id});
+            m_db.write("UPDATE items SET still=? WHERE id=?", {thumb, id});
         if (!m_tmdb.isConfigured())
-            m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
+            m_db.write("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
     }
 }
 
@@ -833,25 +921,25 @@ void Library::processShow(int showId)
     if (!locked) {
         const NfoData nfo = NfoReader::read(NfoReader::findShowNfo(dir));
         if (nfo.valid) {
-            m_db.exec("UPDATE shows SET title=?, year=?, overview=?, rating=?, genres=?, tmdb_id=? WHERE id=?",
-                      {nfo.title, nfo.year, nfo.plot, nfo.rating, nfo.genres, nfo.tmdbId, showId});
+            m_db.write("UPDATE shows SET title=?, year=?, overview=?, rating=?, genres=?, tmdb_id=? WHERE id=?",
+                       {nfo.title, nfo.year, nfo.plot, nfo.rating, nfo.genres, nfo.tmdbId, showId});
             if (!nfo.title.isEmpty())
-                m_db.exec("UPDATE shows SET sort_title=? WHERE id=?", {sortKey(nfo.title), showId});
+                m_db.write("UPDATE shows SET sort_title=? WHERE id=?", {sortKey(nfo.title), showId});
             tmdbId = nfo.tmdbId;
         }
         const QString poster = NfoReader::findPoster(dir, true);
         const QString fanart = NfoReader::findFanart(dir, true);
         if (!poster.isEmpty())
-            m_db.exec("UPDATE shows SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, showId});
+            m_db.write("UPDATE shows SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, showId});
         if (!fanart.isEmpty())
-            m_db.exec("UPDATE shows SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, showId});
+            m_db.write("UPDATE shows SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, showId});
         if (!m_tmdb.isConfigured()) {
-            m_db.exec("UPDATE shows SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, showId});
+            m_db.write("UPDATE shows SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, showId});
             scheduleChanged();
             return;
         }
     } else if (!m_tmdb.isConfigured()) {
-        m_db.exec("UPDATE shows SET meta_state=? WHERE id=?", {MetaDone, showId});
+        m_db.write("UPDATE shows SET meta_state=? WHERE id=?", {MetaDone, showId});
         return;
     }
 
@@ -868,7 +956,7 @@ void Library::processShow(int showId)
                     if (tmdbId > 0)
                         fetchShowDetails(showId, tmdbId);
                     else if (tmdbId == 0)
-                        m_db.exec("UPDATE shows SET meta_state=? WHERE id=?", {MetaUnmatched, showId});
+                        m_db.write("UPDATE shows SET meta_state=? WHERE id=?", {MetaUnmatched, showId});
                 });
 }
 
@@ -878,7 +966,7 @@ void Library::fetchShowDetails(int showId, int tmdbId)
     m_tmdb.tv(tmdbId, [this, showId, tmdbId](bool ok, const QJsonObject &t) {
         if (ok) {
             const QString title = t.value("name").toString();
-            m_db.exec(
+            m_db.write(
                 "UPDATE shows SET tmdb_id=?, "
                 "title=COALESCE(NULLIF(title,''), ?), sort_title=CASE WHEN title IS NULL OR title='' THEN ? ELSE sort_title END, "
                 "year=CASE WHEN year>0 THEN year ELSE ? END, overview=COALESCE(NULLIF(overview,''), ?), "
@@ -906,9 +994,9 @@ void Library::fetchSeasons(int showId, int tmdbId)
         ++m_metaPending;
         m_tmdb.season(tmdbId, season, [this, showId, season](bool ok, const QJsonObject &js) {
             if (ok) {
-                m_db.exec("INSERT OR REPLACE INTO seasons(show_id, season, title, overview, poster) VALUES(?,?,?,?, "
-                          "(SELECT poster FROM seasons WHERE show_id=? AND season=?))",
-                          {showId, season, js.value("name").toString(), js.value("overview").toString(), showId, season});
+                m_db.write("INSERT OR REPLACE INTO seasons(show_id, season, title, overview, poster) VALUES(?,?,?,?, "
+                           "(SELECT poster FROM seasons WHERE show_id=? AND season=?))",
+                           {showId, season, js.value("name").toString(), js.value("overview").toString(), showId, season});
                 QHash<int, QJsonObject> byNumber;
                 const QJsonArray episodes = js.value("episodes").toArray();
                 for (const auto &e : episodes)
@@ -922,16 +1010,16 @@ void Library::fetchSeasons(int showId, int tmdbId)
                     const int id = e.value("id").toInt();
                     const auto it = byNumber.constFind(e.value("episode").toInt());
                     if (it == byNumber.constEnd()) {
-                        m_db.exec("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
+                        m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
                         continue;
                     }
                     const QJsonObject &je = *it;
-                    m_db.exec("UPDATE items SET title=COALESCE(NULLIF(title,''), ?), overview=COALESCE(NULLIF(overview,''), ?), "
-                              "air_date=?, year=?, runtime=CASE WHEN runtime>0 THEN runtime ELSE ? END, "
-                              "rating=CASE WHEN rating>0 THEN rating ELSE ? END, tmdb_id=?, meta_state=? WHERE id=?",
-                              {je.value("name").toString(), je.value("overview").toString(), je.value("air_date").toString(),
-                               yearOf(je.value("air_date").toString()).toInt(), je.value("runtime").toInt(),
-                               je.value("vote_average").toDouble(), je.value("id").toInt(), MetaDone, id});
+                    m_db.write("UPDATE items SET title=COALESCE(NULLIF(title,''), ?), overview=COALESCE(NULLIF(overview,''), ?), "
+                               "air_date=?, year=?, runtime=CASE WHEN runtime>0 THEN runtime ELSE ? END, "
+                               "rating=CASE WHEN rating>0 THEN rating ELSE ? END, tmdb_id=?, meta_state=? WHERE id=?",
+                               {je.value("name").toString(), je.value("overview").toString(), je.value("air_date").toString(),
+                                yearOf(je.value("air_date").toString()).toInt(), je.value("runtime").toInt(),
+                                je.value("vote_average").toDouble(), je.value("id").toInt(), MetaDone, id});
                     if (e.value("still").toString().isEmpty())
                         setImage("items", id, "still", TmdbClient::imageUrl(je.value("still_path").toString(), "w780"));
                 }
@@ -942,14 +1030,14 @@ void Library::fetchSeasons(int showId, int tmdbId)
                     ++m_metaPending;
                     m_images.fetch(posterUrl, [this, showId, season](const QString &local) {
                         if (!local.isEmpty())
-                            m_db.exec("UPDATE seasons SET poster=? WHERE show_id=? AND season=?", {local, showId, season});
+                            m_db.write("UPDATE seasons SET poster=? WHERE show_id=? AND season=?", {local, showId, season});
                         metaTaskDone();
                     });
                 }
             } else {
                 // Season unknown to TMDB (e.g. specials numbering) - don't retry every launch.
-                m_db.exec("UPDATE items SET meta_state=? WHERE show_id=? AND season=? AND meta_state=0",
-                          {MetaUnmatched, showId, season});
+                m_db.write("UPDATE items SET meta_state=? WHERE show_id=? AND season=? AND meta_state=0",
+                           {MetaUnmatched, showId, season});
             }
             metaTaskDone();
         });
@@ -959,7 +1047,7 @@ void Library::fetchSeasons(int showId, int tmdbId)
 void Library::refreshMetadata(const QString &type, int id)
 {
     if (type == "movie") {
-        m_db.exec(
+        m_db.write(
             "UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
             "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
             "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
@@ -968,15 +1056,15 @@ void Library::refreshMetadata(const QString &type, int id)
         processMovie(id);
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec(
+        m_db.write(
             "UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
             "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
             "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
             "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?",
             {showId});
-        m_db.exec("UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 WHERE show_id=?",
-                  {showId});
-        m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
+        m_db.write("UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 WHERE show_id=?",
+                   {showId});
+        m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
         processShow(showId);
     }
     setStatus(m_metaPending > 0 ? metadataStatus() : QString());
@@ -1066,12 +1154,12 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
     const bool poster = kind == "poster";
     if (path.isEmpty()) {
         // "None": no image, and keep it that way when metadata is refreshed.
-        m_db.exec(QStringLiteral("UPDATE %1 SET %2='', art_locked=art_locked|%3 WHERE id=?")
-                      .arg(table, poster ? "poster" : "fanart")
-                      .arg(poster ? 1 : 2),
-                  {row});
+        m_db.write(QStringLiteral("UPDATE %1 SET %2='', art_locked=art_locked|%3 WHERE id=?")
+                       .arg(table, poster ? "poster" : "fanart")
+                       .arg(poster ? 1 : 2),
+                   {row});
         if (!poster)
-            m_db.exec(QStringLiteral("UPDATE %1 SET fanart_path=NULL WHERE id=?").arg(table), {row});
+            m_db.write(QStringLiteral("UPDATE %1 SET fanart_path=NULL WHERE id=?").arg(table), {row});
         scheduleChanged();
         return;
     }
@@ -1079,12 +1167,12 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
     m_images.fetch(url, [this, table, row, poster, path](const QString &local) {
         if (local.isEmpty())
             return;
-        m_db.exec(QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id=?")
-                      .arg(table, poster ? "poster" : "fanart")
-                      .arg(poster ? 1 : 2),
-                  {local, row});
+        m_db.write(QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id=?")
+                       .arg(table, poster ? "poster" : "fanart")
+                       .arg(poster ? 1 : 2),
+                   {local, row});
         if (!poster)
-            m_db.exec(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, row});
+            m_db.write(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, row});
         scheduleChanged();
     });
 }
@@ -1095,8 +1183,8 @@ void Library::resetArtwork(const QString &type, int id)
     const auto target = artTarget(m_db, type, id);
     const QString table = target.first;
     const int row = target.second;
-    m_db.exec(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL, fanart_path=NULL WHERE id=?").arg(table),
-              {row});
+    m_db.write(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL, fanart_path=NULL WHERE id=?").arg(table),
+               {row});
     refreshMetadata(table == "items" ? "movie" : "show", row);
 }
 
@@ -1138,49 +1226,30 @@ void Library::nextFrame()
 
 QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
 {
-    const QString genre = opts.value("genre").toString();
-    const int decade = opts.value("decade").toInt();
-    const QString sort = opts.value("sort", "title").toString();
-    const bool reverse = opts.value("reverse").toBool();
     QVariantList out;
-    for (const QVariant &v : collect(what, opts.value("hideWatched").toBool(), false)) {
-        const QVariantMap c = v.toMap();
-        if (!genre.isEmpty() && !c.value("genres").toString().split(", ").contains(genre, Qt::CaseInsensitive))
-            continue;
-        if (decade > 0 && c.value("year").toInt() / 10 * 10 != decade)
-            continue;
-        out.append(c);
+    for (const QVariant &v : collect(what, false, false))
+        if (passesOptions(v.toMap(), opts))
+            out.append(v);
+    sortCards(out, opts.value("sort", "title").toString(), opts.value("reverse").toBool(), true);
+    return out;
+}
+
+QVariantMap Library::gridCounts(const QVariantMap &optionsByCategory)
+{
+    QVariantMap out;
+    for (auto it = optionsByCategory.cbegin(); it != optionsByCategory.cend(); ++it)
+        out.insert(it.key(), 0);
+    const QVariantList &cards = allCards(false);
+    for (auto it = optionsByCategory.cbegin(); it != optionsByCategory.cend(); ++it) {
+        const QVariantMap opts = it.value().toMap();
+        int n = 0;
+        for (const QVariant &v : cards) {
+            const QVariantMap c = v.toMap();
+            if ((it.key() == "all" || c.value("section").toString() == it.key()) && passesOptions(c, opts))
+                ++n;
+        }
+        out.insert(it.key(), n);
     }
-    // 0 in progress, 1 not started, 2 watched
-    auto state = [](const QVariantMap &c) {
-        return c.value("watched").toBool() ? 2 : c.value("progress").toDouble() > 0 ? 0 : 1;
-    };
-    std::stable_sort(out.begin(), out.end(), [&](const QVariant &va, const QVariant &vb) {
-        const QVariantMap a = va.toMap(), b = vb.toMap();
-        const bool fa = a.value("favorite").toBool(), fb = b.value("favorite").toBool();
-        if (fa != fb)
-            return fa; // favorites first, whatever the order
-        int cmp = 0; // < 0: a first in the default direction
-        if (sort == "year") {
-            const int ya = a.value("year").toInt(), yb = b.value("year").toInt();
-            if (ya != yb)
-                cmp = (ya == 0) ? 1 : (yb == 0) ? -1 : (yb - ya); // newest first, unknown last
-        } else if (sort == "added") {
-            const qint64 xa = a.value("addedAt").toLongLong(), xb = b.value("addedAt").toLongLong();
-            cmp = xa == xb ? 0 : (xa > xb ? -1 : 1);
-        } else if (sort == "unwatched") {
-            cmp = state(a) - state(b);
-        } else if (sort == "runtime") {
-            const int ra = a.value("runtimeMin").toInt(), rb = b.value("runtimeMin").toInt();
-            if (ra != rb)
-                cmp = (ra == 0) ? 1 : (rb == 0) ? -1 : (ra - rb); // shortest first, unknown last
-        }
-        if (cmp == 0) {
-            const QString ta = a.value("sortTitle").toString(), tb = b.value("sortTitle").toString();
-            cmp = ta < tb ? -1 : ta > tb ? 1 : 0;
-        }
-        return reverse ? cmp > 0 : cmp < 0;
-    });
     return out;
 }
 
@@ -1246,10 +1315,10 @@ int Library::unmatchedCount()
 
 void Library::identifyUnmatched()
 {
-    m_db.exec("UPDATE items SET meta_state=0 WHERE kind='movie' AND meta_state=2 AND locked=0");
-    m_db.exec("UPDATE items SET meta_state=0 WHERE kind='episode' AND show_id IN "
-              "(SELECT id FROM shows WHERE meta_state=2 AND locked=0)");
-    m_db.exec("UPDATE shows SET meta_state=0 WHERE meta_state=2 AND locked=0");
+    m_db.write("UPDATE items SET meta_state=0 WHERE kind='movie' AND meta_state=2 AND locked=0");
+    m_db.write("UPDATE items SET meta_state=0 WHERE kind='episode' AND show_id IN "
+               "(SELECT id FROM shows WHERE meta_state=2 AND locked=0)");
+    m_db.write("UPDATE shows SET meta_state=0 WHERE meta_state=2 AND locked=0");
     startMetadata();
     scheduleChanged();
 }
@@ -1388,10 +1457,10 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
 void Library::applyMatch(const QString &type, int id, int tmdbId)
 {
     if (type == "movie") {
-        m_db.exec("UPDATE items SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, id});
+        m_db.write("UPDATE items SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, id});
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("UPDATE shows SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, showId});
+        m_db.write("UPDATE shows SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, showId});
         id = showId;
     }
     refreshMetadata(type == "movie" ? "movie" : "show", id);
@@ -1403,12 +1472,12 @@ void Library::setManualTitle(const QString &type, int id, const QString &title, 
     if (t.isEmpty())
         return;
     if (type == "movie") {
-        m_db.exec("UPDATE items SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=0 WHERE id=?",
-                  {t, year, t, year, sortKey(t), id});
+        m_db.write("UPDATE items SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=0 WHERE id=?",
+                   {t, year, t, year, sortKey(t), id});
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("UPDATE shows SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=0 WHERE id=?",
-                  {t, year, t, year, sortKey(t), showId});
+        m_db.write("UPDATE shows SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=0 WHERE id=?",
+                   {t, year, t, year, sortKey(t), showId});
     }
     scheduleChanged();
 }
@@ -1422,7 +1491,7 @@ QVariantMap Library::showRow(int id)
     return m_db.row("SELECT * FROM shows WHERE id=?", {id});
 }
 
-QVariantMap Library::movieCard(const QVariantMap &r)
+QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
 {
     const double pos = r.value("position").toDouble();
     const double dur = r.value("duration").toDouble();
@@ -1433,7 +1502,7 @@ QVariantMap Library::movieCard(const QVariantMap &r)
         sub << QString::number(year);
     if (const QString rt = runtimeText(r.value("runtime").toInt()); !rt.isEmpty())
         sub << rt;
-    return {
+    QVariantMap c{
         {"id", r.value("id")},
         {"type", "movie"},
         {"title", displayTitle(r)},
@@ -1443,7 +1512,6 @@ QVariantMap Library::movieCard(const QVariantMap &r)
         {"fanart", fileUrl(r.value("fanart").toString())},
         {"logo", fileUrl(r.value("logo").toString())},
         {"trailer", r.value("trailer").toString()},
-        {"overview", r.value("overview").toString()},
         {"genres", r.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
         {"progress", (!watched && dur > 0 && pos > 0) ? pos / dur : 0.0},
@@ -1455,18 +1523,17 @@ QVariantMap Library::movieCard(const QVariantMap &r)
         {"runtimeMin", r.value("runtime").toInt() > 0 ? r.value("runtime").toInt() : int(dur / 60)},
         {"resumable", !watched && pos > 30},
         {"addedAt", r.value("added_at")},
-        {"sortTitle", sortKey(displayTitle(r))},
+        {"sortTitle", sortTitleOf(r)},
     };
+    if (!brief)
+        c.insert("overview", r.value("overview").toString());
+    return c;
 }
 
-QVariantMap Library::showCard(const QVariantMap &r)
+QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMap *known)
 {
     const int id = r.value("id").toInt();
-    const QVariantMap counts
-        = m_db.row("SELECT COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons, "
-                   "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes FROM items "
-                   "WHERE show_id=? AND missing=0",
-                   {id});
+    const QVariantMap counts = known ? *known : m_db.row(QLatin1String(kShowCountsSql) + " WHERE show_id=? AND missing=0", {id});
     const int total = counts.value("total").toInt();
     const int seen = counts.value("seen").toInt();
     const int seasons = counts.value("seasons").toInt();
@@ -1474,7 +1541,7 @@ QVariantMap Library::showCard(const QVariantMap &r)
     if (const int y = displayYear(r); y > 0)
         sub << QString::number(y);
     sub << (seasons > 1 ? tr("%1 seasons").arg(seasons) : (total == 1 ? tr("1 episode") : tr("%1 episodes").arg(total)));
-    return {
+    QVariantMap c{
         {"id", id},
         {"type", "show"},
         {"title", displayTitle(r)},
@@ -1484,7 +1551,6 @@ QVariantMap Library::showCard(const QVariantMap &r)
         {"fanart", fileUrl(r.value("fanart").toString())},
         {"logo", fileUrl(r.value("logo").toString())},
         {"trailer", r.value("trailer").toString()},
-        {"overview", r.value("overview").toString()},
         {"genres", r.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
         {"progress", total > 0 && seen > 0 && seen < total ? double(seen) / total : 0.0},
@@ -1496,8 +1562,11 @@ QVariantMap Library::showCard(const QVariantMap &r)
         {"runtimeMin", counts.value("minutes").toInt()},
         {"unwatched", total - seen},
         {"addedAt", r.value("added_at")},
-        {"sortTitle", sortKey(displayTitle(r))},
+        {"sortTitle", sortTitleOf(r)},
     };
+    if (!brief)
+        c.insert("overview", r.value("overview").toString());
+    return c;
 }
 
 QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
@@ -1671,7 +1740,21 @@ QVariantList Library::featured(int max)
 QVariantList Library::collect(const QString &what, bool hideWatched, bool hiddenOnly)
 {
     QVariantList out;
+    for (const QVariant &v : allCards(hiddenOnly)) {
+        const QVariantMap c = v.toMap();
+        if ((what == "all" || c.value("section").toString() == what) && (!hideWatched || !c.value("watched").toBool()))
+            out.append(v);
+    }
+    return out;
+}
+
+const QVariantList &Library::allCards(bool hiddenOnly)
+{
+    CardCache &cache = m_cards[hiddenOnly ? 1 : 0];
     const QStringList other = otherRoots();
+    if (cache.writes == m_db.writes() && cache.otherRoots == other)
+        return cache.cards;
+
     QSet<int> otherShows;
     if (!other.isEmpty()) {
         for (const QVariant &v : m_db.rows("SELECT show_id, path FROM items WHERE kind='episode' AND missing=0")) {
@@ -1680,51 +1763,42 @@ QVariantList Library::collect(const QString &what, bool hideWatched, bool hidden
                 otherShows.insert(r.value("show_id").toInt());
         }
     }
-    auto keep = [&](const QVariantMap &r, const QString &automatic) {
-        if (r.value("hidden").toBool() != hiddenOnly)
-            return false;
+    auto section = [](const QVariantMap &r, const QString &automatic) {
         const QString own = r.value("category").toString();
-        return what == "all" || (own.isEmpty() ? automatic : own) == what;
+        return own.isEmpty() ? automatic : own;
     };
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0")) {
+    QVariantList out;
+    for (const QVariant &v :
+         m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=?", {hiddenOnly ? 1 : 0})) {
         const QVariantMap r = v.toMap();
-        if (!keep(r, inOtherRoot(r.value("path").toString(), other) ? "other" : "movies"))
-            continue;
-        const QVariantMap c = movieCard(r);
-        if (!hideWatched || !c.value("watched").toBool())
-            out.append(c);
+        QVariantMap c = movieCard(r, true);
+        c.insert("section", section(r, inOtherRoot(r.value("path").toString(), other) ? "other" : "movies"));
+        out.append(c);
     }
-    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE id IN (SELECT show_id FROM items WHERE missing=0)")) {
+    // All shows' episode totals in one query, not one query per show.
+    QHash<int, QVariantMap> counts;
+    for (const QVariant &v : m_db.rows(QLatin1String(kShowCountsSql) + " WHERE missing=0 GROUP BY show_id")) {
         const QVariantMap r = v.toMap();
-        if (!keep(r, otherShows.contains(r.value("id").toInt()) ? "other" : "shows"))
-            continue;
-        const QVariantMap c = showCard(r);
-        if (!hideWatched || !c.value("watched").toBool())
-            out.append(c);
+        counts.insert(r.value("show_id").toInt(), r);
     }
-    return out;
+    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE hidden=?", {hiddenOnly ? 1 : 0})) {
+        const QVariantMap r = v.toMap();
+        const auto it = counts.constFind(r.value("id").toInt());
+        if (it == counts.constEnd())
+            continue; // nothing on disk
+        QVariantMap c = showCard(r, true, &*it);
+        c.insert("section", section(r, otherShows.contains(r.value("id").toInt()) ? "other" : "shows"));
+        out.append(c);
+    }
+    // Reading the counter after the reads: SELECTs don't move it.
+    cache = {out, m_db.writes(), other};
+    return cache.cards;
 }
 
 QVariantList Library::browse(const QString &what, const QString &sort, bool hideWatched)
 {
     QVariantList out = collect(what, hideWatched, false);
-    std::sort(out.begin(), out.end(), [&sort](const QVariant &va, const QVariant &vb) {
-        const QVariantMap a = va.toMap(), b = vb.toMap();
-        if (sort == "year" && a.value("year") != b.value("year"))
-            return a.value("year").toInt() > b.value("year").toInt();
-        if (sort == "added" && a.value("addedAt") != b.value("addedAt"))
-            return a.value("addedAt").toLongLong() > b.value("addedAt").toLongLong();
-        return a.value("sortTitle").toString() < b.value("sortTitle").toString();
-    });
-    return out;
-}
-
-QVariantList Library::hiddenTitles()
-{
-    QVariantList out = collect("all", false, true);
-    std::sort(out.begin(), out.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap().value("sortTitle").toString() < b.toMap().value("sortTitle").toString();
-    });
+    sortCards(out, sort, false, false);
     return out;
 }
 
@@ -1734,22 +1808,27 @@ QVariantList Library::search(const QString &text, const QString &what)
     if (needle.isEmpty())
         return browse(what, m_settings->sortOrder(), false);
     QVariantList out;
-    for (const QVariant &v : browse(what, "title", false)) {
-        const QVariantMap c = v.toMap();
-        if (c.value("sortTitle").toString().contains(needle)
-            || FilenameParser::normalized(c.value("title").toString()).contains(needle))
-            out.append(c);
-    }
+    // sortTitle is the normalized title, the form the needle is in.
+    for (const QVariant &v : browse(what, "title", false))
+        if (v.toMap().value("sortTitle").toString().contains(needle))
+            out.append(v);
+    return out;
+}
+
+QVariantList Library::hiddenTitles()
+{
+    QVariantList out = collect("all", false, true);
+    sortCards(out, "title", false, false);
     return out;
 }
 
 void Library::setHidden(const QString &type, int id, bool hidden)
 {
     if (type == "movie")
-        m_db.exec("UPDATE items SET hidden=? WHERE id=?", {hidden ? 1 : 0, id});
+        m_db.write("UPDATE items SET hidden=? WHERE id=?", {hidden ? 1 : 0, id});
     else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("UPDATE shows SET hidden=? WHERE id=?", {hidden ? 1 : 0, showId});
+        m_db.write("UPDATE shows SET hidden=? WHERE id=?", {hidden ? 1 : 0, showId});
     }
     scheduleChanged();
 }
@@ -1892,12 +1971,12 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles)
     }
 
     if (type == "movie") {
-        m_db.exec("DELETE FROM items WHERE id=?", {id});
+        m_db.write("DELETE FROM items WHERE id=?", {id});
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("DELETE FROM items WHERE show_id=?", {showId});
-        m_db.exec("DELETE FROM seasons WHERE show_id=?", {showId});
-        m_db.exec("DELETE FROM shows WHERE id=?", {showId});
+        m_db.write("DELETE FROM items WHERE show_id=?", {showId});
+        m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
+        m_db.write("DELETE FROM shows WHERE id=?", {showId});
     }
     scheduleChanged();
     return true;
@@ -1914,10 +1993,10 @@ void Library::restorePath(const QString &path)
 void Library::setCategory(const QString &type, int id, const QString &category)
 {
     if (type == "movie")
-        m_db.exec("UPDATE items SET category=? WHERE id=?", {category, id});
+        m_db.write("UPDATE items SET category=? WHERE id=?", {category, id});
     else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("UPDATE shows SET category=? WHERE id=?", {category, showId});
+        m_db.write("UPDATE shows SET category=? WHERE id=?", {category, showId});
     }
     scheduleChanged();
 }
@@ -2074,54 +2153,54 @@ bool Library::saveProgress(int itemId, double position, double duration)
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     if (duration > 0 && position / duration >= kWatchedThreshold) {
         const bool was = m_db.scalar("SELECT watched FROM items WHERE id=?", {itemId}).toBool();
-        m_db.exec("UPDATE items SET watched=1, position=0, duration=?, last_played=?, "
-                  "play_count=play_count+? WHERE id=?",
-                  {duration, now, was ? 0 : 1, itemId});
+        m_db.write("UPDATE items SET watched=1, position=0, duration=?, last_played=?, "
+                   "play_count=play_count+? WHERE id=?",
+                   {duration, now, was ? 0 : 1, itemId});
         scheduleChanged();
         return !was;
     }
-    m_db.exec("UPDATE items SET position=?, duration=?, last_played=? WHERE id=?",
-              {position < 10 ? 0.0 : position, duration, now, itemId});
+    m_db.write("UPDATE items SET position=?, duration=?, last_played=? WHERE id=?",
+               {position < 10 ? 0.0 : position, duration, now, itemId});
     scheduleChanged();
     return false;
 }
 
 void Library::saveTrackPrefs(int itemId, const QString &sid, const QString &aid, double subDelay, const QString &subFile)
 {
-    m_db.exec("UPDATE items SET sid=?, aid=?, sub_delay=?, sub_file=? WHERE id=?", {sid, aid, subDelay, subFile, itemId});
+    m_db.write("UPDATE items SET sid=?, aid=?, sub_delay=?, sub_file=? WHERE id=?", {sid, aid, subDelay, subFile, itemId});
 }
 
 void Library::setWatched(const QString &type, int id, bool watched)
 {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     if (type == "show")
-        m_db.exec("UPDATE items SET watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE show_id=?",
-                  {watched, watched, now, id});
+        m_db.write("UPDATE items SET watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE show_id=?",
+                   {watched, watched, now, id});
     else
-        m_db.exec("UPDATE items SET watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE id=?",
-                  {watched, watched, now, id});
+        m_db.write("UPDATE items SET watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE id=?",
+                   {watched, watched, now, id});
     scheduleChanged();
 }
 
 void Library::setSeasonWatched(int showId, int season, bool watched)
 {
-    m_db.exec("UPDATE items SET watched=?, position=0 WHERE show_id=? AND season=?", {watched, showId, season});
+    m_db.write("UPDATE items SET watched=?, position=0 WHERE show_id=? AND season=?", {watched, showId, season});
     scheduleChanged();
 }
 
 void Library::toggleEpisodeFavorite(int itemId)
 {
-    m_db.exec("UPDATE items SET favorite=1-favorite WHERE id=? AND kind='episode'", {itemId});
+    m_db.write("UPDATE items SET favorite=1-favorite WHERE id=? AND kind='episode'", {itemId});
     scheduleChanged();
 }
 
 void Library::toggleFavorite(const QString &type, int id)
 {
     if (type == "movie")
-        m_db.exec("UPDATE items SET favorite=1-favorite WHERE id=?", {id});
+        m_db.write("UPDATE items SET favorite=1-favorite WHERE id=?", {id});
     else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.exec("UPDATE shows SET favorite=1-favorite WHERE id=?", {showId});
+        m_db.write("UPDATE shows SET favorite=1-favorite WHERE id=?", {showId});
     }
     scheduleChanged();
 }

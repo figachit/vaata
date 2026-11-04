@@ -10,6 +10,8 @@
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
 
+#include <cmath>
+
 #if __has_include(<QtGui/qguiapplication_platform.h>)
 #include <QtGui/qguiapplication_platform.h>
 #endif
@@ -226,12 +228,21 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
 
     if (n == "time-pos") {
         m_position = dbl();
-        emit positionChanged();
+        const bool jumped = std::abs(m_position - m_emittedPosition) > 1.0;
+        if (jumped || !m_positionClock.isValid() || m_positionClock.elapsed() >= 250) {
+            m_emittedPosition = m_position;
+            m_positionClock.start();
+            emit positionChanged();
+        }
     } else if (n == "duration") {
         m_duration = dbl();
         emit durationChanged();
     } else if (n == "pause") {
         m_paused = flag();
+        if (m_emittedPosition != m_position) { // show exactly where it stopped
+            m_emittedPosition = m_position;
+            emit positionChanged();
+        }
         emit pausedChanged();
     } else if (n == "paused-for-cache") {
         m_buffering = flag();

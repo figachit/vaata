@@ -100,6 +100,49 @@ private slots:
         QCOMPARE(lib.browse("all", "title", false).size(), 2);
     }
 
+    // The card list is cached: grids, counts and search must still see each
+    // change at once, and a rescan of unchanged files must keep everything.
+    void cardsFollowChanges()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat.1995.mkv", 'a');
+        write(r, "Alien.1979.mkv", 'b');
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'c');
+        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'd');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const QVariantMap hide{{"hideWatched", true}};
+        QVariantMap counts = lib.gridCounts({{"all", QVariantMap()}, {"movies", hide}, {"shows", QVariantMap()}});
+        QCOMPARE(counts.value("all").toInt(), 3);
+        QCOMPARE(counts.value("movies").toInt(), 2);
+        QCOMPARE(counts.value("shows").toInt(), 1);
+        QCOMPARE(lib.browseGrid("movies", hide).size(), 2);
+        QCOMPARE(card(lib, "Lost").value("unwatched").toInt(), 2);
+
+        lib.setWatched("movie", card(lib, "Heat").value("id").toInt(), true);
+        QCOMPARE(lib.gridCounts({{"movies", hide}}).value("movies").toInt(), 1);
+        QCOMPARE(lib.browseGrid("movies", hide).size(), 1);
+        QCOMPARE(lib.search("hea").size(), 1);
+
+        // Same files again: nothing changes, watch state stays.
+        scan(lib);
+        QVERIFY(card(lib, "Heat").value("watched").toBool());
+        QCOMPARE(lib.browse("all", "title", false).size(), 3);
+
+        // Year order: newest first; favorites lead the grid whatever the order.
+        const QVariantList byYear = lib.browseGrid("movies", {{"sort", "year"}});
+        QCOMPARE(byYear.value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
+        lib.toggleFavorite("movie", card(lib, "Alien").value("id").toInt());
+        QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(),
+                 QStringLiteral("Alien"));
+    }
+
     void unpluggedDriveHidesAndRestores()
     {
         QTemporaryDir data, media;

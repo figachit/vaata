@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC
 
 // Home, in the style of Steam's Big Picture:
 //   • a full-screen backdrop of the focused title
@@ -28,6 +29,7 @@ FocusScope {
     function categoryIndex(k) { for (var i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
 
     function refresh() {
+        stale = false
         var f = library.featured(maxFeatured)
         if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all") })
         featured = f
@@ -47,20 +49,24 @@ FocusScope {
     property var counts: ({})
     property string optionsSummary: ""
     function refreshCounts() {
-        var c = {}
+        var opts = {}
         for (var i = 0; i < categories.length; ++i)
-            c[categories[i].k] = categories[i].k === category ? gridItems.length
-                               : library.browseGrid(categories[i].k, settings.gridOptions(categories[i].k)).length
-        counts = c
+            opts[categories[i].k] = settings.gridOptions(categories[i].k)
+        counts = library.gridCounts(opts)
     }
     // row 0: sort (Y), 2: genre filter (X)
     function openOptions(row) {
         var from = grid.activeFocus ? grid : optionsBtn.activeFocus ? optionsBtn : tabsFocus
         gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
     }
+    // Library changes while another page is on top (the player saves its
+    // progress every few seconds) are caught up on when this page is back.
+    readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
+    property bool stale: false
+    onOnTopChanged: if (onTop && stale) refresh()
     Connections {
         target: library
-        function onRevisionChanged() { home.refresh() }
+        function onRevisionChanged() { if (home.onTop) home.refresh(); else home.stale = true }
     }
     Connections {
         target: settings
@@ -141,9 +147,8 @@ FocusScope {
         id: welcomeTimer
         interval: 600
         onTriggered: {
-            var movies = library.browseGrid("movies", {}).length
-            var shows = library.browseGrid("shows", {}).length
-            var other = library.browseGrid("other", {}).length
+            var n = library.gridCounts({ movies: {}, shows: {}, other: {} })
+            var movies = n.movies, shows = n.shows, other = n.other
             var parts = []
             if (movies > 0) parts.push(movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(movies))
             if (shows > 0) parts.push(shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(shows))
