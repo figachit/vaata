@@ -189,6 +189,11 @@ the pause glyph 30 px. Anything else uses a token.
 - **Shading over art** (`Scrim`): every fade from dark to clear eases in and out (smoothstep, 11 stops). A
   straight two-stop ramp changes at a constant rate and then stops where it meets solid or clear, and the eye
   sees that kink as a light band. Don't hand-write `GradientStop` ramps for shading; use `Scrim`.
+- **Player cards** (Audio, Subtitles): a rounded card floating at the right, inset by the gutter, as tall as its
+  content (at most ~70%), growing from the bottom-right buttons (scale 0.96 + fade). The video isn't dimmed, so
+  subtitle size, position and colour changes show live; it stays clear of the bottom centre where subtitles sit.
+- **Browse all** (the row's last tile) keeps the previous tile's backdrop, dimmed as in the grid it opens, with
+  "Browse all" and the library's counts above the row.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`: a new page fades in over the old one,
   which must not show through and then vanish when the fade ends.
 - **Lists** (Settings): section headers have room above them and sit on their group; rows scroll out under soft

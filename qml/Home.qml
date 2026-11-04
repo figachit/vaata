@@ -21,6 +21,12 @@ FocusScope {
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
 
+    // The row's last tile, Browse all, isn't a title: the previous tile's
+    // backdrop stays up (dimmed, as in the grid it opens) instead of
+    // going black, and the text above the row says what the tile does.
+    readonly property bool onBrowseAll: !browsing && row.currentIndex > 0 && !!featured[row.currentIndex]
+                                        && featured[row.currentIndex].type === "more"
+    readonly property var backdropCard: focusedCard || (onBrowseAll ? featured[row.currentIndex - 1] || null : null)
     readonly property var focusedCard: browsing
         ? (grid.currentIndex >= 0 ? gridItems[grid.currentIndex] || null : null)
         : (row.currentIndex >= 0 && featured[row.currentIndex] && featured[row.currentIndex].type !== "more"
@@ -112,8 +118,8 @@ FocusScope {
 
     Hero {
         anchors.fill: parent
-        card: home.focusedCard
-        dimmed: home.browsing
+        card: home.backdropCard
+        dimmed: home.browsing || home.onBrowseAll
     }
     // An empty library still looks like Kinazala: the aurora that stands in
     // for missing artwork, in the accent's hue.
@@ -195,6 +201,34 @@ FocusScope {
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSmall
+                }
+            }
+
+            // Browse all: what the tile opens.
+            Column {
+                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
+                width: parent.width * 0.5
+                spacing: Theme.px(8)
+                opacity: row.activeFocus && home.onBrowseAll ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                TitleLogo {
+                    width: parent.width
+                    title: qsTr("Browse all")
+                    raised: true
+                }
+                Text {
+                    width: parent.width
+                    text: {
+                        var c = home.counts, p = []
+                        if (c.movies > 0) p.push(c.movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(c.movies))
+                        if (c.shows > 0) p.push(c.shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(c.shows))
+                        if (c.other > 0) p.push(c.other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(c.other))
+                        return p.join("   ·   ")
+                    }
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    elide: Text.ElideRight
                 }
             }
 

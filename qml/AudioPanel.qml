@@ -5,6 +5,8 @@ import QtQuick
 SidePanel {
     id: panel
     title: qsTr("Audio")
+    // The hints take room only while they show (they're on demand).
+    bodyHeight: list.contentHeight + (hint.shown ? hint.height + Theme.px(12) : 0)
     property var mpv
     signal closed()
     onDismissRequested: close()
@@ -68,7 +70,7 @@ SidePanel {
 
     ListView {
         id: list
-        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: hint.top }
+        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
         spacing: Theme.px(2)
         model: panel.rows
@@ -104,6 +106,7 @@ SidePanel {
 
     HintBar {
         id: hint
+        visible: shown
         anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
         hints: [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
     }
