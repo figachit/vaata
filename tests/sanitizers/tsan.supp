@@ -1,0 +1,18 @@
+# ThreadSanitizer false alarms (libraries that aren't built with TSan, so it
+# can't see their locks). Each entry says why it is safe.
+
+# glibc serializes tzset() with its own lock; reached from QDateTime local
+# time (QFileInfo::lastModified in the scanner thread and the event loop).
+race:tzset_internal
+
+
+# Qt from the installer isn't built with TSan, so its own locks and atomics
+# are invisible to it. QFuture hands results from a worker to the main thread
+# through them: the result store (QFutureInterface, ResultStoreBase) and the
+# posted "result ready" events (deleted by removePostedEvents or delivered by
+# sendPostedEvents). Our code still gets checked; only these Qt frames are
+# trusted.
+race:QFutureInterface
+race:QtPrivate::ResultStoreBase
+race:QCoreApplication::removePostedEvents
+race:QCoreApplicationPrivate::sendPostedEvents

@@ -5,15 +5,17 @@
 #   scripts/check.sh format   C++ formatting (clang-format)
 #   scripts/check.sh fix      apply C++ formatting (all files, or the ones given)
 #   scripts/check.sh tidy     clang-tidy (bugs, performance)
+#   scripts/check.sh clazy    clazy (Qt-specific checks)
 #   scripts/check.sh qml      qmllint (Qt 6.5+ build)
 #   scripts/check.sh test     unit tests
+#   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
 #
-# tidy, qml and test need a CMake build directory: build/ by default,
-# or BUILD=<dir>. Configure it once with
-#   cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build
+# tidy, clazy, qml and test need a CMake build: build/dev by default (the
+# dev preset), or BUILD=<dir>. Set one up once with
+#   cmake --preset dev && cmake --build --preset dev
 set -e
 cd "$(dirname "$0")/.."
-BUILD=${BUILD:-build}
+BUILD=${BUILD:-build/dev}
 what=${1:-all}
 
 cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp'; }
@@ -63,6 +65,35 @@ tidy() {
     fi
 }
 
+clazy_() {
+    need_build
+    command -v clazy-standalone >/dev/null 2>&1 || { echo "Needs clazy (e.g. apt install clazy)" >&2; exit 2; }
+    echo "== clazy ($(clazy-standalone --version | head -n 1))"
+    # CLAZY_ARGS: extra options, e.g. older C++ headers (see checks.yml) when
+    # clazy's clang is older than the system's.
+    # level0+1: Qt mistakes with few false alarms. qstring-ref suggests
+    # leftRef() and friends, which Qt 6 removed.
+    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
+        -checks=level0,level1,no-qstring-ref --ignore-dirs='(/usr/|/Qt/|/build/)' 2>&1 || true)
+    printf '%s\n' "$out" | grep -E "warning:|error:" | head -n 100 || true
+    if echo "$out" | grep -qE "warning:|error:"; then
+        echo "clazy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
+        return 1
+    fi
+}
+
+coverage() {
+    BUILD=build/coverage
+    need_build
+    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr: pip install --user gcovr" >&2; exit 2; }
+    echo "== coverage"
+    find "$BUILD" -name '*.gcda' -delete
+    ctest --preset coverage
+    gcovr --root . --filter 'src/' --exclude-unreachable-branches --print-summary \
+        --txt "$BUILD/coverage.txt" --html-details "$BUILD/coverage.html" "$BUILD"
+    echo "Report: $BUILD/coverage.html (summary in $BUILD/coverage.txt)"
+}
+
 qml() {
     need_build
     echo "== qmllint"
@@ -85,14 +116,17 @@ case "$what" in
     format) format ;;
     fix) shift; fix "$@" ;;
     tidy) tidy ;;
+    clazy) clazy_ ;;
     qml) qml ;;
     test) test_ ;;
+    coverage) coverage ;;
     all)
         status=0
         format || status=1
         tidy || status=1
+        clazy_ || status=1
         qml || status=1
         test_ || status=1
         exit $status ;;
-    *) sed -n '2,13p' "$0"; exit 2 ;;
+    *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

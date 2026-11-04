@@ -44,7 +44,7 @@ private slots:
         touch(r, "Anime Show/[Grp] Anime Show - 05 [1080p].mkv");
         touch(r, "notes.txt");
 
-        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto"});
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
 
         const ScanEntry *heat = find(list, "heat.1080p.mkv");
         QVERIFY(heat);
@@ -93,7 +93,7 @@ private slots:
     {
         QTemporaryDir tmp;
         touch(tmp.path(), "Show.S01E01.mkv");
-        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "movies"});
+        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "movies", {}});
         QCOMPARE(list.size(), 1);
         QCOMPARE(list[0].kind, ScanEntry::Movie);
     }
@@ -103,7 +103,7 @@ private slots:
         QTemporaryDir tmp;
         touch(tmp.path(), "Documentary/Part A.mkv");
         touch(tmp.path(), "Documentary/Part B.mkv");
-        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "tv"});
+        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "tv", {}});
         QCOMPARE(list.size(), 2);
         QCOMPARE(list[0].kind, ScanEntry::Episode);
         QCOMPARE(list[0].episode, 1);
@@ -129,7 +129,7 @@ private slots:
         touch(r, "Films/12 Angry Men (1957).mkv");
         touch(r, "Films/Heat (1995).mkv");
         touch(r, "Films/Alien (1979).mkv");
-        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto"});
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
 
         const ScanEntry *a = find(list, "001_The.Pink.Phink.(1964).avi");
         QVERIFY(a);
@@ -162,7 +162,7 @@ private slots:
         touch(r, "Lost/Season 1/Lost.S01E01.mkv");
         touch(r, "Lost/Season 1/Lost.S01E02.mkv");
         touch(r, "Lost/Season 1/Bonus interview.mkv");
-        const QList<ScanEntry> list = Scanner::scanRoot({r, "tv"});
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "tv", {}});
         QCOMPARE(list.size(), 4);
         QCOMPARE(find(list, "Lost.S01E00.mkv")->episode, 0);
         QCOMPARE(find(list, "Lost.S01E01.mkv")->episode, 1);
@@ -173,7 +173,7 @@ private slots:
     {
         QTemporaryDir tmp;
         touch(tmp.path(), "Some Film (2004)/VIDEO_TS/VTS_01_1.VOB");
-        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "auto"});
+        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "auto", {}});
         QCOMPARE(list.size(), 1);
         QVERIFY(list[0].path.endsWith("Some Film (2004)"));
         QCOMPARE(list[0].title, QString("Some Film"));

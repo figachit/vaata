@@ -4,7 +4,44 @@ project(kinazala VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # for clang-tidy (scripts/check.sh tidy)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # for clang-tidy, clazy and clangd
+
+# Developer options; CMakePresets.json has ready combinations (dev, ci, asan,
+# tsan, coverage, profile, release).
+option(KINAZALA_WARNINGS_AS_ERRORS "Treat warnings in Kinazala's own code as errors" OFF)
+set(KINAZALA_SANITIZE "" CACHE STRING "Sanitizers for the app and tests, e.g. address,undefined or thread")
+option(KINAZALA_COVERAGE "Instrument for test coverage (gcov / gcovr)" OFF)
+option(KINAZALA_FAST_TOOLS "Use ccache and the mold linker when they are installed" ON)
+
+if(KINAZALA_FAST_TOOLS)
+    # flatpak-builder --ccache already wraps the compiler (it sets CCACHE_DIR).
+    find_program(KINAZALA_CCACHE ccache)
+    if(KINAZALA_CCACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER AND NOT DEFINED ENV{CCACHE_DIR})
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${KINAZALA_CCACHE}")
+    endif()
+    include(CheckLinkerFlag)
+    check_linker_flag(CXX "-fuse-ld=mold" KINAZALA_HAVE_MOLD)
+    if(KINAZALA_HAVE_MOLD)
+        add_link_options(-fuse-ld=mold)
+    endif()
+endif()
+
+# Warnings, sanitizers and coverage for Kinazala's own targets only (not for
+# Qt's generated code or other libraries).
+function(kinazala_dev_options target)
+    target_compile_options(${target} PRIVATE -Wall -Wextra)
+    if(KINAZALA_WARNINGS_AS_ERRORS)
+        target_compile_options(${target} PRIVATE -Werror)
+    endif()
+    if(KINAZALA_SANITIZE)
+        target_compile_options(${target} PRIVATE -fsanitize=${KINAZALA_SANITIZE} -fno-omit-frame-pointer)
+        target_link_options(${target} PRIVATE -fsanitize=${KINAZALA_SANITIZE})
+    endif()
+    if(KINAZALA_COVERAGE)
+        target_compile_options(${target} PRIVATE --coverage -O0)
+        target_link_options(${target} PRIVATE --coverage)
+    endif()
+endfunction()
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Test)
 find_package(PkgConfig REQUIRED)
@@ -31,6 +68,7 @@ add_library(kinazala_core STATIC
 )
 target_include_directories(kinazala_core PUBLIC src)
 target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
+kinazala_dev_options(kinazala_core)
 
 qt_add_executable(kinazala
     src/main.cpp
@@ -97,6 +135,7 @@ qt_add_resources(kinazala "fonts"
 target_include_directories(kinazala PRIVATE src/player)
 target_link_libraries(kinazala PRIVATE kinazala_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
 target_compile_definitions(kinazala PRIVATE KINAZALA_VERSION="${PROJECT_VERSION}")
+kinazala_dev_options(kinazala)
 if(SDL3_FOUND)
     target_link_libraries(kinazala PRIVATE PkgConfig::SDL3)
     target_compile_definitions(kinazala PRIVATE KINAZALA_HAVE_SDL3)
@@ -114,5 +153,6 @@ enable_testing()
 foreach(t tst_filenameparser tst_scanner tst_library)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
+    kinazala_dev_options(${t})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()

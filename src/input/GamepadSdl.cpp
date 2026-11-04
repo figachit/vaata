@@ -9,11 +9,13 @@
 #endif
 
 namespace {
+enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
+
+#ifdef KINAZALA_HAVE_SDL3
 constexpr int kPollMs = 8;
 constexpr int kStickThreshold = 16000;
 constexpr int kStickRelease = 9000;
 constexpr int kTriggerThreshold = 12000;
-enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 
 bool onSteamDeck()
 {
@@ -24,7 +26,6 @@ bool onSteamDeck()
     return name == "Jupiter" || name == "Galileo"; // LCD and OLED models
 }
 
-#ifdef KINAZALA_HAVE_SDL3
 int keyForButton(int button)
 {
     switch (button) {
