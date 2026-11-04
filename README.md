@@ -35,11 +35,11 @@ from their package manager.
 ```sh
 git clone https://github.com/figachit/urban-octo-fiesta.git kinazala
 cd kinazala
-./build.sh
+./build.sh install
 ```
 
-`build.sh` adds the Flathub remote, installs the build tool and the KDE 6.11 SDK/runtime, builds mpv and its
-dependencies, then builds Kinazala and installs it for the current user.
+`build.sh install` adds the Flathub remote, installs the build tool and the KDE 6.11 SDK/runtime, builds mpv and
+its dependencies, then builds Kinazala and installs it for the current user.
 
 - The first build takes about 15 minutes on a Steam Deck; later runs only rebuild Kinazala.
 - It needs a few GB of disk space, mostly for the KDE SDK.
@@ -51,7 +51,7 @@ dependencies, then builds Kinazala and installs it for the current user.
 On a device that has built it, run in the project folder:
 
 ```sh
-./make-bundle.sh            # writes kinazala.flatpak (or: ./make-bundle.sh ~/some/path.flatpak)
+./build.sh                  # writes kinazala.flatpak (or: ./build.sh ~/some/path.flatpak)
 ```
 
 It prints the file's path, size, SHA-256 and the git version it was built from.
