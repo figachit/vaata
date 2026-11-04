@@ -25,10 +25,11 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 
 Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
 (`build/dev` by default, `BUILD=` for another). CI (`.github/workflows/checks.yml`) runs the same on pull requests and on
-`main`, plus the tests under `asan` and `tsan` and a coverage report; every check must pass.
+`main`, plus the tests under `asan` and a coverage report; every check must pass.
 - Warnings: `-Wall -Wextra` on our targets, errors in CI (`ci` preset). Fix them rather than silencing.
 - clazy: Qt checks, `level0,level1` without `qstring-ref` (it suggests Qt 5 API).
-- Sanitizers: a TSan false alarm from an uninstrumented library goes in `tests/sanitizers/tsan.supp` with a reason.
+- Sanitizers: `tsan` is local only (Qt isn't built with TSan, so CI would see false alarms inside Qt). A TSan
+  false alarm from an uninstrumented library goes in `tests/sanitizers/tsan.supp` with a reason.
 - C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 18.1.8 exactly (other
   versions format differently): `pip install --user clang-format==18.1.8`.
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user lefthook clang-format==18.1.8 && lefthook install`.

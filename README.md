@@ -234,8 +234,9 @@ format their C++ automatically and unformatted code can't be pushed.
 Presets (`CMakePresets.json`, CMake 3.25+): `cmake --preset <name> && cmake --build --preset <name> && ctest --preset
 <name>`, built in `build/<name>/`.
 - `dev`: Debug, the everyday build. `ci`: the same with warnings as errors, like CI.
-- `asan`: AddressSanitizer + UBSan (memory errors, undefined behavior). `tsan`: ThreadSanitizer (data races;
-  known false alarms in `tests/sanitizers/tsan.supp`).
+- `asan`: AddressSanitizer + UBSan (memory errors, undefined behavior).
+- `tsan`: ThreadSanitizer (data races). Local only: Qt isn't built with it, so it can report false alarms inside Qt.
+  Known ones are in `tests/sanitizers/tsan.supp`.
 - `coverage`: then `scripts/check.sh coverage` writes `build/coverage/coverage.html` (needs `pip install gcovr`).
 - `profile`: optimized with frame pointers, for `perf record -g build/profile/kinazala` + hotspot (CPU) or
   `heaptrack build/profile/kinazala` + heaptrack_gui (memory).

@@ -59,14 +59,11 @@ jobs:
             --extra-arg=-isystem/usr/include/x86_64-linux-gnu/c++/13
             --extra-arg=-isystem/usr/include/c++/13/backward
 
-  # Tests under the sanitizers: memory errors and undefined behavior (asan),
-  # data races (tsan). See tests/sanitizers/ for known false alarms.
-  sanitizers:
+  # Tests under AddressSanitizer + UBSan: memory errors and undefined behavior.
+  # No TSan job: the installed Qt isn't built with TSan, so it reports false
+  # alarms inside Qt's own threading. Run the tsan preset locally instead.
+  asan:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        preset: [asan, tsan]
     steps:
       - uses: actions/checkout@v5
       - uses: jurplel/install-qt-action@v4
@@ -79,13 +76,9 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
             libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
             libgl-dev libxkbcommon-dev
-      # Ubuntu's kernel randomizes mmap more than TSan accepts.
-      - name: Allow TSan's memory layout
-        if: matrix.preset == 'tsan'
-        run: sudo sysctl vm.mmap_rnd_bits=28
-      - run: cmake --preset ${{ matrix.preset }}
-      - run: cmake --build --preset ${{ matrix.preset }}
-      - run: ctest --preset ${{ matrix.preset }}
+      - run: cmake --preset asan
+      - run: cmake --build --preset asan
+      - run: ctest --preset asan
 
   # Test coverage report: a summary on the run page, the HTML as an artifact.
   coverage:
