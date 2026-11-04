@@ -32,6 +32,7 @@ class Library : public QObject {
 
 public:
     Library(AppSettings *settings, const QString &dataDir, const QString &cacheDir, QObject *parent = nullptr);
+    ~Library() override;
 
     bool scanning() const { return m_scanning; }
     QString status() const { return m_status; }

@@ -164,6 +164,18 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_tmdb.setLanguage(m_settings->metadataLanguage());
 }
 
+Library::~Library()
+{
+    // Let background work finish before the watchers go: a scan still running
+    // would otherwise hand its result to a deleted watcher (and keep reading the
+    // disk after the library is gone). The thread pool members wait on their own.
+    m_scanWatcher.waitForFinished();
+    m_frameWatcher.waitForFinished();
+    const auto watchers = findChildren<QFutureWatcherBase *>(Qt::FindDirectChildrenOnly);
+    for (QFutureWatcherBase *w : watchers)
+        w->waitForFinished();
+}
+
 void Library::setStatus(const QString &s)
 {
     if (m_status == s)
