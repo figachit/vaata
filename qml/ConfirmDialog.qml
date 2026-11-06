@@ -1,6 +1,8 @@
 import QtQuick
 
-// Modal choice dialog. open(title, message, [{text, action}], cancelAction)
+// Modal choice dialog. open(title, message, [{text, action}], cancelAction, options)
+// options: {art: an Illustration name above the title, error: true for a
+// problem (the illustration's detail in red)}.
 FocusScope {
     id: root
     property string title
@@ -8,6 +10,8 @@ FocusScope {
     property var choices: []
     property var onCancel: null
     property Item returnFocus: null
+    property string art: ""
+    property bool error: false
 
     anchors.fill: parent
     // Fades in with the box settling from slightly small; closes faster.
@@ -20,7 +24,9 @@ FocusScope {
     Behavior on opacity { NumberAnimation { duration: root.shown ? 180 : 120 } }
     z: 900
 
-    function open(t, msg, list, cancel) {
+    function open(t, msg, list, cancel, opts) {
+        art = opts && opts.art ? opts.art : ""
+        error = !!(opts && opts.error)
         title = t
         message = msg || ""
         choices = list
@@ -60,6 +66,13 @@ FocusScope {
             anchors.centerIn: parent
             spacing: Theme.px(20)
             width: parent.width - Theme.px(64)
+            Illustration {
+                visible: root.art !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: root.art
+                tone: root.error ? Theme.danger : Theme.accent
+                size: Theme.px(88)
+            }
             Text {
                 width: parent.width
                 text: root.title

@@ -92,43 +92,18 @@ FocusScope {
         logo: page.logo
     }
 
-    // Error
-    Column {
+    // Error: the trailer site said no, or nothing played in time.
+    EmptyState {
+        id: errorState
         anchors.centerIn: parent
-        spacing: Theme.px(14)
         visible: page.error !== ""
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Trailer couldn't load")
-            color: "white"
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            horizontalAlignment: Text.AlignHCenter
-            width: Math.min(implicitWidth, page.width - Theme.gutter * 2)
-            wrapMode: Text.Wrap
-        }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: page.error !== "" && page.error !== qsTr("Trailer couldn't load")
-            text: page.error.replace(/^ERROR:\s*/, "")
-            color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
-            horizontalAlignment: Text.AlignHCenter
-            width: Math.min(implicitWidth, page.width - Theme.gutter * 2)
-            wrapMode: Text.Wrap
-            maximumLineCount: 3
-            elide: Text.ElideRight
-        }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: page.error !== ""
-            text: qsTr("Press B to go back")
-            color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
-        }
+        onVisibleChanged: if (visible) forceActiveFocus()
+        art: "film"
+        error: true
+        title: qsTr("Trailer couldn't load")
+        message: page.error !== qsTr("Trailer couldn't load") ? page.error.replace(/^ERROR:\s*/, "") : ""
+        actionText: qsTr("Back")
+        onAction: app.back()
     }
 
     Osd {

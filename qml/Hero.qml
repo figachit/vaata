@@ -12,6 +12,21 @@ Item {
     // The title page keeps its text at the bottom and turns this off.
     property bool sideShade: true
 
+
+    // The new picture is on screen (or 300 ms passed without it): Home
+    // hands its title text over at this moment, so words and picture change
+    // together.
+    signal arrived(var card)
+    property var pending: null
+    function announce() {
+        if (pending === null) return
+        var c = pending
+        pending = null
+        arriveTimer.stop()
+        arrived(c)
+    }
+    Timer { id: arriveTimer; interval: 300; onTriggered: root.announce() }
+
     property bool flip: false
     // The first backdrop of a page appears at once (it's usually the image
     // the previous page already showed); later changes cross-fade.
@@ -24,20 +39,25 @@ Item {
             swapTimer.restart()
         }
     }
+    // Waits until focus rests (a moment): stepping or holding the D-pad
+    // across the row doesn't start a fade for every tile passed.
     Timer {
         id: swapTimer
-        interval: 140
+        interval: 180
         onTriggered: {
             var c = root.card
+            root.pending = c
             var src = c ? (c.fanart || c.still || "") : ""
             // Also when there is a picture: the aurora stands in if it fails to load.
             var tint = c ? Theme.tint(c.title || "") : "transparent"
             var front = root.flip ? b : a
-            if (front.src === src && Qt.colorEqual(front.tint, tint)) return
+            if (front.src === src && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
             var back = root.flip ? a : b
             back.tint = tint
             back.src = src
             root.flip = !root.flip
+            arriveTimer.restart()
+            if (back.shown) root.announce()   // already loaded (cached)
         }
     }
 
@@ -47,9 +67,24 @@ Item {
         property color tint: "transparent"
         property bool front: false
         readonly property bool aurora: tint.a > 0 && (src === "" || img.status === Image.Error)
+        readonly property bool shown: front && (aurora || img.status === Image.Ready)
         anchors.fill: parent
-        opacity: front && (aurora || img.status === Image.Ready) ? 1 : 0
-        Behavior on opacity { enabled: root.animated; NumberAnimation { duration: 500 } }
+        opacity: shown ? 1 : 0
+        Behavior on opacity { enabled: root.animated; NumberAnimation { duration: 350 } }
+
+        // Settle: the new picture arrives at 103% and eases to rest, like a
+        // camera coming to a stop (a plain cross-fade with Reduce motion).
+        property real zoom: 1
+        transform: Scale { origin.x: layer.width / 2; origin.y: layer.height / 2; xScale: layer.zoom; yScale: layer.zoom }
+        NumberAnimation {
+            id: settleIn
+            target: layer; property: "zoom"; from: 1.03; to: 1; duration: 600; easing.type: Easing.OutCubic
+        }
+        onShownChanged: {
+            if (!shown) return
+            root.announce()
+            if (root.animated && !Theme.reduceMotion) settleIn.restart()
+        }
         Image {
             id: img
             anchors.fill: parent

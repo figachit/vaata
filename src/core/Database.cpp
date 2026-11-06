@@ -139,6 +139,10 @@ bool Database::migrate()
                  both("fanart_path TEXT") + both("logo TEXT") + both("trailer TEXT") + both("extras INT DEFAULT 0")
                      + QStringList{"ALTER TABLE items ADD COLUMN fhash TEXT"}))
         return false;
+    // v6: when a title (or a show's new episodes) arrived in a later scan,
+    // until it is first focused in the grid (0 = not new).
+    if (version < 6 && !step(6, both("new_since INT DEFAULT 0")))
+        return false;
     return true;
 }
 

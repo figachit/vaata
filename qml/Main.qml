@@ -45,6 +45,17 @@ Window {
             app.toast(drive !== "" ? qsTr("%1 is back: %2, with your progress").arg(drive).arg(what)
                                    : qsTr("%1 back, with your progress").arg(what))
         }
+        // ...and when it goes, so the titles don't seem lost.
+        function onTitlesGone(titles, drive) {
+            var what = titles === 1 ? qsTr("1 title hidden") : qsTr("%1 titles hidden").arg(titles)
+            app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what))
+        }
+        // The library couldn't be saved: a dialog, not a status line, as
+        // changes may be lost.
+        function onLibraryError(message) {
+            dialog.open(qsTr("Couldn't save the library"), message, [{ text: qsTr("OK"), action: null }], null,
+                        { art: "save", error: true })
+        }
     }
 
     // Ask resume / start over when there is a saved position.
@@ -61,7 +72,25 @@ Window {
             startPlayer(itemId, 0)
         }
     }
+    // Before the player opens: is the file still there? A drive that isn't
+    // connected, or a file that moved, gets its own message and a way on
+    // (instead of a player that fails a moment later).
     function startPlayer(itemId, position) {
+        var f = library.fileState(itemId)
+        if (f.state === "drive") {
+            dialog.open(qsTr("%1 isn't connected").arg(f.drive),
+                        qsTr("This title is on that drive. Plug it in, then try again."), [
+                { text: qsTr("Try again"), action: function() { app.startPlayer(itemId, position) } },
+                { text: qsTr("Back"), action: null } ], null, { art: "drive", error: true })
+            return
+        }
+        if (f.state === "missing") {
+            dialog.open(qsTr("This file was moved or renamed"),
+                        qsTr("A rescan finds it again if it's still in a library folder.") + "\n" + f.path, [
+                { text: qsTr("Rescan library"), action: function() { library.rescan(); app.toast(qsTr("Rescanning the library…")) } },
+                { text: qsTr("Back"), action: null } ], null, { art: "file", error: true })
+            return
+        }
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
     function openTrailer(key, title, logo) { stack.push(trailerComp, { youtubeKey: key, title: title, logo: logo || "" }) }

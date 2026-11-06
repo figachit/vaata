@@ -22,6 +22,25 @@ Item {
     // Held by any means: the same bar and sink for A, a mouse button or a finger.
     readonly property bool held: holding || pressed
     property int holdTime: 550
+
+    // New titles (arrived in a later scan, never focused; the grid only):
+    // an accent outline until first focused, and a light sweeps across the
+    // cover when the grid comes into view.
+    property bool showNew: false
+    property bool shineActive: false   // the grid is on screen
+    property int shineDelay: 0         // a short stagger across the grid
+    property bool seenHere: false      // focused this session (the card data catches up on the next load)
+    readonly property bool isNew: showNew && card.isNew === true && !seenHere
+    onFocusedChanged: {
+        if (focused && isNew) {
+            seenHere = true
+            library.markSeen(card.type === "show" ? "show" : "movie", card.id)
+        }
+    }
+    onCardChanged: seenHere = false
+    function shine() { if (isNew && !Theme.reduceMotion) shineAnim.restart() }
+    onShineActiveChanged: if (shineActive) shine()
+    Component.onCompleted: if (shineActive) shine()
     // Settings → Fade watched: watched titles/episodes are dimmed (instead of
     // the ✓ badge) until focused or hovered.
     readonly property bool fadeWatched: settings.fadeWatched
@@ -97,6 +116,16 @@ Item {
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
 
+        // A hairline just inside the edge, so dark covers don't melt into a
+        // dark background (and light ones get a crisp edge on light art).
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.coverRadius
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.hairline
+        }
+
         // Progress
         Rectangle {
             visible: (root.card.progress || 0) > 0
@@ -142,7 +171,7 @@ Item {
             Text { id: countText; anchors.centerIn: parent; text: root.card.unwatched || ""; color: Theme.accentText; font.pixelSize: Theme.fontCaption; font.bold: true }
         }
         // Favourite
-        Text {
+        Rectangle {
             // Episodes show their own favorite, not the show's.
             id: favBadge
             readonly property bool shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
@@ -151,11 +180,16 @@ Item {
             scale: shown || Theme.reduceMotion ? 1 : 0.6
             Behavior on opacity { NumberAnimation { duration: favBadge.shown ? 150 : 100 } }
             Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            anchors { top: parent.top; left: parent.left; margins: Theme.px(8) }
-            text: "♥"
+            // All badges sit at the top right: the ✓ or the episode count in
+            // the corner, the heart just left of it.
+            anchors { top: parent.top; right: parent.right; topMargin: Theme.px(6)
+                      rightMargin: Theme.px(6) + (watchedBadge.shown ? watchedBadge.width + Theme.px(4)
+                                                  : countBadge.shown ? countBadge.width + Theme.px(4) : 0) }
+            // A red heart on a solid chip, the size of the ✓ badge: easy to
+            // spot at a glance, on light covers too.
+            width: Theme.px(24); height: width; radius: width / 2
             color: Theme.danger
-            font.pixelSize: Theme.px(18)
-            style: Text.Outline; styleColor: "#80000000"
+            Icon { anchors.centerIn: parent; name: "heart"; size: Theme.px(14); color: "white" }
         }
 
         Rectangle {
@@ -167,6 +201,49 @@ Item {
             border.color: Theme.text
             opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+        }
+
+        // New: a soft light outline on the focus ring's line, until focused.
+        // Not the accent: it's a hint, quieter than a favourite's heart.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: -Theme.px(3)
+            radius: Theme.coverRadius + Theme.px(3)
+            color: "transparent"
+            border.width: Theme.px(2)
+            border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.4)
+            opacity: root.isNew && !root.focused ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+        }
+        // ...and a soft band of light that crosses it once.
+        Item {
+            anchors.fill: parent
+            clip: true
+            visible: shineAnim.running
+            Rectangle {
+                id: shineBand
+                width: parent.width * 0.45
+                height: parent.height * 1.6
+                y: -parent.height * 0.3
+                x: -width * 1.5
+                rotation: 18
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                    GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                }
+            }
+            SequentialAnimation {
+                id: shineAnim
+                PauseAnimation { duration: 250 + root.shineDelay }
+                NumberAnimation {
+                    target: shineBand; property: "x"
+                    from: -shineBand.width * 1.5; to: shineBand.parent.width + shineBand.width * 0.5
+                    duration: 900; easing.type: Easing.InOutSine
+                }
+            }
         }
 
         // Hold progress around the cover (see HoldRing).

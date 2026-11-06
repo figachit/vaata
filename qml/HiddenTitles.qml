@@ -99,14 +99,12 @@ FocusScope {
         Keys.onMenuPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
     }
 
-    Text {
+    EmptyState {
         anchors.centerIn: grid
         visible: grid.count === 0
-        text: qsTr("No hidden titles")
-        color: Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.fontTitle
-        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+        art: "hidden"
+        title: qsTr("No hidden titles")
+        message: qsTr("Hide a title from its menu (hold A, More…) and it waits here.")
     }
 
     HintBar {

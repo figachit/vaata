@@ -115,9 +115,9 @@ Titles without artwork get an aurora backdrop in the colour of their title card.
 
 **Sort & filter.** Each category tab shows how many titles it has. In the grid, **Y** (Sort) and **X** (Filter)
 open a Sort & filter dialog; so does holding A on a category tab (or a long press on it).
-Sort by name, year, recently added, unwatched first or runtime (and reverse it), filter by genre or decade,
-and hide watched titles. Settings are kept per category. Favorites always come first in the grid;
-the featured row ignores them.
+Sort by name, year, recently added, unwatched first or runtime (and reverse it); **Show** all titles or only
+unwatched, watched or favorites; filter by genre or decade. Settings are kept per category, and the tab counts
+follow them. Favorites keep their place in the chosen order (a red heart marks them).
 
 **Episode pictures.** Episodes without a still from TMDB or a local thumb get a picture taken from the video:
 three frames between 20% and 60% of the episode (past intros, before credits) are compared and the clearest,

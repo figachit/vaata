@@ -112,6 +112,8 @@ qt_add_qml_module(kinazala
         qml/HoldRing.qml
         qml/RoundedImage.qml
         qml/FileInfoDialog.qml
+        qml/Illustration.qml
+        qml/EmptyState.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
         qml/HintBar.qml

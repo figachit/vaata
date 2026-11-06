@@ -116,10 +116,17 @@ constexpr char kShowCountsSql[] = "SELECT show_id, COUNT(*) AS total, SUM(watche
                                   "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes "
                                   "FROM items";
 
-// Grid options a card must pass: {genre, decade, hideWatched}.
+// Grid options a card must pass: {show, genre, decade}. show: "" (all),
+// "unwatched", "watched" or "favorites"; the older hideWatched means
+// "unwatched".
 bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
 {
-    if (opts.value("hideWatched").toBool() && c.value("watched").toBool())
+    QString show = opts.value("show").toString();
+    if (show.isEmpty() && opts.value("hideWatched").toBool())
+        show = QStringLiteral("unwatched");
+    const bool watched = c.value("watched").toBool();
+    if ((show == QLatin1String("unwatched") && watched) || (show == QLatin1String("watched") && !watched)
+        || (show == QLatin1String("favorites") && !c.value("favorite").toBool()))
         return false;
     const QString genre = opts.value("genre").toString();
     if (!genre.isEmpty() && !c.value("genres").toString().split(", ").contains(genre, Qt::CaseInsensitive))
@@ -361,6 +368,11 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         return match;
     };
 
+    // Titles that arrive after the first scan are new until first focused;
+    // on the first scan everything arrives at once, so nothing is.
+    const qint64 newSince = known.isEmpty() ? 0 : QDateTime::currentSecsSinceEpoch();
+    QSet<int> showsWithNew;
+
     m_db.transaction();
     QSet<QString> seen;
     QHash<int, qint64> showAdded;
@@ -402,9 +414,11 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         }
         if (it == known.constEnd()) {
             m_db.write("INSERT INTO items(path, kind, show_id, season, episode, episode_end, guess_title, guess_year, "
-                       "sort_title, size, mtime, added_at, fhash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''))",
+                       "sort_title, size, mtime, added_at, fhash, new_since) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULLIF(?,''),?)",
                        {e.path, kind, showId, e.season, e.episode, e.episodeEnd, e.title, e.year, sortKey(e.title), e.size,
-                        e.mtime, e.mtime, e.hash});
+                        e.mtime, e.mtime, e.hash, newSince});
+            if (showId)
+                showsWithNew.insert(showId);
             ++added;
         } else {
             // Back after its drive was away (unplugged SD card): count the
@@ -429,11 +443,28 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     }
     for (auto it = showAdded.cbegin(); it != showAdded.cend(); ++it)
         m_db.write("UPDATE shows SET added_at=? WHERE id=? AND added_at<?", {it.value(), it.key(), it.value()});
+    // A new show, or new episodes of one already here: the show is new again.
+    if (newSince > 0)
+        for (const int id : std::as_const(showsWithNew))
+            m_db.write("UPDATE shows SET new_since=? WHERE id=?", {newSince, id});
 
     // Anything not seen is missing (keeps watch state for unplugged SD cards).
+    // Titles whose whole drive went away are counted, to say so.
+    int goneMovies = 0;
+    QSet<int> goneShows;
+    QString goneFrom;
     for (auto it = known.cbegin(); it != known.cend(); ++it) {
-        if (!it->missing && !seen.contains(it.key()) && !moved.contains(it->id))
+        if (!it->missing && !seen.contains(it.key()) && !moved.contains(it->id)) {
             m_db.write("UPDATE items SET missing=1 WHERE id=?", {it->id});
+            const QString root = driveRoot(it.key());
+            if (!root.isEmpty() && !QFileInfo::exists(root)) {
+                if (it->kind == QLatin1String("movie"))
+                    ++goneMovies;
+                else
+                    goneShows.insert(it->showId);
+                goneFrom = driveName(it.key());
+            }
+        }
     }
 
     // A show folder that moved or was renamed: the new show row holds only
@@ -461,12 +492,15 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     }
     if (!m_db.commit()) {
         setStatus(tr("Couldn't save the library (is the disk full?)"));
+        emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
         return;
     }
 
     setStatus(added == 0 ? QString() : added == 1 ? tr("Found 1 new file") : tr("Found %1 new files").arg(added));
     if (const int titles = returnedMovies + int(returnedShows.size()); titles > 0)
         emit titlesReturned(titles, returnedFrom);
+    if (const int titles = goneMovies + int(goneShows.size()); titles > 0)
+        emit titlesGone(titles, goneFrom);
     updateWatcher();
     scheduleChanged();
     startMetadata();
@@ -1230,7 +1264,8 @@ QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
     for (const QVariant &v : collect(what, false, false))
         if (passesOptions(v.toMap(), opts))
             out.append(v);
-    sortCards(out, opts.value("sort", "title").toString(), opts.value("reverse").toBool(), true);
+    // Favorites keep their place in the chosen order (Show → Favorites lists them alone).
+    sortCards(out, opts.value("sort", "title").toString(), opts.value("reverse").toBool(), false);
     return out;
 }
 
@@ -1491,6 +1526,22 @@ QVariantMap Library::showRow(int id)
     return m_db.row("SELECT * FROM shows WHERE id=?", {id});
 }
 
+// New for a month at most: a title never looked at shouldn't glow forever.
+bool Library::isNewSince(qint64 since)
+{
+    return since > 0 && QDateTime::currentSecsSinceEpoch() - since < 30 * 24 * 3600;
+}
+
+void Library::markSeen(const QString &type, int id)
+{
+    // No refresh: the card already stopped looking new when it was focused,
+    // and the next load reads this.
+    if (type == QLatin1String("show"))
+        m_db.write("UPDATE shows SET new_since=0 WHERE id=?", {id});
+    else
+        m_db.write("UPDATE items SET new_since=0 WHERE id=?", {id});
+}
+
 QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
 {
     const double pos = r.value("position").toDouble();
@@ -1523,6 +1574,7 @@ QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
         {"runtimeMin", r.value("runtime").toInt() > 0 ? r.value("runtime").toInt() : int(dur / 60)},
         {"resumable", !watched && pos > 30},
         {"addedAt", r.value("added_at")},
+        {"isNew", isNewSince(r.value("new_since").toLongLong())},
         {"sortTitle", sortTitleOf(r)},
     };
     if (!brief)
@@ -1562,6 +1614,7 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"runtimeMin", counts.value("minutes").toInt()},
         {"unwatched", total - seen},
         {"addedAt", r.value("added_at")},
+        {"isNew", isNewSince(r.value("new_since").toLongLong())},
         {"sortTitle", sortTitleOf(r)},
     };
     if (!brief)
@@ -2222,6 +2275,45 @@ QVariantList Library::listDirs(const QString &path)
         out.append(QVariantMap{{"name", fi.fileName()}, {"path", fi.absoluteFilePath()}});
     }
     return out;
+}
+
+// The mount folder of the drive a path is on: "/run/media/deck/SanDisk/x" →
+// "/run/media/deck/SanDisk". Empty for paths on the internal disk.
+QString Library::driveRoot(const QString &path)
+{
+    const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    if (parts.size() > 3 && parts.at(0) == QLatin1String("run") && parts.at(1) == QLatin1String("media"))
+        return QLatin1Char('/') + parts.mid(0, 4).join(QLatin1Char('/'));
+    if (parts.size() > 1 && (parts.at(0) == QLatin1String("media") || parts.at(0) == QLatin1String("mnt")))
+        return QLatin1Char('/') + parts.mid(0, 2).join(QLatin1Char('/'));
+    return {};
+}
+
+QStringList Library::absentDrives()
+{
+    QStringList names;
+    QSet<QString> roots;
+    for (const QVariant &v : m_db.rows("SELECT path FROM items WHERE missing=1")) {
+        const QString path = v.toMap().value("path").toString();
+        const QString root = driveRoot(path);
+        if (root.isEmpty() || roots.contains(root))
+            continue;
+        roots.insert(root);
+        if (!QFileInfo::exists(root))
+            names.append(driveName(path));
+    }
+    return names;
+}
+
+QVariantMap Library::fileState(int itemId)
+{
+    const QString path = m_db.scalar("SELECT path FROM items WHERE id=?", {itemId}).toString();
+    if (path.isEmpty() || QFileInfo::exists(path))
+        return {{"state", "ok"}};
+    const QString root = driveRoot(path);
+    if (!root.isEmpty() && !QFileInfo::exists(root))
+        return {{"state", "drive"}, {"drive", driveName(path)}, {"path", path}};
+    return {{"state", "missing"}, {"path", path}};
 }
 
 // The drive a path is on, by its mount folder: "/run/media/deck/SanDisk/x" → "SanDisk".

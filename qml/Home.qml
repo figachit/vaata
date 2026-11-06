@@ -21,6 +21,25 @@ FocusScope {
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
 
+    // The title text shown over the hero: follows the backdrop (handOff),
+    // so picture and words change together.
+    property var infoCard: null
+    property var nextInfo: null
+    property real infoIn: 1
+    function handOff(c) {
+        if (!c || c.type === "more" || !focusedCard) { infoCard = focusedCard; return }
+        if (infoCard && Theme.cardKey(infoCard) === Theme.cardKey(c)) return
+        nextInfo = c
+        if (infoCard === null) { infoCard = c; infoIn = 1; return }
+        infoSwap.restart()
+    }
+    SequentialAnimation {
+        id: infoSwap
+        NumberAnimation { target: home; property: "infoIn"; to: 0; duration: 100 }
+        ScriptAction { script: home.infoCard = home.nextInfo }
+        NumberAnimation { target: home; property: "infoIn"; to: 1; duration: 260; easing.type: Theme.enterEasing }
+    }
+
     // The row's last tile, Browse all, isn't a title: the previous tile's
     // backdrop stays up (dimmed, as in the grid it opens) instead of
     // going black, and the text above the row says what the tile does.
@@ -47,8 +66,10 @@ FocusScope {
     }
     // Switching category only reloads that grid; the counts on the tabs
     // change with the library or the options, not with the tab.
+    property var gridOptionsNow: ({})   // the shown category's sort & filter (for its empty state)
     function loadGrid() {
-        gridItems = library.browseGrid(category, settings.gridOptions(category))
+        gridOptionsNow = settings.gridOptions(category)
+        gridItems = library.browseGrid(category, gridOptionsNow)
         Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
     }
     property var counts: ({})
@@ -58,7 +79,7 @@ FocusScope {
             opts[categories[i].k] = settings.gridOptions(categories[i].k)
         counts = library.gridCounts(opts)
     }
-    // row 0: sort (Y), 2: genre filter (X)
+    // row 0: sort (Y), 2: Show filter (X)
     function openOptions(row) {
         var from = grid.activeFocus ? grid : tabsFocus
         gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
@@ -80,9 +101,9 @@ FocusScope {
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
-        else if (!emptyState.activeFocus) addBtn.forceActiveFocus()
+        else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
     onActiveFocusChanged: if (activeFocus) Qt.callLater(focusContent)
 
@@ -93,7 +114,7 @@ FocusScope {
     }
     function leaveBrowse() {
         browsing = false
-        if (row.count > 0) row.forceActiveFocus(); else addBtn.forceActiveFocus()
+        if (row.count > 0) row.forceActiveFocus(); else emptyState.forceActiveFocus()
     }
     function switchCategory(delta) {
         var i = categoryIndex(category) + delta
@@ -115,8 +136,11 @@ FocusScope {
     ListModel { id: gridKeys }
 
     Hero {
+        id: hero
         anchors.fill: parent
         card: home.backdropCard
+        // The title text changes with the picture (see infoCard).
+        onArrived: (c) => home.handOff(c)
         dimmed: home.browsing || home.onBrowseAll
         // Browse all: a light dim, enough to say "not a title"; the grid's
         // is dark, for the covers on top of it.
@@ -187,10 +211,14 @@ FocusScope {
 
             // Background work (scanning, fetching artwork), top left. A pill
             // of its own: there is no bar or shade up here to read it on.
+            // Offline with titles still waiting for TMDB: say why nothing
+            // arrives, rather than a count that never goes down.
             Rectangle {
+                readonly property bool offline: library.tmdbKeyStatus === "offline"
+                                                && (library.status !== "" || library.unmatchedCount > 0)
                 x: Theme.gutter
                 y: Theme.px(20)
-                visible: library.status !== ""
+                visible: library.status !== "" || offline
                 width: statusText.implicitWidth + Theme.px(24)
                 height: Theme.px(32)
                 radius: height / 2
@@ -198,7 +226,8 @@ FocusScope {
                 Text {
                     id: statusText
                     anchors.centerIn: parent
-                    text: library.status
+                    text: parent.offline ? qsTr("Offline · artwork and details will load when you're back online")
+                                         : library.status
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSmall
@@ -233,14 +262,17 @@ FocusScope {
                 }
             }
 
-            // Title info for the focused tile.
+            // Title info for the focused tile. It changes when the new
+            // backdrop arrives, not when focus moves: the old words fade out
+            // quickly, the new ones rise in with the picture.
             Column {
                 anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
                 width: parent.width * 0.5
                 spacing: Theme.px(8)
-                opacity: row.activeFocus && home.focusedCard ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.anim } }
-                readonly property var c: home.focusedCard
+                opacity: row.activeFocus && home.focusedCard && home.infoCard ? home.infoIn : 0
+                Behavior on opacity { enabled: !infoSwap.running; NumberAnimation { duration: Theme.anim } }
+                transform: Translate { y: (1 - home.infoIn) * (Theme.reduceMotion ? 0 : Theme.px(8)) }
+                readonly property var c: home.infoCard
                 TitleLogo {
                     width: parent.width
                     title: parent.c ? parent.c.title : ""
@@ -368,47 +400,27 @@ FocusScope {
             }
 
             // --- Empty library ----------------------------------------------
-            FocusScope {
+            // Or nothing to show because its drive is unplugged: say that,
+            // not "empty" (the titles and their progress are kept).
+            EmptyState {
                 id: emptyState
                 anchors.centerIn: parent
-                width: Theme.px(560)
-                height: emptyCol.implicitHeight
                 visible: row.count === 0
-
-                Column {
-                    id: emptyCol
-                    width: parent.width
-                    spacing: Theme.px(18)
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        text: library.scanning ? qsTr("Scanning your library…") : qsTr("Your library is empty")
-                        color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontTitle
-                        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        visible: !library.scanning
-                        text: qsTr("Add a folder with movies or TV shows. Kinazala groups episodes by show and season automatically.")
-                        color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                    }
-                    Button {
-                        id: addBtn
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        visible: !library.scanning
-                        primary: true
-                        focus: true
-                        text: qsTr("Add folder")
-                        onActivated: app.openFolderPicker()
-                    }
+                // Re-read when the library changes (revision) or a scan ends.
+                readonly property var away: {
+                    void library.revision
+                    return visible && !library.scanning ? library.absentDrives() : []
                 }
+                art: away.length > 0 ? "drive" : "library"
+                title: library.scanning ? qsTr("Scanning your library…")
+                     : away.length > 0 ? qsTr("%1 isn't connected").arg(away.join(", "))
+                     : qsTr("Your library is empty")
+                message: library.scanning ? qsTr("Titles appear as they're found; a big drive takes a minute.")
+                       : away.length > 0 ? qsTr("Plug it in and your titles come back, with your progress.")
+                       : qsTr("Add a folder with movies or TV shows. Kinazala groups episodes by show and season automatically.")
+                actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
+                focus: true
+                onAction: app.openFolderPicker()
                 // Search and Settings are in the bar below.
                 Keys.onDownPressed: searchBtn.forceActiveFocus()
             }
@@ -602,9 +614,12 @@ FocusScope {
             Keys.onUpPressed: {
                 if (home.browsing) home.leaveBrowse()
                 else if (row.count > 0) row.forceActiveFocus()
-                else addBtn.forceActiveFocus()
+                else emptyState.forceActiveFocus()
             }
-            Keys.onDownPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
+            Keys.onDownPressed: {
+                if (home.browsing && grid.count > 0) grid.forceActiveFocus()
+                else if (home.browsing && gridEmpty.actionText !== "") gridEmpty.forceActiveFocus()
+            }
             Keys.onReturnPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
             Keys.onEnterPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
             Keys.onPressed: (e) => {
@@ -690,6 +705,9 @@ FocusScope {
                                 artHeight: grid.layout.coverHeight
                                 showLabel: grid.layout.labels
                                 card: home.gridItems[cell.index] || ({})
+                                showNew: true
+                                shineActive: home.browsing
+                                shineDelay: Math.min(cell.index, 12) * 50   // a light stagger, capped
                                 focused: cell.isCurrent && grid.activeFocus
                                 holding: focused && gridHold.down
                                 pressed: cellMouse.pressed && !cellMouse.menuOpened
@@ -742,18 +760,40 @@ FocusScope {
                 }
             }
 
-            Text {
+            // Nothing in this category: because of its filters (say which,
+            // offer to clear them), or truly empty.
+            EmptyState {
+                id: gridEmpty
                 anchors.centerIn: parent
+                anchors.verticalCenterOffset: catBar.height / 2
                 visible: grid.count === 0 && !switchAnim.running
-                width: parent.width * 0.6
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                text: home.category === "other"
-                      ? qsTr("Nothing here yet. Hold A on a title (or press ☰) and choose Move to category, or set a whole library folder's type to Other in Settings.")
-                      : qsTr("Nothing here yet")
-                color: Theme.textFaint
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
+                readonly property var opts: home.gridOptionsNow
+                readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
+                readonly property bool filtered: show !== "" || !!opts.genre || !!opts.decade
+                readonly property string name: home.categories[home.categoryIndex(home.category)].t
+                art: show === "favorites" ? "heart" : filtered ? "search" : "folder"
+                title: show === "favorites" ? qsTr("No favorites in %1").arg(name)
+                     : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("All caught up in %1").arg(name)
+                     : filtered ? qsTr("Nothing matches these filters")
+                     : qsTr("Nothing here yet")
+                message: show === "favorites" ? qsTr("Press X on a title, or ♥ on its page, to add it.")
+                       : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("You've watched everything here.")
+                       : filtered ? ""
+                       : home.category === "other"
+                         ? qsTr("Hold A on a title and choose Move to category, or set a library folder's type to Other in Settings.")
+                         : ""
+                actionText: filtered ? qsTr("Clear filters") : ""
+                Keys.onUpPressed: tabsFocus.forceActiveFocus()
+                Keys.onEscapePressed: tabsFocus.forceActiveFocus()
+                onAction: {
+                    // Keep the order; drop what narrows the list.
+                    var o = { sort: opts.sort, reverse: opts.reverse }
+                    if (!o.sort) delete o.sort
+                    if (!o.reverse) delete o.reverse
+                    settings.setGridOptions(home.category, o)
+                    home.refresh()
+                    tabsFocus.forceActiveFocus()
+                }
             }
         }
     }

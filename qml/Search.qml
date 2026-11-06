@@ -165,14 +165,13 @@ FocusScope {
         }
     }
 
-    Text {
+    EmptyState {
         anchors.centerIn: grid
         visible: grid.count === 0
-        text: qsTr("Nothing found")
-        color: Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.fontTitle
-        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+        art: "search"
+        title: kb.text === "" ? qsTr("Nothing in this filter") : qsTr("Nothing found for “%1”").arg(kb.text)
+        message: qsTr("Try fewer letters, part of the title, or another filter.")
+        compact: true
     }
 
     HintBar {

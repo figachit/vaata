@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Kinazala
 
 FocusScope {
@@ -15,6 +16,10 @@ FocusScope {
     property bool started: false
     // The last episode of a show just ended: the end card is up.
     property bool finished: false
+    // The file couldn't be played: "drive" (its drive isn't connected),
+    // "missing" (moved or renamed) or "decode" (damaged or unsupported).
+    property string failure: ""
+    property string failedDrive: ""
 
     readonly property bool hasNext: (info.nextId || -1) > 0
     readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < mpv.chapters.length ? mpv.chapters[mpv.chapter] : null
@@ -29,6 +34,7 @@ FocusScope {
         restored = false
         started = false
         finished = false
+        failure = ""
         subFile = info.subFile || ""
         mpv.setProp("sub-delay", info.subDelay || 0)
         mpv.loadFile(info.path, start)
@@ -262,8 +268,13 @@ FocusScope {
         onEndFile: (reason) => {
             if (reason.indexOf("error") === 0) {
                 console.warn("Playback failed:", reason, player.info.path)
-                app.toast(qsTr("Couldn't play this file. It may be damaged, or on a drive that was removed."))
-                exitTimer.start()
+                // Why, so the card can say what to do: the drive went, the
+                // file moved, or the file itself won't play.
+                var f = library.fileState(player.itemId)
+                player.failedDrive = f.drive || ""
+                player.failure = f.state === "drive" || f.state === "missing" ? f.state : "decode"
+                player.hideOsd()
+                Qt.callLater(function() { failCard.forceActiveFocus() })
             }
         }
         onChapterChanged: if (player.inIntro && settings.skipIntro) player.nextChapter()
@@ -315,7 +326,7 @@ FocusScope {
     // Opening / buffering: the title logo breathes (as for trailers).
     LoadingLogo {
         id: loadingLogo
-        active: !player.started || mpv.buffering
+        active: player.failure === "" && (!player.started || mpv.buffering)
         overVideo: player.started
         title: player.info.title || ""
         logo: player.info.logo || ""
@@ -436,11 +447,10 @@ FocusScope {
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
         width: Theme.px(440)
-        height: cardCol.implicitHeight + Theme.px(32)
+        // At least the still's 16:9; taller when a long title wraps.
+        height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48))
         radius: Theme.radius * 1.5
         color: "#EE161A21"
-        border.width: 1
-        border.color: Theme.hairline
 
         property int countdown: 15
         onVisibleChanged: countdown = 15
@@ -452,44 +462,81 @@ FocusScope {
         }
         MouseArea { anchors.fill: parent }   // clicks on the card don't pause the video
 
+        // The next episode's still fills the card, darkening towards the
+        // bottom where the text and buttons sit (no still: the plain card).
+        RoundedImage {
+            anchors.fill: parent
+            radius: nextCard.radius
+            source: player.nextInfo.still || ""
+            sourceWidth: width * 1.2
+            asynchronous: true
+        }
+        // Dark enough behind the text (about 80% from where it starts) for
+        // a bright still too.
+        Scrim {
+            anchors.fill: parent
+            radius: nextCard.radius
+            tone: "black"
+            from: 0.15
+            to: 0.9
+            end: 0.55
+        }
+
+        readonly property bool newSeason: player.info.season > 0 && player.nextInfo.season > player.info.season
+
         Column {
             id: cardCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.px(16) }
-            spacing: Theme.px(12)
-            Row {
-                spacing: Theme.px(14)
-                Rectangle {
-                    width: Theme.px(128); height: Theme.px(72); radius: Theme.radius
-                    color: Theme.surfaceHi
-                    clip: true
-                    Image { anchors.fill: parent; source: player.nextInfo.still || ""; fillMode: Image.PreserveAspectCrop; asynchronous: true
-                            sourceSize.width: width * 2 }   // a backdrop-sized still for a small card
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(20) }
+            spacing: Theme.px(4)
+            // "UP NEXT   S1 · E51": the label in amber, the episode dim; the
+            // first episode of a new season says so, in amber too.
+            Text {
+                width: parent.width
+                textFormat: Text.StyledText
+                text: {
+                    var n = player.nextInfo
+                    var ep = n.season > 0 ? (nextCard.newSeason ? "<font color=\"" + Theme.accent + "\">"
+                                                                   + Theme.escapeHtml(qsTr("Season %1").arg(n.season)) + "</font>"
+                                                                 : Theme.escapeHtml(qsTr("S%1").arg(n.season)))
+                                             + "&nbsp;·&nbsp;" + Theme.escapeHtml(qsTr("E%1").arg(n.episode))
+                           : n.episode > 0 ? Theme.escapeHtml(qsTr("Special %1").arg(n.episode)) : ""
+                    return "<font color=\"" + Theme.accent + "\">" + Theme.escapeHtml(qsTr("Up next")) + "</font>"
+                           + (ep ? "&nbsp;&nbsp;&nbsp;" + ep : "")
                 }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.px(440) - Theme.px(32) - Theme.px(128) - Theme.px(14)
-                    spacing: Theme.px(2)
-                    Text {
-                        // The last episode of a season: say so, the next season follows.
-                        text: player.info.season > 0 && player.nextInfo.season > player.info.season
-                              ? qsTr("That's Season %1 · Up next").arg(player.info.season) : qsTr("Up next")
-                        color: Theme.accent; font.family: Theme.font; font.pixelSize: Theme.fontSmall; font.weight: Font.DemiBold }
-                    Text {
-                        width: parent.width
-                        text: (player.nextInfo.code || "") + (player.nextInfo.episodeTitle ? " · " + player.nextInfo.episodeTitle : "")
-                        color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                }
+                color: Theme.textDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSmall
+                font.weight: Font.DemiBold
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: Theme.capsSpacing
+                font.features: { "tnum": 1 }
+                elide: Text.ElideRight
             }
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: player.nextInfo.episodeTitle || ""
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                style: Text.Raised; styleColor: "#60000000"
+            }
+            Item { width: 1; height: Theme.px(14) }
             Row {
                 spacing: Theme.px(10)
                 Button {
-                    primary: true
+                    // A plays it: drawn as the chosen button (the light pill
+                    // focus uses), not amber, which would shout over the video.
+                    selected: true
                     icon: "play"
                     hint: "A"
                     hintOnDemand: true
-                    text: settings.autoplayNext ? qsTr("Next episode (%1)").arg(nextCard.countdown) : qsTr("Next episode")
+                    text: qsTr("Next episode")
                     onActivated: player.playNext()
                 }
                 Button {
@@ -499,6 +546,73 @@ FocusScope {
                     onActivated: { player.nextDismissed = true; player.forceActiveFocus() }
                 }
             }
+        }
+        // Autoplay: a thin accent line right along the card's bottom edge
+        // drains over the countdown (and stops while paused), instead of a
+        // number ticking in the button's label. Masked to the card's shape,
+        // so it follows the rounded corners.
+        Item {
+            id: drain
+            anchors.fill: parent
+            visible: settings.autoplayNext
+            property real remaining: 1   // of the countdown, 1 → 0
+            NumberAnimation on remaining {
+                running: nextCard.visible && settings.autoplayNext
+                paused: running && mpv.paused
+                from: 1; to: 0; duration: 15000
+            }
+            layer.enabled: visible
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: drainMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
+            }
+            Rectangle {
+                anchors { left: parent.left; bottom: parent.bottom }
+                width: parent.width * drain.remaining
+                height: Theme.px(3)
+                color: Theme.accent
+            }
+        }
+        Item {
+            id: drainMask
+            anchors.fill: parent
+            visible: false
+            layer.enabled: true
+            Rectangle { anchors.fill: parent; radius: nextCard.radius; antialiasing: true }
+        }
+        // The edge on top of the picture, so the card stays crisp on bright video.
+        Rectangle { anchors.fill: parent; radius: nextCard.radius; color: "transparent"; border.width: 1; border.color: Theme.hairline }
+    }
+
+    // Playback failed: a card that says why, with Try again and Back. It
+    // stays until you choose (no timer closing the player under you).
+    Item {
+        id: failView
+        anchors.fill: parent
+        z: 6
+        visible: player.failure !== ""
+        Rectangle { anchors.fill: parent; color: "#CC000000" }
+        MouseArea { anchors.fill: parent }
+        EmptyState {
+            id: failCard
+            anchors.centerIn: parent
+            error: true
+            art: player.failure === "drive" ? "drive" : player.failure === "missing" ? "file" : "film"
+            title: player.failure === "drive" ? qsTr("%1 isn't connected").arg(player.failedDrive || qsTr("The drive"))
+                 : player.failure === "missing" ? qsTr("This file was moved or renamed")
+                 : qsTr("Couldn't play this file")
+            message: player.failure === "drive" ? qsTr("Plug the drive back in, then try again. Your place is saved.")
+                   : player.failure === "missing" ? qsTr("Rescan the library to find it again.") + "\n" + (player.info.path || "")
+                   : qsTr("It may be damaged, or in a format that can't be played.")
+            actionText: player.failure === "missing" ? qsTr("Rescan library") : qsTr("Try again")
+            secondaryText: qsTr("Back")
+            onAction: {
+                if (player.failure === "missing") { library.rescan(); app.toast(qsTr("Rescanning the library…")); player.exit() }
+                else player.load(player.itemId, library.playInfo(player.itemId).position || 0)
+            }
+            onSecondary: player.exit()
         }
     }
 
@@ -587,6 +701,13 @@ FocusScope {
 
     // Keys reach the player when the overlay is hidden, or fall through from it.
     Keys.onPressed: (e) => {
+        if (player.failure !== "") {
+            // B leaves; A is the focused button's.
+            if ([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace, Qt.Key_MediaStop].indexOf(e.key) >= 0)
+                player.exit()
+            e.accepted = true
+            return
+        }
         if (player.finished) {
             // A or B (or any key a remote sends for them) leaves; nothing else.
             if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace, Qt.Key_MediaStop].indexOf(e.key) >= 0)

@@ -63,14 +63,12 @@ FocusScope {
         app.toast(qsTr("“%1” is back in the library").arg(p.split("/").pop()))
     }
 
-    Text {
+    EmptyState {
         anchors.centerIn: list
         visible: list.count === 0
-        text: qsTr("Nothing removed")
-        color: Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.fontTitle
-        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+        art: "folder"
+        title: qsTr("Nothing removed")
+        message: qsTr("Titles you remove from the library are listed here, so you can put them back.")
     }
 
     HintBar {

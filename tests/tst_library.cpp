@@ -135,12 +135,19 @@ private slots:
         QVERIFY(card(lib, "Heat").value("watched").toBool());
         QCOMPARE(lib.browse("all", "title", false).size(), 3);
 
-        // Year order: newest first; favorites lead the grid whatever the order.
+        // Year order: newest first; a favorite keeps its place in it.
         const QVariantList byYear = lib.browseGrid("movies", {{"sort", "year"}});
         QCOMPARE(byYear.value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
         lib.toggleFavorite("movie", card(lib, "Alien").value("id").toInt());
         QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(),
-                 QStringLiteral("Alien"));
+                 QStringLiteral("Heat"));
+
+        // Show: only favorites, only watched, only unwatched.
+        const QVariantList favs = lib.browseGrid("movies", {{"show", "favorites"}});
+        QCOMPARE(favs.size(), 1);
+        QCOMPARE(favs.value(0).toMap().value("title").toString(), QStringLiteral("Alien"));
+        QCOMPARE(lib.browseGrid("movies", {{"show", "watched"}}).size(), 1);
+        QCOMPARE(lib.browseGrid("movies", {{"show", "unwatched"}}).size(), 1);
     }
 
     void unpluggedDriveHidesAndRestores()
@@ -167,6 +174,59 @@ private slots:
         const QVariantMap back = card(lib, "Alien");
         QCOMPARE(back.value("id").toInt(), id);
         QVERIFY(back.value("watched").toBool());
+    }
+
+    // The first scan brings nothing "new"; titles arriving later are new
+    // until focused, and a show is new again when an episode arrives.
+    void newTitlesUntilSeen()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Alien.1979.mkv", 'e');
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'f');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QVERIFY(!card(lib, "Alien").value("isNew").toBool());
+        QVERIFY(!card(lib, "Lost").value("isNew").toBool());
+
+        write(r, "Heat (1995)/Heat.1995.mkv", 'g');
+        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'h');
+        scan(lib);
+        const QVariantMap heat = card(lib, "Heat");
+        QVERIFY(heat.value("isNew").toBool());
+        QVERIFY(card(lib, "Lost").value("isNew").toBool());
+        QVERIFY(!card(lib, "Alien").value("isNew").toBool());
+
+        lib.markSeen("movie", heat.value("id").toInt());
+        lib.markSeen("show", card(lib, "Lost").value("id").toInt());
+        QVERIFY(!card(lib, "Heat").value("isNew").toBool());
+        QVERIFY(!card(lib, "Lost").value("isNew").toBool());
+    }
+
+    // Before playing: the file is there, or it's gone (moved or renamed).
+    void fileStateBeforePlaying()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Alien.1979.mkv", 'i');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int id = card(lib, "Alien").value("id").toInt();
+        QCOMPARE(lib.fileState(id).value("state").toString(), QStringLiteral("ok"));
+        QVERIFY(QFile::remove(r + "/Alien.1979.mkv"));
+        QCOMPARE(lib.fileState(id).value("state").toString(), QStringLiteral("missing"));
+        QCOMPARE(Library::driveRoot("/run/media/deck/SanDisk/Movies/a.mkv"), QStringLiteral("/run/media/deck/SanDisk"));
+        QVERIFY(Library::driveRoot("/home/deck/Movies/a.mkv").isEmpty());
     }
 
     void deletingShowInSharedFolderKeepsOtherFiles()
@@ -270,7 +330,8 @@ private slots:
         QSqlDatabase::removeDatabase("old");
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 5);
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 6);
+        QCOMPARE(db.scalar("SELECT new_since FROM items WHERE guess_title='Alien'").toInt(), 0);
         QCOMPARE(db.scalar("SELECT watched FROM items WHERE guess_title='Alien'").toInt(), 1);
         QVERIFY(db.scalar("SELECT COUNT(fhash) + COUNT(logo) + COUNT(extras) FROM items").isValid());
     }

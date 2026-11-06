@@ -15,6 +15,7 @@ FocusScope {
     property var posters: []
     property var backdrops: []
     property string status: qsTr("Loading artwork…")
+    property bool failed: false
     // In use: a TMDB path, "none", or "" (unknown, e.g. a local poster.jpg).
     property string currentPoster: ""
     property string currentBackdrop: ""
@@ -44,7 +45,7 @@ FocusScope {
     Connections {
         target: library
         function onArtworkOptionsReady(o) {
-            if (o.error) { page.status = o.error; return }
+            if (o.error) { page.status = o.error; page.failed = true; return }
             page.posters = o.posters || []
             page.backdrops = o.backdrops || []
             page.currentPoster = o.currentPoster || ""
@@ -299,11 +300,20 @@ FocusScope {
     // Loading / error: over the rows, which are empty meanwhile.
     Text {
         anchors.centerIn: rows
-        visible: !page.loaded
+        visible: !page.loaded && !page.failed
         text: page.status
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
+    }
+
+    EmptyState {
+        anchors.centerIn: rows
+        visible: !page.loaded && page.failed
+        art: "image"
+        error: true
+        title: qsTr("No artwork to choose from")
+        message: page.status
     }
 
     HintBar {

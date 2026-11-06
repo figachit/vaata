@@ -12,6 +12,8 @@ FocusScope {
     property string initialQuery: ""
     property var results: []
     property bool searching: false
+    property bool searched: false        // a search has answered (for "no matches")
+    property string searchedFor: ""
     // Original file / folder names, in case the cleaned-up title lost something.
     readonly property var origins: library.sourceNames(type, itemId)
     function useOrigin(name) {
@@ -40,12 +42,14 @@ FocusScope {
         if (!library.metadataOnline || parsed.title === "") return
         searching = true
         results = []
+        searchedFor = parsed.title
         library.identifySearch(type, parsed.title, parsed.year)
     }
     Connections {
         target: library
         function onIdentifyResults(list) {
             page.searching = false
+            page.searched = true
             page.results = list
             if (list.length > 0) resultList.forceActiveFocus()
         }
@@ -209,11 +213,25 @@ FocusScope {
 
     Text {
         anchors.centerIn: resultList
-        visible: page.searching || (resultList.count === 0 && library.metadataOnline)
+        visible: page.searching || (resultList.count === 0 && library.metadataOnline && !page.searched)
         text: page.searching ? qsTr("Searching…") : qsTr("Edit the title and press Search")
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
+    }
+    // A search that found nothing: say so (or that TMDB couldn't be
+    // reached), instead of the same prompt as before searching.
+    EmptyState {
+        anchors.centerIn: resultList
+        width: Math.min(resultList.width, Theme.px(460))
+        visible: !page.searching && page.searched && resultList.count === 0 && library.metadataOnline
+        compact: true
+        readonly property bool offline: library.tmdbKeyStatus === "offline"
+        art: offline ? "offline" : "search"
+        error: offline
+        title: offline ? qsTr("Can't reach TMDB") : qsTr("No matches for “%1”").arg(page.searchedFor)
+        message: offline ? qsTr("Check the connection, then search again.")
+                         : qsTr("Try the original title, fewer words, or leave out the year.")
     }
 
     HintBar {

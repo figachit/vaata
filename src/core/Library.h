@@ -80,6 +80,16 @@ public:
     Q_INVOKABLE void toggleEpisodeFavorite(int itemId);
     // type "movie", "show" or "episode" (acts on its show).
     Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden);
+    // A new title (isNew on its card) was focused: it isn't new any more.
+    Q_INVOKABLE void markSeen(const QString &type, int id);
+    // Before playing: {state: "ok"}, or "drive" (its drive isn't connected;
+    // drive = the drive's name) or "missing" (moved, renamed or deleted).
+    Q_INVOKABLE QVariantMap fileState(int itemId);
+    // Drives that hold titles of this library but aren't connected now.
+    Q_INVOKABLE QStringList absentDrives();
+    // The mount folder of the drive a path is on ("/run/media/deck/SanDisk"),
+    // empty on the internal disk.
+    static QString driveRoot(const QString &path);
     // What removing a title involves: {paths: [files/folders], files, bytes}.
     Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
     // Reads one video file's format and streams in the background (see
@@ -138,6 +148,10 @@ signals:
     void identifyResults(const QVariantList &results);
     // Titles found again after their drive was away; `drive` is its name, or empty.
     void titlesReturned(int titles, const QString &drive);
+    // A scan found a drive gone: its titles are hidden until it's back.
+    void titlesGone(int titles, const QString &drive);
+    // Something the user must know about (the library couldn't be saved).
+    void libraryError(const QString &message);
     void fileInfoReady(int itemId, const QVariantMap &info);
 
 private:
@@ -176,6 +190,7 @@ private:
 
     // brief: for lists, without the long text only the title page shows.
     // counts: the show's episode totals when the caller already has them.
+    static bool isNewSince(qint64 since);
     QVariantMap movieCard(const QVariantMap &r, bool brief = false);
     QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr);
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);

@@ -9,6 +9,7 @@ SidePanel {
     // The card fits the open tab and grows or shrinks when the tab changes.
     bodyHeight: tabRow.height + (tab === 0 ? Theme.px(14) + trackList.contentHeight
                                  : tab === 1 ? Theme.px(14) + styleList.contentHeight
+                                 : onlineEmpty.visible ? Theme.px(14) + onlineEmpty.height
                                  : onlineList.anchors.topMargin + Math.max(onlineList.contentHeight, 0))
                 + (hint.shown ? hint.height + Theme.px(12) : 0)
     property var mpv
@@ -16,6 +17,9 @@ SidePanel {
     property int tab: 0                // 0 tracks, 1 style, 2 online
     property var onlineResults: []
     property string onlineStatus: ""
+    // Why there are no online results, for an illustrated state: "nokey",
+    // "none" or "error" ("" while searching, downloading or with results).
+    property string onlineKind: ""
     property bool searchedOnline: false
     property string searchFor: ""       // video the last search was for
     property string downloadFor: ""     // video the running download is for
@@ -40,6 +44,7 @@ SidePanel {
     onInfoChanged: {
         searchedOnline = false
         onlineResults = []
+        onlineKind = ""
         onlineStatus = ""
         if (tab === 2 && open) searchOnline()
     }
@@ -221,9 +226,11 @@ SidePanel {
         searchFor = info.path || ""
         onlineResults = []
         if (!opensubs.configured) {
-            onlineStatus = qsTr("Add an OpenSubtitles API key in Settings to search online.")
+            onlineKind = "nokey"
+            onlineStatus = ""
             return
         }
+        onlineKind = ""
         onlineStatus = qsTr("Searching…")
         opensubs.search(info.path, info.searchTitle || info.title, info.season || 0, info.episode || 0)
     }
@@ -234,9 +241,10 @@ SidePanel {
         function onResults(items) {
             if (panel.searchFor !== (panel.info.path || "")) return   // answer for the previous video
             panel.onlineResults = items
-            panel.onlineStatus = items.length ? "" : qsTr("No subtitles found.")
+            panel.onlineStatus = ""
+            panel.onlineKind = items.length ? "" : "none"
         }
-        function onError(message) { panel.onlineStatus = message }
+        function onError(message) { panel.onlineStatus = message; panel.onlineKind = "error" }
         function onDownloaded(path) {
             const forVideo = panel.downloadFor
             panel.downloadFor = ""
@@ -246,8 +254,23 @@ SidePanel {
         }
     }
 
+    EmptyState {
+        id: onlineEmpty
+        visible: panel.tab === 2 && panel.onlineKind !== "" && !opensubs.busy
+        anchors { top: tabRow.bottom; topMargin: Theme.px(14); horizontalCenter: parent.horizontalCenter }
+        width: parent.width
+        compact: true
+        art: panel.onlineKind === "error" ? "offline" : "subtitles"
+        error: panel.onlineKind === "error"
+        title: panel.onlineKind === "nokey" ? qsTr("Online subtitles are off")
+             : panel.onlineKind === "none" ? qsTr("No subtitles found")
+             : qsTr("Couldn't search OpenSubtitles")
+        message: panel.onlineKind === "nokey" ? qsTr("Add an OpenSubtitles API key in Settings to search online.")
+               : panel.onlineKind === "none" ? qsTr("OpenSubtitles has nothing for this video yet.")
+               : panel.onlineStatus
+    }
     Text {
-        visible: panel.tab === 2 && panel.onlineStatus !== ""
+        visible: panel.tab === 2 && panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
         anchors { top: tabRow.bottom; topMargin: Theme.px(18); left: parent.left; right: parent.right; leftMargin: Theme.px(14) }
         text: opensubs.busy ? qsTr("Working…") : panel.onlineStatus
         color: Theme.textDim

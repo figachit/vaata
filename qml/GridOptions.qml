@@ -25,8 +25,17 @@ FocusScope {
         { k: "unwatched", t: qsTr("Unwatched first") }, { k: "runtime", t: qsTr("Runtime") },
     ]
     readonly property string sort: opts.sort || "title"
+    readonly property string showFilter: opts.show || (opts.hideWatched ? "unwatched" : "")
+    function showName(k) {
+        switch (k) {
+        case "unwatched": return qsTr("Unwatched")
+        case "watched": return qsTr("Watched")
+        case "favorites": return qsTr("Favorites")
+        }
+        return qsTr("All")
+    }
 
-    // row: 0 sort, 2 genre (Filter / X opens here)
+    // row: 0 sort, 2 Show (Filter / X opens here)
     function show(cat, name, row, from) {
         category = cat
         categoryName = name
@@ -68,6 +77,14 @@ FocusScope {
           adjust: function(d) { panel.setOpt("sort", panel.cycle(panel.sorts.map(function(x) { return x.k }), panel.sort, d)) } },
         { key: "reverse", label: qsTr("Order"), value: function() { return panel.orderText() },
           adjust: function() { panel.setOpt("reverse", !panel.opts.reverse) } },
+        // Which titles: all, or only unwatched / watched / favorites (X opens here).
+        { key: "show", label: qsTr("Show"), value: function() { return panel.showName(panel.showFilter) },
+          adjust: function(d) {
+              var o = Object.assign({}, panel.opts)
+              delete o.hideWatched   // the older on/off filter, now one of these
+              panel.opts = o
+              panel.setOpt("show", panel.cycle(["", "unwatched", "watched", "favorites"], panel.showFilter, d))
+          } },
         { key: "genre", label: qsTr("Genre"),
           detail: function() { return panel.facets.genres.length === 0 ? qsTr("Genres come from TMDB metadata") : "" },
           value: function() { return panel.opts.genre || qsTr("Any") },
@@ -80,8 +97,6 @@ FocusScope {
               var ds = [0].concat(panel.facets.decades.map(function(x) { return x.decade }))
               panel.setOpt("decade", panel.cycle(ds, panel.opts.decade || 0, d))
           } },
-        { key: "hideWatched", label: qsTr("Hide watched"), value: function() { return panel.opts.hideWatched ? qsTr("On") : qsTr("Off") },
-          adjust: function() { panel.setOpt("hideWatched", !panel.opts.hideWatched) } },
         { key: "reset", label: qsTr("Reset to defaults"), value: function() { return "" },
           action: function() { panel.opts = {}; settings.setGridOptions(panel.category, {}) } },
     ]

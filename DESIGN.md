@@ -178,12 +178,19 @@ the pause glyph 30 px. Anything else uses a token.
   rounded ones; keep rings and the accent "In use" outline outside.
 - **Covers, stills and artwork thumbnails** have slightly rounded corners (`coverRadius`, 4 px, drawn with a
   mask by `RoundedImage`); their focus ring and hold outline sit 3 px outside at 7 px, so the curves are concentric.
+  Every cover has a 1 px `hairline` (white at 12%) just inside its edge, so dark art doesn't melt into the
+  dark background.
 - **Pills** for tabs and selections: focused = `text` fill with dark text; selected while focus is elsewhere =
   `fillSelected` with `text`; hover = `fillControl`.
 - **Glass bars** (`GlassPanel`): the Home category bar and the bottom hint strip while browsing. A blurred,
   tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
+- **Badges** all sit at the top right of a cover: the ✓ (or a show's unwatched count) in the corner, the
+  favourite's red ♥ chip (24 px, like the ✓) just left of it: the strongest mark on a cover.
+- **New titles** (arrived in a later scan, never focused; the Home grid only): a soft light outline (text at 40%,
+  2 px, not the accent: a hint, quieter than a favourite) on the focus ring's line until first focused, and a soft band of light that sweeps across the cover once when the grid comes
+  into view (staggered 50 ms per tile, capped; none with Reduce motion). Not new after a month either way.
 - **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour
   (green ✓, red ♥, as on the covers); no accent ring, so amber stays for the main action.
 - **Watched:** a ✓ badge, or with Settings → Fade watched, a dark layer over the art until focused.
@@ -195,10 +202,25 @@ the pause glyph 30 px. Anything else uses a token.
   subtitle size, position and colour changes show live; it stays clear of the bottom centre where subtitles sit.
 - **Browse all** (the row's last tile) keeps the previous tile's backdrop, lightly dimmed (45%; the grid's is 88%), with
   "Browse all" and the library's counts above the row.
+- **Up next** (player, during the credits): the next episode's still fills the card under a fade; "UP NEXT" in
+  amber with the episode beside it in dim caps ("S1 · E51"; "Season 2" in amber when a new season starts), the
+  title large. Next episode is the light "chosen" pill, not amber; with autoplay a thin accent line drains right
+  along the card's bottom edge (masked to its corners) over the 15 s, stopping while paused.
+- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing in the icons' style,
+  64-unit grid, one detail in the accent over a soft glow of it), a title, one sentence saying what to do, and at
+  most two actions. Errors use the same calm layout with the detail in red, never a red screen. Say *why* it's
+  empty: filters ("No favorites in Movies", Clear filters), an unplugged drive ("SanDisk isn't connected", not
+  "empty"), no matches for a search, TMDB unreachable. Before playing, the file is checked: a missing drive or a
+  moved file gets its own dialog (Try again / Rescan library) instead of a player that fails; a file that won't
+  decode gets a card with Try again / Back that stays until you choose.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`: a new page fades in over the old one,
   which must not show through and then vanish when the fade ends.
-- **Lists** (Settings): section headers have room above them and sit on their group; rows scroll out under soft
-  top and bottom edges instead of being cut mid-line. A page title lines up with its column's text.
+- **Settings** follows Plasma System Settings' structure in Kinazala's own look: categories with icons on the left
+  (▲▼ choose, ▶ or A enter, L1/R1 from anywhere), the chosen one on the right as a centred form: labels
+  right-aligned against a centre line, controls left-aligned after it, help text under the control, hairline
+  dividers between rows. On/off is a switch (amber when on); a choice is ◀ value ▶; a value that opens an editor
+  or a page ends in ›; a plain action is a button in the control column with no label. B goes back to the list,
+  then out.
 
 ## Motion
 
@@ -219,6 +241,15 @@ Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement,
 
 ### Patterns
 
+- **Home backdrop**: it changes once focus rests (180 ms), so stepping or holding the D-pad doesn't fade through
+  every tile. The new picture cross-fades in (350 ms) at 103% and settles to rest (600 ms), like a camera coming
+  to a stop. The title text follows the picture, not focus: the old words
+  fade out (100 ms) and the new ones rise 8 px in (260 ms) when the new picture is on screen, or after 300 ms if it
+  is slow to load. Reduce motion: a plain cross-fade, the text without the rise.
+  *Tuning* (all in `qml/Hero.qml` unless noted): the rest delay is `swapTimer.interval`; the cross-fade is the
+  layer's `Behavior on opacity`; the settle is `settleIn` (`from` = start size, `duration`). Keep the settle longer
+  than the cross-fade, so the picture is still easing after it's fully in. The text handoff is `infoSwap` in
+  `qml/Home.qml` (out, then in), and `arriveTimer` caps how long the text waits for a slow picture.
 - **Title page entrance** (signature): the backdrop is already up, so only the info arrives: it rises 24 px
   while fading in (450 ms), the episodes 60 ms later. Going back is a quick fade.
 - **Hold** (A, a mouse button or a finger, the same for all): the accent draws itself around the card on the
