@@ -139,8 +139,7 @@ private slots:
         const QVariantList byYear = lib.browseGrid("movies", {{"sort", "year"}});
         QCOMPARE(byYear.value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
         lib.toggleFavorite("movie", card(lib, "Alien").value("id").toInt());
-        QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(),
-                 QStringLiteral("Heat"));
+        QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
 
         // Show: only favorites, only watched, only unwatched.
         const QVariantList favs = lib.browseGrid("movies", {{"show", "favorites"}});
