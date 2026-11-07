@@ -17,7 +17,9 @@ FocusScope {
     ]
     property var featured: []          // cards plus a trailing {type: "more"}
     property var gridItems: []
-    property string category: "all"
+    // The tab you were on, also after a restart.
+    property string category: ["all", "movies", "shows", "other"].indexOf(settings.homeCategory) >= 0 ? settings.homeCategory : "all"
+    onCategoryChanged: settings.homeCategory = category
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
 
@@ -30,7 +32,8 @@ FocusScope {
         if (!c || c.type === "more" || !focusedCard) { infoCard = focusedCard; return }
         if (infoCard && Theme.cardKey(infoCard) === Theme.cardKey(c)) return
         nextInfo = c
-        if (infoCard === null) { infoCard = c; infoIn = 1; return }
+        // A cut (see Hero.cutNext): the text changes with it, no animation.
+        if (infoCard === null || !hero.animated) { infoSwap.stop(); infoCard = c; infoIn = 1; return }
         infoSwap.restart()
     }
     // On the backdrop's timeline (Theme.beat*): the old words go as the new
@@ -59,11 +62,27 @@ FocusScope {
 
     function refresh() {
         stale = false
+        // The row is ordered by recency, so titles move: keep focus on the
+        // same title, not the same place. Coming back from playback, focus
+        // the title just played (it moved to the front).
+        var keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
         var f = library.featured(maxFeatured)
         if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all") })
         featured = f
-        if (Theme.syncKeys(featuredKeys, f, Theme.cardKey))
-            row.currentIndex = Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
+        Theme.syncKeys(featuredKeys, f, Theme.cardKey)
+        var at = -1
+        var lp = app.lastPlayed
+        for (var i = 0; lp && i < f.length; ++i)
+            if ((lp.movie && f[i].type === "movie" && f[i].id === lp.movie)
+                    || (lp.show && (f[i].showId === lp.show || (f[i].type === "show" && f[i].id === lp.show)))) { at = i; break }
+        if (at >= 0) app.lastPlayed = null
+        for (var j = 0; at < 0 && keep !== "" && j < f.length; ++j)
+            if (Theme.cardKey(f[j]) === keep) at = j
+        row.currentIndex = at >= 0 ? at : Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
+        // (positionViewAtIndex ignores the row's margins: the first tile
+        // goes back to the gutter by hand.)
+        if (at === 0) row.contentX = row.originX - row.leftMargin
+        else if (at > 0) row.positionViewAtIndex(at, ListView.Contain)
         loadGrid()
         refreshCounts()
         Qt.callLater(focusContent)
@@ -117,7 +136,17 @@ FocusScope {
         tabsFocus.forceActiveFocus()
     }
     function leaveBrowse() {
+        // In the grid the backdrop follows the grid's title, under its dark
+        // dim. Back on the row, the featured title takes over at once (no
+        // fade, no settle, the text with it): the cut happens under the dim,
+        // which then lifts onto the right picture, so no grid title flashes
+        // through on the way.
+        if (browsing) hero.cutNext()
         browsing = false
+        // The text too, without waiting for the picture to load.
+        infoSwap.stop()
+        infoCard = focusedCard
+        infoIn = 1
         if (row.count > 0) row.forceActiveFocus(); else emptyState.forceActiveFocus()
     }
     function switchCategory(delta) {
@@ -217,12 +246,18 @@ FocusScope {
             // of its own: there is no bar or shade up here to read it on.
             // Offline with titles still waiting for TMDB: say why nothing
             // arrives, rather than a count that never goes down.
+            // A drive that isn't connected stays noted here too (its toast
+            // is easy to miss on a TV), while some titles are still shown.
             Rectangle {
                 readonly property bool offline: library.tmdbKeyStatus === "offline"
                                                 && (library.status !== "" || library.unmatchedCount > 0)
+                readonly property var away: {
+                    void library.revision
+                    return row.count > 0 && !library.scanning ? library.absentDrives() : []
+                }
                 x: Theme.gutter
                 y: Math.max(Theme.px(20), Theme.safeY)
-                visible: library.status !== "" || offline
+                visible: library.status !== "" || offline || away.length > 0
                 width: statusText.implicitWidth + Theme.px(24)
                 height: Theme.px(32)
                 radius: height / 2
@@ -230,8 +265,9 @@ FocusScope {
                 Text {
                     id: statusText
                     anchors.centerIn: parent
-                    text: parent.offline ? qsTr("Offline · artwork and details will load when you're back online")
-                                         : library.status
+                    text: library.status !== "" ? library.status
+                        : parent.offline ? qsTr("Offline · artwork and details will load when you're back online")
+                        : qsTr("%1 isn't connected · its titles come back when it is").arg(parent.away.join(", "))
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontSmall
@@ -582,7 +618,7 @@ FocusScope {
                                 text: modelData.t
                                 color: tabPill.lit ? Theme.bg : tabPill.sel || (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.text : Theme.textDim
                                 font.family: Theme.font
-                                font.pixelSize: Theme.px(17)
+                                font.pixelSize: Theme.fs(17)
                                 font.weight: Font.Bold
                                 font.capitalization: Font.AllUppercase
                                 font.letterSpacing: Theme.capsSpacing
@@ -596,7 +632,7 @@ FocusScope {
                                 visible: text !== ""
                                 color: tabPill.lit ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint   // 5.5:1 on the pill
                                 font.family: Theme.font
-                                font.pixelSize: Theme.px(17)
+                                font.pixelSize: Theme.fs(17)
                                 font.weight: Font.DemiBold
                                 font.features: { "tnum": 1 }
                             }
@@ -852,7 +888,7 @@ FocusScope {
     GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.px(60) + Theme.safeY   // the hints keep clear of a TV's bottom edge
+        height: Theme.px(60)
         sourceItem: gridSection
         sourceRect: Qt.rect(0, gridSection.height - height, width, height)
         opacity: home.browsing && hints.shown ? 1 : 0

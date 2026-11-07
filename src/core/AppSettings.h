@@ -51,6 +51,16 @@ class AppSettings : public QObject {
     // Title and year under each cover in the grids; off shows covers only.
     KZ_SETTING(bool, coverTitles, CoverTitles, "ui/coverTitles", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
+    // Text size: "auto" (larger on a TV, as read from across a room; the
+    // default on the Deck's own screen), "default", "large", "larger".
+    KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
+    // Home's category tab, kept between launches.
+    KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
+    // Pause the video while Kinazala isn't the active app (the Steam menu,
+    // another app), and play on when it comes back.
+    KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
+    // Searches that led to a title, newest first (at most 6).
+    KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
     // TV safe area: "auto" (on when not on the Deck's own screen), "on", "off".
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)

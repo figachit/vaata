@@ -19,6 +19,7 @@ FocusScope {
     // The file couldn't be played: "drive" (its drive isn't connected),
     // "missing" (moved or renamed) or "decode" (damaged or unsupported).
     property string failure: ""
+    property bool pausedAway: false      // paused by leaving the app (see onStateChanged)
     property string failedDrive: ""
 
     readonly property bool hasNext: (info.nextId || -1) > 0
@@ -260,7 +261,17 @@ FocusScope {
     }
     Connections {
         target: Application
-        function onStateChanged() { if (Application.state !== Qt.ApplicationActive) player.save() }
+        // Away (the Steam menu, another app): save the place and, with the
+        // setting on, pause; back, play on if it was this that paused it.
+        function onStateChanged() {
+            if (Application.state !== Qt.ApplicationActive) {
+                player.save()
+                if (settings.pauseWhenAway && !mpv.paused && player.started) { player.pausedAway = true; mpv.paused = true }
+            } else if (player.pausedAway) {
+                player.pausedAway = false
+                mpv.paused = false
+            }
+        }
     }
 
     MpvItem {
@@ -379,7 +390,7 @@ FocusScope {
             anchors.centerIn: parent
             text: "❚❚"
             color: "white"
-            font.pixelSize: Theme.px(30)
+            font.pixelSize: Theme.fs(30)
         }
     }
 

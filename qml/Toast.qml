@@ -2,8 +2,11 @@ import QtQuick
 
 Rectangle {
     id: root
-    function show(msg) {
+    // ms: how long it stays (news that matters, like a drive coming or
+    // going, stays longer than a confirmation).
+    function show(msg, ms) {
         label.text = msg
+        hideTimer.interval = ms || 2600
         // A new toast drops in; one replacing a toast on screen just swaps text.
         if (root.opacity === 0 && !Theme.reduceMotion) dropAnim.restart()
         root.opacity = 1

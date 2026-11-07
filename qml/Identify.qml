@@ -235,7 +235,7 @@ FocusScope {
     }
 
     HintBar {
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
     Keys.onEscapePressed: app.back()

@@ -109,7 +109,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: [{ btn: "A", text: qsTr("Options") }, { btn: "B", text: qsTr("Back") }]
     }
 

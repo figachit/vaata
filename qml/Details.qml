@@ -143,8 +143,6 @@ FocusScope {
               ? { still: page.focusedEpisode.still, title: page.d.title || "" }
               : (page.d.id !== undefined ? page.d : null)
     }
-    // A little darker than home: text and buttons sit on top of the art here.
-    Rectangle { anchors.fill: parent; color: Theme.bg; opacity: 0.3 }
     // The info sits at the bottom: fade the art to dark there. No shade
     // from the left: the whole picture shows above the info.
     Scrim {
@@ -422,7 +420,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: episodeList.activeFocus
                ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Toggle watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
                : seasonTabs.activeFocus

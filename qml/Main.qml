@@ -25,6 +25,10 @@ Window {
     readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !onDeckScreen)
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
+    // Text size: Auto is Larger on a TV and Default on the Deck.
+    readonly property string textSize: settings.textSize === "auto" || !settings.textSize
+                                       ? (onDeckScreen ? "default" : "larger") : settings.textSize
+    Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.3 : app.textSize === "large" ? 1.15 : 1.0 }
 
     function openCard(card) {
         if (card.type === "episode")
@@ -40,7 +44,7 @@ Window {
         stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
     }
     function back() { if (stack.depth > 1) stack.pop() }
-    function toast(msg) { toastItem.show(msg) }
+    function toast(msg, ms) { toastItem.show(msg, ms) }
 
     // Titles back after their drive was away (an SD card plugged in again):
     // their watch state was kept all along, so say so.
@@ -49,12 +53,12 @@ Window {
         function onTitlesReturned(titles, drive) {
             var what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
             app.toast(drive !== "" ? qsTr("%1 is back: %2, with your progress").arg(drive).arg(what)
-                                   : qsTr("%1 back, with your progress").arg(what))
+                                   : qsTr("%1 back, with your progress").arg(what), 6000)
         }
         // ...and when it goes, so the titles don't seem lost.
         function onTitlesGone(titles, drive) {
             var what = titles === 1 ? qsTr("1 title hidden") : qsTr("%1 titles hidden").arg(titles)
-            app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what))
+            app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what), 6000)
         }
         // The library couldn't be saved: a dialog, not a status line, as
         // changes may be lost.
@@ -97,8 +101,13 @@ Window {
                 { text: qsTr("Back"), action: null } ], null, { art: "file", error: true })
             return
         }
+        // Home focuses this title when it shows again (see Home.refresh).
+        var p = library.playInfo(itemId)
+        lastPlayed = p.kind === "episode" ? { show: p.showId } : { movie: itemId }
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
+    // What was played last: {movie: id} or {show: id}, until Home uses it.
+    property var lastPlayed: null
     function openTrailer(key, title, logo) { stack.push(trailerComp, { youtubeKey: key, title: title, logo: logo || "" }) }
     function openHidden() { stack.push(hiddenComp) }
     function openRemoved() { stack.push(removedComp) }

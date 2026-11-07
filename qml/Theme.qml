@@ -79,12 +79,17 @@ QtObject {
     }
 
     readonly property string font: "Inter"
-    readonly property int fontCaption: px(12)   // badges, metadata under covers, timecodes
-    readonly property int fontSmall: px(13)
-    readonly property int fontBody: px(16)
-    readonly property int fontTitle: px(22)
-    readonly property int fontPage: px(32)      // page titles (Settings, Search, Artwork, …)
-    readonly property int fontHero: px(40)
+    // Text size on top of the layout's scale: 1 on the Deck, larger on a TV
+    // read from across a room (Main sets it from Settings → Text size). On
+    // a 1080p TV, Larger puts body text at ~28 px, near tvOS's 29 pt minimum.
+    property real textScale: 1.0
+    function fs(v) { return Math.round(px(v) * textScale) }
+    readonly property int fontCaption: fs(12)   // badges, metadata under covers, timecodes
+    readonly property int fontSmall: fs(13)
+    readonly property int fontBody: fs(16)
+    readonly property int fontTitle: fs(22)
+    readonly property int fontPage: fs(32)      // page titles (Settings, Search, Artwork, …)
+    readonly property int fontHero: fs(40)
     // Letter spacing for all-caps labels, which read cramped without it.
     readonly property real capsSpacing: px(1)
     // Large text reads too loose at Inter's default spacing: tighten it by
@@ -100,9 +105,9 @@ QtObject {
     property real safeX: 0
     property real safeY: 0
     readonly property int gutter: Math.round(Math.max(px(48), safeX))
-    // Where content starts below the top edge, and ends above the bottom one.
+    // Where content starts below the top edge. (The button hints along the
+    // bottom stay at the edge: they're on-demand help, not content.)
     readonly property int edgeTop: Math.round(Math.max(px(32), safeY))
-    readonly property int edgeBottom: Math.round(Math.max(px(16), safeY))
     readonly property int radius: px(8)
     // Covers, stills and artwork: just a hint of rounding (their rings and
     // hold outlines sit 3 px outside, at this + 3).

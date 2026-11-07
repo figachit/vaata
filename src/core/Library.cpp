@@ -2187,6 +2187,7 @@ QVariantMap Library::playInfo(int itemId)
         {"nextId", nextEpisode(itemId)},
         {"season", r.value("kind") == "episode" ? r.value("season").toInt() : 0},
         {"episode", r.value("kind") == "episode" ? r.value("episode").toInt() : 0},
+        {"showId", r.value("show_id").toInt()},
     };
     if (r.value("kind") == "episode") {
         const QVariantMap c = episodeCard(r, showRow(r.value("show_id").toInt()));

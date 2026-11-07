@@ -94,6 +94,9 @@ FocusScope {
         r.push({ label: qsTr("Skip intros automatically"), toggle: function() { return settings.skipIntro },
                  detail: qsTr("When the file has an intro chapter"),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
+        r.push({ label: qsTr("Pause when away"), toggle: function() { return settings.pauseWhenAway },
+                 detail: qsTr("Pause while the Steam menu or another app is open, and play on when you're back"),
+                 action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
         r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
@@ -131,6 +134,13 @@ FocusScope {
         r.push({ label: qsTr("Titles under covers"), toggle: function() { return settings.coverTitles },
                  detail: qsTr("Off shows only the covers in the grids"),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
+        r.push({ label: qsTr("Text size"), adjustable: true,
+                 value: function() {
+                     var k = settings.textSize || "auto"
+                     return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
+                 },
+                 detail: qsTr("Larger reads better from across a room. Auto: Larger on a TV, Default on the Deck's own screen"),
+                 adjust: function(dir) { settings.textSize = page.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
         r.push({ label: qsTr("TV safe area"), adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
@@ -474,7 +484,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]

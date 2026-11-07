@@ -36,6 +36,15 @@ Item {
     // The first backdrop of a page appears at once (it's usually the image
     // the previous page already showed); later changes cross-fade.
     property bool animated: false
+    // The next change is a cut, as the first one is: no wait, fade or settle
+    // (Home leaving the grid, under the dim).
+    function cutNext() {
+        swapTimer.stop()
+        animated = false
+        // Back to animated changes after this one (or right away, if the
+        // card turns out not to change).
+        Qt.callLater(function() { root.animated = true })
+    }
     onCardChanged: {
         if (!animated && card) {
             swapTimer.triggered()

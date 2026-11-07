@@ -14,7 +14,9 @@ with VAAPI hardware decoding on the Deck's GPU.
   **Identify…** fixes wrong matches or sets a title by hand. With TMDB, titles show their logo instead of
   their name (Settings → Title logos), backdrops come in full resolution on screens larger than 1280 px,
   and **Trailer** on a title page plays its YouTube trailer (through the bundled yt-dlp).
-- Resume position, watched state (automatic at 90%), favorites, next-episode autoplay, skip intro.
+- Resume position, watched state (automatic at 90%), favorites, next-episode autoplay, skip intro. Leaving
+  Kinazala mid-video (the Steam menu, another app) pauses it and plays on when you're back (Settings →
+  Playback → Pause when away).
   Watch state follows files you move or rename; titles on an unplugged drive are hidden and come back
   with their state when it is plugged in again.
 - Subtitles: embedded tracks and files next to the video are found automatically.
@@ -141,7 +143,8 @@ subtitles and artwork (or the whole show folder, or a movie's own folder) after 
 on a physical keyboard the arrow keys, Home, End and Delete do the same while you type), a **Paste** key
 (Ctrl+V / Shift+Insert), and LB (or Ctrl+Backspace) deletes a whole word. To type with **Steam's keyboard** instead, press the ⌨ key or STEAM + X;
 anything typed there goes straight in. Settings → **Text input → Steam keyboard** opens it automatically
-whenever a search or text field is focused.
+whenever a search or text field is focused. With the search field empty, **Recent** lists the last searches
+that led to a title (up to six); one press searches again.
 
 **Identify.** The page lists the title's original file and folder names under *Original name*; pick one
 to put it in the search box and search, then trim it with LB (delete word) if needed.
@@ -157,7 +160,9 @@ tiles, each with a frame from the start of the chapter; A jumps there, ▲ goes 
 Mark as watched/unwatched and Add to favorites; X still toggles watched. Favorite episodes get their own
 **Favorites** tab before the seasons.
 
-**Look.** Settings → Appearance → **Accent colour** (Amber, Coral, Rose, Violet, Sky, Mint). Watched titles
+**Look.** Settings → Appearance → **Text size** (Auto: larger on a TV, as read from across a room),
+**TV safe area** (Auto: keeps text and buttons clear of edges a TV may crop) and **Accent colour** (Amber,
+Coral, Rose, Violet, Sky, Mint). Watched titles
 and episodes are dimmed everywhere until focused.
 
 **Up next.** When an episode's credits start (a chapter called Credits/Ending/…, otherwise the last few

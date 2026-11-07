@@ -8,6 +8,7 @@
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScreen>
 #include <QStandardPaths>
 #include <QTimer>
 #include <clocale>
@@ -139,7 +140,7 @@ int main(int argc, char *argv[])
     app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
     app.setDesktopFileName("org.kinazala.Kinazala");
 
-    for (const char *f : {"Regular", "SemiBold", "Bold"})
+    for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(f)));
     // Inter for every text, also the ones that don't name a family (badges,
     // glyph labels); otherwise those fall back to the system font.
@@ -180,6 +181,24 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty("settings", &settings);
+
+    // Larger text (Settings → Appearance → Text size; Auto: on a TV, i.e. not
+    // the Deck's own 1280×800 screen) is also a step heavier: Inter Medium for
+    // text that doesn't ask for a weight, which reads better from across a
+    // room. The sizes themselves scale in QML (Theme.textScale).
+    auto applyTextWeight = [&settings]() {
+        const QString size = settings.textSize();
+        const QScreen *screen = QGuiApplication::primaryScreen();
+        const bool deck = screen && screen->size() == QSize(1280, 800);
+        const bool larger
+            = size == QLatin1String("large") || size == QLatin1String("larger") || (size != QLatin1String("default") && !deck);
+        QFont font(QStringLiteral("Inter"));
+        font.setWeight(larger ? QFont::Medium : QFont::Normal);
+        QGuiApplication::setFont(font);
+    };
+    applyTextWeight();
+    QObject::connect(&settings, &AppSettings::textSizeChanged, &app, applyTextWeight);
+    QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &app, applyTextWeight);
     ctx->setContextProperty("library", &library);
     ctx->setContextProperty("gamepad", &gamepad);
     ctx->setContextProperty("cec", &cec);

@@ -136,7 +136,7 @@ qt_add_qml_module(kinazala
 qt_add_resources(kinazala "fonts"
     PREFIX "/fonts"
     BASE fonts
-    FILES fonts/Inter-Regular.ttf fonts/Inter-SemiBold.ttf fonts/Inter-Bold.ttf
+    FILES fonts/Inter-Regular.ttf fonts/Inter-Medium.ttf fonts/Inter-SemiBold.ttf fonts/Inter-Bold.ttf
 )
 
 target_include_directories(kinazala PRIVATE src/player)

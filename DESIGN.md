@@ -124,11 +124,13 @@ icons, controls and focus indicators.
 ### Family and weights
 
 Inter only, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font, so every text uses it
-without naming it. Three weights, each with a job:
+without naming it. Four weights, each with a job:
 
 - **Bold:** page and row titles, category tabs, badges.
 - **SemiBold** (`Font.DemiBold`): buttons, cover titles, setting values, labels.
-- **Regular:** body and secondary text.
+- **Regular:** body and secondary text on the Deck.
+- **Medium:** the same text when it's larger (Text size Large or Larger, or Auto on a TV): the application
+  font becomes Inter Medium (`main.cpp`), so text that doesn't ask for a weight reads better across a room.
 
 No other weights: anything else would be synthesized.
 
@@ -145,6 +147,16 @@ No other weights: anything else would be synthesized.
 
 Deliberate exceptions: category tabs 17 px Bold (the Steam-style tabs), cover placeholder titles 18 px,
 the pause glyph 30 px. Anything else uses a token.
+
+### Text size (the TV case)
+
+On top of the layout scale (`Theme.px`), every font size is multiplied by `Theme.textScale` (`Theme.fs(v)`;
+a font size never uses `px()` directly). Settings → Appearance → Text size: Default 1.0, Large 1.15, Larger
+1.3; **Auto** is Larger when the picture isn't on the Deck's own 1280×800 screen (the same test as the TV safe
+area) and Default on the Deck. Why: tvOS asks for body text of at least 29 pt and titles of 48 pt on a 1080p TV
+seen from 2.5–3.5 m. Kinazala's layout scale alone gives ~22 px body and ~30 px titles there; Larger brings body
+to ~28 px and titles to ~39 px, close to those minimums, while the Deck (held at arm's length) keeps its sizes.
+Layout boxes (rows, pills, buttons) don't grow with it; they are sized to fit Larger text.
 
 ### Rules
 
@@ -229,8 +241,9 @@ the pause glyph 30 px. Anything else uses a token.
   decode gets a card with Try again / Back that stays until you choose.
 - **TV safe area** (Settings → Appearance; Auto = on when not on the Deck's own 1280×800 screen): text and
   controls keep Apple's tvOS margins, 80 pt from the sides and 60 pt from the top and bottom of a 1920×1080
-  picture (scaled), for TVs that crop the edges. `Theme.gutter`, `edgeTop`, `edgeBottom`, `safeX`, `safeY` carry
-  it; backdrops, video and the frosted bars still reach the edges.
+  picture (scaled), for TVs that crop the edges. `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it; backdrops,
+  video and the frosted bars still reach the edges. The button-hint rows along the bottom are the exception: they
+  stay 16 px from the edge, as on-demand help rather than content (a TV that crops its edges would hide them).
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`: a new page fades in over the old one,
   which must not show through and then vanish when the fade ends.
 - **Settings** follows Plasma System Settings' structure in Kinazala's own look: categories with icons on the left

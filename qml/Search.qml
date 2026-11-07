@@ -11,6 +11,14 @@ FocusScope {
     property string filter: "all"   // all, movies, shows
     property string initialText: ""
 
+    // A search that led to a title goes to the front of the recent ones.
+    function remember() {
+        var q = kb.text.trim()
+        if (q === "") return
+        var list = settings.recentSearches.filter(function(s) { return s.toLowerCase() !== q.toLowerCase() })
+        list.unshift(q)
+        settings.recentSearches = list.slice(0, 6)
+    }
     function refresh() {
         stale = false
         results = library.search(kb.text, filter)
@@ -80,7 +88,45 @@ FocusScope {
                     focus: ListView.isCurrentItem
                     onActivated: { filters.currentIndex = index; page.filter = modelData.k; page.refresh() }
                 }
-                Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus(); else kb.forceActiveFocus()
+                Keys.onDownPressed: {
+                    if (recent.visible) recent.forceActiveFocus()
+                    else if (grid.count > 0) grid.forceActiveFocus()
+                    else kb.forceActiveFocus()
+                }
+                Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
+            }
+            // Recent searches (ones that led to a title), while the field is
+            // empty: one press instead of typing again.
+            ListView {
+                id: recent
+                visible: kb.text === "" && count > 0
+                width: page.width - kb.width - Theme.gutter * 2 - top.spacing
+                height: Theme.px(36)
+                orientation: ListView.Horizontal
+                spacing: Theme.px(8)
+                interactive: false
+                keyNavigationEnabled: true
+                clip: true
+                model: settings.recentSearches
+                header: Text {
+                    width: implicitWidth + Theme.px(12)
+                    height: Theme.px(36)
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Recent")
+                    color: Theme.textFaint
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                }
+                delegate: Button {
+                    required property string modelData
+                    required property int index
+                    height: Theme.px(36)
+                    text: modelData
+                    focus: ListView.isCurrentItem
+                    onActivated: { kb.text = modelData; kb.typing = true; kb.forceActiveFocus() }
+                }
+                Keys.onUpPressed: filters.forceActiveFocus()
+                Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus()
                 Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
             }
         }
@@ -139,14 +185,14 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: { grid.currentIndex = index; grid.forceActiveFocus(); app.openCard(page.results[index]) }
+                onClicked: { grid.currentIndex = index; grid.forceActiveFocus(); page.remember(); app.openCard(page.results[index]) }
                 onPressAndHold: { gridMouse.menuOpened = true;  grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
             }
         }
         flickableDirection: Flickable.VerticalFlick
         HoldAction {
             id: gridHold
-            onTap: if (grid.currentIndex >= 0) app.openCard(page.results[grid.currentIndex])
+            onTap: if (grid.currentIndex >= 0) { page.remember(); app.openCard(page.results[grid.currentIndex]) }
             onHeld: app.titleMenu(page.results[grid.currentIndex])
         }
         Keys.onReturnPressed: (e) => gridHold.pressed(e)
@@ -176,7 +222,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: grid.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus
