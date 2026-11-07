@@ -133,7 +133,11 @@ QUrlQuery TmdbClient::withExtras() const
 
 void TmdbClient::movie(int id, Callback cb)
 {
-    get(QStringLiteral("/movie/%1").arg(id), withExtras(), std::move(cb));
+    // Credits too, for the director (watching stats).
+    QUrlQuery q = withExtras();
+    q.removeAllQueryItems("append_to_response");
+    q.addQueryItem("append_to_response", "images,videos,credits");
+    get(QStringLiteral("/movie/%1").arg(id), q, std::move(cb));
 }
 
 void TmdbClient::tv(int id, Callback cb)

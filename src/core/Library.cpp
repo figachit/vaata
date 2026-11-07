@@ -903,6 +903,13 @@ void Library::fetchMovieDetails(int id, int tmdbId)
                 {tmdbId, title, sortKey(title), yearOf(m.value("release_date").toString()).toInt(),
                  m.value("overview").toString(), m.value("runtime").toInt(), m.value("vote_average").toDouble(),
                  genreNames(m.value("genres").toArray()).join(", "), MetaDone, id});
+            QStringList directors;
+            for (const QJsonValue &c : m.value("credits").toObject().value("crew").toArray())
+                if (c.toObject().value("job").toString() == QLatin1String("Director"))
+                    directors.append(c.toObject().value("name").toString());
+            directors.removeDuplicates();
+            if (!directors.isEmpty())
+                m_db.write("UPDATE items SET directors=? WHERE id=?", {directors.join(", "), id});
             // Only fill in what's missing, and never artwork chosen by hand
             // (including "none").
             const QVariantMap r = m_db.row("SELECT poster, art_locked FROM items WHERE id=?", {id});
@@ -1009,6 +1016,11 @@ void Library::fetchShowDetails(int showId, int tmdbId)
                 {tmdbId, title, sortKey(title), yearOf(t.value("first_air_date").toString()).toInt(),
                  t.value("overview").toString(), t.value("vote_average").toDouble(),
                  genreNames(t.value("genres").toArray()).join(", "), MetaDone, showId});
+            QStringList creators;
+            for (const QJsonValue &c : t.value("created_by").toArray())
+                creators.append(c.toObject().value("name").toString());
+            if (!creators.isEmpty())
+                m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators.join(", "), showId});
             const QVariantMap r = m_db.row("SELECT poster, art_locked FROM shows WHERE id=?", {showId});
             if (r.value("poster").toString().isEmpty() && !(r.value("art_locked").toInt() & 1))
                 setImage("shows", showId, "poster", TmdbClient::imageUrl(t.value("poster_path").toString(), "w342"));
@@ -1565,14 +1577,16 @@ QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
         {"trailer", r.value("trailer").toString()},
         {"genres", r.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
-        {"progress", (!watched && dur > 0 && pos > 0) ? pos / dur : 0.0},
+        // A saved position means a viewing in progress, also a rewatch of a
+        // watched title (marking watched or finishing resets it to 0).
+        {"progress", (dur > 0 && pos > 0) ? pos / dur : 0.0},
         {"watched", watched},
         {"favorite", r.value("favorite").toBool()},
         {"hidden", r.value("hidden").toBool()},
         {"category", r.value("category").toString()},
         {"runtimeText", runtimeText(r.value("runtime").toInt())},
         {"runtimeMin", r.value("runtime").toInt() > 0 ? r.value("runtime").toInt() : int(dur / 60)},
-        {"resumable", !watched && pos > 30},
+        {"resumable", pos > 30},
         {"addedAt", r.value("added_at")},
         {"isNew", isNewSince(r.value("new_since").toLongLong())},
         {"sortTitle", sortTitleOf(r)},
@@ -1665,7 +1679,9 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"genres", show.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
         {"runtime", runtimeText(r.value("runtime").toInt())},
-        {"progress", (!watched && dur > 0 && pos > 0) ? pos / dur : 0.0},
+        // A saved position means a viewing in progress, also a rewatch of a
+        // watched title (marking watched or finishing resets it to 0).
+        {"progress", (dur > 0 && pos > 0) ? pos / dur : 0.0},
         {"watched", watched},
         {"favorite", show.value("favorite").toBool()},
         {"episodeFavorite", r.value("favorite").toBool()},
@@ -1730,9 +1746,9 @@ QVariantList Library::featured(int max)
     };
 
     // Started but not finished, and the next episode of shows being watched,
-    // ordered by when they were last played.
+    // by when they were last played.
     QList<QPair<qint64, QVariantMap>> resume;
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE missing=0 AND watched=0 AND position>30 AND hidden=0 "
+    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE missing=0 AND position>30 AND hidden=0 "
                                        "AND show_id NOT IN (SELECT id FROM shows WHERE hidden=1) "
                                        "ORDER BY last_played DESC LIMIT ?",
                                        {max})) {
@@ -1762,29 +1778,30 @@ QVariantList Library::featured(int max)
         const qint64 lp = m_db.scalar("SELECT MAX(last_played) FROM items WHERE show_id=?", {sid}).toLongLong();
         resume.append({lp, c});
     }
-    std::stable_sort(resume.begin(), resume.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
-    for (const auto &p : resume)
-        out.append(p.second);
-
-    // Then recently added titles that aren't already in the row.
-    QVariantList recent;
-    for (const QVariant &v :
-         m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 ORDER BY added_at DESC LIMIT ?", {max})) {
+    // Then recently added titles that aren't already in the row and aren't
+    // watched (a show: not every episode). When a title arrived is the later
+    // of its file's date and the scan that found it.
+    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND watched=0 "
+                                       "ORDER BY MAX(added_at, new_since) DESC LIMIT ?",
+                                       {max})) {
         const QVariantMap r = v.toMap();
         if (!movies.contains(r.value("id").toInt()))
-            recent.append(movieCard(r));
+            resume.append({qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), movieCard(r)});
     }
-    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE hidden=0 AND id IN (SELECT show_id FROM items WHERE missing=0) "
-                                       "ORDER BY added_at DESC LIMIT ?",
+    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE hidden=0 AND id IN "
+                                       "(SELECT show_id FROM items WHERE missing=0 AND watched=0) "
+                                       "ORDER BY MAX(added_at, new_since) DESC LIMIT ?",
                                        {max})) {
         const QVariantMap r = v.toMap();
         if (!shows.contains(r.value("id").toInt()))
-            recent.append(showCard(r));
+            resume.append({qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), showCard(r)});
     }
-    std::sort(recent.begin(), recent.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap().value("addedAt").toLongLong() > b.toMap().value("addedAt").toLongLong();
-    });
-    out += recent;
+
+    // One row, most recent first: what you were watching last, the next
+    // episode of a show you're on, and what just arrived, by when.
+    std::stable_sort(resume.begin(), resume.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    for (const auto &p : std::as_const(resume))
+        out.append(p.second);
     return out.mid(0, max);
 }
 
@@ -2067,7 +2084,7 @@ QVariantMap Library::details(const QString &type, int id)
         d["runtimeText"] = runtimeText(r.value("runtime").toInt());
         d["matched"] = r.value("meta_state").toInt() == MetaDone && r.value("tmdb_id").toInt() > 0;
         d["playId"] = id;
-        d["resume"] = !r.value("watched").toBool() && r.value("position").toDouble() > 30;
+        d["resume"] = r.value("position").toDouble() > 30;
         return d;
     }
 
@@ -2121,7 +2138,7 @@ QVariantMap Library::details(const QString &type, int id)
 
     // Episode to play from the big Play button: in-progress, else next unwatched.
     QVariantMap target = m_db.row(
-        "SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 AND position>30 ORDER BY last_played DESC LIMIT 1",
+        "SELECT * FROM items WHERE show_id=? AND missing=0 AND position>30 ORDER BY last_played DESC LIMIT 1",
         {showId});
     if (target.isEmpty()) {
         const QVariantList nu = nextUp({});
@@ -2143,7 +2160,7 @@ QVariantMap Library::details(const QString &type, int id)
         d["playId"] = target.value("id");
         d["playLabel"] = ec.value("code");
         d["playSeason"] = target.value("season");
-        d["resume"] = !target.value("watched").toBool() && target.value("position").toDouble() > 30;
+        d["resume"] = target.value("position").toDouble() > 30;
         d["position"] = target.value("position").toDouble();
     }
     return d;
@@ -2161,7 +2178,7 @@ QVariantMap Library::playInfo(int itemId)
     QVariantMap out{
         {"id", itemId},
         {"path", r.value("path")},
-        {"position", r.value("watched").toBool() ? 0.0 : r.value("position").toDouble()},
+        {"position", r.value("position").toDouble()},
         {"duration", r.value("duration").toDouble()},
         {"subDelay", r.value("sub_delay").toDouble()},
         {"sid", r.value("sid").toString()},
@@ -2206,7 +2223,8 @@ bool Library::saveProgress(int itemId, double position, double duration)
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     if (duration > 0 && position / duration >= kWatchedThreshold) {
         const bool was = m_db.scalar("SELECT watched FROM items WHERE id=?", {itemId}).toBool();
-        m_db.write("UPDATE items SET watched=1, position=0, duration=?, last_played=?, "
+        // Played to the end: watched by playing, whatever it was before.
+        m_db.write("UPDATE items SET watched=1, watched_via='play', position=0, duration=?, last_played=?, "
                    "play_count=play_count+? WHERE id=?",
                    {duration, now, was ? 0 : 1, itemId});
         scheduleChanged();
@@ -2218,6 +2236,90 @@ bool Library::saveProgress(int itemId, double position, double duration)
     return false;
 }
 
+void Library::recordSession(int itemId, double seconds, bool completed)
+{
+    // A peek (under half a minute) isn't a viewing.
+    if (itemId <= 0 || seconds < 30)
+        return;
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    m_db.write("INSERT INTO plays(item_id, at, seconds, completed) VALUES(?,?,?,?)",
+               {itemId, now - qint64(seconds), seconds, completed});
+}
+
+QVariantMap Library::stats(qint64 since)
+{
+    QVariantMap out;
+    // Watched titles, by how: played (to the end, in Kinazala) or marked.
+    const QVariantMap w = m_db.row(
+        "SELECT SUM(kind='movie' AND watched_via='play') AS mp, SUM(kind='movie' AND watched_via='mark') AS mm, "
+        "SUM(kind='episode' AND watched_via='play') AS ep, SUM(kind='episode' AND watched_via='mark') AS em "
+        "FROM items WHERE watched=1 AND (?=0 OR last_played>=?)",
+        {since, since});
+    out["moviesPlayed"] = w.value("mp").toInt();
+    out["moviesMarked"] = w.value("mm").toInt();
+    out["episodesPlayed"] = w.value("ep").toInt();
+    out["episodesMarked"] = w.value("em").toInt();
+    out["showsPlayed"] = m_db.scalar("SELECT COUNT(DISTINCT show_id) FROM items WHERE kind='episode' AND watched_via='play' "
+                                     "AND (?=0 OR last_played>=?)",
+                                     {since, since})
+                             .toInt();
+    // Shows finished: every episode watched, at least one of them played.
+    out["showsFinished"] = m_db.scalar("SELECT COUNT(*) FROM (SELECT show_id FROM items WHERE kind='episode' AND missing=0 "
+                                       "GROUP BY show_id HAVING MIN(watched)=1 AND SUM(watched_via='play')>0)")
+                               .toInt();
+
+    // Time actually spent watching, and what it was spent on.
+    const QVariantList sessions
+        = m_db.rows("SELECT p.seconds, p.item_id, i.kind, i.genres, i.year, i.directors, s.genres AS sgenres, s.year AS syear, "
+                    "s.creators FROM plays p JOIN items i ON i.id=p.item_id LEFT JOIN shows s ON s.id=i.show_id "
+                    "WHERE ?=0 OR p.at>=?",
+                    {since, since});
+    double total = 0;
+    QHash<QString, double> genres, decades;
+    QHash<QString, QSet<int>> directors; // director -> movies of theirs played
+    for (const QVariant &v : sessions) {
+        const QVariantMap r = v.toMap();
+        const double secs = r.value("seconds").toDouble();
+        total += secs;
+        const bool movie = r.value("kind") == QLatin1String("movie");
+        const QString g = movie ? r.value("genres").toString() : r.value("sgenres").toString();
+        for (const QString &name : g.split(QStringLiteral(", "), Qt::SkipEmptyParts))
+            genres[name] += secs;
+        const int year = movie ? r.value("year").toInt() : r.value("syear").toInt();
+        if (year > 0)
+            decades[QString::number(year / 10 * 10)] += secs;
+        if (movie)
+            for (const QString &d : r.value("directors").toString().split(QStringLiteral(", "), Qt::SkipEmptyParts))
+                directors[d].insert(r.value("item_id").toInt());
+    }
+    auto top = [](const QHash<QString, double> &h) {
+        QString best;
+        double most = 0;
+        for (auto it = h.cbegin(); it != h.cend(); ++it)
+            if (it.value() > most) {
+                most = it.value();
+                best = it.key();
+            }
+        return best;
+    };
+    out["hours"] = total / 3600.0;
+    out["sessions"] = sessions.size();
+    out["topGenre"] = top(genres);
+    out["topDecade"] = top(decades).isEmpty() ? 0 : top(decades).toInt();
+    // A favourite director only when more than one of their films was played.
+    QString director;
+    qsizetype most = 1;
+    for (auto it = directors.cbegin(); it != directors.cend(); ++it)
+        if (it.value().size() > most) {
+            most = it.value().size();
+            director = it.key();
+        }
+    out["topDirector"] = director;
+    out["topDirectorMovies"] = director.isEmpty() ? 0 : int(most);
+    out["firstPlayed"] = m_db.scalar("SELECT MIN(at) FROM plays").toLongLong();
+    return out;
+}
+
 void Library::saveTrackPrefs(int itemId, const QString &sid, const QString &aid, double subDelay, const QString &subFile)
 {
     m_db.write("UPDATE items SET sid=?, aid=?, sub_delay=?, sub_file=? WHERE id=?", {sid, aid, subDelay, subFile, itemId});
@@ -2226,18 +2328,26 @@ void Library::saveTrackPrefs(int itemId, const QString &sid, const QString &aid,
 void Library::setWatched(const QString &type, int id, bool watched)
 {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
+    // Marked by hand: "mark" for what wasn't watched yet (a title already
+    // watched by playing keeps that); unmarking clears it.
+    const QString via = QStringLiteral("watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
+                                       "ELSE '' END");
     if (type == "show")
-        m_db.write("UPDATE items SET watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE show_id=?",
-                   {watched, watched, now, id});
+        m_db.write("UPDATE items SET " + via + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
+                   "WHERE show_id=?",
+                   {watched, watched, watched, now, id});
     else
-        m_db.write("UPDATE items SET watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE id=?",
-                   {watched, watched, now, id});
+        m_db.write("UPDATE items SET " + via + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
+                   "WHERE id=?",
+                   {watched, watched, watched, now, id});
     scheduleChanged();
 }
 
 void Library::setSeasonWatched(int showId, int season, bool watched)
 {
-    m_db.write("UPDATE items SET watched=?, position=0 WHERE show_id=? AND season=?", {watched, showId, season});
+    m_db.write("UPDATE items SET watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
+               "ELSE '' END, watched=?, position=0 WHERE show_id=? AND season=?",
+               {watched, watched, showId, season});
     scheduleChanged();
 }
 

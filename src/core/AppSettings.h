@@ -48,10 +48,11 @@ class AppSettings : public QObject {
     // Open Steam's on-screen keyboard automatically for text fields.
     // Accent colour name (see Theme.qml) and dimming of watched titles everywhere.
     KZ_SETTING(QString, accentColor, AccentColor, "ui/accent", QStringLiteral("amber"))
-    KZ_SETTING(bool, fadeWatched, FadeWatched, "ui/fadeWatched", false)
     // Title and year under each cover in the grids; off shows covers only.
     KZ_SETTING(bool, coverTitles, CoverTitles, "ui/coverTitles", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
+    // TV safe area: "auto" (on when not on the Deck's own screen), "on", "off".
+    KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
     // Files and folders removed from the library (scans skip them).
     // Version of the title-matching rules last applied to unmatched titles.

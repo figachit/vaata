@@ -27,7 +27,7 @@ FocusScope {
     Column {
         id: head
         x: Theme.gutter
-        y: Theme.px(32)
+        y: Theme.edgeTop
         spacing: Theme.px(6)
         Text {
             text: qsTr("Add a library folder")
@@ -82,7 +82,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
         hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
     }
 

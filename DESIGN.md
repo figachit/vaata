@@ -76,7 +76,7 @@ nothing is. No artwork-derived tints and no extra brand colours; the posters alr
 | `accentText` | computed | Text on accent fills |
 | `danger` | `#E5484D` | Red text and icons |
 | `dangerFill` | `#D13438` | Filled destructive buttons (white label) |
-| `good` | `#46A758` | Watched ✓, valid status |
+| `good` | `#46A758` | The Watched button's ✓, valid status |
 | `scrim` | `#CC0B0D11` | Behind dialogs |
 
 Accents (Settings → Accent colour): Amber `#F5A524` (default), Coral `#FF6B5B`, Rose `#F0609E`,
@@ -186,14 +186,18 @@ the pause glyph 30 px. Anything else uses a token.
   tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
-- **Badges** all sit at the top right of a cover: the ✓ (or a show's unwatched count) in the corner, the
-  favourite's red ♥ chip (24 px, like the ✓) just left of it: the strongest mark on a cover.
+- **Badges** (`Badge`): one size and shape (22 px pill, 12 px semi-bold, even-width digits, 6 px from the edge)
+  in three kinds. *Current* (accent, dark text): the one in use, e.g. Now on a chapter, In use on artwork.
+  *Favorite*: a red circle with a white ♥. *Neutral* (bg at 80%, hairline edge, white text): information, e.g. a
+  show's unwatched count, an image's size. Placement by meaning: state at the top right, the heart always in the
+  very corner and other state to its left; facts at the bottom right; the progress bar along the bottom; the top
+  left stays empty (posters often put their own title art there).
 - **New titles** (arrived in a later scan, never focused; the Home grid only): a soft light outline (text at 40%,
   2 px, not the accent: a hint, quieter than a favourite) on the focus ring's line until first focused, and a soft band of light that sweeps across the cover once when the grid comes
   into view (staggered 50 ms per tile, capped; none with Reduce motion). Not new after a month either way.
 - **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour
   (green ✓, red ♥, as on the covers); no accent ring, so amber stays for the main action.
-- **Watched:** a ✓ badge, or with Settings → Fade watched, a dark layer over the art until focused.
+- **Watched:** a dark layer over the art until focused (no badge; the grid's Show filter lists watched or not).
 - **Shading over art** (`Scrim`): every fade from dark to clear eases in and out (smoothstep, 11 stops). A
   straight two-stop ramp changes at a constant rate and then stops where it meets solid or clear, and the eye
   sees that kink as a light band. Don't hand-write `GradientStop` ramps for shading; use `Scrim`.
@@ -202,6 +206,13 @@ the pause glyph 30 px. Anything else uses a token.
   subtitle size, position and colour changes show live; it stays clear of the bottom centre where subtitles sit.
 - **Browse all** (the row's last tile) keeps the previous tile's backdrop, lightly dimmed (45%; the grid's is 88%), with
   "Browse all" and the library's counts above the row.
+- **Player controls:** playback buttons on the left (play, ±10 s, chapters, next episode, then what happens after
+  the episode); picture and sound on the right. The seek bar is white, the accent only while it's focused or
+  hovered. Volume shows a level bar that pops up above its button while focused (▲▼ change it, A mutes; the
+  mouse can drag it), not a text tip.
+- **Subtitles** (plain text, e.g. SRT): Noto Sans Medium from the runtime (SIL Open Font License; covers Latin,
+  Cyrillic, Greek), size 44 at 720 lines, 2.2 outline softened by a 0.25 blur with a light shadow (offset 1), line spacing 3,
+  48 above the bottom. Styled ASS subtitles keep their own fonts.
 - **Up next** (player, during the credits): the next episode's still fills the card under a fade; "UP NEXT" in
   amber with the episode beside it in dim caps ("S1 · E51"; "Season 2" in amber when a new season starts), the
   title large. Next episode is the light "chosen" pill, not amber; with autoplay a thin accent line drains right
@@ -213,6 +224,10 @@ the pause glyph 30 px. Anything else uses a token.
   "empty"), no matches for a search, TMDB unreachable. Before playing, the file is checked: a missing drive or a
   moved file gets its own dialog (Try again / Rescan library) instead of a player that fails; a file that won't
   decode gets a card with Try again / Back that stays until you choose.
+- **TV safe area** (Settings → Appearance; Auto = on when not on the Deck's own 1280×800 screen): text and
+  controls keep Apple's tvOS margins, 80 pt from the sides and 60 pt from the top and bottom of a 1920×1080
+  picture (scaled), for TVs that crop the edges. `Theme.gutter`, `edgeTop`, `edgeBottom`, `safeX`, `safeY` carry
+  it; backdrops, video and the frosted bars still reach the edges.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`: a new page fades in over the old one,
   which must not show through and then vanish when the fade ends.
 - **Settings** follows Plasma System Settings' structure in Kinazala's own look: categories with icons on the left
@@ -242,14 +257,15 @@ Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement,
 ### Patterns
 
 - **Home backdrop**: it changes once focus rests (180 ms), so stepping or holding the D-pad doesn't fade through
-  every tile. The new picture cross-fades in (350 ms) at 103% and settles to rest (600 ms), like a camera coming
-  to a stop. The title text follows the picture, not focus: the old words
-  fade out (100 ms) and the new ones rise 8 px in (260 ms) when the new picture is on screen, or after 300 ms if it
-  is slow to load. Reduce motion: a plain cross-fade, the text without the rise.
-  *Tuning* (all in `qml/Hero.qml` unless noted): the rest delay is `swapTimer.interval`; the cross-fade is the
-  layer's `Behavior on opacity`; the settle is `settleIn` (`from` = start size, `duration`). Keep the settle longer
-  than the cross-fade, so the picture is still easing after it's fully in. The text handoff is `infoSwap` in
-  `qml/Home.qml` (out, then in), and `arriveTimer` caps how long the text waits for a slow picture.
+  every tile. Content that changes together runs on one timeline (`Theme.beatOut` 120, `beatIn` 300,
+  `beatSettle` 650 ms): the old title text goes (beatOut), the new picture cross-fades in (beatIn) at 103%, 1.5%
+  toward the side you moved to, and settles to rest (beatSettle) while the old picture eases 1% the other way; the
+  new text rises in with it (beatIn). Moving back plays the same change in reverse. Focus feedback (the tile's zoom
+  and ring) is not part of it: it answers the press at once. If the picture is slow to load, the text waits at
+  most 300 ms. Reduce motion: a plain cross-fade, the text without the rise.
+  *Tuning*: the beats in `qml/Theme.qml` set the whole sequence (keep beatSettle longer than beatIn, so the
+  picture is still easing after it's fully in). In `qml/Hero.qml`: the rest delay is `swapTimer.interval`, the
+  start size and shift are in `settleIn` and `onShownChanged`, and `arriveTimer` caps how long the text waits.
 - **Title page entrance** (signature): the backdrop is already up, so only the info arrives: it rises 24 px
   while fading in (450 ms), the episodes 60 ms later. Going back is a quick fade.
 - **Hold** (A, a mouse button or a finger, the same for all): the accent draws itself around the card on the
@@ -260,7 +276,7 @@ Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement,
 - **Tips** on icon buttons wait until focus or the pointer rests for 1.2 s (a remote moves slowly, and opening
   the player's controls focuses one); moving away hides them at once. Tips that carry a live value (volume)
   show as soon as you arrive.
-- **Toggles:** ✓ / ♥ / count badges pop in (scale 0.6 → 1, 150 ms) and fade out (100 ms); the Watched or
+- **Toggles:** badges pop in (scale 0.6 → 1, 150 ms) and fade out (100 ms); the Watched or
   Favorite button's icon pulses once.
 - **Category and season changes:** the content slides out the way you went (120 / 100 ms) and the new set slides
   in (220 ms); tabs follow at once.

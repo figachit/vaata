@@ -33,12 +33,16 @@ FocusScope {
         if (infoCard === null) { infoCard = c; infoIn = 1; return }
         infoSwap.restart()
     }
+    // On the backdrop's timeline (Theme.beat*): the old words go as the new
+    // picture starts to fade in, the new ones arrive with it.
     SequentialAnimation {
         id: infoSwap
-        NumberAnimation { target: home; property: "infoIn"; to: 0; duration: 100 }
+        NumberAnimation { target: home; property: "infoIn"; to: 0; duration: Theme.beatOut; easing.type: Easing.InSine }
         ScriptAction { script: home.infoCard = home.nextInfo }
-        NumberAnimation { target: home; property: "infoIn"; to: 1; duration: 260; easing.type: Theme.enterEasing }
+        NumberAnimation { target: home; property: "infoIn"; to: 1; duration: Theme.beatIn; easing.type: Theme.enterEasing }
     }
+    // Which way focus moved along the row, for the backdrop's direction.
+    property int lastRowIndex: 0
 
     // The row's last tile, Browse all, isn't a title: the previous tile's
     // backdrop stays up (dimmed, as in the grid it opens) instead of
@@ -217,7 +221,7 @@ FocusScope {
                 readonly property bool offline: library.tmdbKeyStatus === "offline"
                                                 && (library.status !== "" || library.unmatchedCount > 0)
                 x: Theme.gutter
-                y: Theme.px(20)
+                y: Math.max(Theme.px(20), Theme.safeY)
                 visible: library.status !== "" || offline
                 width: statusText.implicitWidth + Theme.px(24)
                 height: Theme.px(32)
@@ -301,6 +305,10 @@ FocusScope {
             // --- Featured row ---------------------------------------------
             ListView {
                 id: row
+                onCurrentIndexChanged: {
+                    hero.direction = currentIndex >= home.lastRowIndex ? 1 : -1
+                    home.lastRowIndex = currentIndex
+                }
                 readonly property real tileH: Theme.px(225)
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.px(8) }
                 height: tileH + Theme.px(28)   // room for the focus zoom
@@ -432,7 +440,17 @@ FocusScope {
             y: heroSection.height
             z: 2                       // over the grid, which scrolls under it
             width: parent.width
-            height: Theme.px(68)
+            // TV safe area: room on the side of the screen edge, below the
+            // bar on the hero screen, above it while browsing (barBody moves).
+            readonly property real edgeRoom: Math.max(0, Theme.safeY - Theme.px(12))
+            height: Theme.px(68) + edgeRoom
+            Item {
+                id: barBody
+                width: parent.width
+                height: Theme.px(68)
+                y: home.browsing ? catBar.edgeRoom : 0
+                Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
+            }
 
             // Frosted while browsing: the grid shows through, blurred. The
             // grid section starts at the bar's top, so the bar's area in it
@@ -481,7 +499,7 @@ FocusScope {
             Button {
                 id: searchBtn
                 x: Theme.gutter
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: barBody.verticalCenter
                 text: qsTr("Search")
                 icon: "search"
                 // Y is Search on the hero screen; while browsing it sorts.
@@ -494,7 +512,7 @@ FocusScope {
             }
             Button {
                 id: settingsBtn
-                anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: barBody.verticalCenter }
                 text: qsTr("Settings")
                 icon: "settings"
                 hint: "VIEW"
@@ -529,17 +547,17 @@ FocusScope {
             ButtonGlyph {
                 visible: home.browsing && app.hintsShown && !keyInjector.mouseActive
                 btn: "LB"
-                anchors { right: tabs.left; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+                anchors { right: tabs.left; rightMargin: Theme.px(16); verticalCenter: barBody.verticalCenter }
             }
             ButtonGlyph {
                 visible: home.browsing && app.hintsShown && !keyInjector.mouseActive
                 btn: "RB"
-                anchors { left: tabs.right; leftMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
+                anchors { left: tabs.right; leftMargin: Theme.px(16); verticalCenter: barBody.verticalCenter }
             }
             Row {
                 id: tabs
                 visible: row.count > 0
-                anchors.centerIn: parent
+                anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: barBody.verticalCenter }
                 spacing: Theme.px(10)
                 Repeater {
                     model: home.categories
@@ -571,7 +589,7 @@ FocusScope {
                             }
                             // Number of titles in the category (with its filters).
                             Text {
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenter: barBody.verticalCenter
                                 // Empty categories show no number. Same size as
                                 // the name, just dimmer.
                                 text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
@@ -668,6 +686,9 @@ FocusScope {
                         readonly property int columns: layout.columns
                         anchors { top: parent.top; bottom: parent.bottom }
                         topMargin: catBar.height + Theme.px(12) - layout.cardY + Theme.px(10)
+                        // A Flickable keeps its position when the margin grows (the TV
+                        // safe area turning on): on the first row, keep it in view.
+                        onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
                         x: layout.x
                         width: layout.width
                         bottomMargin: bottomBar.height + Theme.px(8)   // the last row clears the bottom strip
@@ -831,7 +852,7 @@ FocusScope {
     GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.px(60)
+        height: Theme.px(60) + Theme.safeY   // the hints keep clear of a TV's bottom edge
         sourceItem: gridSection
         sourceRect: Qt.rect(0, gridSection.height - height, width, height)
         opacity: home.browsing && hints.shown ? 1 : 0
@@ -843,7 +864,7 @@ FocusScope {
         // right, where the old top bar was (the category bar has the
         // bottom edge).
         x: home.browsing ? Theme.gutter : parent.width - Theme.gutter - width
-        y: home.browsing ? bottomBar.y + (bottomBar.height - height) / 2 : Theme.px(24)
+        y: home.browsing ? bottomBar.y + (Theme.px(60) - height) / 2 : Math.max(Theme.px(24), Theme.safeY)
         visible: home.browsing || row.activeFocus
         // Search (Y), Sort (Y) and the category keys (L1/R1) are on the
         // buttons themselves.

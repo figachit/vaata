@@ -14,7 +14,7 @@ FocusScope {
     Text {
         id: heading
         x: Theme.gutter
-        y: Theme.px(32)
+        y: Theme.edgeTop
         text: qsTr("Removed titles")
         color: Theme.text
         font.family: Theme.font
@@ -73,7 +73,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
         hints: [{ btn: "A", text: qsTr("Put back") }, { btn: "B", text: qsTr("Back") }]
     }
 

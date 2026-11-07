@@ -69,6 +69,15 @@ public:
     Q_INVOKABLE int nextEpisode(int itemId);
     // Returns true when this call marked the item as watched.
     Q_INVOKABLE bool saveProgress(int itemId, double position, double duration);
+    // One viewing ended: `seconds` actually played (not position), and
+    // whether it reached the end. Feeds stats(); under 30 s is ignored.
+    Q_INVOKABLE void recordSession(int itemId, double seconds, bool completed);
+    // Watching stats (since a time, 0 = ever): moviesPlayed / moviesMarked,
+    // episodesPlayed / episodesMarked, showsPlayed, showsFinished, hours,
+    // sessions, topGenre, topDecade, topDirector (+ topDirectorMovies, only
+    // with 2+ of their films played), firstPlayed. "Played" means watched to
+    // the end in Kinazala; "marked" means marked as watched by hand.
+    Q_INVOKABLE QVariantMap stats(qint64 since = 0);
     Q_INVOKABLE void saveTrackPrefs(int itemId, const QString &sid, const QString &aid, double subDelay, const QString &subFile);
 
     // --- State ------------------------------------------------------------

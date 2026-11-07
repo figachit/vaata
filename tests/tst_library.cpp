@@ -208,6 +208,67 @@ private slots:
         QVERIFY(!card(lib, "Lost").value("isNew").toBool());
     }
 
+    // Stats tell a title played to the end from one marked as watched, and
+    // count only time actually played.
+    void statsTellPlayedFromMarked()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Alien.1979.mkv", 'j');
+        write(r, "Heat.1995.mkv", 'k');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int alien = card(lib, "Alien").value("id").toInt();
+        const int heat = card(lib, "Heat").value("id").toInt();
+        lib.setWatched("movie", heat, true);                 // marked by hand
+        lib.recordSession(alien, 5400, true);                // played...
+        lib.saveProgress(alien, 6900, 7000);                 // ...to the end
+        lib.recordSession(alien, 10, false);                 // a peek: not counted
+
+        const QVariantMap s = lib.stats();
+        QCOMPARE(s.value("moviesPlayed").toInt(), 1);
+        QCOMPARE(s.value("moviesMarked").toInt(), 1);
+        QCOMPARE(s.value("sessions").toInt(), 1);
+        QCOMPARE(s.value("hours").toDouble(), 1.5);
+
+        // Unmarking clears how it was watched.
+        lib.setWatched("movie", heat, false);
+        QCOMPARE(lib.stats().value("moviesMarked").toInt(), 0);
+    }
+
+    // A watched movie rewatched and left halfway: it leads the featured row,
+    // resumes where it was left, and stays watched.
+    void rewatchResumesAndStaysWatched()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Alien.1979.mkv", 'l');
+        write(r, "Heat.1995.mkv", 'm');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int alien = card(lib, "Alien").value("id").toInt();
+        lib.setWatched("movie", alien, true);
+        QVERIFY(lib.featured(10).isEmpty() || lib.featured(10).value(0).toMap().value("id").toInt() != alien);
+
+        lib.saveProgress(alien, 1200, 7000);   // rewatching, left at 20 min
+        const QVariantMap first = lib.featured(10).value(0).toMap();
+        QCOMPARE(first.value("id").toInt(), alien);
+        QVERIFY(first.value("resume").toBool());
+        QCOMPARE(lib.playInfo(alien).value("position").toDouble(), 1200.0);
+        QVERIFY(lib.details("movie", alien).value("resume").toBool());
+        QVERIFY(card(lib, "Alien").value("watched").toBool());
+    }
+
     // Before playing: the file is there, or it's gone (moved or renamed).
     void fileStateBeforePlaying()
     {
@@ -330,7 +391,9 @@ private slots:
         QSqlDatabase::removeDatabase("old");
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 6);
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 7);
+        // Watched before stats existed, never played in Kinazala: marked.
+        QCOMPARE(db.scalar("SELECT watched_via FROM items WHERE guess_title='Alien'").toString(), QStringLiteral("mark"));
         QCOMPARE(db.scalar("SELECT new_since FROM items WHERE guess_title='Alien'").toInt(), 0);
         QCOMPARE(db.scalar("SELECT watched FROM items WHERE guess_title='Alien'").toInt(), 1);
         QVERIFY(db.scalar("SELECT COUNT(fhash) + COUNT(logo) + COUNT(extras) FROM items").isValid());

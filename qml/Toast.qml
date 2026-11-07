@@ -11,7 +11,7 @@ Rectangle {
     }
 
     anchors.horizontalCenter: parent.horizontalCenter
-    y: Theme.px(28)
+    y: Math.max(Theme.px(28), Theme.safeY)
     z: 1000
     width: label.implicitWidth + Theme.px(40)
     height: Theme.px(42)

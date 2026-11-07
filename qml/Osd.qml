@@ -43,6 +43,7 @@ FocusScope {
     signal seekRelease()
     signal toggleRemaining()
     signal volumeStep(int dir)
+    signal volumeSet(real level)       // 0–100, from the volume pop-up's bar
     signal hideRequested()
     signal activity()
 
@@ -147,7 +148,7 @@ FocusScope {
     }
     FocusScope {
         id: topZone
-        anchors { left: parent.left; leftMargin: Theme.gutter - Theme.px(8); top: parent.top; topMargin: Theme.px(22) }
+        anchors { left: parent.left; leftMargin: Theme.gutter - Theme.px(8); top: parent.top; topMargin: Math.max(Theme.px(22), Theme.safeY) }
         width: topRow.width
         height: topRow.height
         Row {
@@ -185,7 +186,7 @@ FocusScope {
         }
     }
     Column {
-        anchors { right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.px(26) }
+        anchors { right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Math.max(Theme.px(26), Theme.safeY + Theme.px(4)) }
         Text {
             anchors.right: parent.right
             text: Qt.formatTime(clock.now, "hh:mm")
@@ -221,7 +222,8 @@ FocusScope {
     Item {
         id: bottomBar
         width: parent.width
-        readonly property real baseH: Theme.px(26 + 8 + 30 + 18 + 48 + 24)
+        // The last 24 px is the bottom edge; a TV's safe area may want more.
+        readonly property real baseH: Theme.px(26 + 8 + 30 + 18 + 48) + Math.max(Theme.px(24), Theme.safeY)
         readonly property real stripH: osd.hasChapters ? Theme.px(210) : 0
         height: baseH + stripH
         y: osd.height - baseH - (osd.chaptersOpen ? stripH : 0)
@@ -315,11 +317,14 @@ FocusScope {
                 radius: height / 2
                 color: Theme.track
                 readonly property real frac: bottomBar.dur > 0 ? Math.min(1, bottomBar.pos / bottomBar.dur) : 0
+                // White at rest; the accent while the bar is focused (or
+                // hovered), when it is the thing being used.
                 Rectangle {
                     width: parent.width * track.frac
                     height: parent.height
                     radius: height / 2
-                    color: Theme.accent
+                    color: barZone.activeFocus || (seekMouse.containsMouse && app.hoverAt(seekMouse)) ? Theme.accent : Theme.text
+                    Behavior on color { ColorAnimation { duration: Theme.anim } }
                 }
                 Repeater {
                     model: osd.mpv ? osd.mpv.chapters : []
@@ -410,12 +415,6 @@ FocusScope {
                 Button { id: chapterPrevBtn; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); flat: true; onActivated: osd.action("chapterPrev") }
                 Button { id: chapterNextBtn; visible: osd.hasChapters; icon: "chapterNext"; tip: qsTr("Next chapter"); flat: true; onActivated: osd.action("chapterNext") }
                 Button { id: nextBtn; visible: osd.hasNext; icon: "nextEpisode"; tip: qsTr("Next episode"); flat: true; onActivated: osd.action("next") }
-            }
-
-            // Picture & sound
-            Row {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: Theme.px(8)
                 // What happens when the episode ends: play the next one or stop.
                 Button {
                     id: autoplayBtn
@@ -426,13 +425,77 @@ FocusScope {
                     tipDelay: 0   // a live value: shown as soon as you move here
                     onActivated: osd.action("autoplay")
                 }
+            }
+
+            // Picture & sound
+            Row {
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: Theme.px(8)
+                // Volume: focused, a level bar pops up above the button
+                // (▲▼ change it, A mutes) instead of a text tip.
                 Button {
                     id: volumeBtn
                     flat: true
                     icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
-                    tip: osd.muted ? qsTr("Muted · A to unmute") : qsTr("▲▼ Volume %1%").arg(Math.round(osd.volume))
-                    tipDelay: 0   // a live value: shown as soon as you move here
                     onActivated: osd.action("volume")
+
+                    Rectangle {
+                        id: volumePop
+                        readonly property bool shown: volumeBtn.activeFocus || (volumeBtn.hovered && volMouse.containsMouse) || volMouse.containsMouse
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.px(10) }
+                        width: Theme.px(44)
+                        height: Theme.px(168)
+                        radius: width / 2
+                        color: "#F0161A21"
+                        border.width: 1
+                        border.color: Theme.hairline
+                        visible: opacity > 0
+                        opacity: shown ? 1 : 0
+                        scale: shown || Theme.reduceMotion ? 1 : 0.94
+                        transformOrigin: Item.Bottom
+                        Behavior on opacity { NumberAnimation { duration: volumePop.shown ? 150 : 100 } }
+                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                        Text {
+                            id: volText
+                            anchors { top: parent.top; topMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
+                            text: osd.muted ? "—" : Math.round(osd.volume)
+                            color: Theme.text
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontSmall
+                            font.weight: Font.DemiBold
+                            font.features: { "tnum": 1 }
+                        }
+                        // The level: muted shows the track empty, the set level kept faint.
+                        Rectangle {
+                            id: volTrack
+                            anchors { top: volText.bottom; topMargin: Theme.px(8); bottom: parent.bottom; bottomMargin: Theme.px(16)
+                                      horizontalCenter: parent.horizontalCenter }
+                            width: Theme.px(6)
+                            radius: width / 2
+                            color: Theme.track
+                            Rectangle {
+                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                height: parent.height * Math.min(1, osd.volume / 100)
+                                radius: width / 2
+                                color: osd.muted ? Theme.textFaint : Theme.text
+                                Behavior on height { NumberAnimation { duration: 100 } }
+                            }
+                        }
+                        // Mouse: click or drag along the bar to set it.
+                        MouseArea {
+                            id: volMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            function setAt(y) {
+                                var p = volTrack.mapFromItem(volMouse, 0, y).y
+                                var v = Math.round(Math.max(0, Math.min(1, 1 - p / volTrack.height)) * 100)
+                                osd.volumeSet(v)
+                            }
+                            onPressed: (m) => setAt(m.y)
+                            onPositionChanged: (m) => { if (pressed) setAt(m.y) }
+                            onWheel: (w) => osd.volumeStep(w.angleDelta.y > 0 ? 1 : -1)
+                        }
+                    }
                 }
                 Button { id: subsBtn; visible: osd.showTrackButtons; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
                 Button { id: audioBtn; visible: osd.showTrackButtons; flat: true; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
@@ -491,12 +554,11 @@ FocusScope {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                     }
-                    Rectangle {
-                        visible: chapterTile.isPlaying
-                        anchors { left: parent.left; top: parent.top; margins: Theme.px(6) }
-                        width: nowText.implicitWidth + Theme.px(12); height: Theme.px(20); radius: height / 2
-                        color: Theme.accent
-                        Text { id: nowText; anchors.centerIn: parent; text: qsTr("Now"); color: Theme.accentText; font.pixelSize: Theme.fontCaption; font.bold: true }
+                    Badge {
+                        kind: "current"
+                        text: qsTr("Now")
+                        shown: chapterTile.isPlaying
+                        anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
                     }
                     Rectangle {
                         anchors { fill: parent; margins: -Theme.px(3) }

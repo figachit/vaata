@@ -143,6 +143,18 @@ bool Database::migrate()
     // until it is first focused in the grid (0 = not new).
     if (version < 6 && !step(6, both("new_since INT DEFAULT 0")))
         return false;
+    // v7: watching stats. How a title became watched ("play": played to the
+    // end; "mark": marked by hand; titles watched before this guess from
+    // their play count), every viewing session, and who made it.
+    if (version < 7
+        && !step(7, {"ALTER TABLE items ADD COLUMN watched_via TEXT DEFAULT ''",
+                     "ALTER TABLE items ADD COLUMN directors TEXT",
+                     "ALTER TABLE shows ADD COLUMN creators TEXT",
+                     "CREATE TABLE IF NOT EXISTS plays(id INTEGER PRIMARY KEY, item_id INT NOT NULL, at INT NOT NULL, "
+                     "seconds REAL DEFAULT 0, completed INT DEFAULT 0)",
+                     "CREATE INDEX IF NOT EXISTS plays_item ON plays(item_id)",
+                     "UPDATE items SET watched_via=CASE WHEN watched=0 THEN '' WHEN play_count>0 THEN 'play' ELSE 'mark' END"}))
+        return false;
     return true;
 }
 

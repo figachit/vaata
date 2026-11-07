@@ -33,7 +33,7 @@ FocusScope {
     Row {
         id: top
         x: Theme.gutter
-        y: Theme.px(32)
+        y: Theme.edgeTop
         spacing: Theme.px(36)
 
         OnScreenKeyboard {
@@ -176,7 +176,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
         hints: grid.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus

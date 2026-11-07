@@ -114,6 +114,7 @@ qt_add_qml_module(kinazala
         qml/FileInfoDialog.qml
         qml/Illustration.qml
         qml/EmptyState.qml
+        qml/Badge.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
         qml/HintBar.qml

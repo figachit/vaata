@@ -122,6 +122,7 @@ FocusScope {
         onHideRequested: page.hideOsd()
         onSeekKey: (dir, autoRepeat) => mpv.seek(dir * 10)
         onVolumeStep: (dir) => page.setVolume(app.volume + dir * 5)
+        onVolumeSet: (level) => page.setVolume(level)
         onChapterSeek: (t) => mpv.seek(t, true)
         onAction: (key) => {
             switch (key) {

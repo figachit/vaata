@@ -131,9 +131,10 @@ FocusScope {
         r.push({ label: qsTr("Titles under covers"), toggle: function() { return settings.coverTitles },
                  detail: qsTr("Off shows only the covers in the grids"),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
-        r.push({ label: qsTr("Fade watched"), toggle: function() { return settings.fadeWatched },
-                 detail: qsTr("Dim watched titles and episodes everywhere"),
-                 action: function() { settings.fadeWatched = !settings.fadeWatched } })
+        r.push({ label: qsTr("TV safe area"), adjustable: true,
+                 value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
+                 detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
+                 adjust: function(dir) { settings.tvSafeArea = page.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
         r.push({ label: qsTr("Reduce motion"), toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade instead of sliding, popping and zooming"),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
@@ -186,7 +187,7 @@ FocusScope {
         Text {
             id: heading
             x: Theme.gutter
-            y: Theme.px(32)
+            y: Theme.edgeTop
             text: qsTr("Settings")
             color: Theme.text
             font.family: Theme.font
@@ -263,7 +264,7 @@ FocusScope {
         Column {
             id: paneHead
             x: (pane.width - pane.formWidth) / 2
-            y: Theme.px(40)
+            y: Theme.edgeTop + Theme.px(8)
             spacing: Theme.px(2)
             Text {
                 text: page.current.title
@@ -473,7 +474,7 @@ FocusScope {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]

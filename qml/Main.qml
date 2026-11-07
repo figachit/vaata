@@ -19,6 +19,12 @@ Window {
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
+    // The Deck's own panel is 1280×800 and shows every pixel; anything else
+    // is taken to be a TV (or monitor) that may crop the edges.
+    readonly property bool onDeckScreen: Screen.width === 1280 && Screen.height === 800
+    readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !onDeckScreen)
+    Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
+    Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
 
     function openCard(card) {
         if (card.type === "episode")
@@ -121,7 +127,7 @@ Window {
         var label = card.type === "episode" ? card.code : (type === "show" ? d.playLabel : "")
         var list = []
         if (playId > 0) {
-            if (pos > 30 && !d.watched) {
+            if (pos > 30) {
                 list.push({ text: label ? qsTr("Resume %1").arg(label) : qsTr("Resume from %1").arg(Theme.formatTime(pos)),
                             action: function() { startPlayer(playId, pos) } })
                 list.push({ text: qsTr("Start over"), action: function() { startPlayer(playId, 0) } })
@@ -147,7 +153,7 @@ Window {
         if (!ep || ep.id === undefined) return
         var pos = library.playInfo(ep.id).position || 0
         var list = []
-        if (pos > 30 && !ep.watched) {
+        if (pos > 30) {
             list.push({ text: qsTr("Resume from %1").arg(Theme.formatTime(pos)), action: function() { startPlayer(ep.id, pos) } })
             list.push({ text: qsTr("Start over"), action: function() { startPlayer(ep.id, 0) } })
         } else {

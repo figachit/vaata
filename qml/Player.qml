@@ -26,8 +26,26 @@ FocusScope {
     readonly property bool inIntro: chapterNow !== null && /^(intro|opening|op|recap|previously)/i.test(chapterNow.title || "")
                                     && mpv.chapter + 1 < mpv.chapters.length
 
+    // Watching stats: the seconds actually played in this viewing (not the
+    // position: seeks and pauses don't count), and whether it got to the
+    // end. Reported when the viewing ends (another file, Back, closing).
+    property real sessionSeconds: 0
+    property bool sessionCompleted: false
+    Timer {
+        interval: 1000
+        repeat: true
+        running: player.started && !mpv.paused && player.failure === "" && !player.finished
+        onTriggered: player.sessionSeconds += 1
+    }
+    function endSession(done) {
+        if (itemId > 0) library.recordSession(itemId, sessionSeconds, done || sessionCompleted)
+        sessionSeconds = 0
+        sessionCompleted = false
+    }
+
     function load(id, start) {
         save()
+        endSession(false)
         itemId = id
         info = library.playInfo(id)
         nextDismissed = false
@@ -43,11 +61,24 @@ FocusScope {
 
     function save() {
         if (itemId <= 0 || !(mpv.duration > 0)) return
+        // Into the credits (or the last tenth): this viewing finished it.
+        if (mpv.position >= player.creditsStart || mpv.position / mpv.duration >= 0.9) sessionCompleted = true
         library.saveProgress(itemId, mpv.position, mpv.duration)
         library.saveTrackPrefs(itemId, mpv.sid, mpv.aid, mpv.subDelay, subFile)
     }
 
+    // Plain-text subtitles (SRT and the like): Noto Sans Medium from the
+    // runtime (SIL Open Font License; Latin, Cyrillic, Greek and more), a
+    // thin soft outline with a light shadow instead of a heavy border, and a
+    // little air between lines. Styled (ASS) subtitles keep their own look.
     function applySubStyle() {
+        mpv.setProp("sub-font", "Noto Sans Medium")
+        mpv.setProp("sub-font-size", 44)          // at 720 lines, scaled to the picture
+        mpv.setProp("sub-line-spacing", 3)
+        mpv.setProp("sub-blur", 0.25)             // just softens the outline's edge
+        mpv.setProp("sub-border-color", "#E6000000")
+        mpv.setProp("sub-shadow-color", "#80000000")
+        mpv.setProp("sub-margin-y", 48)        // clear of the bottom edge (TVs crop it)
         mpv.setProp("sub-scale", settings.subScale)
         mpv.setProp("sub-pos", settings.subPos)
         mpv.setProp("sub-color", settings.subColor)
@@ -61,7 +92,7 @@ FocusScope {
             mpv.setProp("sub-shadow-offset", 1.5)
         } else {
             mpv.setProp("sub-border-style", "outline-and-shadow")
-            mpv.setProp("sub-border-size", 3)
+            mpv.setProp("sub-border-size", 2.2)
             mpv.setProp("sub-shadow-offset", 1)
         }
     }
@@ -71,6 +102,7 @@ FocusScope {
 
     function exit() {
         save()
+        endSession(false)
         mpv.stop()
         app.back()
     }
@@ -79,6 +111,7 @@ FocusScope {
         nextCard.countdown = 15   // the old file's time is still shown until the next one loads
         save()                    // track choices for this episode
         library.saveProgress(itemId, mpv.duration, mpv.duration)   // counts as watched, from the start
+        endSession(true)
         itemId = 0                // saved: load() must not save the credits position over it
         load(info.nextId, 0)
     }
@@ -212,6 +245,7 @@ FocusScope {
     }
     Component.onDestruction: {
         save()
+        endSession(false)
         inhibitor.active = false
         library.playing = false
     }
@@ -366,6 +400,7 @@ FocusScope {
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
+        onVolumeSet: (level) => player.setVolume(level)
         onAction: (key) => {
             switch (key) {
             case "pause": mpv.togglePause(); break
@@ -430,7 +465,7 @@ FocusScope {
         id: skipIntro
         visible: player.inIntro && !settings.skipIntro && player.panel === "" && !osd.chaptersOpen
         // Above the controls while they show, near the bottom otherwise.
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
+        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.px(200) : Theme.px(48)) + Theme.safeY }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
         text: qsTr("Skip intro")
         primary: true
@@ -444,7 +479,7 @@ FocusScope {
         id: nextCard
         visible: player.started && player.hasNext && !player.nextDismissed && player.panel === "" && !osd.chaptersOpen
                  && mpv.position >= player.creditsStart
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: osd.shown ? Theme.px(200) : Theme.px(48) }
+        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.px(200) : Theme.px(48)) + Theme.safeY }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
         width: Theme.px(440)
         // At least the still's 16:9; taller when a long title wraps.

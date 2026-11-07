@@ -92,7 +92,17 @@ QtObject {
     // from 22 px up). Body and smaller text stay at 0.
     function displaySpacing(size) { return -0.02 * size }
 
-    readonly property int gutter: px(48)
+    // TV safe area (Apple's tvOS guide: content 60 pt from the top and
+    // bottom, 80 pt from the sides of a 1920×1080 picture), for TVs that
+    // crop the edges. Main sets it from Settings → Appearance → TV safe area
+    // (Auto: on when the picture isn't on the Deck's own screen).
+    // Backdrops and video still fill the screen; text and controls keep in.
+    property real safeX: 0
+    property real safeY: 0
+    readonly property int gutter: Math.round(Math.max(px(48), safeX))
+    // Where content starts below the top edge, and ends above the bottom one.
+    readonly property int edgeTop: Math.round(Math.max(px(32), safeY))
+    readonly property int edgeBottom: Math.round(Math.max(px(16), safeY))
     readonly property int radius: px(8)
     // Covers, stills and artwork: just a hint of rounding (their rings and
     // hold outlines sit 3 px outside, at this + 3).
@@ -105,6 +115,13 @@ QtObject {
     function move(ms) { return reduceMotion ? 0 : ms }
     // Confident arrival for entrances (close to cubic-bezier(0.16, 1, 0.3, 1)).
     readonly property int enterEasing: Easing.OutQuint
+    // One timeline for content that changes together (Home's backdrop and
+    // its title text): out quickly, in at the standard pace, the backdrop
+    // settling over the longer one. Focus feedback (zoom, ring) stays
+    // separate and immediate (anim).
+    readonly property int beatOut: 120
+    readonly property int beatIn: 300
+    readonly property int beatSettle: 650
 
     // Stable colour for title cards without artwork.
     function tint(str) {

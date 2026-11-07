@@ -41,14 +41,11 @@ Item {
     function shine() { if (isNew && !Theme.reduceMotion) shineAnim.restart() }
     onShineActiveChanged: if (shineActive) shine()
     Component.onCompleted: if (shineActive) shine()
-    // Settings → Fade watched: watched titles/episodes are dimmed (instead of
-    // the ✓ badge) until focused or hovered.
-    readonly property bool fadeWatched: settings.fadeWatched
-    readonly property bool showWatched: !fadeWatched
-    // Dimmed with a dark layer over the art (not transparency, which would
-    // let the backdrop show through the cover).
+    // Watched titles and episodes are dimmed until focused or hovered: a dark
+    // layer over the art (not transparency, which would let the backdrop
+    // show through the cover).
     property bool fadeWhenWatched: true   // off on the title page's big cover
-    readonly property bool dimmed: fadeWhenWatched && fadeWatched && card.watched === true && !focused && !hoverShown
+    readonly property bool dimmed: fadeWhenWatched && card.watched === true && !(card.progress > 0) && !focused && !hoverShown
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -141,55 +138,24 @@ Item {
             }
         }
 
-        // Watched badge
-        Rectangle {
-            // Badges pop in when the state changes and simply fade out.
-            id: watchedBadge
-            readonly property bool shown: root.card.watched === true && root.showWatched
-            visible: opacity > 0
-            opacity: shown ? 1 : 0
-            scale: shown || Theme.reduceMotion ? 1 : 0.6
-            Behavior on opacity { NumberAnimation { duration: watchedBadge.shown ? 150 : 100 } }
-            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
-            width: Theme.px(24); height: width; radius: width / 2
-            color: Theme.good
-            Text { anchors.centerIn: parent; text: "✓"; color: "white"; font.pixelSize: Theme.px(14); font.bold: true }
-        }
-        // Unwatched episode count for shows
-        Rectangle {
-            id: countBadge
-            readonly property bool shown: root.showCount && root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
-            visible: opacity > 0
-            opacity: shown ? 1 : 0
-            scale: shown || Theme.reduceMotion ? 1 : 0.6
-            Behavior on opacity { NumberAnimation { duration: countBadge.shown ? 150 : 100 } }
-            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
-            width: Math.max(height, countText.implicitWidth + Theme.px(10)); height: Theme.px(22); radius: height / 2
-            color: Theme.accent
-            Text { id: countText; anchors.centerIn: parent; text: root.card.unwatched || ""; color: Theme.accentText; font.pixelSize: Theme.fontCaption; font.bold: true }
-        }
-        // Favourite
-        Rectangle {
-            // Episodes show their own favorite, not the show's.
+        // Badges (see Badge): state at the top right. The heart always sits in
+        // the corner (it's what you scan for); a show's unwatched count lines
+        // up to its left.
+        Badge {
             id: favBadge
-            readonly property bool shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
-            visible: opacity > 0
-            opacity: shown ? 1 : 0
-            scale: shown || Theme.reduceMotion ? 1 : 0.6
-            Behavior on opacity { NumberAnimation { duration: favBadge.shown ? 150 : 100 } }
-            Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            // All badges sit at the top right: the ✓ or the episode count in
-            // the corner, the heart just left of it.
+            kind: "favorite"
+            // Episodes show their own favorite, not the show's.
+            shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
+            anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
+        }
+        Badge {
+            id: countBadge
+            kind: "neutral"
+            shown: root.showCount && root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
+            text: root.card.unwatched || ""
             anchors { top: parent.top; right: parent.right; topMargin: Theme.px(6)
-                      rightMargin: Theme.px(6) + (watchedBadge.shown ? watchedBadge.width + Theme.px(4)
-                                                  : countBadge.shown ? countBadge.width + Theme.px(4) : 0) }
-            // A red heart on a solid chip, the size of the ✓ badge: easy to
-            // spot at a glance, on light covers too.
-            width: Theme.px(24); height: width; radius: width / 2
-            color: Theme.danger
-            Icon { anchors.centerIn: parent; name: "heart"; size: Theme.px(14); color: "white" }
+                      rightMargin: Theme.px(6) + (favBadge.shown ? favBadge.width + Theme.px(4) : 0) }
+            Behavior on anchors.rightMargin { NumberAnimation { duration: Theme.move(150); easing.type: Easing.OutCubic } }
         }
 
         Rectangle {

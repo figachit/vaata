@@ -201,28 +201,19 @@ FocusScope {
                         border.color: Theme.accent
                         visible: page.inUse(rowRoot.kind, cell.item) && !cell.focused
                     }
-                    Rectangle {
-                        visible: page.inUse(rowRoot.kind, cell.item)
-                        anchors { left: parent.left; top: parent.top; margins: Theme.px(8) }
-                        width: inUseText.implicitWidth + Theme.px(14); height: Theme.px(22); radius: height / 2
-                        color: Theme.accent
-                        Text { id: inUseText; anchors.centerIn: parent; text: qsTr("In use"); color: Theme.accentText; font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.bold: true }
+                    // State at the top right, facts at the bottom right (see Badge).
+                    Badge {
+                        kind: "current"
+                        text: qsTr("In use")
+                        shown: page.inUse(rowRoot.kind, cell.item)
+                        anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
                     }
                     // Full size of the image on TMDB, e.g. 3840 × 2160.
-                    Rectangle {
-                        visible: !!cell.item && cell.item.width > 0
+                    Badge {
+                        kind: "neutral"
+                        text: cell.item ? cell.item.width + " × " + cell.item.height : ""
+                        shown: !!cell.item && cell.item.width > 0
                         anchors { right: parent.right; bottom: parent.bottom; margins: Theme.px(6) }
-                        width: sizeText.implicitWidth + Theme.px(12); height: Theme.px(20); radius: Theme.px(4)
-                        color: "#B0000000"
-                        Text {
-                            id: sizeText
-                            anchors.centerIn: parent
-                            text: cell.item ? cell.item.width + " × " + cell.item.height : ""
-                            color: "white"
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontCaption
-                            font.weight: Font.DemiBold
-                        }
                     }
                     // Focus ring.
                     Rectangle {
@@ -264,7 +255,7 @@ FocusScope {
     Text {
         id: heading
         x: Theme.gutter
-        y: Theme.px(32)
+        y: Theme.edgeTop
         width: parent.width - Theme.gutter * 2
         text: qsTr("Artwork · %1").arg(page.title)
         color: Theme.text
@@ -317,7 +308,7 @@ FocusScope {
     }
 
     HintBar {
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.edgeBottom }
         hints: [{ btn: "A", text: qsTr("Use this") }, { btn: "X", text: qsTr("Use default") },
                 { btn: "B", text: qsTr("Back") }]
     }

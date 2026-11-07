@@ -13,6 +13,11 @@ Item {
     property bool sideShade: true
 
 
+    // Which way focus moved (+1 forward, -1 back): the new picture comes in
+    // from that side and the old one leaves the other way, so going back
+    // plays the change in reverse.
+    property int direction: 1
+
     // The new picture is on screen (or 300 ms passed without it): Home
     // hands its title text over at this moment, so words and picture change
     // together.
@@ -70,20 +75,39 @@ Item {
         readonly property bool shown: front && (aurora || img.status === Image.Ready)
         anchors.fill: parent
         opacity: shown ? 1 : 0
-        Behavior on opacity { enabled: root.animated; NumberAnimation { duration: 350 } }
+        Behavior on opacity { enabled: root.animated; NumberAnimation { duration: Theme.beatIn; easing.type: Easing.InOutSine } }
 
-        // Settle: the new picture arrives at 103% and eases to rest, like a
-        // camera coming to a stop (a plain cross-fade with Reduce motion).
+        // Settle: the new picture arrives at 103%, 1.5% toward the side you
+        // moved to, and eases to rest, like a camera coming to a stop; the
+        // old one eases 1% the other way as it fades. A plain cross-fade
+        // with Reduce motion. (At 103% the shift never shows an edge.)
         property real zoom: 1
-        transform: Scale { origin.x: layer.width / 2; origin.y: layer.height / 2; xScale: layer.zoom; yScale: layer.zoom }
-        NumberAnimation {
+        property real shift: 0
+        transform: [
+            Scale { origin.x: layer.width / 2; origin.y: layer.height / 2; xScale: layer.zoom; yScale: layer.zoom },
+            Translate { x: layer.shift * layer.width }
+        ]
+        ParallelAnimation {
             id: settleIn
-            target: layer; property: "zoom"; from: 1.03; to: 1; duration: 600; easing.type: Easing.OutCubic
+            NumberAnimation { target: layer; property: "zoom"; from: 1.03; to: 1; duration: Theme.beatSettle; easing.type: Theme.enterEasing }
+            NumberAnimation { target: layer; property: "shift"; to: 0; duration: Theme.beatSettle; easing.type: Theme.enterEasing }
+        }
+        NumberAnimation {
+            id: leave
+            target: layer; property: "shift"; duration: Theme.beatIn; easing.type: Easing.InOutSine
         }
         onShownChanged: {
-            if (!shown) return
-            root.announce()
-            if (root.animated && !Theme.reduceMotion) settleIn.restart()
+            if (shown) {
+                root.announce()
+                if (!root.animated || Theme.reduceMotion) { zoom = 1; shift = 0; return }
+                leave.stop()
+                shift = 0.015 * root.direction
+                settleIn.restart()
+            } else if (root.animated && !Theme.reduceMotion) {
+                settleIn.stop()
+                leave.to = shift - 0.01 * root.direction
+                leave.restart()
+            }
         }
         Image {
             id: img

@@ -157,8 +157,8 @@ tiles, each with a frame from the start of the chapter; A jumps there, ▲ goes 
 Mark as watched/unwatched and Add to favorites; X still toggles watched. Favorite episodes get their own
 **Favorites** tab before the seasons.
 
-**Look.** Settings → Home screen → **Accent colour** (Amber, Coral, Rose, Violet, Sky, Mint) and
-**Fade watched**, which dims watched titles and episodes everywhere instead of showing a ✓.
+**Look.** Settings → Appearance → **Accent colour** (Amber, Coral, Rose, Violet, Sky, Mint). Watched titles
+and episodes are dimmed everywhere until focused.
 
 **Up next.** When an episode's credits start (a chapter called Credits/Ending/…, otherwise the last few
 percent of the episode), a card offers the next episode: A plays it now and the current one counts as watched,
