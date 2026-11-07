@@ -208,7 +208,10 @@ the pause glyph 30 px. Anything else uses a token.
   "Browse all" and the library's counts above the row.
 - **Player controls:** playback buttons on the left (play, ±10 s, chapters, next episode, then what happens after
   the episode); picture and sound on the right. The seek bar is white, the accent only while it's focused or
-  hovered. Volume shows a level bar that pops up above its button while focused (▲▼ change it, A mutes; the
+  hovered. While scrubbing, a small pill above the knob shows the target time with the jump beside it in a dimmer
+  tone; with a mouse, hovering shows the time under the pointer. Focus alone shows no pill (the times are already
+  above the bar). After a seek the bar holds the target until mpv reports it (at most 800 ms), so the knob never
+  flicks back to the old spot. Volume shows a level bar that pops up above its button while focused (▲▼ change it, A mutes; the
   mouse can drag it), not a text tip.
 - **Subtitles** (plain text, e.g. SRT): Noto Sans Medium from the runtime (SIL Open Font License; covers Latin,
   Cyrillic, Greek), size 44 at 720 lines, 2.2 outline softened by a 0.25 blur with a light shadow (offset 1), line spacing 3,
@@ -284,7 +287,8 @@ Exits are faster than entrances. Easing: `Easing.OutCubic` for routine movement,
   Focus moves at once: input never waits for an animation.
 - **Toasts** drop in 10 px from the top edge and fade out.
 - **Loading / buffering:** the title's logo (or name) breathes in the middle of the screen (opacity 1 ↔ 0.25,
-  1.4 s each way). It waits 0.6 s while a file opens and 1 s mid-playback, so short stalls never show it; over a
+  1.4 s each way). It waits 0.6 s while a file opens and 1 s mid-playback (waiting for the cache, or a jump that hasn't
+  landed yet: mpv's `seeking`), so short stalls and ordinary seeks never show it; over a
   stalled frame the picture dims behind it.
 
 ### Reduce motion

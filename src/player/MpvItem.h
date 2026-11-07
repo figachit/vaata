@@ -18,6 +18,8 @@ class MpvItem : public QQuickFramebufferObject {
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
+    // True from a seek until playback can go on at the new spot.
+    Q_PROPERTY(bool seeking READ seeking NOTIFY seekingChanged)
     Q_PROPERTY(bool eof READ eof NOTIFY eofChanged)
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
@@ -40,6 +42,7 @@ public:
     bool paused() const { return m_paused; }
     void setPaused(bool p);
     bool buffering() const { return m_buffering; }
+    bool seeking() const { return m_seeking; }
     bool eof() const { return m_eof; }
     QVariantList tracks() const { return m_tracks; }
     QVariantList chapters() const { return m_chapters; }
@@ -73,6 +76,7 @@ signals:
     void durationChanged();
     void pausedChanged();
     void bufferingChanged();
+    void seekingChanged();
     void eofChanged();
     void tracksChanged();
     void chaptersChanged();
@@ -110,6 +114,7 @@ private:
     double m_duration = 0;
     bool m_paused = false;
     bool m_buffering = false;
+    bool m_seeking = false;
     bool m_eof = false;
     QVariantList m_tracks;
     QVariantList m_chapters;

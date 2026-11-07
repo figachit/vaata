@@ -86,7 +86,7 @@ FocusScope {
 
     // Loading / buffering: the title logo (or name) breathes.
     LoadingLogo {
-        active: page.error === "" && (!page.started || mpv.buffering)
+        active: page.error === "" && (!page.started || mpv.buffering || mpv.seeking)
         overVideo: page.started
         title: page.title
         logo: page.logo

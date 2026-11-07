@@ -186,12 +186,12 @@ FocusScope {
     function commitScrub() {
         scrubbing = false
         mpv.seek(scrubPos, true)
-        osd.seekPreview = -1
+        osd.endPreview(true)
         osdTimer.restart()
     }
     function cancelScrub() {
         scrubbing = false
-        osd.seekPreview = -1
+        osd.endPreview(false)
     }
     function setVolume(v) {
         app.volume = Math.max(0, Math.min(130, Math.round(v / 5) * 5))
@@ -360,7 +360,10 @@ FocusScope {
     // Opening / buffering: the title logo breathes (as for trailers).
     LoadingLogo {
         id: loadingLogo
-        active: player.failure === "" && (!player.started || mpv.buffering)
+        // Opening, waiting for the cache, or a jump that hasn't landed yet.
+        // It shows only past LoadingLogo's delay (1 s over video), so the
+        // usual quick seek never flashes it.
+        active: player.failure === "" && (!player.started || mpv.buffering || mpv.seeking)
         overVideo: player.started
         title: player.info.title || ""
         logo: player.info.logo || ""

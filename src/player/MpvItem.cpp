@@ -139,6 +139,9 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG);
+    // A seek in progress, until the first frame at the new spot is decoded
+    // (a jump on a slow drive stalls here, not in the cache).
+    mpv_observe_property(m_mpv, 0, "seeking", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "eof-reached", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "track-list", MPV_FORMAT_NODE);
     mpv_observe_property(m_mpv, 0, "chapter-list", MPV_FORMAT_NODE);
@@ -247,6 +250,9 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
     } else if (n == "paused-for-cache") {
         m_buffering = flag();
         emit bufferingChanged();
+    } else if (n == "seeking") {
+        m_seeking = flag();
+        emit seekingChanged();
     } else if (n == "eof-reached") {
         m_eof = flag();
         emit eofChanged();

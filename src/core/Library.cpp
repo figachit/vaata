@@ -904,7 +904,7 @@ void Library::fetchMovieDetails(int id, int tmdbId)
                  m.value("overview").toString(), m.value("runtime").toInt(), m.value("vote_average").toDouble(),
                  genreNames(m.value("genres").toArray()).join(", "), MetaDone, id});
             QStringList directors;
-            for (const QJsonValue &c : m.value("credits").toObject().value("crew").toArray())
+            for (const auto &c : m.value("credits").toObject().value("crew").toArray())
                 if (c.toObject().value("job").toString() == QLatin1String("Director"))
                     directors.append(c.toObject().value("name").toString());
             directors.removeDuplicates();
@@ -1017,7 +1017,7 @@ void Library::fetchShowDetails(int showId, int tmdbId)
                  t.value("overview").toString(), t.value("vote_average").toDouble(),
                  genreNames(t.value("genres").toArray()).join(", "), MetaDone, showId});
             QStringList creators;
-            for (const QJsonValue &c : t.value("created_by").toArray())
+            for (const auto &c : t.value("created_by").toArray())
                 creators.append(c.toObject().value("name").toString());
             if (!creators.isEmpty())
                 m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators.join(", "), showId});
@@ -2138,8 +2138,7 @@ QVariantMap Library::details(const QString &type, int id)
 
     // Episode to play from the big Play button: in-progress, else next unwatched.
     QVariantMap target = m_db.row(
-        "SELECT * FROM items WHERE show_id=? AND missing=0 AND position>30 ORDER BY last_played DESC LIMIT 1",
-        {showId});
+        "SELECT * FROM items WHERE show_id=? AND missing=0 AND position>30 ORDER BY last_played DESC LIMIT 1", {showId});
     if (target.isEmpty()) {
         const QVariantList nu = nextUp({});
         for (const QVariant &v : nu)
@@ -2250,11 +2249,11 @@ QVariantMap Library::stats(qint64 since)
 {
     QVariantMap out;
     // Watched titles, by how: played (to the end, in Kinazala) or marked.
-    const QVariantMap w = m_db.row(
-        "SELECT SUM(kind='movie' AND watched_via='play') AS mp, SUM(kind='movie' AND watched_via='mark') AS mm, "
-        "SUM(kind='episode' AND watched_via='play') AS ep, SUM(kind='episode' AND watched_via='mark') AS em "
-        "FROM items WHERE watched=1 AND (?=0 OR last_played>=?)",
-        {since, since});
+    const QVariantMap w
+        = m_db.row("SELECT SUM(kind='movie' AND watched_via='play') AS mp, SUM(kind='movie' AND watched_via='mark') AS mm, "
+                   "SUM(kind='episode' AND watched_via='play') AS ep, SUM(kind='episode' AND watched_via='mark') AS em "
+                   "FROM items WHERE watched=1 AND (?=0 OR last_played>=?)",
+                   {since, since});
     out["moviesPlayed"] = w.value("mp").toInt();
     out["moviesMarked"] = w.value("mm").toInt();
     out["episodesPlayed"] = w.value("ep").toInt();
@@ -2333,12 +2332,14 @@ void Library::setWatched(const QString &type, int id, bool watched)
     const QString via = QStringLiteral("watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
                                        "ELSE '' END");
     if (type == "show")
-        m_db.write("UPDATE items SET " + via + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
-                   "WHERE show_id=?",
+        m_db.write("UPDATE items SET " + via
+                       + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
+                         "WHERE show_id=?",
                    {watched, watched, watched, now, id});
     else
-        m_db.write("UPDATE items SET " + via + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
-                   "WHERE id=?",
+        m_db.write("UPDATE items SET " + via
+                       + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
+                         "WHERE id=?",
                    {watched, watched, watched, now, id});
     scheduleChanged();
 }

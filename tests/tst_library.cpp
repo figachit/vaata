@@ -139,8 +139,7 @@ private slots:
         const QVariantList byYear = lib.browseGrid("movies", {{"sort", "year"}});
         QCOMPARE(byYear.value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
         lib.toggleFavorite("movie", card(lib, "Alien").value("id").toInt());
-        QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(),
-                 QStringLiteral("Heat"));
+        QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
 
         // Show: only favorites, only watched, only unwatched.
         const QVariantList favs = lib.browseGrid("movies", {{"show", "favorites"}});
@@ -225,10 +224,10 @@ private slots:
         scan(lib);
         const int alien = card(lib, "Alien").value("id").toInt();
         const int heat = card(lib, "Heat").value("id").toInt();
-        lib.setWatched("movie", heat, true);                 // marked by hand
-        lib.recordSession(alien, 5400, true);                // played...
-        lib.saveProgress(alien, 6900, 7000);                 // ...to the end
-        lib.recordSession(alien, 10, false);                 // a peek: not counted
+        lib.setWatched("movie", heat, true); // marked by hand
+        lib.recordSession(alien, 5400, true); // played...
+        lib.saveProgress(alien, 6900, 7000); // ...to the end
+        lib.recordSession(alien, 10, false); // a peek: not counted
 
         const QVariantMap s = lib.stats();
         QCOMPARE(s.value("moviesPlayed").toInt(), 1);
@@ -260,7 +259,7 @@ private slots:
         lib.setWatched("movie", alien, true);
         QVERIFY(lib.featured(10).isEmpty() || lib.featured(10).value(0).toMap().value("id").toInt() != alien);
 
-        lib.saveProgress(alien, 1200, 7000);   // rewatching, left at 20 min
+        lib.saveProgress(alien, 1200, 7000); // rewatching, left at 20 min
         const QVariantMap first = lib.featured(10).value(0).toMap();
         QCOMPARE(first.value("id").toInt(), alien);
         QVERIFY(first.value("resume").toBool());

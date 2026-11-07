@@ -20,6 +20,22 @@ FocusScope {
     property real volume: 100
     property bool muted: false
     property real seekPreview: -1      // target while scrubbing (held ◀▶ or mouse drag); -1 = none
+    // A seek just committed: mpv reports the old position for a moment
+    // while it seeks, so the bar keeps showing the target until mpv is
+    // near it (or 800 ms pass), instead of jumping back and forth.
+    property real seekHeld: -1
+    function endPreview(committed) {
+        seekHeld = committed ? seekPreview : -1
+        seekPreview = -1
+        if (seekHeld >= 0) holdTimer.restart()
+    }
+    Timer { id: holdTimer; interval: 800; onTriggered: osd.seekHeld = -1 }
+    Connections {
+        target: osd.mpv
+        function onPositionChanged() {
+            if (osd.seekHeld >= 0 && Math.abs(osd.mpv.position - osd.seekHeld) < 1.5) osd.seekHeld = -1
+        }
+    }
     property bool showRemaining: true  // right-hand time: remaining or total
     property string videoPath          // for chapter thumbnails; its file name shows under the title
     property string subtitle           // in place of the file name (the trailer player: "Trailer")
@@ -241,13 +257,18 @@ FocusScope {
         }
 
         readonly property real dur: osd.mpv ? osd.mpv.duration : 0
-        readonly property real pos: osd.seekPreview >= 0 ? osd.seekPreview : (osd.mpv ? osd.mpv.position : 0)
+        readonly property real pos: osd.seekPreview >= 0 ? osd.seekPreview
+                                  : osd.seekHeld >= 0 ? osd.seekHeld
+                                  : (osd.mpv ? osd.mpv.position : 0)
 
         // Times above the bar. A / click on the current time: go to a time;
         // on the right-hand time: switch between total and remaining.
         FocusScope {
             id: timesZone
             x: Theme.gutter
+            // Lowered so the times share a line with the seek pop-up's time
+            // (both centred 30 px above the bar's middle).
+            y: Theme.px(6)
             width: parent.width - Theme.gutter * 2
             height: Theme.px(26)
 
@@ -345,36 +366,45 @@ FocusScope {
                     border.width: barZone.activeFocus ? Theme.px(3) : 0
                     border.color: Theme.accent
                 }
-                // Target time while scrubbing, with the jump distance.
+                // While scrubbing: the target time, with how far it jumps beside
+                // it in a quieter tone. With a mouse over the bar (not pressed):
+                // the time under the pointer. A small single-line pill.
                 Rectangle {
-                    visible: osd.seekPreview >= 0
-                    readonly property real cx: parent.width * track.frac
+                    id: bubble
+                    readonly property bool scrubbing: osd.seekPreview >= 0
+                    readonly property bool hovering: !scrubbing && seekMouse.containsMouse && app.hoverAt(seekMouse) && bottomBar.dur > 0
+                    readonly property real at: scrubbing ? osd.seekPreview : bottomBar.dur * Math.max(0, Math.min(1, seekMouse.mouseX / track.width))
+                    visible: scrubbing || hovering
+                    readonly property real cx: scrubbing ? parent.width * track.frac : seekMouse.mouseX
                     x: Math.max(0, Math.min(parent.width - width, cx - width / 2))
-                    y: -height - Theme.px(16)
-                    width: bubbleCol.implicitWidth + Theme.px(24)
-                    height: bubbleCol.implicitHeight + Theme.px(12)
-                    radius: Theme.px(8)
-                    color: "#F0161A21"
+                    // Centred 30 px above the bar's middle, level with the times
+                    // at its ends (whatever the bar's own height, focused or not).
+                    y: track.height / 2 - Theme.px(30) - height / 2
+                    width: bubbleRow.implicitWidth + Theme.px(20)
+                    height: Theme.px(30)
+                    radius: height / 2
+                    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.9)
                     border.width: 1
                     border.color: Theme.hairline
-                    Column {
-                        id: bubbleCol
+                    Row {
+                        id: bubbleRow
                         anchors.centerIn: parent
+                        spacing: Theme.px(8)
                         Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: Theme.formatTime(osd.seekPreview)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Theme.formatTime(bubble.at)
                             color: Theme.text
                             font.family: Theme.font
-                            font.pixelSize: Theme.fontTitle
-                            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                            font.weight: Font.Bold
+                            font.pixelSize: Theme.fontBody
+                            font.weight: Font.DemiBold
                             font.features: { "tnum": 1 }
                         }
                         Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: bubble.scrubbing
                             readonly property real d: osd.mpv ? osd.seekPreview - osd.mpv.position : 0
                             text: (d >= 0 ? "+" : "−") + Theme.formatTime(Math.abs(d))
-                            color: Theme.accent
+                            color: Theme.textDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSmall
                             font.features: { "tnum": 1 }
@@ -390,8 +420,8 @@ FocusScope {
                     function frac(m) { return Math.max(0, Math.min(1, m.x / track.width)) }
                     onPressed: (m) => { barZone.forceActiveFocus(); osd.seekPreview = bottomBar.dur * frac(m); osd.activity() }
                     onPositionChanged: (m) => { if (pressed) { osd.seekPreview = bottomBar.dur * frac(m); osd.activity() } }
-                    onReleased: (m) => { osd.mpv.seek(bottomBar.dur * frac(m), true); osd.seekPreview = -1 }
-                    onCanceled: osd.seekPreview = -1
+                    onReleased: (m) => { osd.seekPreview = bottomBar.dur * frac(m); osd.mpv.seek(osd.seekPreview, true); osd.endPreview(true) }
+                    onCanceled: osd.endPreview(false)
                 }
             }
         }
