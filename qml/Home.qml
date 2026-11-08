@@ -60,8 +60,13 @@ FocusScope {
 
     function categoryIndex(k) { for (var i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
 
+    // Unplugged drives that hold titles. Read in refresh(), which runs only
+    // while Home is on top: the check stats each drive, and the library
+    // changes every few seconds during playback.
+    property var absentDrives: []
     function refresh() {
         stale = false
+        absentDrives = library.absentDrives()
         // The row is ordered by recency, so titles move: keep focus on the
         // same title, not the same place. Coming back from playback, focus
         // the title just played (it moved to the front).
@@ -279,10 +284,7 @@ FocusScope {
                 // A (or a click on it) dismisses.
                 FocusScope {
                     id: drivePill
-                    readonly property var away: {
-                        void library.revision
-                        return row.count > 0 && !library.scanning ? library.absentDrives() : []
-                    }
+                    readonly property var away: row.count > 0 && !library.scanning ? home.absentDrives : []
                     // A dismissed drive that came back is forgotten, so its
                     // notice shows again the next time it goes.
                     onAwayChanged: {
@@ -540,11 +542,7 @@ FocusScope {
                 id: emptyState
                 anchors.centerIn: parent
                 visible: row.count === 0
-                // Re-read when the library changes (revision) or a scan ends.
-                readonly property var away: {
-                    void library.revision
-                    return visible && !library.scanning ? library.absentDrives() : []
-                }
+                readonly property var away: visible && !library.scanning ? home.absentDrives : []
                 art: away.length > 0 ? "drive" : "library"
                 title: library.scanning ? qsTr("Scanning your library…")
                      : away.length > 0 ? qsTr("%1 isn't connected").arg(away.join(", "))

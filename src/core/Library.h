@@ -15,6 +15,7 @@
 #include "TmdbClient.h"
 
 class AppSettings;
+struct LocalMeta; // a title's .nfo and artwork files, read off the UI thread (Library.cpp)
 
 // The media library: scanning, metadata, watch state. Exposed to QML as
 // `library`. All read methods return plain maps/lists for QML models.
@@ -27,6 +28,10 @@ class Library : public QObject {
     // "none", "checking", "valid", "invalid" or "offline"
     Q_PROPERTY(QString tmdbKeyStatus READ tmdbKeyStatus NOTIFY tmdbKeyStatusChanged)
     Q_PROPERTY(int unmatchedCount READ unmatchedCount NOTIFY revisionChanged)
+    Q_PROPERTY(int hiddenCount READ hiddenCount NOTIFY revisionChanged)
+    // Bytes of artwork and video stills in the cache; -1 until measured
+    // (measureCache()).
+    Q_PROPERTY(qint64 cacheBytes READ cacheBytes NOTIFY cacheBytesChanged)
     // Set by the player: background work (episode stills) waits meanwhile.
     Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
 
@@ -42,6 +47,7 @@ public:
     bool playing() const { return m_playing; }
     void setPlaying(bool p);
     int unmatchedCount();
+    int hiddenCount();
 
     // --- Browsing ---------------------------------------------------------
     // browse(what): "all", "movies", "shows" or "other" (titles from library
@@ -152,8 +158,9 @@ public:
     Q_INVOKABLE void reidentifyAll();
 
     // --- Downloaded data (LibraryUpkeep.cpp) -------------------------------
-    // Bytes of artwork and video stills kept in the cache.
-    Q_INVOKABLE qint64 cacheBytes() const;
+    qint64 cacheBytes() const { return m_cacheBytes; }
+    // Measures it in a worker thread (a walk over every cached file).
+    Q_INVOKABLE void measureCache();
     // Deletes them; they're fetched (and taken) again in the background.
     Q_INVOKABLE void clearCache();
     // Artwork whose file went missing from the cache is fetched again (from
@@ -173,6 +180,7 @@ signals:
     void scanningChanged();
     void statusChanged();
     void revisionChanged();
+    void cacheBytesChanged();
     void tmdbKeyStatusChanged();
     void playingChanged();
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
@@ -196,8 +204,9 @@ private:
 
     void startMetadata();
     void nextFrame();
-    void processMovie(int id);
-    void processShow(int id);
+    // local: the title's files, already looked up; null looks them up now.
+    void processMovie(int id, const LocalMeta *local = nullptr);
+    void processShow(int id, const LocalMeta *local = nullptr, const QHash<int, LocalMeta> *episodes = nullptr);
     void fetchMovieDetails(int id, int tmdbId);
     // Searches to try in turn: title with/without year, bracketed alternate
     // titles, names parsed from the file/folder, and a Cyrillic version of
@@ -213,7 +222,7 @@ private:
     void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries);
     void fetchShowDetails(int showId, int tmdbId);
     void fetchSeasons(int showId, int tmdbId);
-    void localEpisodeMetadata(int showId);
+    void localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *episodes);
     void setImage(const QString &table, int id, const QString &column, const QString &url);
     // TMDB backdrop size for the largest connected screen.
     QString backdropSize() const;
@@ -229,6 +238,7 @@ private:
     void resizeBackdrops();
     void hashNext();
     void metaTaskDone();
+    void scheduleMetaStatus();
 
     // brief: for lists, without the long text only the title page shows.
     // counts: the show's episode totals when the caller already has them.
@@ -254,6 +264,7 @@ private:
     QFileSystemWatcher m_fsWatcher;
     QTimer m_rescanTimer;
     QTimer m_changeTimer;
+    QTimer m_metaStatusTimer; // see scheduleMetaStatus()
     bool m_scanning = false;
     bool m_rescanPending = false;
     QString m_status;
@@ -296,4 +307,7 @@ private:
     QSet<QString> m_extrasPending; // "table:id" with a TMDB request in flight
     bool m_hashing = false;
     bool m_metaAgain = false; // startMetadata() asked for while a pass runs
+    bool m_localLookup = false; // startMetadata() is reading local files
+    qint64 m_cacheBytes = -1;
+    bool m_measuring = false;
 };

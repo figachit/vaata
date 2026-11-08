@@ -39,6 +39,15 @@ void scan(Library &lib)
         QVERIFY(spy.wait(10000));
 }
 
+void writeText(const QString &root, const QString &rel, const QByteArray &text)
+{
+    const QString path = QDir(root).filePath(rel);
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.write(text);
+}
+
 QVariantMap card(Library &lib, const QString &title)
 {
     for (const QVariant &v : lib.browse("all", "title", false))
@@ -208,6 +217,36 @@ private slots:
         QVERIFY(!card(lib, "Lost").value("isNew").toBool());
     }
 
+    // .nfo files and sidecar artwork are read off the UI thread after a scan:
+    // their titles and posters still arrive, also for shows and episodes.
+    void localMetadataApplied()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        settings.setTmdbKey(QString()); // local files only
+        qunsetenv("KINAZALA_TMDB_KEY");
+        write(r, "Films/Alien.1979.mkv", 'i');
+        writeText(r, "Films/Alien.1979.nfo", "<movie><title>Alien (Director's Cut)</title><year>1979</year></movie>");
+        writeText(r, "Films/Alien.1979-poster.jpg", "jpg");
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'j');
+        writeText(r, "Lost/tvshow.nfo", "<tvshow><title>Lost (2004)</title></tvshow>");
+        writeText(r, "Lost/Season 1/Lost.S01E01.nfo", "<episodedetails><title>Pilot</title></episodedetails>");
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QTRY_VERIFY_WITH_TIMEOUT(!card(lib, "Alien (Director's Cut)").isEmpty(), 5000);
+        QVERIFY(card(lib, "Alien (Director's Cut)").value("poster").toString().endsWith("Alien.1979-poster.jpg"));
+        QTRY_VERIFY_WITH_TIMEOUT(!card(lib, "Lost (2004)").isEmpty(), 5000);
+        const int show = card(lib, "Lost (2004)").value("id").toInt();
+        const QVariantMap ep
+            = lib.details("show", show).value("seasons").toList().value(0).toMap().value("episodes").toList().value(0).toMap();
+        QCOMPARE(ep.value("episodeTitle").toString(), QStringLiteral("Pilot"));
+    }
+
     // Stats tell a title played to the end from one marked as watched, and
     // count only time actually played.
     void statsTellPlayedFromMarked()
@@ -341,8 +380,8 @@ private slots:
         {
             Library lib(&settings, data.path() + "/data", cache);
             lib.repairImages();
-            lib.cleanCache();
-            QVERIFY(lib.cacheBytes() > 0);
+            lib.cleanCache(); // sweeps in a worker thread, then measures what's left
+            QTRY_VERIFY_WITH_TIMEOUT(lib.cacheBytes() > 0, 5000);
         }
         QVERIFY(QFile::exists(images + "/used.img"));
         QVERIFY(!QFile::exists(images + "/orphan.img"));
