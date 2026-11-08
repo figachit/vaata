@@ -22,6 +22,8 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
         return QObject::eventFilter(obj, event);
     auto *ke = static_cast<QKeyEvent *>(event);
+    if (event->type() == QEvent::KeyPress && !ke->isAutoRepeat() && obj->isWindowType())
+        emit keyPressed(ke->key());
     // Our synthetic events carry no native scan code; real keyboards do.
     if (ke->nativeScanCode() == 0)
         return QObject::eventFilter(obj, event);

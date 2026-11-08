@@ -14,13 +14,16 @@ Timer {
         e.accepted = true
         if (e.isAutoRepeat || down) return
         down = true
+        app.holdKeyAt = Date.now()   // A's click waits: a tap or a hold decides it
         restart()
     }
     function released(e) {
         if (e.isAutoRepeat || !down) return
         e.accepted = true
         down = false
-        if (running) { stop(); tap() }
+        if (running) { stop(); sounds.input(); sounds.play("activate"); tap() }
     }
-    onTriggered: { down = false; held() }
+    // The hold completing is input too: what it opens answers it like a click
+    // (the press itself was over half a second ago).
+    onTriggered: { down = false; sounds.input(); sounds.play("hold"); held() }
 }

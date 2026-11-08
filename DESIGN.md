@@ -28,7 +28,7 @@ Delight comes from being one step ahead at the moments that matter, never from d
 - **Proportional to the moment.** Things that happen every day (opening the app, favoriting, marking watched)
   get quiet, certain feedback only. Rare, earned moments (finishing a season or a show, the first scan of a new
   library, a drive coming back) may say a little more.
-- **Never in the way.** No sound, nothing that blocks or delays the task, nothing that can't be dismissed at
+- **Never in the way.** No sound over a playing film, nothing that blocks or delays the task, nothing that can't be dismissed at
   once; it must still feel right the hundredth time.
 - **Truthful.** Progress shows real counts; wording never claims more than the app knows ("That's the last
   episode", not "You've watched everything").
@@ -91,6 +91,8 @@ Translucent white fills, by role (never as literal `Qt.rgba` in a screen):
 | `fillSelected` | 0.16 | Selected while focus is elsewhere (tabs, chips); hover on stronger items |
 | `fillStrong` | 0.24 | Button hover, focused quiet tile |
 | `track` | 0.25 | Empty part of progress and volume bars |
+| `trackOnArt` | black 0.45 | Empty part of progress bars over covers and stills (with a dark hairline round the bar) |
+| `glass` | `surfaceHi` 0.78 | Notices floating over artwork (Home, top left) |
 | `hairline` | 0.12 | Thin borders on dark panels |
 
 ### Where the accent goes
@@ -143,9 +145,10 @@ No other weights: anything else would be synthesized.
 | `fontBody` | 16 | Body, buttons, list rows, descriptions |
 | `fontTitle` | 22 | Row and section titles, dialog titles |
 | `fontPage` | 32 | Page titles (Settings, Search, Artwork, Identify, …) |
-| `fontHero` | 40 | Title names where there is no logo |
+| `fontHero` | 46 | Title names where there is no logo (40 × at least 1.15; Larger on a TV: 52) |
 
-Deliberate exceptions: category tabs 17 px Bold (the Steam-style tabs), cover placeholder titles 18 px,
+Deliberate exceptions: category tabs 17 px Bold (the Steam-style tabs; not text-scaled, they're large enough
+on a TV as they are), cover placeholder titles 18 px,
 the pause glyph 30 px. Anything else uses a token.
 
 ### Text size (the TV case)
@@ -168,6 +171,43 @@ Layout boxes (rows, pills, buttons) don't grow with it; they are sized to fit La
 - Long text shortens with an ellipsis (titles, headings) or wraps to a fixed number of lines (descriptions,
   setting descriptions: two lines), never overflows.
 - Hierarchy uses size, weight and colour together; adjacent roles differ in more than one.
+
+## Words
+
+Plain, short and direct, in US English ("favorites", "color"), sentence case, no exclamation marks.
+
+- **Buttons and menu items** say what happens, verb first, in two or three words: Play, Start over, Mark
+  watched, Add to favorites, Remove from library. The same action has the same words everywhere (title page,
+  title menu, episode menu, hints). A label ends in "…" when it opens more choices before anything happens
+  (Identify…, Move to category…, Remove from library…), never when it acts at once.
+- **Toggles** name the action while off and the state while on: Mark watched → Watched, Add to favorites →
+  Favorite. In menus and hints, the action either way: Mark watched / Mark unwatched. Never "Toggle".
+- **Resume** names where: "Resume from 29:33" for a film, "Resume S1:E2" or "Resume Part 2" when there's a
+  strip. Going back to the start is always "Start over".
+- **Dialogs:** the title is the question or what happened ("Remove “Gilda”?", "Couldn't play this file"); the
+  confirming button repeats its verb ("Remove", "Delete permanently"); **Cancel** abandons a pending action,
+  **Back** leaves an error or a page. No "Yes/No".
+- **Toasts** state the result in the past or present, with the title in quotes: "“Gilda” removed from the
+  library", "“Mirror” is now a series". Errors lead with what happened, then the likely cause or fix.
+- **Hints** under the screen are one or two words per button (Open, Options, Back, Adjust for ◀▶, Change for A
+  on a value), and match what the button does right now ("Mark unwatched" on a watched episode).
+
+## Icons
+
+`Icon.qml` draws every icon as a vector path (Qt Quick Shapes), from **Tabler Icons** (MIT,
+`licenses/tabler-icons.txt`): 24×24 grid, 2 px stroke, round caps and joins; Play, Pause, Next episode and the
+heart come from Tabler's filled set. A new icon is taken from Tabler first (paste its path data, drop the empty
+`M0 0h24v24H0z` frame). The only ones of our own are Autoplay and Stop after this (an arrow that carries on, with
+a play or stop mark), drawn on the same grid and stroke. Audio is Tabler's waveform. Text marks (★ rating, ♥ and
+✓ in season tabs, ◀ ▶ on adjustable rows) are still font glyphs.
+
+## Sound
+
+Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings → Appearance → Interface
+sounds). One sound per press, the most telling of what it did (toggle, remove… over a plain move); only in
+answer to the user (a page loading stays quiet). Pages and menus/dialogs have their own open and close sounds,
+which replace the click or B that caused them; in the player only while paused. Sounds are WAV files named by cue in `sounds/` (UI SFX "zen", CC0), so a set is swapped by replacing
+files. A new interaction reuses an existing cue; a new cue needs a rank in `UiSounds.cpp`.
 
 ## Layout
 

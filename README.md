@@ -21,7 +21,7 @@ with VAAPI hardware decoding on the Deck's GPU.
   with their state when it is plugged in again.
 - Subtitles: embedded tracks and files next to the video are found automatically.
   The side panel opens beside the playing video; pick a track with A or a click. It also adjusts delay,
-  size, position, colour and background, and searches OpenSubtitles.com (optional API key).
+  size, line height (× the letter size, 1.40 by default), position, colour and background, and searches OpenSubtitles.com (optional API key).
 - Audio panel: track choice, night mode (dynamic range compression), speed, audio delay.
 - Input: Deck controls / any gamepad (SDL3), keyboard, and TV remotes over **HDMI-CEC**.
 
@@ -121,13 +121,30 @@ Sort by name, year, recently added, unwatched first or runtime (and reverse it);
 unwatched, watched or favorites; filter by genre or decade. Settings are kept per category, and the tab counts
 follow them. Favorites keep their place in the chosen order (a red heart marks them).
 
+**Films in parts.** A film split over files (`CD1`/`CD2`, `Disc 2`, `Part 1`, or `Title - 1`/`- 2` in a dated
+folder) is one title: its page lists the parts like episodes, Play continues with the part under way, and the
+next part is offered when one ends. Parts that are different films (Kill Bill Vol. 1 and 2) stay separate.
+
+**Identification.** A TMDB result is only taken when it clearly matches the file's title and year; otherwise
+the title stays unidentified, under its cleaned file name, for you to **Identify**. Videos that aren't named
+like a film (no year, no release tags, e.g. `VID_20230514.mp4`) go under **Other**. If something was read as a
+series but is a movie, Identify it with **Search as: Movie**, or Move to category → Movies; its files become
+movies and stay so on rescans.
+
+**Downloaded data.** Details and artwork are fetched once and kept: details in the library database, artwork in
+the app's cache. While idle and online, a few titles at a time are checked against TMDB again (every 30 days, every 7
+for a show still airing); a new image is downloaded only when TMDB's changed, and anything you chose (identification,
+artwork, a name you typed) or an `.nfo` provides stays. Artwork missing from the cache is fetched again by itself,
+files no title uses are removed after a scan, and Settings → Metadata → **Storage** shows the cache's size, with
+Clear cache.
+
 **Episode pictures.** Episodes without a still from TMDB or a local thumb get a picture taken from the video:
 three frames between 20% and 60% of the episode (past intros, before credits) are compared and the clearest,
 most detailed one wins. This runs in the background, one file at a time, and pauses while a video plays.
 On a show's page, the backdrop changes to the focused episode's picture as you move through the episodes.
 
 **Title menu.** Hold A on any poster, press ☰, or long-press with the mouse or touchscreen. It has Play/Resume,
-Start over, Open title page, Mark as watched, Favorites, **Move to category** (Automatic, Movies, Series, Other),
+Start over, Open title page, Mark watched, Add to favorites, **Move to category** (Automatic, Movies, Series, Other),
 **Hide**, **Change poster or backdrop**, Identify and **File info** (size, container, video, audio and subtitle
 tracks; for a show, the episode Play would start). A title page's ⋯ button lists only what the page has no
 button for.
@@ -157,11 +174,12 @@ For files with chapters, ▼ from the buttons (or the mouse wheel) slides the co
 tiles, each with a frame from the start of the chapter; A jumps there, ▲ goes back.
 
 **Episodes.** On a show's page, hold A (or press ☰, or long-press) on an episode for Play/Resume,
-Mark as watched/unwatched and Add to favorites; X still toggles watched. Favorite episodes get their own
+Mark watched/unwatched and Add to favorites; X still toggles watched. Favorite episodes get their own
 **Favorites** tab before the seasons.
 
 **Look.** Settings → Appearance → **Text size** (Auto: larger on a TV, as read from across a room),
-**TV safe area** (Auto: keeps text and buttons clear of edges a TV may crop) and **Accent colour** (Amber,
+**Interface sounds** (Appearance; soft sounds for moving, choosing and notices; in the player only while paused; UI SFX "zen", CC0), **Subtitle font** (Noto Sans, Inter, DejaVu Sans or a serif), **size** and **line height** (Playback; size and line
+height also in the player's Subtitles panel), **Volume button** in the player (Playback; Auto hides it on a TV, whose remote sets the volume), **TV safe area** (Auto: keeps text and buttons clear of edges a TV may crop) and **Accent color** (Amber,
 Coral, Rose, Violet, Sky, Mint). Watched titles
 and episodes are dimmed everywhere until focused.
 

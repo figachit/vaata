@@ -13,6 +13,7 @@ FocusScope {
     z: 900
     // Opens and closes like ConfirmDialog.
     property bool shown: false
+    onShownChanged: sounds.play(shown ? "menu-open" : "menu-close")
     visible: shown || opacity > 0
     enabled: shown
     opacity: shown ? 1 : 0

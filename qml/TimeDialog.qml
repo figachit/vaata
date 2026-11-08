@@ -8,6 +8,7 @@ FocusScope {
     id: root
     property real duration: 0
     property bool open: false
+    onOpenChanged: sounds.play(open ? "menu-open" : "menu-close")
     property int field: 1              // 0 h, 1 m, 2 s, 3 Go, 4 Cancel
     property var parts: [0, 0, 0]
     property string typed: ""

@@ -124,7 +124,7 @@ FocusScope {
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || drivePill.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
@@ -246,31 +246,120 @@ FocusScope {
             // of its own: there is no bar or shade up here to read it on.
             // Offline with titles still waiting for TMDB: say why nothing
             // arrives, rather than a count that never goes down.
-            // A drive that isn't connected stays noted here too (its toast
-            // is easy to miss on a TV), while some titles are still shown.
-            Rectangle {
-                readonly property bool offline: library.tmdbKeyStatus === "offline"
-                                                && (library.status !== "" || library.unmatchedCount > 0)
-                readonly property var away: {
-                    void library.revision
-                    return row.count > 0 && !library.scanning ? library.absentDrives() : []
-                }
+            // Top left: background work (scanning, fetching artwork, offline),
+            // and a drive that isn't connected while other titles still show
+            // (its toast is easy to miss on a TV). The drive notice stays
+            // until dismissed: ▲ from the row reaches it, A (or a click)
+            // dismisses it, until that drive has come back and gone again.
+            Column {
                 x: Theme.gutter
                 y: Math.max(Theme.px(20), Theme.safeY)
-                visible: library.status !== "" || offline || away.length > 0
-                width: statusText.implicitWidth + Theme.px(24)
-                height: Theme.px(32)
-                radius: height / 2
-                color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.6)
-                Text {
-                    id: statusText
-                    anchors.centerIn: parent
-                    text: library.status !== "" ? library.status
-                        : parent.offline ? qsTr("Offline · artwork and details will load when you're back online")
-                        : qsTr("%1 isn't connected · its titles come back when it is").arg(parent.away.join(", "))
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                spacing: Theme.px(8)
+                Rectangle {
+                    id: statusPill
+                    readonly property bool offline: library.tmdbKeyStatus === "offline"
+                                                    && (library.status !== "" || library.unmatchedCount > 0)
+                    visible: library.status !== "" || offline
+                    width: statusText.implicitWidth + Theme.px(24)
+                    height: Theme.px(32)
+                    radius: height / 2
+                    color: Theme.glass
+                    Text {
+                        id: statusText
+                        anchors.centerIn: parent
+                        text: library.status !== "" ? library.status
+                            : qsTr("Offline · artwork and details will load when you're back online")
+                        color: Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSmall
+                    }
+                }
+                // One pill in two parts, a hairline of clear space between:
+                // the notice, and its ✕. ▲ from the row focuses the ✕ only;
+                // A (or a click on it) dismisses.
+                FocusScope {
+                    id: drivePill
+                    readonly property var away: {
+                        void library.revision
+                        return row.count > 0 && !library.scanning ? library.absentDrives() : []
+                    }
+                    // A dismissed drive that came back is forgotten, so its
+                    // notice shows again the next time it goes.
+                    onAwayChanged: {
+                        if (library.scanning) return
+                        var keep = settings.dismissedDrives.filter(function(d) { return drivePill.away.indexOf(d) >= 0 })
+                        if (keep.length !== settings.dismissedDrives.length) settings.dismissedDrives = keep
+                    }
+                    readonly property var shown: away.filter(function(d) { return settings.dismissedDrives.indexOf(d) < 0 })
+                    visible: shown.length > 0
+                    onVisibleChanged: if (!visible && activeFocus) row.forceActiveFocus()
+                    width: driveRow.width
+                    height: Theme.px(32)
+                    function dismiss() {
+                        settings.dismissedDrives = settings.dismissedDrives.concat(shown)
+                        row.forceActiveFocus()
+                    }
+                    Row {
+                        id: driveRow
+                        spacing: Theme.px(2)   // the clear line between the two parts
+                        // The notice: rounded on the left only.
+                        Item {
+                            width: driveText.implicitWidth + Theme.px(28)
+                            height: drivePill.height
+                            clip: true
+                            Rectangle {
+                                width: parent.width + height
+                                height: parent.height
+                                radius: height / 2
+                                color: Theme.glass   // the same focused or not: only the ✕ lights up
+                                // Focused: a faint outline ties the notice to its lit ✕.
+                                border.width: drivePill.activeFocus ? Math.max(1, Theme.px(1)) : 0
+                                border.color: Theme.fillStrong
+                            }
+                            Text {
+                                id: driveText
+                                anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+                                text: qsTr("%1 isn't connected · its titles come back when it is").arg(drivePill.shown.join(", "))
+                                color: Theme.text
+                                font.family: Theme.font
+                                font.pixelSize: Theme.fontSmall
+                            }
+                        }
+                        // The ✕: rounded on the right only; the focus is here.
+                        Item {
+                            width: Theme.px(40)
+                            height: drivePill.height
+                            clip: true
+                            Rectangle {
+                                x: -height
+                                width: parent.width + height
+                                height: parent.height
+                                radius: height / 2
+                                color: drivePill.activeFocus ? Theme.text
+                                     : closeMouse.containsMouse && app.hoverAt(closeMouse) ? Theme.surfaceHi
+                                     : Theme.glass
+                                Behavior on color { ColorAnimation { duration: Theme.anim } }
+                            }
+                            Icon {
+                                anchors.centerIn: parent
+                                anchors.horizontalCenterOffset: -Theme.px(2)
+                                name: "close"
+                                size: Theme.px(14)
+                                color: drivePill.activeFocus ? Theme.bg : Theme.text
+                            }
+                            MouseArea {
+                                id: closeMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: drivePill.dismiss()
+                            }
+                        }
+                    }
+                    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
+                    Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
+                    Keys.onDownPressed: row.forceActiveFocus()
+                    Keys.onEscapePressed: row.forceActiveFocus()
                 }
             }
 
@@ -434,6 +523,7 @@ FocusScope {
                 Keys.onEnterPressed: (e) => rowHold.pressed(e)
                 Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) rowHold.released(e) }
                 Keys.onDownPressed: home.enterBrowse()
+                Keys.onUpPressed: if (drivePill.visible) drivePill.forceActiveFocus()
                 Keys.onPressed: (e) => {
                     var c = home.featured[currentIndex]
                     if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c && c.type !== "more") {
@@ -618,7 +708,7 @@ FocusScope {
                                 text: modelData.t
                                 color: tabPill.lit ? Theme.bg : tabPill.sel || (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.text : Theme.textDim
                                 font.family: Theme.font
-                                font.pixelSize: Theme.fs(17)
+                                font.pixelSize: Theme.px(17)
                                 font.weight: Font.Bold
                                 font.capitalization: Font.AllUppercase
                                 font.letterSpacing: Theme.capsSpacing
@@ -632,7 +722,7 @@ FocusScope {
                                 visible: text !== ""
                                 color: tabPill.lit ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint   // 5.5:1 on the pill
                                 font.family: Theme.font
-                                font.pixelSize: Theme.fs(17)
+                                font.pixelSize: Theme.px(17)
                                 font.weight: Font.DemiBold
                                 font.features: { "tnum": 1 }
                             }
@@ -901,10 +991,12 @@ FocusScope {
         // bottom edge).
         x: home.browsing ? Theme.gutter : parent.width - Theme.gutter - width
         y: home.browsing ? bottomBar.y + (Theme.px(60) - height) / 2 : Math.max(Theme.px(24), Theme.safeY)
-        visible: home.browsing || row.activeFocus
+        visible: home.browsing || row.activeFocus || drivePill.activeFocus
         // Search (Y), Sort (Y) and the category keys (L1/R1) are on the
         // buttons themselves.
-        hints: row.activeFocus
+        hints: drivePill.activeFocus
+               ? [{ btn: "A", text: qsTr("Dismiss") }, { btn: "B", text: qsTr("Back") }]
+               : row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }]
                : tabsFocus.activeFocus
                ? [{ btn: "A", text: qsTr("Hold: Sort & filter"), key: Qt.Key_F1 }, { btn: "B", text: qsTr("Back") }]

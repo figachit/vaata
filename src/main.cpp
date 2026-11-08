@@ -15,6 +15,7 @@
 
 #include "ScreenInhibitor.h"
 #include "SteamArtwork.h"
+#include "UiSounds.h"
 #include "core/AppSettings.h"
 #include "core/Library.h"
 #include "input/CecDevice.h"
@@ -167,6 +168,7 @@ int main(int argc, char *argv[])
 
     Library library(&settings, dataDir, cacheDir);
     KeyInjector keys;
+    UiSounds sounds(&settings);
     GamepadSdl gamepad(&keys);
     CecDevice cec(&keys);
     ScreenInhibitor inhibitor;
@@ -203,6 +205,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("gamepad", &gamepad);
     ctx->setContextProperty("cec", &cec);
     ctx->setContextProperty("keyInjector", &keys);
+    ctx->setContextProperty("sounds", &sounds);
     ctx->setContextProperty("inhibitor", &inhibitor);
     ctx->setContextProperty("opensubs", &opensubs);
     ctx->setContextProperty("trailers", &trailers);

@@ -1,3 +1,4 @@
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QSignalSpy>
@@ -268,6 +269,144 @@ private slots:
         QVERIFY(card(lib, "Alien").value("watched").toBool());
     }
 
+    // A film split over files is one card; its parts play in order; parts
+    // of different films (other TMDB ids) would stay apart.
+    void filmInPartsIsOneTitle()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD1.avi", 'p');
+        write(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD2.avi", 'q');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QCOMPARE(lib.browseGrid("movies", {}).size(), 1);
+        const QVariantMap film = card(lib, "Seven Samurai");
+        QCOMPARE(film.value("parts").toInt(), 2);
+        const int first = film.value("id").toInt();
+        const QVariantList parts = lib.details("movie", first).value("parts").toList();
+        QCOMPARE(parts.size(), 2);
+        const int second = parts.value(1).toMap().value("id").toInt();
+        QCOMPARE(lib.playInfo(first).value("nextId").toInt(), second);
+        QCOMPARE(lib.playInfo(second).value("nextId").toInt(), -1);
+
+        // Part 1 done, part 2 half way: three quarters, resume in part 2.
+        lib.saveProgress(first, 7000, 7000);
+        lib.saveProgress(second, 3000, 6000);
+        QCOMPARE(card(lib, "Seven Samurai").value("progress").toDouble(), 0.75);
+        QCOMPARE(lib.details("movie", first).value("playId").toInt(), second);
+        lib.setWatched("movie", first, true);
+        QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
+    }
+
+    // Cached files: one a title uses stays, one nobody uses goes; a missing
+    // poster without a saved TMDB path is dropped and its title refreshed
+    // soon; a missing video still is taken again.
+    void cacheUpkeep()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995).mkv", 'h');
+        settings.addRoot(media.path(), "auto");
+        const QString cache = data.path() + "/cache", images = cache + "/images", frames = cache + "/frames";
+        {
+            Library lib(&settings, data.path() + "/data", cache);
+            scan(lib);
+        }
+        QDir().mkpath(images);
+        const QDateTime old = QDateTime::currentDateTime().addDays(-1);
+        auto file = [&old](const QString &path) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("x");
+            f.close();
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            QVERIFY(f.setFileTime(old, QFileDevice::FileModificationTime));
+        };
+        file(images + "/used.img");
+        file(images + "/orphan.img");
+        file(frames + "/99.jpg");
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET fanart=?, poster=?, frame=?, refreshed_at=123",
+                     {images + "/used.img", images + "/gone.img", frames + "/gone.jpg"});
+        }
+        {
+            Library lib(&settings, data.path() + "/data", cache);
+            lib.repairImages();
+            lib.cleanCache();
+            QVERIFY(lib.cacheBytes() > 0);
+        }
+        QVERIFY(QFile::exists(images + "/used.img"));
+        QVERIFY(!QFile::exists(images + "/orphan.img"));
+        QVERIFY(!QFile::exists(frames + "/99.jpg"));
+        Database db;
+        QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+        const QVariantMap r = db.row("SELECT poster, frame, refreshed_at FROM items");
+        QVERIFY(r.value("poster").isNull());
+        QVERIFY(r.value("frame").isNull());
+        QCOMPARE(r.value("refreshed_at").toInt(), 0);
+    }
+
+    // Movies that are really episodes become one series, and stay one.
+    void moviesToShowStays()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Planet Earth (2006)/From Pole to Pole (2006).mkv", 'a');
+        write(r, "Planet Earth (2006)/Mountains (2006).mkv", 'b');
+        write(r, "Heat (1995).mkv", 'c');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QCOMPARE(lib.browseGrid("movies", {}).size(), 3);
+        const int showId = lib.convertToShow(card(lib, "Planet Earth").value("id").toInt(), 0);
+        QVERIFY(showId > 0);
+        scan(lib);
+        QCOMPARE(lib.browseGrid("movies", {}).size(), 1); // Heat, at the top level, stays a film
+        QCOMPARE(lib.browseGrid("shows", {}).size(), 1);
+        QCOMPARE(lib.details("show", showId).value("seasons").toList().value(0).toMap().value("episodes").toList().size(), 2);
+    }
+
+    // A "show" that is really a movie becomes movies, keeps its watch state,
+    // and a rescan doesn't make it a show again.
+    void showToMoviesStays()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Mirror/Mirror.S01E01.mkv", 'n');
+        write(r, "Mirror/Mirror.S01E02.mkv", 'o');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int show = card(lib, "Mirror").value("id").toInt();
+        QCOMPARE(card(lib, "Mirror").value("type").toString(), QStringLiteral("show"));
+        lib.setWatched("show", show, true);
+
+        const QVariantList ids = lib.convertToMovies(show);
+        QCOMPARE(ids.size(), 2);
+        scan(lib);
+        const QVariantList movies = lib.browseGrid("movies", {});
+        QCOMPARE(movies.size(), 2);
+        QVERIFY(movies.value(0).toMap().value("watched").toBool());
+        QVERIFY(lib.browseGrid("shows", {}).isEmpty());
+    }
+
     // Before playing: the file is there, or it's gone (moved or renamed).
     void fileStateBeforePlaying()
     {
@@ -390,7 +529,7 @@ private slots:
         QSqlDatabase::removeDatabase("old");
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 7);
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 9);
         // Watched before stats existed, never played in Kinazala: marked.
         QCOMPARE(db.scalar("SELECT watched_via FROM items WHERE guess_title='Alien'").toString(), QStringLiteral("mark"));
         QCOMPARE(db.scalar("SELECT new_since FROM items WHERE guess_title='Alien'").toInt(), 0);

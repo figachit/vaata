@@ -1,6 +1,7 @@
 #include "MpvItem.h"
 #include "MpvNode.h"
 
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QLocale>
 #include <QOpenGLContext>
@@ -131,6 +132,8 @@ MpvItem::MpvItem(QQuickItem *parent)
     opt("tone-mapping", "auto");
     opt("target-colorspace-hint", "no");
     opt("screenshot-directory", "~~desktop/");
+    // Fonts shipped for subtitles (Inter), next to the binary's share dir.
+    opt("sub-fonts-dir", QByteArray(QCoreApplication::applicationDirPath().toUtf8() + "/../share/kinazala/fonts").constData());
 
     if (mpv_initialize(m_mpv) < 0)
         qFatal("Could not initialise mpv");

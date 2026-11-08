@@ -14,6 +14,14 @@ FocusScope {
                                       { k: "details", t: qsTr("Title page only") }, { k: "off", t: qsTr("Off") }]
 
     function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
+    readonly property var subFonts: [
+        { key: "noto", name: "Noto Sans" }, { key: "inter", name: "Inter" },
+        { key: "dejavu", name: "DejaVu Sans" }, { key: "serif", name: qsTr("Serif") },
+    ]
+    function subFontName() {
+        for (var i = 0; i < subFonts.length; ++i) if (subFonts[i].key === settings.subFont) return subFonts[i].name
+        return subFonts[0].name
+    }
     function cycle(list, value, dir) {
         var i = list.indexOf(value)
         return list[(i + dir + list.length) % list.length]
@@ -82,6 +90,15 @@ FocusScope {
                  } })
         r.push({ label: qsTr("Metadata language"), value: function() { return settings.metadataLanguage }, adjustable: true,
                  adjust: function(dir) { settings.metadataLanguage = page.cycle(page.languages, settings.metadataLanguage, dir) } })
+        // Artwork and video stills kept on the device. Details and artwork
+        // refresh by themselves now and then; clearing just starts over.
+        r.push({ label: qsTr("Storage"), value: function() { void library.revision; return Theme.formatSize(library.cacheBytes()) },
+                 detail: qsTr("Artwork and video stills kept on this device. Updated from TMDB now and then"),
+                 action: function() {
+                     dialog.open(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
+                         { text: qsTr("Clear cache"), action: function() { library.clearCache(); app.toast(qsTr("Cache cleared")) } },
+                         { text: qsTr("Cancel"), action: null } ])
+                 } })
 
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
         r.push({ label: qsTr("Subtitle languages"), value: function() { return settings.subtitleLanguages || qsTr("Any") },
@@ -97,6 +114,23 @@ FocusScope {
         r.push({ label: qsTr("Pause when away"), toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pause while the Steam menu or another app is open, and play on when you're back"),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
+        // Subtitles' look (plain-text ones). Size and line height can also be
+        // changed while watching, in the Subtitles panel; it's the same setting.
+        r.push({ label: qsTr("Subtitle font"), adjustable: true,
+                 value: function() { return page.subFontName() },
+                 detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
+                 adjust: function(dir) { settings.subFont = page.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "noto", dir) } })
+        r.push({ label: qsTr("Subtitle size"), adjustable: true,
+                 value: function() { return Math.round(settings.subScale * 100) + "%" },
+                 adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
+        r.push({ label: qsTr("Subtitle line height"), adjustable: true,
+                 value: function() { return settings.subLeading.toFixed(2) },
+                 detail: qsTr("Space between lines, as a multiple of the letter size"),
+                 adjust: function(dir) { settings.subLeading = Math.round(Math.max(1.0, Math.min(2.0, settings.subLeading + dir * 0.05)) * 100) / 100 } })
+        r.push({ label: qsTr("Volume button"), adjustable: true,
+                 value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
+                 detail: qsTr("In the player. Auto: hidden on a TV, where its remote sets the volume"),
+                 adjust: function(dir) { settings.volumeButton = page.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
         r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
@@ -120,7 +154,7 @@ FocusScope {
                  value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
                  detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
                  adjust: function(dir) { settings.titleLogos = page.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
-        r.push({ label: qsTr("Accent colour"), adjustable: true,
+        r.push({ label: qsTr("Accent color"), adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  adjust: function(dir) {
@@ -145,6 +179,9 @@ FocusScope {
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
                  adjust: function(dir) { settings.tvSafeArea = page.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
+        r.push({ label: qsTr("Interface sounds"), toggle: function() { return settings.uiSounds },
+                 detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
+                 action: function() { settings.uiSounds = !settings.uiSounds } })
         r.push({ label: qsTr("Reduce motion"), toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade instead of sliding, popping and zooming"),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
@@ -321,6 +358,10 @@ FocusScope {
                 readonly property bool cur: ListView.isCurrentItem && rowList.activeFocus
                 readonly property bool isToggle: r.toggle !== undefined
                 readonly property bool on: isToggle && r.toggle()
+                // Only the row being changed: rows refreshing or the list
+                // moving past them stay quiet.
+                onOnChanged: if (cur) sounds.play(on ? "toggle-on" : "toggle-off")
+                onValueChanged: if (cur && r.adjustable) sounds.play("adjust")
                 readonly property string value: r.value ? r.value() : ""
                 readonly property string detail: typeof r.detail === "function" ? r.detail() : (r.detail || "")
                 readonly property string status: r.status ? r.status() : ""

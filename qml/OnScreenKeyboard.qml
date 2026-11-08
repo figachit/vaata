@@ -86,6 +86,7 @@ FocusScope {
         return shift && k.length === 1 ? k.toUpperCase() : k
     }
     function press(k) {
+        sounds.play("type")
         if (k === "⇧") shift = !shift
         else if (k === "space") insert(" ")
         else if (k === "⌫") backspace()

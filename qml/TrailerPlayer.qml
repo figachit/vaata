@@ -7,6 +7,7 @@ import Kinazala
 // them and then leaves. While loading, the title logo breathes.
 FocusScope {
     id: page
+    Binding { target: sounds; property: "suppressed"; value: true }   // nothing over a trailer
     property string youtubeKey
     property string title
     property string logo
@@ -59,6 +60,7 @@ FocusScope {
         library.playing = true
     }
     Component.onDestruction: {
+        sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
         trailers.cancel()
         inhibitor.active = false
         library.playing = false

@@ -74,7 +74,7 @@ FocusScope {
         if (hasChapters) b.push(chapterPrevBtn, chapterNextBtn)
         if (hasNext) b.push(nextBtn)
         if (isEpisode) b.push(autoplayBtn)
-        b.push(volumeBtn)
+        if (volumeBtn.visible) b.push(volumeBtn)
         if (showTrackButtons) b.push(subsBtn, audioBtn)
         return b
     }
@@ -85,7 +85,8 @@ FocusScope {
         else if (z === "bar") barZone.forceActiveFocus()
         else if (z === "controls") playBtn.forceActiveFocus()
         else {
-            var named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: volumeBtn, next: nextBtn, goto: posItem }
+            var named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: volumeBtn.visible ? volumeBtn : null,
+                          next: nextBtn, goto: posItem }
             ;(named[z] || playBtn).forceActiveFocus()
         }
     }
@@ -465,6 +466,7 @@ FocusScope {
                 // (▲▼ change it, A mutes) instead of a text tip.
                 Button {
                     id: volumeBtn
+                    visible: app.volumeButton
                     flat: true
                     icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
                     onActivated: osd.action("volume")

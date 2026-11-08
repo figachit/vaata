@@ -67,6 +67,54 @@ QHash<QString, int> numberedCollection(const QFileInfoList &files)
     return out;
 }
 
+// Files that are parts of one movie rather than episodes: "Title - 1.mkv",
+// "Title - 2.mkv" (or just "1.avi", "2.avi" in "Title (2004)/"), 2 to 4
+// files numbered 1..n, all with the same title, and a year in the names or
+// the folder (episodes rarely have one). They stay separate movies. Files
+// with an explicit part token ("CD2", "Part 2") are handled by the parser.
+QHash<QString, int> movieParts(const QFileInfoList &files, const QString &folderName)
+{
+    const ParsedName folder = FilenameParser::parse(folderName);
+    QHash<QString, QList<QPair<QString, int>>> groups; // title -> (file, number)
+    bool year = folder.year > 0;
+    for (const QFileInfo &fi : files) {
+        ParsedName p = FilenameParser::parse(fi.fileName());
+        if (p.part > 0 || p.season >= 0)
+            continue;
+        int n = p.episode;
+        QString title = FilenameParser::normalized(p.title);
+        if (n < 0) {
+            // A bare number: "1.avi".
+            static const QRegularExpression bare(R"(^\s*(\d)\s*$)");
+            const auto m = bare.match(fi.completeBaseName());
+            if (!m.hasMatch())
+                continue;
+            n = m.captured(1).toInt();
+            title = QStringLiteral("#");
+        }
+        year |= p.year > 0;
+        groups[title].append({fi.fileName(), n});
+    }
+    QHash<QString, int> out; // file -> part number
+    if (!year)
+        return out;
+    for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
+        const auto &g = it.value();
+        if (g.size() < 2 || g.size() > 4)
+            continue;
+        QSet<int> numbers;
+        for (const auto &f : g)
+            numbers.insert(f.second);
+        bool oneToN = numbers.size() == g.size();
+        for (int i = 1; oneToN && i <= int(g.size()); ++i)
+            oneToN = numbers.contains(i);
+        if (oneToN)
+            for (const auto &f : g)
+                out.insert(f.first, f.second);
+    }
+    return out;
+}
+
 struct Walker {
     LibraryRoot root;
     QString rootPath;
@@ -75,7 +123,7 @@ struct Walker {
     bool isRoot(const QString &dir) const { return QDir::cleanPath(dir) == rootPath; }
     bool isExcluded(const QString &path) const { return root.excluded.contains(QDir::cleanPath(path)); }
 
-    void addMovie(const QFileInfo &fi, qint64 size, const QString &displayPath)
+    void addMovie(const QFileInfo &fi, qint64 size, const QString &displayPath, int part = 0)
     {
         ScanEntry e;
         e.kind = ScanEntry::Movie;
@@ -94,6 +142,7 @@ struct Walker {
         }
         e.title = p.title;
         e.year = p.year;
+        e.part = part > 0 ? part : p.part;
         out.append(e);
     }
 
@@ -169,11 +218,18 @@ struct Walker {
 
         // A folder of numbered files ("001_Title.avi", "02 - Title.mkv",
         // "03.mkv") is a series even without SxxEyy markers.
+        // Parts of a movie are movies, not a numbered series (see movieParts).
+        const QHash<QString, int> parts
+            = root.kind == "tv" || isRoot(dirPath) ? QHash<QString, int>() : movieParts(files, dir.dirName());
         const QHash<QString, int> numbered
             = root.kind == "movies" || isRoot(dirPath) ? QHash<QString, int>() : numberedCollection(files);
 
         for (const QFileInfo &fi : files) {
             const ParsedName p = FilenameParser::parse(fi.fileName());
+            if (root.kind != "tv" && (p.part > 0 || parts.contains(fi.fileName()))) {
+                addMovie(fi, fi.size(), fi.absoluteFilePath(), parts.value(fi.fileName()));
+                continue;
+            }
             if (numbered.contains(fi.fileName()) && !p.isEpisode()) {
                 ParsedName np = p;
                 np.episode = numbered.value(fi.fileName());

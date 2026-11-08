@@ -23,6 +23,8 @@ Window {
     // is taken to be a TV (or monitor) that may crop the edges.
     readonly property bool onDeckScreen: Screen.width === 1280 && Screen.height === 800
     readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !onDeckScreen)
+    // On a TV its remote sets the volume, so the player's button goes (Auto).
+    readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && onDeckScreen)
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
     // Text size: Auto is Larger on a TV and Default on the Deck.
@@ -44,6 +46,14 @@ Window {
         stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
     }
     function back() { if (stack.depth > 1) stack.pop() }
+    // Back out of this page and the title's own page under it, if any (the
+    // title changed kind, so its page no longer exists).
+    function backPast(type, id) {
+        back()
+        var cur = stack.currentItem
+        // Any page can be on top, so this is a dynamic lookup.
+        if (cur && cur.itemId === id && cur.type === type && stack.depth > 1) back() // qmllint disable missing-property
+    }
     function toast(msg, ms) { toastItem.show(msg, ms) }
 
     // Titles back after their drive was away (an SD card plugged in again):
@@ -52,12 +62,14 @@ Window {
         target: library
         function onTitlesReturned(titles, drive) {
             var what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
+            sounds.notify("connect")
             app.toast(drive !== "" ? qsTr("%1 is back: %2, with your progress").arg(drive).arg(what)
                                    : qsTr("%1 back, with your progress").arg(what), 6000)
         }
         // ...and when it goes, so the titles don't seem lost.
         function onTitlesGone(titles, drive) {
             var what = titles === 1 ? qsTr("1 title hidden") : qsTr("%1 titles hidden").arg(titles)
+            sounds.notify("disconnect")
             app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what), 6000)
         }
         // The library couldn't be saved: a dialog, not a status line, as
@@ -76,7 +88,7 @@ Window {
             dialog.open(info.title, info.subtitle || "", [
                 { text: qsTr("Resume from %1").arg(Theme.formatTime(info.position)),
                   action: function() { startPlayer(itemId, info.position) } },
-                { text: qsTr("Play from beginning"), action: function() { startPlayer(itemId, 0) } },
+                { text: qsTr("Start over"), action: function() { startPlayer(itemId, 0) } },
             ])
         } else {
             startPlayer(itemId, 0)
@@ -116,6 +128,7 @@ Window {
     // Everything you can do with a title, from anywhere a poster is shown
     // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page).
     function titleMenu(card, fromDetails) {
+        sounds.input()   // often after a long press: its menu still answers it
         if (!card || card.type === "more") return
         var type = card.type === "movie" ? "movie" : "show"
         var id = card.type === "episode" ? card.showId : card.id
@@ -145,7 +158,7 @@ Window {
             }
         }
         list.push({ text: qsTr("Open title page"), action: function() { openDetails(type, id) } })
-        list.push({ text: d.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
+        list.push({ text: d.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
                     action: function() { library.setWatched(type, id, !d.watched) } })
         list.push({ text: d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
                     action: function() { library.toggleFavorite(type, id) } })
@@ -159,6 +172,7 @@ Window {
     // One episode: play/resume, watched, favorite (its own, shown in the
     // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
     function episodeMenu(ep) {
+        sounds.input()   // often after a long press: its menu still answers it
         if (!ep || ep.id === undefined) return
         var pos = library.playInfo(ep.id).position || 0
         var list = []
@@ -168,14 +182,16 @@ Window {
         } else {
             list.push({ text: qsTr("Play"), action: function() { startPlayer(ep.id, 0) } })
         }
-        list.push({ text: ep.watched ? qsTr("Mark as unwatched") : qsTr("Mark as watched"),
+        list.push({ text: ep.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
                     action: function() { library.setWatched("episode", ep.id, !ep.watched) } })
         list.push({ text: qsTr("File info…"), action: function() { showFileInfo(ep.id) } })
-        list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
-                    action: function() {
-                        library.toggleEpisodeFavorite(ep.id)
-                        toast(ep.episodeFavorite ? qsTr("Removed from favorites") : qsTr("Added to the show's Favorites"))
-                    } })
+        // (A film's part is no episode: the film itself is the favourite.)
+        if (ep.type !== "part")
+            list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+                        action: function() {
+                            library.toggleEpisodeFavorite(ep.id)
+                            toast(ep.episodeFavorite ? qsTr("Removed from favorites") : qsTr("Added to the show's favorites"))
+                        } })
         dialog.open((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
     }
 
@@ -232,6 +248,7 @@ Window {
                     qsTr("It disappears from Kinazala and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back."), [
             { text: qsTr("Remove from library"), action: function() {
                 library.removeTitle(type, id, false)
+                sounds.play("remove")
                 toast(qsTr("“%1” removed from the library").arg(title))
                 leave()
             } },
@@ -243,6 +260,7 @@ Window {
                     { text: qsTr("Cancel"), action: null },
                     { text: qsTr("Delete permanently"), danger: true, action: function() {
                         if (library.removeTitle(type, id, true)) {
+                            sounds.play("remove")
                             toast(qsTr("“%1” deleted").arg(title))
                             leave()
                         } else {
@@ -258,8 +276,38 @@ Window {
         var cats = [{ k: "", t: qsTr("Automatic") }, { k: "movies", t: qsTr("Movies") },
                     { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") }]
         dialog.open(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
-            return { text: (c.k === current ? "✓  " : "") + c.t, action: function() { library.setCategory(type, id, c.k) } }
+            return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
+                // A show moved to Movies is probably a film in parts, or a
+                // movie misread as a show: offer to make it movies for real.
+                if (type === "show" && c.k === "movies") app.showToMoviesMenu(id, title)
+                else if (type === "movie" && c.k === "shows") app.movieToShowMenu(id, title)
+                else library.setCategory(type, id, c.k)
+            } }
         }))
+    }
+    function showToMoviesMenu(id, title) {
+        dialog.open(qsTr("Make “%1” movies?").arg(title),
+                    qsTr("Each of its files becomes a movie and is looked up again. Watch state is kept, and a rescan won't make it a series again."), [
+            { text: qsTr("Make movies"), action: function() {
+                var n = library.convertToMovies(id, 0).length
+                app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(title) : qsTr("“%1” is now %2 movies").arg(title).arg(n))
+                app.backPast("show", id)
+            } },
+            { text: qsTr("List under Movies only"), action: function() { library.setCategory("show", id, "movies") } },
+            { text: qsTr("Cancel"), action: null } ])
+    }
+
+    function movieToShowMenu(id, title) {
+        dialog.open(qsTr("Make “%1” a series?").arg(title),
+                    qsTr("It and the other videos in its folder become episodes of one series, looked up again. Watch state is kept, and a rescan won't make them movies again."), [
+            { text: qsTr("Make a series"), action: function() {
+                var showId = library.convertToShow(id, 0)
+                app.toast(qsTr("“%1” is now a series").arg(title))
+                app.backPast("movie", id)
+                if (showId > 0) app.openDetails("show", showId)
+            } },
+            { text: qsTr("List under Series only"), action: function() { library.setCategory("movie", id, "shows") } },
+            { text: qsTr("Cancel"), action: null } ])
     }
 
     function confirmQuit() {
@@ -285,6 +333,62 @@ Window {
         var p = item.mapFromItem(null, pointerPos.x, pointerPos.y)
         return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height
     }
+    // And once a button does something, they've done their job: they go
+    // soon after (not at once: a glance back is still possible). Only for
+    // action buttons; the d-pad moving around is often still looking.
+    property real lastMissAt: 0
+    property real holdKeyAt: 0   // when a HoldAction took A's press (see onKeyPressed)
+    // Interface sounds for key presses: what a press did decides the cue.
+    // Toggles and notices add their own, and the most telling one of a
+    // press plays (UiSounds). The player and trailer set when they allow it.
+    Connections {
+        target: keyInjector
+        function onKeyPressed(key) {
+            sounds.input()
+            var at = Date.now()
+            Qt.callLater(function() {
+                var missed = app.lastMissAt >= at
+                switch (key) {
+                case Qt.Key_Left: case Qt.Key_Right: case Qt.Key_Up: case Qt.Key_Down:
+                    sounds.play(missed ? "edge" : "move"); break
+                case Qt.Key_Return: case Qt.Key_Enter:
+                    // On a tile A can still become a hold; HoldAction clicks on release instead.
+                    if (app.holdKeyAt >= at) break
+                    sounds.play(missed ? "edge" : "activate"); break
+                case Qt.Key_F1: case Qt.Key_F2: case Qt.Key_F3: case Qt.Key_F10: case Qt.Key_Menu:
+                    sounds.play(missed ? "edge" : "activate"); break
+                case Qt.Key_Escape: case Qt.Key_Back:
+                    break   // going back is felt enough without a sound
+                case Qt.Key_PageUp: case Qt.Key_PageDown:
+                    sounds.play(missed ? "edge" : "switch"); break
+                case Qt.Key_Shift: case Qt.Key_Control: case Qt.Key_Alt: case Qt.Key_Meta: case Qt.Key_Tab:
+                case Qt.Key_VolumeUp: case Qt.Key_VolumeDown: case Qt.Key_VolumeMute:
+                    break
+                default:   // letters, digits, space, backspace: typing into a field
+                    if (!missed) sounds.play("type")
+                }
+            })
+        }
+    }
+    Connections {
+        target: keyInjector
+        function onKeyPressed(key) {
+            if (!app.hintsShown) return
+            switch (key) {
+            case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Escape: case Qt.Key_Back:
+            case Qt.Key_F1: case Qt.Key_F2: case Qt.Key_F3: case Qt.Key_F10: case Qt.Key_Menu:
+            case Qt.Key_PageUp: case Qt.Key_PageDown:
+                break
+            default:
+                return
+            }
+            var at = Date.now()
+            // Delivery happens right after this; a press no page took is a miss.
+            Qt.callLater(function() {
+                if (app.lastMissAt < at && app.hintsShown) { hintsTimer.interval = 1500; hintsTimer.restart() }
+            })
+        }
+    }
     property var missedKeys: []
     function keyMissed(e) {
         if (e.isAutoRepeat) return
@@ -295,14 +399,16 @@ Window {
             return
         }
         var now = Date.now()
+        lastMissAt = now
         missedKeys = missedKeys.filter(function(t) { return now - t < 4000 }).concat([now])
         if (hintsShown || missedKeys.length >= 2) {
             hintsShown = true
+            hintsTimer.interval = 8000
             hintsTimer.restart()
             missedKeys = []
         }
     }
-    Timer { id: hintsTimer; interval: 8000; onTriggered: app.hintsShown = false }
+    Timer { id: hintsTimer; interval: 8000; onTriggered: { app.hintsShown = false; interval = 8000 } }
 
     // Everything keyboard-driven lives in this scope; a key no page accepted
     // bubbles up to it.
@@ -316,6 +422,10 @@ Window {
         anchors.fill: parent
         initialItem: homeComp
         focus: true
+        // A page opening or closing has its own sound (instead of the press
+        // or B that did it; see UiSounds' ranking).
+        property int lastDepth: 1
+        onDepthChanged: { sounds.play(depth > lastDepth ? "page-open" : "page-close"); lastDepth = depth }
         onCurrentItemChanged: if (currentItem) currentItem.forceActiveFocus()
 
         // The page underneath stays opaque while the new one fades in over it
@@ -369,6 +479,7 @@ Window {
         // UI underneath still gets the press).
         PointHandler {
             onActiveChanged: if (active) {
+                sounds.input()
                 keyInjector.noteMouse()
                 app.pointerPos = point.scenePosition
             }

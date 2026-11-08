@@ -113,6 +113,16 @@ public:
     Q_INVOKABLE void restorePath(const QString &path);
     // category "" (automatic), "movies", "shows" or "other".
     Q_INVOKABLE void setCategory(const QString &type, int id, const QString &category);
+    // A show that is really a movie (or a movie in parts): each of its files
+    // becomes a movie, matched to tmdbId if given (else looked up), and stays
+    // one on rescans. Returns the movies' ids.
+    Q_INVOKABLE QVariantList convertToMovies(int showId, int tmdbId = 0);
+    // The other way: a "movie" that is really a series (episodes the scan
+    // took for films). The movies in its folder (just it, when it sits in a
+    // library folder's top level) become episodes of one show, matched to
+    // tmdbId if given (else looked up), and stay episodes on rescans.
+    // Returns the show's id.
+    Q_INVOKABLE int convertToShow(int movieId, int tmdbId = 0);
 
     // --- Metadata ---------------------------------------------------------
     // The names a title came from (file name, its folder, the show folder),
@@ -140,6 +150,19 @@ public:
     Q_INVOKABLE void identifyUnmatched();
     // Fetches metadata for every title again; manual matches are kept.
     Q_INVOKABLE void reidentifyAll();
+
+    // --- Downloaded data (LibraryUpkeep.cpp) -------------------------------
+    // Bytes of artwork and video stills kept in the cache.
+    Q_INVOKABLE qint64 cacheBytes() const;
+    // Deletes them; they're fetched (and taken) again in the background.
+    Q_INVOKABLE void clearCache();
+    // Artwork whose file went missing from the cache is fetched again (from
+    // its saved TMDB path); a missing video still is taken again.
+    void repairImages();
+    // Deletes cached files no title uses any more.
+    void cleanCache();
+    // Fetches TMDB details again for a few titles not refreshed for a while.
+    void refreshStale();
 
     // --- Library management -------------------------------------------------
     Q_INVOKABLE void rescan();
@@ -182,7 +205,10 @@ private:
     QList<QPair<QString, int>> matchQueries(const QString &title, int year, const QStringList &rawNames) const;
     // Runs the queries until one has results; done(tmdbId), 0 = nothing
     // found, -1 = network error (left for a later attempt).
-    void searchChain(bool tv, QList<QPair<QString, int>> queries, const std::function<void(int)> &done);
+    // Tries each (title, year) search until a result scores MatchScore::kAccept;
+    // knownYear is the year the file names (a retry without it, for a year
+    // off by one, is still scored against it). done(id), 0 = none, -1 = error.
+    void searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done);
     // Identify: tries the queries in turn until one has results.
     void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries);
     void fetchShowDetails(int showId, int tmdbId);
@@ -191,7 +217,14 @@ private:
     void setImage(const QString &table, int id, const QString &column, const QString &url);
     // TMDB backdrop size for the largest connected screen.
     QString backdropSize() const;
-    void applyExtras(const QString &table, int id, const QJsonObject &json);
+    void applyExtras(const QString &table, int id, const QJsonObject &json, bool refresh = false);
+    void setSeasonPoster(int showId, int season, const QString &tmdbPath);
+    void refreshMovie(int id, int tmdbId);
+    void refreshShow(int showId, int tmdbId);
+    void refreshSeasons(int showId, int tmdbId);
+    // A file in the artwork cache (not a local poster.jpg next to the video).
+    bool isCached(const QString &file) const;
+    static bool isOngoing(const QJsonObject &tv);
     void fetchExtras();
     void resizeBackdrops();
     void hashNext();
@@ -231,11 +264,27 @@ private:
         QStringList otherRoots;
     };
     CardCache m_cards[2]; // shown titles, hidden ones
+    // A movie split over files (CD1/CD2, "- 1"/"- 2"): parts in one folder
+    // with the same TMDB film (or, unidentified, the same title and year).
+    // Each part's id -> its film's part ids, by part number. Parts of
+    // different films (Kill Bill Vol. 1/2) stay separate titles.
+    const QHash<int, QList<int>> &partGroups();
+    QList<int> filmParts(int id); // the film's parts, or just {id}
+    // One card for a film in parts: the first part's, with the parts' watch
+    // state and progress combined.
+    QVariantMap filmCard(int id, bool brief = false);
+    QVariantMap filmCardFromRows(const QList<QVariantMap> &rows, bool brief);
+    struct PartCache {
+        QHash<int, QList<int>> groups;
+        quint64 writes = ~quint64(0);
+    } m_parts;
     int m_metaPending = 0;
     QString m_tmdbKeyStatus = "none";
     int m_verifySerial = 0;
     // Episode stills taken from the video, one file at a time.
     QString m_framesDir;
+    QString m_imagesDir;
+    QTimer m_upkeepTimer;
     QThreadPool m_framePool;
     QFutureWatcher<bool> m_frameWatcher;
     int m_frameId = 0;

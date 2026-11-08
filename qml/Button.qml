@@ -37,8 +37,15 @@ FocusScope {
     // Search and Settings): a dim icon at rest, brighter on hover, and the
     // label slides out beside the icon only while focused.
     property bool subtle: false
-    readonly property bool collapsed: subtle && !activeFocus
+    // (Its glyph hint, when shown, brings the label out too: "Y Search".)
+    readonly property bool collapsed: subtle && !activeFocus && !hintShown
     signal activated()
+    // A toggle button (Watched, Favorite, Search as…) answers in its own
+    // sound when the user flips it: only soon after it was pressed, so a page
+    // loading or refreshing its state stays quiet.
+    property real pressedAt: 0
+    onActivated: { pressedAt = Date.now(); sounds.play("activate") }   // a click too, not only A
+    onCheckedChanged: if (Date.now() - pressedAt < 1500) sounds.play(checked ? "toggle-on" : "toggle-off")
 
     // One quick pop of the icon to confirm a toggle took effect (Details
     // calls it on Watched / Favorite). Skipped with Reduce motion: the

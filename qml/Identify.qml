@@ -14,6 +14,10 @@ FocusScope {
     property bool searching: false
     property bool searched: false        // a search has answered (for "no matches")
     property string searchedFor: ""
+    // What to look for. A show can be searched as a movie: picking a result
+    // then makes its files movies (a film in parts, say).
+    property string searchAs: type === "movie" ? "movie" : "show"
+    onSearchAsChanged: { results = []; searched = false; if (kb.text.trim() !== "") search() }
     // Original file / folder names, in case the cleaned-up title lost something.
     readonly property var origins: library.sourceNames(type, itemId)
     function useOrigin(name) {
@@ -43,7 +47,7 @@ FocusScope {
         searching = true
         results = []
         searchedFor = parsed.title
-        library.identifySearch(type, parsed.title, parsed.year)
+        library.identifySearch(searchAs, parsed.title, parsed.year)
     }
     Connections {
         target: library
@@ -63,10 +67,39 @@ FocusScope {
         spacing: Theme.px(16)
 
         Text {
-            text: page.type === "movie" ? qsTr("Identify movie") : qsTr("Identify show")
+            text: page.type === "movie" ? qsTr("Identify movie") : qsTr("Identify series")
             color: Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
+        }
+        // A show can be searched as a movie (it may be one film in parts),
+        // and a movie as a series (episodes taken for films).
+        Row {
+            id: asRow
+            spacing: Theme.px(8)
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("Search as")
+                color: Theme.textFaint
+                font.family: Theme.font
+                font.pixelSize: Theme.fontSmall
+            }
+            Button {
+                id: asShow
+                text: qsTr("Series")
+                checked: page.searchAs === "show"
+                onActivated: page.searchAs = "show"
+                KeyNavigation.right: asMovie
+                Keys.onDownPressed: kb.forceActiveFocus()
+            }
+            Button {
+                id: asMovie
+                text: qsTr("Movie")
+                checked: page.searchAs === "movie"
+                onActivated: page.searchAs = "movie"
+                KeyNavigation.left: asShow
+                Keys.onDownPressed: kb.forceActiveFocus()
+            }
         }
         Text {
             width: kb.width
@@ -85,6 +118,7 @@ FocusScope {
             onDone: library.metadataOnline ? page.search() : page.saveTitle()
             onExitDown: originList.count > 0 ? originList.forceActiveFocus() : saveBtn.forceActiveFocus()
             onExitRight: if (resultList.count > 0) resultList.forceActiveFocus()
+            onExitUp: if (asRow.visible) (page.searchAs === "movie" ? asMovie : asShow).forceActiveFocus()
         }
         Text {
             visible: originList.count > 0
@@ -206,7 +240,25 @@ FocusScope {
     function apply(i) {
         var r = results[i]
         if (!r) return
+        if (type !== "movie" && searchAs === "movie") {
+            // The show becomes movies matched to this film; its page is gone.
+            var n = library.convertToMovies(itemId, r.tmdbId).length
+            sounds.play("success")
+            app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(r.title) : qsTr("“%1” is now %2 movies").arg(r.title).arg(n))
+            app.backPast("show", itemId)
+            return
+        }
+        if (type === "movie" && searchAs === "show") {
+            // The movie (and the others in its folder) become this series.
+            var showId = library.convertToShow(itemId, r.tmdbId)
+            sounds.play("success")
+            app.toast(qsTr("“%1” is now a series").arg(r.title))
+            app.backPast("movie", itemId)
+            if (showId > 0) app.openDetails("show", showId)
+            return
+        }
         library.applyMatch(type, itemId, r.tmdbId)
+        sounds.play("success")
         app.toast(qsTr("Matched to %1").arg(r.title))
         app.back()
     }

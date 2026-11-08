@@ -38,6 +38,10 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, nightMode, NightMode, "playback/nightMode", false)
     KZ_SETTING(bool, skipIntro, SkipIntro, "playback/skipIntro", false)
     KZ_SETTING(double, subScale, SubScale, "subs/scale", 1.0)
+    // Plain-text subtitles: the font ("noto", "inter", "dejavu", "serif") and
+    // the line height as a multiple of the letter size (em).
+    KZ_SETTING(QString, subFont, SubFont, "subs/font", QStringLiteral("noto"))
+    KZ_SETTING(double, subLeading, SubLeading, "subs/leading", 1.4)
     KZ_SETTING(int, subPos, SubPos, "subs/pos", 100)
     KZ_SETTING(QString, subColor, SubColor, "subs/color", QStringLiteral("#FFFFFFFF"))
     KZ_SETTING(int, subBackground, SubBackground, "subs/background", 0) // 0 outline, 1 shadow box, 2 none
@@ -59,10 +63,18 @@ class AppSettings : public QObject {
     // Pause the video while Kinazala isn't the active app (the Steam menu,
     // another app), and play on when it comes back.
     KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
+    // Drives whose "isn't connected" notice was dismissed (it comes back the
+    // next time the drive goes after being back).
+    KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())
     // Searches that led to a title, newest first (at most 6).
     KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
     // TV safe area: "auto" (on when not on the Deck's own screen), "on", "off".
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
+    // Short sounds for moving around, pressing, toggles and notices.
+    KZ_SETTING(bool, uiSounds, UiSounds, "ui/sounds", true)
+    // The player's volume button: "auto" (hidden on a TV, whose remote sets
+    // the volume), "on", "off".
+    KZ_SETTING(QString, volumeButton, VolumeButton, "player/volumeButton", QStringLiteral("auto"))
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
     // Files and folders removed from the library (scans skip them).
     // Version of the title-matching rules last applied to unmatched titles.

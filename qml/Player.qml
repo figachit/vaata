@@ -68,14 +68,29 @@ FocusScope {
         library.saveTrackPrefs(itemId, mpv.sid, mpv.aid, mpv.subDelay, subFile)
     }
 
-    // Plain-text subtitles (SRT and the like): Noto Sans Medium from the
-    // runtime (SIL Open Font License; Latin, Cyrillic, Greek and more), a
-    // thin soft outline with a light shadow instead of a heavy border, and a
-    // little air between lines. Styled (ASS) subtitles keep their own look.
+    // Plain-text subtitles (SRT and the like): the chosen font (all cover
+    // Latin, Cyrillic and Greek), a thin soft outline with a light shadow
+    // instead of a heavy border, and the chosen line height. Styled (ASS)
+    // subtitles keep their own look.
+    //
+    // libass sizes a font by its whole line box (usWinAscent + usWinDescent),
+    // which differs per font, so the box is worked out from the letter size
+    // wanted: every font then shows at the same size, and the line height
+    // means the same (a multiple of the letter size) whatever the font.
+    readonly property var subFonts: ({
+        noto: { family: "Noto Sans Medium", box: 1.519 },
+        inter: { family: "Inter Medium", box: 1.210 },
+        dejavu: { family: "DejaVu Sans", box: 1.164 },
+        serif: { family: "Liberation Serif", box: 1.107 },
+    })
+    readonly property real subEm: 29   // letter size at 720 lines, scaled to the picture
     function applySubStyle() {
-        mpv.setProp("sub-font", "Noto Sans Medium")
-        mpv.setProp("sub-font-size", 44)          // at 720 lines, scaled to the picture
-        mpv.setProp("sub-line-spacing", 3)
+        var f = subFonts[settings.subFont] || subFonts.noto
+        mpv.setProp("sub-font", f.family)
+        mpv.setProp("sub-font-size", subEm * f.box)
+        // libass adds this between line boxes, in the same 720-line units,
+        // and doesn't scale it with sub-scale, so it's scaled here.
+        mpv.setProp("sub-line-spacing", (settings.subLeading - f.box) * subEm * settings.subScale)
         mpv.setProp("sub-blur", 0.25)             // just softens the outline's edge
         mpv.setProp("sub-border-color", "#E6000000")
         mpv.setProp("sub-shadow-color", "#80000000")
@@ -245,6 +260,7 @@ FocusScope {
         library.playing = true   // pauses background work (episode stills)
     }
     Component.onDestruction: {
+        sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
         save()
         endSession(false)
         inhibitor.active = false
@@ -254,6 +270,8 @@ FocusScope {
     Connections {
         target: settings
         function onSubScaleChanged() { player.applySubStyle() }
+        function onSubFontChanged() { player.applySubStyle() }
+        function onSubLeadingChanged() { player.applySubStyle() }
         function onSubPosChanged() { player.applySubStyle() }
         function onSubColorChanged() { player.applySubStyle() }
         function onSubBackgroundChanged() { player.applySubStyle() }
@@ -394,12 +412,16 @@ FocusScope {
         }
     }
 
+    // Interface sounds only while paused: nothing plays over the film.
+    Binding { target: sounds; property: "suppressed"; value: !mpv.paused }
+
     Osd {
         id: osd
         anchors.fill: parent
         mpv: mpv
         // An episode goes by its own code and name, not the show's.
-        title: player.info.kind === "episode" ? (player.info.code || "") + " · " + (player.info.episodeTitle || "") : (player.info.title || "")
+        title: player.info.kind === "episode" ? (player.info.code || "") + " · " + (player.info.episodeTitle || "")
+             : (player.info.title || "") + (player.info.part > 0 ? " · " + player.info.code : "")
         hasNext: player.hasNext
         volume: app.volume
         muted: app.muted
@@ -408,7 +430,9 @@ FocusScope {
         onSeekKey: (dir, autoRepeat) => player.seekKey(dir, autoRepeat)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
-        isEpisode: player.info.kind === "episode"
+        // A film's parts follow each other like episodes (and the after-this
+        // button applies to them too).
+        isEpisode: player.info.kind === "episode" || player.info.part > 0
         autoplay: settings.autoplayNext
         onChapterSeek: (t) => { mpv.seek(t, true); osdTimer.restart() }
         showRemaining: app.showRemaining
@@ -425,7 +449,7 @@ FocusScope {
             case "next": player.playNext(); break
             case "autoplay":
                 settings.autoplayNext = !settings.autoplayNext
-                app.toast(settings.autoplayNext ? qsTr("After this episode: the next one plays") : qsTr("After this episode: playback stops"))
+                app.toast(settings.autoplayNext ? qsTr("After this episode: play the next") : qsTr("After this episode: stop"))
                 break
             case "goto": player.openGoto(); return
             case "volume": player.toggleMute(); break
@@ -544,7 +568,9 @@ FocusScope {
                 textFormat: Text.StyledText
                 text: {
                     var n = player.nextInfo
-                    var ep = n.season > 0 ? (nextCard.newSeason ? "<font color=\"" + Theme.accent + "\">"
+                    // A film in parts: "UP NEXT   PART 2".
+                    var ep = n.part > 0 ? Theme.escapeHtml(qsTr("Part %1").arg(n.part))
+                           : n.season > 0 ? (nextCard.newSeason ? "<font color=\"" + Theme.accent + "\">"
                                                                    + Theme.escapeHtml(qsTr("Season %1").arg(n.season)) + "</font>"
                                                                  : Theme.escapeHtml(qsTr("S%1").arg(n.season)))
                                              + "&nbsp;·&nbsp;" + Theme.escapeHtml(qsTr("E%1").arg(n.episode))
@@ -564,7 +590,8 @@ FocusScope {
             Text {
                 width: parent.width
                 visible: text !== ""
-                text: player.nextInfo.episodeTitle || ""
+                // An episode's title; for a film's next part, the film's.
+                text: player.nextInfo.episodeTitle || (player.nextInfo.part > 0 ? player.nextInfo.title || "" : "")
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle

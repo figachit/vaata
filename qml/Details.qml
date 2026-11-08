@@ -8,16 +8,27 @@ FocusScope {
     property int itemId: 0
     property var d: ({})
     readonly property bool isShow: type !== "movie"
+    // A film split over files: its parts in the strip (no season tabs).
+    readonly property bool hasParts: !isShow && !!d.parts && d.parts.length > 1
+    readonly property bool hasStrip: isShow || hasParts
     property int seasonIndex: 0
     readonly property var season: isShow && d.seasons && d.seasons.length > 0 ? d.seasons[Math.min(seasonIndex, d.seasons.length - 1)] : null
-    readonly property var episodes: season ? season.episodes : []
+    readonly property var episodes: season ? season.episodes : hasParts ? d.parts : []
     readonly property var focusedEpisode: episodeList.activeFocus && episodeList.currentIndex >= 0 ? episodes[episodeList.currentIndex] : null
+    // The info line and description follow the focused episode; a film's
+    // parts have none of their own, so it keeps the film's.
+    readonly property var textEpisode: isShow ? focusedEpisode : null
 
     function refresh() {
         stale = false
         var first = d.id === undefined
         keepFocusedAction()
         d = library.details(type, itemId)
+        if (first && hasParts)
+            Qt.callLater(function() {
+                for (var k = 0; k < page.episodes.length; ++k)
+                    if (page.episodes[k].id === d.playId) episodeList.currentIndex = k
+            })
         if (first && isShow && d.seasons) {
             // Open on the season of the episode we'd play next.
             for (var i = 0; i < d.seasons.length; ++i)
@@ -75,8 +86,9 @@ FocusScope {
     })
     function actionText(k) {
         switch (k) {
-        case "play": return isShow && d.playLabel ? qsTr("Play %1").arg(d.playLabel) : qsTr("Play")
-        case "resume": return qsTr("Resume %1").arg(isShow ? d.playLabel : Theme.formatTime(d.position))
+        case "play": return hasStrip && d.playLabel ? qsTr("Play %1").arg(d.playLabel) : qsTr("Play")
+        // "Resume S1:E2" / "Resume Part 2"; a film, "Resume from 29:33" (as in the menus)
+        case "resume": return hasStrip ? qsTr("Resume %1").arg(d.playLabel) : qsTr("Resume from %1").arg(Theme.formatTime(d.position))
         case "restart": return qsTr("Start over")
         case "trailer": return qsTr("Trailer")
         case "watched": return d.watched ? qsTr("Watched") : qsTr("Mark watched")
@@ -159,7 +171,7 @@ FocusScope {
         // Bottom of the screen, over the dark fade: above the hints for a
         // movie, above the season tabs and episodes for a show.
         anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
-                  bottom: page.isShow ? seasonsCol.top : hints.top; bottomMargin: page.isShow ? Theme.px(24) : Theme.px(20) }
+                  bottom: page.hasStrip ? seasonsCol.top : hints.top; bottomMargin: page.hasStrip ? Theme.px(24) : Theme.px(20) }
         spacing: Theme.px(32)
         opacity: page.infoIn
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.infoIn) * Theme.px(24) }
@@ -174,7 +186,7 @@ FocusScope {
             showCount: false   // the season tabs carry the counts here
             fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
             showFavorite: false      // so does the Favorite button's red heart
-            visible: !page.isShow || page.height > Theme.px(700)
+            visible: !page.hasStrip || page.height > Theme.px(700)
             artHeight: infoCol.height
             artWidth: Math.round(infoCol.height * 2 / 3)
             anchors.bottom: parent.bottom
@@ -201,7 +213,7 @@ FocusScope {
             // Never both, so the page reads as one thing at a time.
             Text {
                 width: parent.width
-                text: page.focusedEpisode ? Theme.episodeLine(page.focusedEpisode)
+                text: page.textEpisode ? Theme.episodeLine(page.textEpisode)
                                           : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
                 // Plain text colour; the accent is kept for the rating.
                 textFormat: Text.StyledText
@@ -218,7 +230,7 @@ FocusScope {
                 // and its episodes never shifts the page.
                 height: page.isShow ? Math.ceil(overviewMetrics.lineSpacing * lineHeight) * 3 : implicitHeight
                 verticalAlignment: Text.AlignTop
-                readonly property var ep: page.focusedEpisode
+                readonly property var ep: page.textEpisode
                 readonly property bool missing: !!ep && !ep.episodeOverview
                 text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
                          : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
@@ -256,7 +268,10 @@ FocusScope {
                     focus: ListView.isCurrentItem
                     onActivated: page.action(modelData, actionBtn)
                 }
-                Keys.onDownPressed: if (page.isShow) seasonTabs.forceActiveFocus()
+                Keys.onDownPressed: {
+                    if (page.isShow) seasonTabs.forceActiveFocus()
+                    else if (page.hasParts) episodeList.forceActiveFocus()
+                }
             }
         }
     }
@@ -289,7 +304,7 @@ FocusScope {
     // --- Seasons & episodes -------------------------------------------------
     Column {
         id: seasonsCol
-        visible: page.isShow
+        visible: page.hasStrip
         anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(16) }
         spacing: Theme.px(14)
         opacity: page.listIn
@@ -297,6 +312,7 @@ FocusScope {
 
         ListView {
             id: seasonTabs
+            visible: page.isShow   // a film's parts have no seasons
             x: Theme.gutter
             width: parent.width - Theme.gutter * 2
             height: Theme.px(40)
@@ -313,8 +329,8 @@ FocusScope {
                 width: tabRow.implicitWidth + Theme.px(28)
                 radius: height / 2
                 color: lit ? Theme.text : sel ? Theme.fillSelected : "transparent"
-                // Name, then the number of episodes: same size, dimmer (as
-                // the categories on Home).
+                // Name, then the number of episodes in a small chip of its
+                // own, so "Season 1" and "22" don't read as one name.
                 Row {
                     id: tabRow
                     anchors.centerIn: parent
@@ -327,15 +343,25 @@ FocusScope {
                         font.pixelSize: Theme.fontBody
                         font.weight: Font.DemiBold
                     }
-                    Text {
-                        anchors.baseline: tabText.baseline
-                        text: modelData.episodes ? modelData.episodes.length : ""
-                        visible: text !== "" && text !== "0"
-                        color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                        font.features: { "tnum": 1 }
+                    Rectangle {
+                        readonly property int count: modelData.episodes ? modelData.episodes.length : 0
+                        visible: count > 0
+                        anchors.verticalCenter: tabText.verticalCenter
+                        height: Theme.px(22)
+                        width: Math.max(height, countText.implicitWidth + Theme.px(14))
+                        radius: height / 2
+                        // A shade of what's under it: darker on the lit tab, lighter elsewhere.
+                        color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.fillSelected
+                        Text {
+                            id: countText
+                            anchors.centerIn: parent
+                            text: parent.count
+                            color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.7) : Theme.textDim
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                            font.features: { "tnum": 1 }
+                        }
                     }
                 }
                 scale: seasonMouse.pressed ? 0.96 : 1
@@ -397,7 +423,7 @@ FocusScope {
                 onTap: if (episodeList.currentIndex >= 0) app.playItem(page.episodes[episodeList.currentIndex].id)
                 onHeld: app.episodeMenu(page.episodes[episodeList.currentIndex])
             }
-            Keys.onUpPressed: seasonTabs.forceActiveFocus()
+            Keys.onUpPressed: page.isShow ? seasonTabs.forceActiveFocus() : actions.forceActiveFocus()
             Keys.onReturnPressed: (e) => episodeHold.pressed(e)
             Keys.onEnterPressed: (e) => episodeHold.pressed(e)
             Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) episodeHold.released(e) }
@@ -422,9 +448,9 @@ FocusScope {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: episodeList.activeFocus
-               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Toggle watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
                : seasonTabs.activeFocus
-               ? [{ btn: "◀▶", text: qsTr("Season") }, { btn: "X", text: qsTr("Season watched") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "◀▶", text: qsTr("Season") }, { btn: "X", text: page.season && page.season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
     }
 

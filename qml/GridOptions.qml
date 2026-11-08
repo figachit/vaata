@@ -15,6 +15,7 @@ FocusScope {
     anchors.fill: parent
     // Fades in with the box settling from slightly small, as ConfirmDialog.
     property bool open: false
+    onOpenChanged: sounds.play(open ? "menu-open" : "menu-close")
     visible: open || opacity > 0
     enabled: open
     opacity: open ? 1 : 0
@@ -175,7 +176,7 @@ FocusScope {
                 id: boxHints
                 visible: shown
                 anchors.horizontalCenter: parent.horizontalCenter
-                hints: [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+                hints: [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
             }
         }
     }

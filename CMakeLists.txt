@@ -43,7 +43,7 @@ function(kinazala_dev_options target)
     endif()
 endfunction()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Test)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Multimedia Test)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
@@ -61,10 +61,12 @@ add_library(kinazala_core STATIC
     src/core/ImageCache.cpp
     src/core/TmdbClient.cpp
     src/core/Library.cpp
+    src/core/LibraryUpkeep.cpp
     src/core/AppSettings.cpp
     src/core/FrameGrabber.cpp
     src/core/FileHash.cpp
     src/core/MediaProbe.cpp
+    src/core/MatchScore.cpp
 )
 target_include_directories(kinazala_core PUBLIC src)
 target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
@@ -81,6 +83,7 @@ qt_add_executable(kinazala
     src/subs/OpenSubtitlesClient.cpp
     src/ScreenInhibitor.cpp
     src/SteamArtwork.cpp
+    src/UiSounds.cpp
 )
 
 set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
@@ -140,7 +143,7 @@ qt_add_resources(kinazala "fonts"
 )
 
 target_include_directories(kinazala PRIVATE src/player)
-target_link_libraries(kinazala PRIVATE kinazala_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL PkgConfig::MPV)
+target_link_libraries(kinazala PRIVATE kinazala_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL Qt6::Multimedia PkgConfig::MPV)
 target_compile_definitions(kinazala PRIVATE KINAZALA_VERSION="${PROJECT_VERSION}")
 kinazala_dev_options(kinazala)
 if(SDL3_FOUND)
@@ -152,12 +155,19 @@ install(TARGETS kinazala RUNTIME DESTINATION bin)
 # Steam library artwork, copied into Steam when launched from a shortcut.
 install(FILES steam/grid-portrait.png steam/header.png steam/hero.png steam/logo.png steam/icon.png
         DESTINATION share/kinazala/steam)
+# Inter for subtitles too (mpv reads fonts from files, not Qt resources).
+install(FILES fonts/Inter-Medium.ttf fonts/OFL.txt DESTINATION share/kinazala/fonts)
+install(FILES licenses/tabler-icons.txt DESTINATION share/kinazala/licenses)   # the icons in qml/Icon.qml
+# Interface sounds (UiSounds): UI SFX's "zen" pack, CC0 (licenses/uisfx-audio-CC0.txt).
+file(GLOB KINAZALA_SOUNDS sounds/*.wav)
+install(FILES ${KINAZALA_SOUNDS} DESTINATION share/kinazala/sounds)
+install(FILES licenses/uisfx-audio-CC0.txt DESTINATION share/kinazala/licenses)
 install(FILES packaging/org.kinazala.Kinazala.desktop DESTINATION share/applications)
 install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/metainfo)
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()
-foreach(t tst_filenameparser tst_scanner tst_library)
+foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     kinazala_dev_options(${t})

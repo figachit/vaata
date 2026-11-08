@@ -32,6 +32,9 @@ public:
 
     // Emitted for any injected press so the UI can show source-specific hints.
     Q_SIGNAL void activity(const QString &source);
+    // Every key press that reaches the window (keyboard, controller or
+    // remote), before the items see it; not repeats.
+    Q_SIGNAL void keyPressed(int key);
 
     Q_INVOKABLE void tap(int key);
 

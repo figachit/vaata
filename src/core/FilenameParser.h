@@ -10,6 +10,8 @@ struct ParsedName {
     int season = -1; // -1 = not an episode
     int episode = -1;
     int episodeEnd = -1; // for S01E01-E02 style multi-episode files
+    int part = 0; // "CD2", "Disc 2", "Part 2", "Pt.2", "Часть 2": a part of a movie, not an episode
+    bool release = false; // release tags (1080p, BluRay, x264, …): named like a film or episode, not a home video
     bool isEpisode() const { return episode >= 0; }
 };
 

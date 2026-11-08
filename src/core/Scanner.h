@@ -19,6 +19,7 @@ struct ScanEntry {
     QString hash; // FileHash, filled by Library only when it may help match a moved file
     QString title; // movie title, or episode title guess
     int year = 0;
+    int part = 0; // a movie split over files: its part number (1, 2, …), else 0
     // Episodes only
     QString showKey; // stable grouping key (show folder path or root#title)
     QString showTitle;

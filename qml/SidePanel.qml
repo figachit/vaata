@@ -33,7 +33,10 @@ FocusScope {
     Behavior on scale { NumberAnimation { duration: root.open ? 200 : 120; easing.type: Theme.enterEasing } }
     // Drop focus when closing, otherwise the parent FocusScope would hand
     // focus straight back to us.
-    onOpenChanged: if (!open) focus = false
+    onOpenChanged: {
+        if (!open) focus = false
+        sounds.play(open ? "menu-open" : "menu-close")
+    }
 
     // Clicks outside the open panel close it (the catcher covers the rest of
     // the screen just below the panel).

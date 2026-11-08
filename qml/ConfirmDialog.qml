@@ -18,6 +18,7 @@ FocusScope {
     // Visible (so it can take focus) the moment it opens; takes no input
     // while it fades out.
     property bool shown: false
+    onShownChanged: sounds.play(shown ? "menu-open" : "menu-close")
     visible: shown || opacity > 0
     enabled: shown
     opacity: shown ? 1 : 0
@@ -25,6 +26,7 @@ FocusScope {
     z: 900
 
     function open(t, msg, list, cancel, opts) {
+        if (opts && opts.error) sounds.notify("error")
         art = opts && opts.art ? opts.art : ""
         error = !!(opts && opts.error)
         title = t

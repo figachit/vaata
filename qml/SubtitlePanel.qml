@@ -151,7 +151,7 @@ SidePanel {
     readonly property var colors: [
         { name: qsTr("White"), value: "#FFFFFFFF" }, { name: qsTr("Yellow"), value: "#FFFFE14D" },
         { name: qsTr("Cyan"), value: "#FF7FE6FF" }, { name: qsTr("Green"), value: "#FF9BF29B" },
-        { name: qsTr("Grey"), value: "#FFC8C8C8" },
+        { name: qsTr("Gray"), value: "#FFC8C8C8" },
     ]
     readonly property var backgrounds: [qsTr("Outline"), qsTr("Box"), qsTr("None")]
     function colorIndex() {
@@ -163,6 +163,7 @@ SidePanel {
     readonly property var styleRows: [
         { key: "delay", label: qsTr("Delay") },
         { key: "size", label: qsTr("Size") },
+        { key: "leading", label: qsTr("Line height") },
         { key: "pos", label: qsTr("Position") },
         { key: "color", label: qsTr("Color") },
         { key: "bg", label: qsTr("Background") },
@@ -172,6 +173,7 @@ SidePanel {
         switch (key) {
         case "delay": var d = panel.mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s"
         case "size": return Math.round(settings.subScale * 100) + "%"
+        case "leading": return settings.subLeading.toFixed(2)   // × the letter size
         case "pos": return settings.subPos >= 100 ? qsTr("Bottom") : settings.subPos + "%"
         case "color": return colors[colorIndex()].name
         case "bg": return backgrounds[settings.subBackground] || backgrounds[0]
@@ -182,6 +184,7 @@ SidePanel {
         switch (key) {
         case "delay": mpv.setProp("sub-delay", Math.round((mpv.subDelay + dir * (fast ? 0.5 : 0.1)) * 10) / 10); break
         case "size": settings.subScale = Math.round(clamp(settings.subScale + dir * 0.1, 0.5, 2.5) * 10) / 10; break
+        case "leading": settings.subLeading = Math.round(clamp(settings.subLeading + dir * 0.05, 1.0, 2.0) * 100) / 100; break
         case "pos": settings.subPos = clamp(settings.subPos + dir * 2, 50, 100); break
         case "color": settings.subColor = colors[(colorIndex() + dir + colors.length) % colors.length].value; break
         case "bg": settings.subBackground = (settings.subBackground + dir + 3) % 3; break
@@ -213,6 +216,7 @@ SidePanel {
             if (panel.styleRows[currentIndex].key === "reset") {
                 mpv.setProp("sub-delay", 0)
                 settings.subScale = 1.0; settings.subPos = 100
+                settings.subLeading = 1.4   // (the font is chosen in Settings only)
                 settings.subColor = "#FFFFFFFF"; settings.subBackground = 0
             } else {
                 panel.adjust(panel.styleRows[currentIndex].key, 1, false)

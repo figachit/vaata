@@ -200,8 +200,21 @@ ParsedName parse(const QString &rawName)
                                            QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression animeDash(R"(\s-\s(\d{1,4})(?:v\d)?(?=$|[\s\[\(]))");
 
+    // A part of a movie split over files is never an episode marker. "CD2",
+    // "Disc 2", "Pt.2" end the title; "Part 2" stays in it, since real titles
+    // have it ("Deathly Hallows Part 1"; the folder name is tried too).
+    static const QRegularExpression partRe(R"((?:^|[\s\-\[\(])(?:cd|dis[ck]|part|pt|часть)[\s.\-]?(\d{1,2})(?=$|[^\d]))",
+                                           QRegularExpression::CaseInsensitiveOption);
     QRegularExpressionMatch m;
-    if ((m = sxe.match(s)).hasMatch()) {
+    if ((m = partRe.match(s)).hasMatch() && m.capturedStart(0) > 0) {
+        out.part = m.captured(1).toInt();
+        static const QRegularExpression wordy(R"(^[\s\-\[\(]?(?:part|часть))", QRegularExpression::CaseInsensitiveOption);
+        if (!wordy.match(m.captured(0)).hasMatch())
+            cut = qMin(cut, m.capturedStart(0));
+    }
+    if (out.part > 0) {
+        // (no episode markers on a movie part)
+    } else if ((m = sxe.match(s)).hasMatch()) {
         out.season = m.captured(1).toInt();
         out.episode = m.captured(2).toInt();
         if (!m.captured(3).isEmpty() && m.captured(3).toInt() > out.episode)
@@ -254,6 +267,7 @@ ParsedName parse(const QString &rawName)
     const auto jm = junkRe().match(s);
     if (jm.hasMatch() && jm.capturedStart(0) > 0)
         cut = qMin(cut, jm.capturedStart(0));
+    out.release = jm.hasMatch() || out.year > 0;
     // File sizes ("1,46", "[2.18]", "1.46 Гб") end the title too.
     static const QRegularExpression sizeRe(R"((?:^|[\s\[\(])\d{1,2}[.,]\d{1,2}(?:\s?(?:gb|mb|гб|мб))?(?=$|[\s\]\)]))",
                                            QRegularExpression::CaseInsensitiveOption);

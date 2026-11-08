@@ -16,6 +16,9 @@ Rectangle {
     property string status: ""
     readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
     signal clicked()
+    // ◀▶ on a value (subtitle size, delay, …) ticks; a radio-style pick chooses.
+    onValueChanged: if (adjustable && current) sounds.play("adjust")
+    onSelectedChanged: if (selected && current) sounds.play("choose")
     signal adjust(int dir)
 
     // A long description wraps to a second line; the row grows by that line.

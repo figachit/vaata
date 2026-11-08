@@ -123,16 +123,21 @@ Item {
             border.color: Theme.hairline
         }
 
-        // Progress
+        // Progress: a dark track with a dark hairline round it, so the bar
+        // reads on light and busy covers as well as dark ones.
         Rectangle {
             visible: (root.card.progress || 0) > 0
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
-            height: Theme.px(4)
+            height: Theme.px(5) + 2 * border.width
             radius: height / 2
-            color: Theme.track
+            color: Theme.trackOnArt
+            border.width: Math.max(1, Theme.px(1))
+            border.color: Qt.rgba(0, 0, 0, 0.55)
             Rectangle {
-                width: parent.width * Math.min(1, root.card.progress || 0)
-                height: parent.height
+                x: parent.border.width
+                y: parent.border.width
+                width: Math.max(height, (parent.width - 2 * x) * Math.min(1, root.card.progress || 0))
+                height: parent.height - 2 * y
                 radius: height / 2
                 color: Theme.accent
             }
@@ -224,7 +229,9 @@ Item {
         spacing: Theme.px(1)
         Text {
             width: parent.width
-            text: root.landscape && root.card.type === "episode" ? (root.card.code || "") + "  " + (root.card.episodeTitle || "") : (root.card.title || "")
+            // An episode (or a film's part): its code and title, not the show's.
+            text: root.landscape && (root.card.type === "episode" || root.card.type === "part")
+                  ? ((root.card.code || "") + "  " + (root.card.episodeTitle || "")).trim() : (root.card.title || "")
             color: root.focused ? Theme.text : Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontSmall

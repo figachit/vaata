@@ -62,6 +62,21 @@ private slots:
 
     void multiEpisodeEnd() { QCOMPARE(FilenameParser::parse("Show.Name.S01E01-E02.mkv").episodeEnd, 2); }
 
+    // Movie parts aren't episodes; "Part N" stays in the title (real titles
+    // have it), "CD N" doesn't.
+    void parts()
+    {
+        const ParsedName cd = FilenameParser::parse("Seven.Samurai.1954.CD2.avi");
+        QCOMPARE(cd.part, 2);
+        QVERIFY(!cd.isEpisode());
+        QCOMPARE(cd.title, QString("Seven Samurai"));
+        const ParsedName hp = FilenameParser::parse("Harry.Potter.and.the.Deathly.Hallows.Part.1.2010.1080p.mkv");
+        QCOMPARE(hp.part, 1);
+        QCOMPARE(hp.title, QString("Harry Potter and the Deathly Hallows Part 1"));
+        QVERIFY(hp.release);
+        QVERIFY(!FilenameParser::parse("VID_20230514_181203.mp4").release);
+    }
+
     void seasonFolders()
     {
         QCOMPARE(FilenameParser::seasonFromFolder("Season 1"), 1);

@@ -169,6 +169,33 @@ private slots:
         QCOMPARE(find(list, "Bonus interview.mkv")->episode, 3);
     }
 
+    // Parts of one movie are separate movies, never a series.
+    void movieParts()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        touch(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD1.avi");
+        touch(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD2.avi");
+        touch(r, "Andrei Rublev (1966)/Andrei Rublev - 1.mkv");
+        touch(r, "Andrei Rublev (1966)/Andrei Rublev - 2.mkv");
+        touch(r, "War and Peace (1966)/1.avi");
+        touch(r, "War and Peace (1966)/2.avi");
+        touch(r, "War and Peace (1966)/3.avi");
+        // An anime folder with " - 01" episodes and no year stays a show.
+        touch(r, "Anime Show/[Grp] Anime Show - 01 [1080p].mkv");
+        touch(r, "Anime Show/[Grp] Anime Show - 02 [1080p].mkv");
+
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
+        for (const char *f : {"CD1.avi", "CD2.avi", "Rublev - 1.mkv", "Rublev - 2.mkv", "/1.avi", "/2.avi", "/3.avi"}) {
+            const ScanEntry *e = find(list, QString::fromUtf8(f));
+            QVERIFY2(e, f);
+            QCOMPARE(e->kind, ScanEntry::Movie);
+        }
+        QCOMPARE(find(list, "CD2.avi")->title, QString("Seven Samurai"));
+        QCOMPARE(find(list, "/3.avi")->title, QString("War and Peace"));
+        QCOMPARE(find(list, "Anime Show - 02 [1080p].mkv")->kind, ScanEntry::Episode);
+    }
+
     void discFolder()
     {
         QTemporaryDir tmp;

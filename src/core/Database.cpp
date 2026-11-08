@@ -154,6 +154,25 @@ bool Database::migrate()
                   "ALTER TABLE shows ADD COLUMN creators TEXT", plays, "CREATE INDEX IF NOT EXISTS plays_item ON plays(item_id)",
                   "UPDATE items SET watched_via=CASE WHEN watched=0 THEN '' WHEN play_count>0 THEN 'play' ELSE 'mark' END"}))
         return false;
+    // v8: what the user said a file is ("movie": a show's file made a movie
+    // from Identify or Move to category), so a rescan doesn't make it an
+    // episode again ('' = as the scan finds it).
+    // v8 also: a movie split over files, its part number (0 = whole film).
+    if (version < 8
+        && !step(8,
+                 {"ALTER TABLE items ADD COLUMN kind_lock TEXT DEFAULT ''", "ALTER TABLE items ADD COLUMN part INT DEFAULT 0"}))
+        return false;
+    // v9: keeping downloaded data fresh and whole. Each image's TMDB path, so a
+    // file missing from the cache can be fetched again and a changed one
+    // noticed; when a title's details were last fetched; whether a show is
+    // still airing (refreshed more often).
+    if (version < 9
+        && !step(9,
+                 both("poster_path TEXT") + both("logo_path TEXT") + both("refreshed_at INT DEFAULT 0")
+                     + QStringList{"ALTER TABLE items ADD COLUMN still_path TEXT",
+                                   "ALTER TABLE shows ADD COLUMN ongoing INT DEFAULT 0",
+                                   "ALTER TABLE seasons ADD COLUMN poster_path TEXT"}))
+        return false;
     return true;
 }
 

@@ -3,7 +3,7 @@ import QtQuick.Shapes
 
 // Vector icons drawn with Qt Quick Shapes, so they render the same on every
 // system (font glyphs like ⌕ or ⚙ are missing from many fonts).
-// Paths use a 24×24 grid; `stroke` parts are outlined, `fill` parts filled.
+// Paths use a 24×24 grid; `s` parts are outlined, `f` parts filled.
 Item {
     id: root
     property string name
@@ -12,55 +12,43 @@ Item {
     implicitWidth: size
     implicitHeight: size
 
-    // Gear outline generated once: 8 teeth around a ring.
-    readonly property string gearPath: {
-        var p = [], teeth = 8, rOut = 10.2, rIn = 7.6
-        for (var i = 0; i < teeth; ++i) {
-            var a = i * 2 * Math.PI / teeth
-            var w = Math.PI / teeth
-            var pts = [[rIn, a - w * 0.62], [rOut, a - w * 0.34], [rOut, a + w * 0.34], [rIn, a + w * 0.62]]
-            for (var k = 0; k < pts.length; ++k) {
-                var x = 12 + pts[k][0] * Math.cos(pts[k][1]), y = 12 + pts[k][0] * Math.sin(pts[k][1])
-                p.push((p.length === 0 ? "M" : "L") + x.toFixed(2) + " " + y.toFixed(2))
-            }
-        }
-        return p.join(" ") + " Z M15 12 A3 3 0 1 1 9 12 A3 3 0 1 1 15 12 Z"
-    }
-    readonly property string speaker: "M3 9.2 L7 9.2 L12 5 L12 19 L7 14.8 L3 14.8 Z"
-    readonly property string replayArc: "M12 4.5 A7.5 7.5 0 1 1 4.5 12 M12 4.5 L15 1.8 M12 4.5 L15 7.2"
-
+    // Tabler Icons (MIT, licenses/tabler-icons.txt; https://tabler.io/icons,
+    // v3.50.0): their outline set
+    // is drawn on this same 24×24 grid with a 2 px round stroke, so the
+    // paths go in as they are; `f` ones are from the filled set.
     readonly property var icons: ({
-        "search":     { s: "M17 10.5 A6.5 6.5 0 1 1 4 10.5 A6.5 6.5 0 1 1 17 10.5 Z M15.4 15.4 L20.5 20.5" },
-        "settings":   { s: gearPath },
-        "back":       { s: "M20 12 L4.5 12 M11 5.5 L4.5 12 L11 18.5" },
-        "close":      { s: "M6 6 L18 18 M18 6 L6 18" },
-        "play":       { f: "M7 4.2 L19.5 12 L7 19.8 Z" },
-        "pause":      { f: "M6 4.5 L10 4.5 L10 19.5 L6 19.5 Z M14 4.5 L18 4.5 L18 19.5 L14 19.5 Z" },
-        "replay":     { s: replayArc, label: "10" },
-        "forward":    { s: replayArc, label: "10", mirror: true },
-        "restart":    { s: replayArc },
-        "chapterPrev":{ s: "M18 6 L12 12 L18 18 M11 6 L5 12 L11 18" },
-        "chapterNext":{ s: "M6 6 L12 12 L6 18 M13 6 L19 12 L13 18" },
-        "nextEpisode":{ f: "M5 5 L15.5 12 L5 19 Z M17 5 L19.5 5 L19.5 19 L17 19 Z" },
-        "subtitles":  { s: "M3.5 5.5 L20.5 5.5 L20.5 18.5 L3.5 18.5 Z M7 12.5 L10.5 12.5 M13 12.5 L17 12.5 M7 15.5 L14.5 15.5" },
-        "audio":      { s: "M4 10 L4 14 M8 7 L8 17 M12 4 L12 20 M16 7.5 L16 16.5 M20 10.5 L20 13.5" },
-        "volume":     { f: speaker, s: "M15.5 9 A4 4 0 0 1 15.5 15 M18 6.2 A8 8 0 0 1 18 17.8" },
-        "volumeLow":  { f: speaker, s: "M15.5 9 A4 4 0 0 1 15.5 15" },
-        "mute":       { f: speaker, s: "M15.5 9.5 L20.5 14.5 M20.5 9.5 L15.5 14.5" },
-        "check":      { s: "M5 12.5 L10 17.5 L19 7" },
-        "heart":      { f: "M12 20 C6 15.5 3 12.3 3 8.8 A4.4 4.4 0 0 1 12 7 A4.4 4.4 0 0 1 21 8.8 C21 12.3 18 15.5 12 20 Z" },
-        "edit":       { s: "M4 20 L4.5 16 L15.5 5 L19 8.5 L8 19.5 Z M13.5 7 L17 10.5" },
-        "keyboard":   { s: "M3 6.5 L21 6.5 L21 17.5 L3 17.5 Z M6.5 10 L7 10 M10 10 L10.5 10 M13.5 10 L14 10 M17 10 L17.5 10 M8 14 L16 14" },
-        "image":      { s: "M3.5 5 L20.5 5 L20.5 19 L3.5 19 Z M3.5 16 L9 10.5 L14 15.5 L16.5 13 L20.5 17 M17 9 A1.5 1.5 0 1 1 14 9 A1.5 1.5 0 1 1 17 9 Z" },
-        "film":       { s: "M3.5 5 L20.5 5 L20.5 19 L3.5 19 Z M7.5 5 L7.5 19 M16.5 5 L16.5 19 M3.5 9.7 L7.5 9.7 M3.5 14.3 L7.5 14.3 M16.5 9.7 L20.5 9.7 M16.5 14.3 L20.5 14.3" },
-        "more":       { f: "M5 10.5 A1.5 1.5 0 1 1 5 13.5 A1.5 1.5 0 1 1 5 10.5 Z M12 10.5 A1.5 1.5 0 1 1 12 13.5 A1.5 1.5 0 1 1 12 10.5 Z M19 10.5 A1.5 1.5 0 1 1 19 13.5 A1.5 1.5 0 1 1 19 10.5 Z" },
-        "hide":       { s: "M2.5 12 C5 7.5 8.5 5.5 12 5.5 C15.5 5.5 19 7.5 21.5 12 C19 16.5 15.5 18.5 12 18.5 C8.5 18.5 5 16.5 2.5 12 Z M14.8 12 A2.8 2.8 0 1 1 9.2 12 A2.8 2.8 0 1 1 14.8 12 Z M4 20 L20 4" },
-        "sliders":    { s: "M4 7 L20 7 M4 17 L20 17 M9 4.5 L9 9.5 M15 14.5 L15 19.5" },
+        "search":      { s: "M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M21 21l-6 -6" },  // search
+        "settings":    { s: "M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065 M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" },  // settings
+        "back":        { s: "M5 12l14 0 M5 12l6 6 M5 12l6 -6" },  // arrow-left
+        "close":       { s: "M18 6l-12 12 M6 6l12 12" },  // x
+        "play":        { f: "M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z" },  // player-play
+        "pause":       { f: "M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z" },  // player-pause
+        "replay":      { s: "M7 9l-3 -3l3 -3 M15.997 17.918a6.002 6.002 0 0 0 -.997 -11.918h-11 M6 14v6 M9 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-backward-10
+        "forward":     { s: "M17 9l3 -3l-3 -3 M8 17.918a5.997 5.997 0 0 1 -5 -5.918a6 6 0 0 1 6 -6h11 M12 14v6 M15 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-forward-10
+        "restart":     { s: "M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5" },  // rotate-clockwise
+        "chapterPrev": { s: "M11 7l-5 5l5 5 M17 7l-5 5l5 5" },  // chevrons-left
+        "chapterNext": { s: "M7 7l5 5l-5 5 M13 7l5 5l-5 5" },  // chevrons-right
+        "nextEpisode": { f: "M3 5v14a1 1 0 0 0 1.504 .864l12 -7a1 1 0 0 0 0 -1.728l-12 -7a1 1 0 0 0 -1.504 .864z M20 4a1 1 0 0 1 .993 .883l.007 .117v14a1 1 0 0 1 -1.993 .117l-.007 -.117v-14a1 1 0 0 1 1 -1z" },  // player-skip-forward
+        "subtitles":   { s: "M18 5a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3l12 0 M7 15h5 M15 15h2 M17 12h-3 M11 12h-1" },  // subtitles
+        "audio":       { s: "M4 10.5v3 M8 7v10 M12 8v8 M16 4v16 M20 10v4" },  // waveform
+        "volume":      { s: "M15 8a5 5 0 0 1 0 8 M17.7 5a9 9 0 0 1 0 14 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5" },  // volume
+        "volumeLow":   { s: "M15 8a5 5 0 0 1 0 8 M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5" },  // volume-2
+        "mute":        { s: "M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5 M16 10l4 4m0 -4l-4 4" },  // volume-3
+        "check":       { s: "M5 12l5 5l10 -10" },  // check
+        "heart":       { f: "M6.979 3.074a6 6 0 0 1 4.988 1.425l.037 .033l.034 -.03a6 6 0 0 1 4.733 -1.44l.246 .036a6 6 0 0 1 3.364 10.008l-.18 .185l-.048 .041l-7.45 7.379a1 1 0 0 1 -1.313 .082l-.094 -.082l-7.493 -7.422a6 6 0 0 1 3.176 -10.215z" },  // heart
+        "edit":        { s: "M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4 M13.5 6.5l4 4" },  // pencil
+        "keyboard":    { s: "M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8 M6 10l0 .01 M10 10l0 .01 M14 10l0 .01 M18 10l0 .01 M6 14l0 .01 M18 14l0 .01 M10 14l4 .01" },  // keyboard
+        "image":       { s: "M15 8h.01 M3 6a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-12 M3 16l5 -5c.928 -.893 2.072 -.893 3 0l5 5 M14 14l1 -1c.928 -.893 2.072 -.893 3 0l3 3" },  // photo
+        "film":        { s: "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12 M8 4l0 16 M16 4l0 16 M4 8l4 0 M4 16l4 0 M4 12l16 0 M16 8l4 0 M16 16l4 0" },  // movie
+        "more":        { s: "M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0 M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" },  // dots
+        "hide":        { s: "M10.585 10.587a2 2 0 0 0 2.829 2.828 M16.681 16.673a8.717 8.717 0 0 1 -4.681 1.327c-3.6 0 -6.6 -2 -9 -6c1.272 -2.12 2.712 -3.678 4.32 -4.674m2.86 -1.146a9.055 9.055 0 0 1 1.82 -.18c3.6 0 6.6 2 9 6c-.666 1.11 -1.379 2.067 -2.138 2.87 M3 3l18 18" },  // eye-off
+        "sliders":     { s: "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 6l8 0 M16 6l4 0 M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 12l2 0 M10 12l10 0 M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 18l11 0 M19 18l1 0" },  // adjustments-horizontal
+        "grid":        { s: "M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4 M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" },  // layout-grid
+        "clock":       { s: "M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0 M12 7v5l3 3" },  // clock
+        "fullscreen":  { s: "M4 8v-2a2 2 0 0 1 2 -2h2 M4 16v2a2 2 0 0 0 2 2h2 M16 4h2a2 2 0 0 1 2 2v2 M16 20h2a2 2 0 0 0 2 -2v-2" },  // maximize
+        // Ours, drawn on the same grid: Tabler has no "carry on playing" arrow.
         "autoplay":   { s: "M20 12 A8 8 0 1 1 15.5 4.8 M15.5 1.5 L15.5 4.8 L12.2 4.8", f: "M10 8.5 L15.5 12 L10 15.5 Z" },
         "stopAfter":  { s: "M20 12 A8 8 0 1 1 15.5 4.8 M15.5 1.5 L15.5 4.8 L12.2 4.8", f: "M9.5 9.5 L14.5 9.5 L14.5 14.5 L9.5 14.5 Z" },
-        "grid":       { s: "M4 4 L10 4 L10 10 L4 10 Z M14 4 L20 4 L20 10 L14 10 Z M4 14 L10 14 L10 20 L4 20 Z M14 14 L20 14 L20 20 L14 20 Z" },
-        "clock":      { s: "M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 Z M12 7 L12 12 L15.5 14" },
-        "fullscreen": { s: "M4 9 L4 4 L9 4 M15 4 L20 4 L20 9 M20 15 L20 20 L15 20 M9 20 L4 20 L4 15" },
     })
     readonly property var def: icons[name] || ({})
     function has(n) { return icons[n] !== undefined }
@@ -71,7 +59,6 @@ Item {
         scale: root.size / 24
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
-        transform: Scale { origin.x: 12; xScale: root.def.mirror ? -1 : 1 }
 
         ShapePath {
             strokeColor: root.def.s ? root.color : "transparent"
@@ -87,15 +74,5 @@ Item {
             fillColor: root.def.f ? root.color : "transparent"
             PathSvg { path: root.def.f || "" }
         }
-    }
-    Text {
-        visible: !!root.def.label
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: root.size * 0.04
-        text: root.def.label || ""
-        color: root.color
-        font.family: Theme.font
-        font.pixelSize: root.size * 0.34
-        font.weight: Font.Bold
     }
 }
