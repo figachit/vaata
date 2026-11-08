@@ -13,3 +13,6 @@ pre-push:
     # Last line of defence: nothing unformatted leaves this clone.
     clang-format:
       run: scripts/check.sh format
+    # A Qt module or library CI doesn't install fails every CI job.
+    dependencies:
+      run: scripts/check.sh deps

@@ -2,6 +2,7 @@
 # Code checks, the same ones CI runs.
 #
 #   scripts/check.sh          all checks
+#   scripts/check.sh deps     CI installs every dependency CMakeLists.txt needs
 #   scripts/check.sh format   C++ formatting (clang-format)
 #   scripts/check.sh fix      apply C++ formatting (all files, or the ones given)
 #   scripts/check.sh tidy     clang-tidy (bugs, performance)
@@ -65,6 +66,43 @@ tidy() {
     fi
 }
 
+# A Qt module or library added to CMakeLists.txt but not to CI fails every
+# CI job at configure time, after the push. This catches it before: each
+# Qt component outside qtbase/qtdeclarative must be in the `modules:` of
+# every Qt install in the workflow, and each REQUIRED pkg-config library
+# in every job's apt-get install. No build needed.
+WORKFLOW=.github/workflows/checks.yml
+deps() {
+    echo "== dependencies (CMakeLists.txt vs $WORKFLOW)"
+    status=0
+    # Installed with every Qt (qtbase and qtdeclarative).
+    base=" Core Gui Widgets Sql Network Concurrent DBus OpenGL Test Xml PrintSupport Qml Quick QuickShapes QuickControls2 QuickLayouts QuickTest "
+    qt_jobs=$(grep -c "uses: jurplel/install-qt-action" "$WORKFLOW")
+    for c in $(sed -n 's/.*find_package(Qt6[^)]*COMPONENTS \([^)]*\)).*/\1/p' CMakeLists.txt); do
+        case "$base" in *" $c "*) continue ;; esac
+        # aqt's module name: Multimedia -> qtmultimedia, Svg -> qtsvg, ...
+        m="qt$(echo "$c" | tr '[:upper:]' '[:lower:]')"
+        have=$(grep -cE "^[[:space:]]*modules:.*\b$m\b" "$WORKFLOW" || true) # grep -c fails on 0
+        if [ "$have" -lt "$qt_jobs" ]; then
+            echo "Qt$c: add '$m' to modules: of all $qt_jobs Qt installs in $WORKFLOW ($have have it)" >&2
+            status=1
+        fi
+    done
+    # apt-get lines with their continuation lines joined, one per job.
+    apt=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } { print }' "$WORKFLOW" | grep "apt-get install")
+    apt_jobs=$(echo "$apt" | grep -c .)
+    for p in $(sed -n 's/.*pkg_check_modules([A-Za-z0-9_]* REQUIRED IMPORTED_TARGET \([^)]*\)).*/\1/p' CMakeLists.txt); do
+        case "$p" in lib*) dev="$p-dev" ;; *) dev="lib$p-dev" ;; esac
+        have=$(echo "$apt" | grep -cE "[[:space:]]$dev([[:space:]]|$)" || true)
+        if [ "$have" -lt "$apt_jobs" ]; then
+            echo "$p: add '$dev' to the apt-get install of all $apt_jobs jobs in $WORKFLOW ($have have it)" >&2
+            status=1
+        fi
+    done
+    [ $status -eq 0 ] && echo "ok"
+    return $status
+}
+
 clazy_() {
     need_build
     command -v clazy-standalone >/dev/null 2>&1 || { echo "Needs clazy (e.g. apt install clazy)" >&2; exit 2; }
@@ -113,6 +151,7 @@ test_() {
 }
 
 case "$what" in
+    deps) deps ;;
     format) format ;;
     fix) shift; fix "$@" ;;
     tidy) tidy ;;
@@ -122,11 +161,12 @@ case "$what" in
     coverage) coverage ;;
     all)
         status=0
+        deps || status=1
         format || status=1
         tidy || status=1
         clazy_ || status=1
         qml || status=1
         test_ || status=1
         exit $status ;;
-    *) sed -n '2,16p' "$0"; exit 2 ;;
+    *) sed -n '2,17p' "$0"; exit 2 ;;
 esac
