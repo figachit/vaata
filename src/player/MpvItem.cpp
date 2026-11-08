@@ -153,8 +153,6 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "aid", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv, 0, "sub-delay", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "speed", MPV_FORMAT_DOUBLE);
-    mpv_observe_property(m_mpv, 0, "hwdec-current", MPV_FORMAT_STRING);
-    mpv_observe_property(m_mpv, 0, "video-codec", MPV_FORMAT_STRING);
 
     mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("KINAZALA_MPV_DEBUG") ? "v" : "warn");
     mpv_set_wakeup_callback(m_mpv, MpvItem::onWakeup, this);
@@ -280,12 +278,6 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
     } else if (n == "speed") {
         m_speed = has ? dbl() : 1.0;
         emit speedChanged();
-    } else if (n == "hwdec-current") {
-        m_hwdec = str();
-        emit hwdecChanged();
-    } else if (n == "video-codec") {
-        m_videoCodec = str();
-        emit hwdecChanged();
     }
 }
 

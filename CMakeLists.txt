@@ -86,13 +86,14 @@ qt_add_executable(kinazala
     src/UiSounds.cpp
 )
 
-set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Theme.qml qml/IconData.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kinazala
     URI Kinazala
     VERSION 1.0
     QML_FILES
         qml/Main.qml
         qml/Theme.qml
+        qml/IconData.qml
         qml/Home.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml

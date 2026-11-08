@@ -45,12 +45,11 @@ Rectangle {
     // 14 in 22: an even gap (4 px a side) keeps the heart on whole pixels;
     // 13 left it half a pixel off and small. One pixel lower than the
     // middle: its weight is in the lobes, and the thin tip reads lighter.
-    Icon {
-        visible: root.isFavorite
+    // Only a shown favourite makes its heart: every cover has a hidden one.
+    Loader {
+        active: root.isFavorite && root.visible
         x: Math.round((parent.width - width) / 2)
         y: Math.round((parent.height - height) / 2 + Theme.px(1))
-        name: "heart"
-        size: Math.round(Theme.px(14))
-        color: "white"
+        sourceComponent: Icon { name: "heart"; size: Math.round(Theme.px(14)); color: "white" }
     }
 }
