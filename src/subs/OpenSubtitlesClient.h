@@ -46,6 +46,7 @@ private:
     QNetworkRequest request(const QString &path) const;
     void withToken(const std::function<void()> &next);
     void doDownload(int fileId, const QString &videoPath, const QString &language);
+    void searchWithHash(const QString &hash, const QString &title, int season, int episode, int serial);
     void setBusy(bool b);
     QString languages() const;
 
@@ -57,5 +58,6 @@ private:
     QString m_keyStatus = "none";
     QString m_loginStatus = "none";
     int m_verifySerial = 0;
+    int m_searchSerial = 0; // only the latest search reports results
     QTimer m_verifyTimer; // coalesces edits of key/user/password
 };

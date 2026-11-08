@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrlQuery>
+#include <QtConcurrent>
 
 namespace {
 constexpr char kUserAgent[] = "Kinazala v0.1.0";
@@ -148,8 +150,21 @@ void OpenSubtitlesClient::search(const QString &videoPath, const QString &title,
         return;
     }
     setBusy(true);
-    const QString hash = QFileInfo(videoPath).isFile() ? fileHash(videoPath) : QString();
+    const int serial = ++m_searchSerial;
+    // The hash reads 128 KiB of the video: from a sleeping drive that can take
+    // seconds, so it is worked out in a worker thread.
+    auto *watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [=, this]() {
+        watcher->deleteLater();
+        if (serial == m_searchSerial)
+            searchWithHash(watcher->result(), title, season, episode, serial);
+    });
+    watcher->setFuture(
+        QtConcurrent::run([videoPath]() { return QFileInfo(videoPath).isFile() ? FileHash::of(videoPath) : QString(); }));
+}
 
+void OpenSubtitlesClient::searchWithHash(const QString &hash, const QString &title, int season, int episode, int serial)
+{
     QUrlQuery q;
     q.addQueryItem("languages", languages());
     if (!hash.isEmpty())
@@ -165,8 +180,10 @@ void OpenSubtitlesClient::search(const QString &videoPath, const QString &title,
     req.setUrl(url);
 
     QNetworkReply *reply = m_nam.get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
         reply->deleteLater();
+        if (serial != m_searchSerial)
+            return; // a newer search is under way
         setBusy(false);
         if (reply->error() != QNetworkReply::NoError) {
             emit error(tr("Search failed: %1").arg(reply->errorString()));

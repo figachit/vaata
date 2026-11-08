@@ -13,6 +13,9 @@ enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 
 #ifdef KINAZALA_HAVE_SDL3
 constexpr int kPollMs = 8;
+// With no pad connected, only looking out for one: a few checks a second
+// instead of 125 keeps the Deck's CPU asleep.
+constexpr int kIdlePollMs = 500;
 constexpr int kStickThreshold = 16000;
 constexpr int kStickRelease = 9000;
 constexpr int kTriggerThreshold = 12000;
@@ -209,5 +212,8 @@ void GamepadSdl::poll()
         default: break;
         }
     }
+    const int interval = m_count > 0 ? kPollMs : kIdlePollMs;
+    if (m_timer.interval() != interval)
+        m_timer.setInterval(interval);
 #endif
 }

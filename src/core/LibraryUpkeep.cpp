@@ -13,8 +13,10 @@
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QSet>
+#include <QtConcurrent>
 
 using LibraryText::genreNames;
 using LibraryText::sortKey;
@@ -102,9 +104,9 @@ void Library::repairImages()
                 m_db.write(
                     QStringLiteral("UPDATE %1 SET %2=NULL WHERE id=?").arg(QLatin1String(a.table), QLatin1String(a.column)),
                     {id});
-                m_db.write(QStringLiteral("UPDATE %1 SET refreshed_at=0 WHERE id=?").arg(QLatin1String(a.table)), {id});
+                m_db.writeQuiet(QStringLiteral("UPDATE %1 SET refreshed_at=0 WHERE id=?").arg(QLatin1String(a.table)), {id});
                 if (QLatin1String(a.table) == QLatin1String("items")) // an episode: its show refreshes it
-                    m_db.write("UPDATE shows SET refreshed_at=0 WHERE id=(SELECT show_id FROM items WHERE id=?)", {id});
+                    m_db.writeQuiet("UPDATE shows SET refreshed_at=0 WHERE id=(SELECT show_id FROM items WHERE id=?)", {id});
             }
         }
     }
@@ -119,13 +121,13 @@ void Library::repairImages()
             setSeasonPoster(r.value("show_id").toInt(), r.value("season").toInt(), r.value("poster_path").toString());
         } else {
             m_db.write("UPDATE seasons SET poster=NULL WHERE show_id=? AND season=?", {r.value("show_id"), r.value("season")});
-            m_db.write("UPDATE shows SET refreshed_at=0 WHERE id=?", {r.value("show_id")});
+            m_db.writeQuiet("UPDATE shows SET refreshed_at=0 WHERE id=?", {r.value("show_id")});
         }
     }
     // A video still taken from the file: take it again.
     for (const QVariant &v : m_db.rows("SELECT id, frame FROM items WHERE COALESCE(frame,'') NOT IN ('', '-')")) {
         if (!QFileInfo::exists(v.toMap().value("frame").toString())) {
-            m_db.write("UPDATE items SET frame=NULL WHERE id=?", {v.toMap().value("id")});
+            m_db.writeQuiet("UPDATE items SET frame=NULL WHERE id=?", {v.toMap().value("id")});
             ++repaired;
         }
     }
@@ -155,37 +157,59 @@ void Library::cleanCache()
     collect("SELECT poster, fanart, logo FROM shows");
     collect("SELECT poster FROM seasons");
 
-    const qint64 t = now();
-    int removed = 0;
-    qint64 bytes = 0;
-    auto sweep = [&](const QString &dir, qint64 keepFor, bool onlyUnused) {
-        QDirIterator it(dir, QDir::Files);
-        while (it.hasNext()) {
-            const QFileInfo fi(it.next());
-            if (onlyUnused && used.contains(fi.absoluteFilePath()))
-                continue;
-            if (t - fi.lastModified().toSecsSinceEpoch() < keepFor)
-                continue;
-            bytes += fi.size();
-            removed += QFile::remove(fi.absoluteFilePath()) ? 1 : 0;
-        }
-    };
-    sweep(m_imagesDir, kKeepYoungFiles, true);
-    sweep(m_framesDir, kKeepYoungFiles, true);
-    sweep(m_framesDir + "/chapters", kChapterThumbDays * kDay, false);
-    if (removed > 0)
-        qInfo() << "Cache cleanup:" << removed << "files," << bytes / 1024 << "KiB";
+    // The sweep (a stat per cached file) runs in a worker thread.
+    const QString images = m_imagesDir, frames = m_framesDir;
+    // Parented to this and deleted in its finished handler (an analyzer false alarm).
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+    auto *watcher = new QFutureWatcher<void>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
+        watcher->deleteLater();
+        measureCache();
+    });
+    watcher->setFuture(QtConcurrent::run([used, images, frames, t = now()]() {
+        int removed = 0;
+        qint64 bytes = 0;
+        auto sweep = [&](const QString &dir, qint64 keepFor, bool onlyUnused) {
+            QDirIterator it(dir, QDir::Files);
+            while (it.hasNext()) {
+                const QFileInfo fi(it.next());
+                if (onlyUnused && used.contains(fi.absoluteFilePath()))
+                    continue;
+                if (t - fi.lastModified().toSecsSinceEpoch() < keepFor)
+                    continue;
+                bytes += fi.size();
+                removed += QFile::remove(fi.absoluteFilePath()) ? 1 : 0;
+            }
+        };
+        sweep(images, kKeepYoungFiles, true);
+        sweep(frames, kKeepYoungFiles, true);
+        sweep(frames + "/chapters", kChapterThumbDays * kDay, false);
+        if (removed > 0)
+            qInfo() << "Cache cleanup:" << removed << "files," << bytes / 1024 << "KiB";
+    }));
 }
 
-qint64 Library::cacheBytes() const
+void Library::measureCache()
 {
-    qint64 total = 0;
-    for (const QString &dir : {m_imagesDir, m_framesDir}) {
-        QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
-        while (it.hasNext())
-            total += QFileInfo(it.next()).size();
-    }
-    return total;
+    if (m_measuring)
+        return;
+    m_measuring = true;
+    auto *watcher = new QFutureWatcher<qint64>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
+        watcher->deleteLater();
+        m_measuring = false;
+        m_cacheBytes = watcher->result();
+        emit cacheBytesChanged();
+    });
+    watcher->setFuture(QtConcurrent::run([dirs = QStringList{m_imagesDir, m_framesDir}]() {
+        qint64 total = 0;
+        for (const QString &dir : dirs) {
+            QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext())
+                total += QFileInfo(it.next()).size();
+        }
+        return total;
+    }));
 }
 
 void Library::clearCache()
@@ -197,6 +221,7 @@ void Library::clearCache()
     }
     repairImages(); // everything the library shows comes back in the background
     scheduleChanged();
+    measureCache();
 }
 
 // ---------------------------------------------------------------------------
@@ -260,7 +285,7 @@ void Library::refreshMovie(int id, int tmdbId)
                 m_db.write("UPDATE items SET poster_path=? WHERE id=?", {poster, id});
             }
             applyExtras("items", id, m, true);
-            m_db.write("UPDATE items SET refreshed_at=? WHERE id=?", {now(), id});
+            m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {now(), id});
             scheduleChanged();
         }
         metaTaskDone();
@@ -292,7 +317,7 @@ void Library::refreshShow(int showId, int tmdbId)
                 m_db.write("UPDATE shows SET poster_path=? WHERE id=?", {poster, showId});
             }
             applyExtras("shows", showId, t, true);
-            m_db.write("UPDATE shows SET refreshed_at=?, ongoing=? WHERE id=?", {now(), isOngoing(t), showId});
+            m_db.writeQuiet("UPDATE shows SET refreshed_at=?, ongoing=? WHERE id=?", {now(), isOngoing(t), showId});
             refreshSeasons(showId, tmdbId);
             scheduleChanged();
         }

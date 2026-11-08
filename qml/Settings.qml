@@ -38,6 +38,7 @@ FocusScope {
         return hint
     }
     Component.onCompleted: {
+        library.measureCache() // the Storage row's size, measured in the background
         // Re-check on open, e.g. after the network came back.
         if (library.tmdbKeyStatus !== "valid") library.verifyTmdbKey()
         if (opensubs.keyStatus !== "valid") opensubs.verify()
@@ -92,7 +93,7 @@ FocusScope {
                  adjust: function(dir) { settings.metadataLanguage = page.cycle(page.languages, settings.metadataLanguage, dir) } })
         // Artwork and video stills kept on the device. Details and artwork
         // refresh by themselves now and then; clearing just starts over.
-        r.push({ label: qsTr("Storage"), value: function() { void library.revision; return Theme.formatSize(library.cacheBytes()) },
+        r.push({ label: qsTr("Storage"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
                  detail: qsTr("Artwork and video stills kept on this device. Updated from TMDB now and then"),
                  action: function() {
                      dialog.open(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
@@ -185,7 +186,7 @@ FocusScope {
         r.push({ label: qsTr("Reduce motion"), toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade instead of sliding, popping and zooming"),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
-        r.push({ label: qsTr("Hidden titles"), value: function() { return library.revision >= 0 ? String(library.hiddenTitles().length) : "" },
+        r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
                  detail: qsTr("Titles you hid from the title menu; unhide them here"),
                  action: function() { app.openHidden() } })
         r.push({ label: qsTr("Removed titles"), value: function() { return String(settings.excludedPaths.length) },

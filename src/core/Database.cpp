@@ -215,10 +215,23 @@ QSqlQuery *Database::cached(const QString &sql, const QVariantList &binds)
 
 QVariant Database::write(const QString &sql, const QVariantList &binds)
 {
-    ++m_writes;
+    return change(sql, binds, true);
+}
+
+QVariant Database::writeQuiet(const QString &sql, const QVariantList &binds)
+{
+    return change(sql, binds, false);
+}
+
+QVariant Database::change(const QString &sql, const QVariantList &binds, bool counted)
+{
     QSqlQuery *q = cached(sql, binds);
     if (!q)
         return {};
+    // Only a statement that changed something makes caches stale: a scan runs
+    // many updates that find nothing to change.
+    if (counted && q->numRowsAffected() > 0)
+        ++m_writes;
     const QVariant id = q->lastInsertId();
     q->finish();
     return id;

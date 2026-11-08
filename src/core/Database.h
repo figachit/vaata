@@ -22,12 +22,16 @@ public:
     // A change (UPDATE, INSERT, DELETE) on a reused prepared statement;
     // returns the new row's id for an INSERT.
     QVariant write(const QString &sql, const QVariantList &binds = {});
+    // The same, for columns no cached card or list reads (file hashes, video
+    // stills, track choices, play history, refresh dates): it doesn't move
+    // writes(), so those caches stay valid.
+    QVariant writeQuiet(const QString &sql, const QVariantList &binds = {});
     QVariantList rows(const QString &sql, const QVariantList &binds = {});
     QVariantMap row(const QString &sql, const QVariantList &binds = {});
     QVariant scalar(const QString &sql, const QVariantList &binds = {});
 
-    // Goes up with every statement that may change data, so a cache built from
-    // the database can tell it is out of date.
+    // Goes up with every write() that changed a row, so a cache built from the
+    // database can tell it is out of date.
     quint64 writes() const { return m_writes; }
 
     bool transaction() { return m_db.transaction(); }
@@ -37,6 +41,7 @@ public:
 private:
     // The prepared statement for sql, bound and executed; null if it failed.
     QSqlQuery *cached(const QString &sql, const QVariantList &binds);
+    QVariant change(const QString &sql, const QVariantList &binds, bool counted);
     bool run(const QString &sql);
     bool step(int version, const QStringList &statements);
     bool migrate();

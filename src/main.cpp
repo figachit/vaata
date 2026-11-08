@@ -11,6 +11,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QtConcurrent>
 #include <clocale>
 
 #include "ScreenInhibitor.h"
@@ -219,7 +220,9 @@ int main(int argc, char *argv[])
     engine.loadFromModule("Kinazala", "Main");
 
     library.rescan();
-    SteamArtwork::installForShortcut();
+    // File copies into Steam's folder: in a worker thread, not before the
+    // first frame.
+    (void)QtConcurrent::run(&SteamArtwork::installForShortcut);
 
     if (cli.isSet(script))
         runScript(cli.value(script).split(';', Qt::SkipEmptyParts), 0, &keys, &engine);

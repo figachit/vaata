@@ -22,6 +22,7 @@
 #include <QtConcurrent>
 #include <algorithm>
 #include <limits>
+#include <memory>
 #include <numeric>
 
 namespace {
@@ -220,7 +221,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_chapterPool.setMaxThreadCount(1);
     connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
         const bool ok = m_frameWatcher.result();
-        m_db.write("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
+        m_db.writeQuiet("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
         m_frameId = 0;
         // Refresh the UI in batches rather than once per still.
         if (++m_framesDone % 6 == 0)
@@ -229,6 +230,13 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     });
     // Give scanning and metadata (which may bring real stills) a head start.
     QTimer::singleShot(15000, this, &Library::nextFrame);
+
+    m_metaStatusTimer.setSingleShot(true);
+    m_metaStatusTimer.setInterval(500);
+    connect(&m_metaStatusTimer, &QTimer::timeout, this, [this]() {
+        if (m_metaPending > 0)
+            setStatus(metadataStatus());
+    });
 
     m_changeTimer.setSingleShot(true);
     m_changeTimer.setInterval(400);
@@ -623,34 +631,136 @@ void Library::metaTaskDone()
             QTimer::singleShot(0, this, &Library::startMetadata);
         }
     } else {
-        setStatus(metadataStatus());
+        scheduleMetaStatus();
     }
     scheduleChanged();
 }
+
+// metadataStatus() counts every pending title: once per network reply would
+// run it thousands of times on a first pass. At most twice a second instead.
+void Library::scheduleMetaStatus()
+{
+    if (m_metaPending <= 0) {
+        m_metaStatusTimer.stop();
+        setStatus(QString());
+    } else if (!m_metaStatusTimer.isActive()) {
+        m_metaStatusTimer.start();
+    }
+}
+
+// A title's own files: its .nfo and sidecar artwork. Looking for them takes
+// dozens of file checks per title (every poster and fanart name), which on an
+// SD card or USB drive is slow, so a metadata pass does it in a worker thread.
+struct LocalMeta {
+    NfoData nfo;
+    QString poster, fanart, thumb;
+    bool isDir = false;
+};
+
+namespace {
+LocalMeta movieFiles(const QString &path)
+{
+    LocalMeta m;
+    m.isDir = QFileInfo(path).isDir();
+    m.nfo = NfoReader::read(NfoReader::findMovieNfo(path));
+    m.poster = NfoReader::findPoster(path, m.isDir);
+    m.fanart = NfoReader::findFanart(path, m.isDir);
+    return m;
+}
+
+LocalMeta showFiles(const QString &dir)
+{
+    LocalMeta m;
+    m.isDir = true;
+    m.nfo = NfoReader::read(NfoReader::findShowNfo(dir));
+    m.poster = NfoReader::findPoster(dir, true);
+    m.fanart = NfoReader::findFanart(dir, true);
+    return m;
+}
+
+LocalMeta episodeFiles(const QString &path)
+{
+    LocalMeta m;
+    m.nfo = NfoReader::read(NfoReader::findEpisodeNfo(path));
+    m.thumb = NfoReader::findThumb(path);
+    return m;
+}
+
+struct LocalLookup {
+    QList<int> movies, shows;
+    QHash<int, QString> moviePaths, showDirs, episodePaths;
+    QHash<int, LocalMeta> movieFiles, showFiles, episodeFiles;
+};
+} // namespace
 
 void Library::startMetadata()
 {
     // Titles stay pending (meta_state 0) until their lookups answer: starting
     // another pass meanwhile would look them up twice. Run it afterwards.
-    if (m_metaPending > 0) {
+    if (m_metaPending > 0 || m_localLookup) {
         m_metaAgain = true;
         return;
     }
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
 
-    const QVariantList movies = m_db.rows("SELECT id FROM items WHERE kind='movie' AND missing=0 AND meta_state=0");
-    const QVariantList shows = m_db.rows("SELECT DISTINCT s.id FROM shows s JOIN items i ON i.show_id=s.id "
-                                         "WHERE i.missing=0 AND (s.meta_state=0 OR i.meta_state=0)");
-    if (movies.isEmpty() && shows.isEmpty())
+    auto job = std::make_shared<LocalLookup>();
+    for (const QVariant &v : m_db.rows("SELECT id, path, locked FROM items WHERE kind='movie' AND missing=0 AND meta_state=0")) {
+        const QVariantMap r = v.toMap();
+        job->movies.append(r.value("id").toInt());
+        if (!r.value("locked").toBool()) // a locked title keeps its own data
+            job->moviePaths.insert(r.value("id").toInt(), r.value("path").toString());
+    }
+    for (const QVariant &v : m_db.rows("SELECT DISTINCT s.id, s.dir, s.locked, s.meta_state FROM shows s JOIN items i "
+                                       "ON i.show_id=s.id WHERE i.missing=0 AND (s.meta_state=0 OR i.meta_state=0)")) {
+        const QVariantMap r = v.toMap();
+        job->shows.append(r.value("id").toInt());
+        if (!r.value("locked").toBool() && r.value("meta_state").toInt() == MetaPending)
+            job->showDirs.insert(r.value("id").toInt(), r.value("dir").toString());
+    }
+    if (job->movies.isEmpty() && job->shows.isEmpty())
         return;
+    for (const QVariant &v : m_db.rows("SELECT id, path FROM items WHERE kind='episode' AND missing=0 AND meta_state=0")) {
+        const QVariantMap r = v.toMap();
+        job->episodePaths.insert(r.value("id").toInt(), r.value("path").toString());
+    }
     setStatus(metadataStatus());
-    for (const QVariant &v : movies)
-        processMovie(v.toMap().value("id").toInt());
-    for (const QVariant &v : shows)
-        processShow(v.toMap().value("id").toInt());
-    // Local-only processing finishes synchronously.
-    if (m_metaPending == 0)
-        setStatus(QString());
+
+    m_localLookup = true;
+    // Parented to this and deleted in its finished handler (an analyzer false alarm).
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+    auto *watcher = new QFutureWatcher<void>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, job]() {
+        watcher->deleteLater();
+        m_localLookup = false;
+        // The title's own data goes in one transaction; online lookups follow.
+        m_db.transaction();
+        for (const int id : std::as_const(job->movies)) {
+            const auto it = job->movieFiles.constFind(id);
+            processMovie(id, it != job->movieFiles.constEnd() ? &*it : nullptr);
+        }
+        for (const int id : std::as_const(job->shows)) {
+            const auto it = job->showFiles.constFind(id);
+            processShow(id, it != job->showFiles.constEnd() ? &*it : nullptr, &job->episodeFiles);
+        }
+        if (!m_db.commit())
+            emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
+        scheduleChanged();
+        if (m_metaPending == 0) {
+            setStatus(QString()); // local data only: done already
+            if (m_metaAgain) {
+                m_metaAgain = false;
+                QTimer::singleShot(0, this, &Library::startMetadata);
+            }
+        }
+    });
+    watcher->setFuture(QtConcurrent::run([job]() {
+        for (auto it = job->moviePaths.cbegin(); it != job->moviePaths.cend(); ++it)
+            job->movieFiles.insert(it.key(), movieFiles(it.value()));
+        for (auto it = job->showDirs.cbegin(); it != job->showDirs.cend(); ++it)
+            job->showFiles.insert(it.key(), showFiles(it.value()));
+        for (auto it = job->episodePaths.cbegin(); it != job->episodePaths.cend(); ++it)
+            job->episodeFiles.insert(it.key(), episodeFiles(it.value()));
+    }));
 }
 
 void Library::setImage(const QString &table, int id, const QString &column, const QString &url)
@@ -828,7 +938,7 @@ void Library::hashNext()
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
         m_db.transaction();
         for (const auto &[id, hash] : watcher->result())
-            m_db.write("UPDATE items SET fhash=? WHERE id=?", {hash.isEmpty() ? QStringLiteral("-") : hash, id});
+            m_db.writeQuiet("UPDATE items SET fhash=? WHERE id=?", {hash.isEmpty() ? QStringLiteral("-") : hash, id});
         const bool saved = m_db.commit();
         watcher->deleteLater();
         m_hashing = false;
@@ -843,18 +953,19 @@ void Library::hashNext()
     }));
 }
 
-void Library::processMovie(int id)
+void Library::processMovie(int id, const LocalMeta *local)
 {
     const QVariantMap r = m_db.row("SELECT * FROM items WHERE id=?", {id});
     if (r.isEmpty())
         return;
     const QString path = r.value("path").toString();
-    const bool isDir = QFileInfo(path).isDir();
     const bool locked = r.value("locked").toBool();
     int tmdbId = r.value("tmdb_id").toInt();
+    const bool isDir = local ? local->isDir : QFileInfo(path).isDir();
 
     if (!locked) {
-        const NfoData nfo = NfoReader::read(NfoReader::findMovieNfo(path));
+        const LocalMeta files = local ? *local : movieFiles(path);
+        const NfoData &nfo = files.nfo;
         if (nfo.valid) {
             m_db.write("UPDATE items SET title=?, year=?, overview=?, runtime=?, rating=?, genres=?, tmdb_id=? WHERE id=?",
                        {nfo.title, nfo.year, nfo.plot, nfo.runtime, nfo.rating, nfo.genres, nfo.tmdbId, id});
@@ -862,12 +973,10 @@ void Library::processMovie(int id)
                 m_db.write("UPDATE items SET sort_title=? WHERE id=?", {sortKey(nfo.title), id});
             tmdbId = nfo.tmdbId;
         }
-        const QString poster = NfoReader::findPoster(path, isDir);
-        const QString fanart = NfoReader::findFanart(path, isDir);
-        if (!poster.isEmpty())
-            m_db.write("UPDATE items SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, id});
-        if (!fanart.isEmpty())
-            m_db.write("UPDATE items SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, id});
+        if (!files.poster.isEmpty())
+            m_db.write("UPDATE items SET poster=? WHERE id=? AND (art_locked&1)=0", {files.poster, id});
+        if (!files.fanart.isEmpty())
+            m_db.write("UPDATE items SET fanart=? WHERE id=? AND (art_locked&2)=0", {files.fanart, id});
         if (!m_tmdb.isConfigured()) {
             m_db.write("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
             scheduleChanged();
@@ -989,32 +1098,32 @@ void Library::fetchMovieDetails(int id, int tmdbId)
                 m_db.write("UPDATE items SET poster_path=NULLIF(?,'') WHERE id=?", {m.value("poster_path").toString(), id});
             }
             applyExtras("items", id, m);
-            m_db.write("UPDATE items SET refreshed_at=? WHERE id=?", {QDateTime::currentSecsSinceEpoch(), id});
+            m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {QDateTime::currentSecsSinceEpoch(), id});
         }
         metaTaskDone();
     });
 }
 
-void Library::localEpisodeMetadata(int showId)
+void Library::localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *episodes)
 {
     const QVariantList eps = m_db.rows("SELECT id, path FROM items WHERE show_id=? AND meta_state=0 AND missing=0", {showId});
     for (const QVariant &v : eps) {
         const QVariantMap e = v.toMap();
         const int id = e.value("id").toInt();
-        const QString path = e.value("path").toString();
-        const NfoData nfo = NfoReader::read(NfoReader::findEpisodeNfo(path));
+        const auto found = episodes ? episodes->constFind(id) : QHash<int, LocalMeta>::const_iterator();
+        const LocalMeta files = episodes && found != episodes->constEnd() ? *found : episodeFiles(e.value("path").toString());
+        const NfoData &nfo = files.nfo;
         if (nfo.valid)
             m_db.write("UPDATE items SET title=?, overview=?, runtime=?, rating=? WHERE id=?",
                        {nfo.title, nfo.plot, nfo.runtime, nfo.rating, id});
-        const QString thumb = NfoReader::findThumb(path);
-        if (!thumb.isEmpty())
-            m_db.write("UPDATE items SET still=? WHERE id=?", {thumb, id});
+        if (!files.thumb.isEmpty())
+            m_db.write("UPDATE items SET still=? WHERE id=?", {files.thumb, id});
         if (!m_tmdb.isConfigured())
             m_db.write("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
     }
 }
 
-void Library::processShow(int showId)
+void Library::processShow(int showId, const LocalMeta *local, const QHash<int, LocalMeta> *episodes)
 {
     const QVariantMap s = showRow(showId);
     if (s.isEmpty())
@@ -1023,7 +1132,7 @@ void Library::processShow(int showId)
     const bool locked = s.value("locked").toBool();
     int tmdbId = s.value("tmdb_id").toInt();
 
-    localEpisodeMetadata(showId);
+    localEpisodeMetadata(showId, episodes);
 
     if (s.value("meta_state").toInt() != MetaPending) {
         // Show known; only new episodes need data.
@@ -1034,7 +1143,8 @@ void Library::processShow(int showId)
     }
 
     if (!locked) {
-        const NfoData nfo = NfoReader::read(NfoReader::findShowNfo(dir));
+        const LocalMeta files = local ? *local : showFiles(dir);
+        const NfoData &nfo = files.nfo;
         if (nfo.valid) {
             m_db.write("UPDATE shows SET title=?, year=?, overview=?, rating=?, genres=?, tmdb_id=? WHERE id=?",
                        {nfo.title, nfo.year, nfo.plot, nfo.rating, nfo.genres, nfo.tmdbId, showId});
@@ -1042,12 +1152,10 @@ void Library::processShow(int showId)
                 m_db.write("UPDATE shows SET sort_title=? WHERE id=?", {sortKey(nfo.title), showId});
             tmdbId = nfo.tmdbId;
         }
-        const QString poster = NfoReader::findPoster(dir, true);
-        const QString fanart = NfoReader::findFanart(dir, true);
-        if (!poster.isEmpty())
-            m_db.write("UPDATE shows SET poster=? WHERE id=? AND (art_locked&1)=0", {poster, showId});
-        if (!fanart.isEmpty())
-            m_db.write("UPDATE shows SET fanart=? WHERE id=? AND (art_locked&2)=0", {fanart, showId});
+        if (!files.poster.isEmpty())
+            m_db.write("UPDATE shows SET poster=? WHERE id=? AND (art_locked&1)=0", {files.poster, showId});
+        if (!files.fanart.isEmpty())
+            m_db.write("UPDATE shows SET fanart=? WHERE id=? AND (art_locked&2)=0", {files.fanart, showId});
         if (!m_tmdb.isConfigured()) {
             m_db.write("UPDATE shows SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, showId});
             scheduleChanged();
@@ -1102,8 +1210,8 @@ void Library::fetchShowDetails(int showId, int tmdbId)
                 m_db.write("UPDATE shows SET poster_path=NULLIF(?,'') WHERE id=?", {t.value("poster_path").toString(), showId});
             }
             applyExtras("shows", showId, t);
-            m_db.write("UPDATE shows SET refreshed_at=?, ongoing=? WHERE id=?",
-                       {QDateTime::currentSecsSinceEpoch(), isOngoing(t), showId});
+            m_db.writeQuiet("UPDATE shows SET refreshed_at=?, ongoing=? WHERE id=?",
+                            {QDateTime::currentSecsSinceEpoch(), isOngoing(t), showId});
             fetchSeasons(showId, tmdbId);
         }
         metaTaskDone();
@@ -1164,30 +1272,35 @@ void Library::fetchSeasons(int showId, int tmdbId)
     }
 }
 
+namespace {
+// Forgetting what was fetched for a title (artwork picked by hand and a
+// locked match stay); each is completed with a WHERE clause.
+constexpr char kResetMovieSql[]
+    = "UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
+      "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
+      "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
+      "runtime=0, year=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
+constexpr char kResetShowSql[]
+    = "UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
+      "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
+      "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
+      "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
+constexpr char kResetEpisodesSql[] = "UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 ";
+} // namespace
+
 void Library::refreshMetadata(const QString &type, int id)
 {
     if (type == "movie") {
-        m_db.write(
-            "UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
-            "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
-            "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
-            "runtime=0, year=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?",
-            {id});
+        m_db.write(QLatin1String(kResetMovieSql) + "WHERE id=?", {id});
         processMovie(id);
     } else {
         const int showId = type == "show" ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
-        m_db.write(
-            "UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
-            "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
-            "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
-            "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END WHERE id=?",
-            {showId});
-        m_db.write("UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 WHERE show_id=?",
-                   {showId});
+        m_db.write(QLatin1String(kResetShowSql) + "WHERE id=?", {showId});
+        m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE show_id=?", {showId});
         m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
         processShow(showId);
     }
-    setStatus(m_metaPending > 0 ? metadataStatus() : QString());
+    scheduleMetaStatus();
     scheduleChanged();
 }
 
@@ -1448,10 +1561,20 @@ void Library::identifyUnmatched()
 
 void Library::reidentifyAll()
 {
-    for (const QVariant &v : m_db.rows("SELECT id FROM items WHERE kind='movie' AND missing=0"))
-        refreshMetadata("movie", v.toMap().value("id").toInt());
-    for (const QVariant &v : m_db.rows("SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0"))
-        refreshMetadata("show", v.toMap().value("show_id").toInt());
+    // One reset for everything, then one metadata pass, rather than a reset,
+    // a status query and a pass per title.
+    const QString shows = QStringLiteral("(SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0)");
+    m_db.transaction();
+    m_db.write(QLatin1String(kResetMovieSql) + "WHERE kind='movie' AND missing=0");
+    m_db.write(QLatin1String(kResetShowSql) + "WHERE id IN " + shows);
+    m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE show_id IN " + shows);
+    m_db.write("DELETE FROM seasons WHERE show_id IN " + shows);
+    if (!m_db.commit()) {
+        emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
+        return;
+    }
+    startMetadata();
+    scheduleChanged();
 }
 
 QString Library::chapterThumb(const QString &videoPath, double seconds)
@@ -1624,7 +1747,7 @@ QVariantList Library::convertToMovies(int showId, int tmdbId)
     m_db.commit();
     for (const QVariant &id : std::as_const(ids))
         processMovie(id.toInt());
-    setStatus(m_metaPending > 0 ? metadataStatus() : QString());
+    scheduleMetaStatus();
     scheduleChanged();
     return ids;
 }
@@ -1705,7 +1828,7 @@ int Library::convertToShow(int movieId, int tmdbId)
     }
     m_db.commit();
     processShow(showId);
-    setStatus(m_metaPending > 0 ? metadataStatus() : QString());
+    scheduleMetaStatus();
     scheduleChanged();
     return showId;
 }
@@ -1745,12 +1868,22 @@ bool Library::isNewSince(qint64 since)
 
 void Library::markSeen(const QString &type, int id)
 {
-    // No refresh: the card already stopped looking new when it was focused,
-    // and the next load reads this.
+    // No refresh: the card already stopped looking new when it was focused.
+    // A quiet write plus the same change in the cached cards, so focusing a
+    // new title doesn't make every list rebuild.
     if (type == QLatin1String("show"))
-        m_db.write("UPDATE shows SET new_since=0 WHERE id=?", {id});
+        m_db.writeQuiet("UPDATE shows SET new_since=0 WHERE id=?", {id});
     else
-        m_db.write("UPDATE items SET new_since=0 WHERE id=?", {id});
+        m_db.writeQuiet("UPDATE items SET new_since=0 WHERE id=?", {id});
+    for (CardCache &cache : m_cards) {
+        for (QVariant &v : cache.cards) {
+            QVariantMap c = v.toMap();
+            if (c.value("id").toInt() == id && c.value("type").toString() == type) {
+                c.insert("isNew", false);
+                v = c;
+            }
+        }
+    }
 }
 
 QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
@@ -2186,6 +2319,11 @@ QVariantList Library::search(const QString &text, const QString &what)
     return out;
 }
 
+int Library::hiddenCount()
+{
+    return int(allCards(true).size());
+}
+
 QVariantList Library::hiddenTitles()
 {
     QVariantList out = collect("all", false, true);
@@ -2610,8 +2748,8 @@ void Library::recordSession(int itemId, double seconds, bool completed)
     if (itemId <= 0 || seconds < 30)
         return;
     const qint64 now = QDateTime::currentSecsSinceEpoch();
-    m_db.write("INSERT INTO plays(item_id, at, seconds, completed) VALUES(?,?,?,?)",
-               {itemId, now - qint64(seconds), seconds, completed});
+    m_db.writeQuiet("INSERT INTO plays(item_id, at, seconds, completed) VALUES(?,?,?,?)",
+                    {itemId, now - qint64(seconds), seconds, completed});
 }
 
 QVariantMap Library::stats(qint64 since)
@@ -2690,7 +2828,7 @@ QVariantMap Library::stats(qint64 since)
 
 void Library::saveTrackPrefs(int itemId, const QString &sid, const QString &aid, double subDelay, const QString &subFile)
 {
-    m_db.write("UPDATE items SET sid=?, aid=?, sub_delay=?, sub_file=? WHERE id=?", {sid, aid, subDelay, subFile, itemId});
+    m_db.writeQuiet("UPDATE items SET sid=?, aid=?, sub_delay=?, sub_file=? WHERE id=?", {sid, aid, subDelay, subFile, itemId});
 }
 
 void Library::setWatched(const QString &type, int id, bool watched)
