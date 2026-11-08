@@ -726,6 +726,8 @@ void Library::startMetadata()
     setStatus(metadataStatus());
 
     m_localLookup = true;
+    // Parented to this and deleted in its finished handler (an analyzer false alarm).
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
     auto *watcher = new QFutureWatcher<void>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, job]() {
         watcher->deleteLater();

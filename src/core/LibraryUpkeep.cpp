@@ -159,6 +159,8 @@ void Library::cleanCache()
 
     // The sweep (a stat per cached file) runs in a worker thread.
     const QString images = m_imagesDir, frames = m_framesDir;
+    // Parented to this and deleted in its finished handler (an analyzer false alarm).
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
     auto *watcher = new QFutureWatcher<void>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
         watcher->deleteLater();
