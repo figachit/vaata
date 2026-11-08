@@ -261,6 +261,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
         }
     });
 
+    connect(m_settings, &AppSettings::rootsChanged, this, [this]() { m_otherRootsRead = false; });
     connect(m_settings, &AppSettings::rootsChanged, this, &Library::rescan);
     connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() {
         m_tmdb.setApiKey(m_settings->effectiveTmdbKey()); // new key (or none) from now on
@@ -525,11 +526,15 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     int goneMovies = 0;
     QSet<int> goneShows;
     QString goneFrom;
+    QHash<QString, bool> rootThere; // one check per drive, not per file
     for (auto it = known.cbegin(); it != known.cend(); ++it) {
         if (!it->missing && !seen.contains(it.key()) && !moved.contains(it->id)) {
             m_db.write("UPDATE items SET missing=1 WHERE id=?", {it->id});
             const QString root = driveRoot(it.key());
-            if (!root.isEmpty() && !QFileInfo::exists(root)) {
+            auto there = rootThere.find(root);
+            if (there == rootThere.end())
+                there = rootThere.insert(root, root.isEmpty() || QFileInfo::exists(root));
+            if (!*there) {
                 if (it->kind == QLatin1String("movie"))
                     ++goneMovies;
                 else
@@ -2021,9 +2026,17 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
     };
 }
 
-QVariantList Library::nextUp(const QSet<int> &excludeShows)
+QVariantMap Library::nextEpisodeRow(int showId)
 {
-    QVariantList out;
+    return m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 AND season>0 AND "
+                    "(season*10000+episode) > (SELECT COALESCE(MAX(season*10000+episode), 0) FROM items "
+                    "WHERE show_id=? AND watched=1 AND season>0) ORDER BY season, episode LIMIT 1",
+                    {showId, showId});
+}
+
+QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
+{
+    QList<QPair<qint64, QVariantMap>> out;
     const QVariantList shows
         = m_db.rows("SELECT show_id, MAX(last_played) AS lp FROM items WHERE kind='episode' AND missing=0 AND last_played>0 "
                     "GROUP BY show_id ORDER BY lp DESC LIMIT 20");
@@ -2031,12 +2044,8 @@ QVariantList Library::nextUp(const QSet<int> &excludeShows)
         const int showId = v.toMap().value("show_id").toInt();
         if (excludeShows.contains(showId))
             continue;
-        const QVariantMap next = m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 AND season>0 AND "
-                                          "(season*10000+episode) > (SELECT COALESCE(MAX(season*10000+episode), 0) FROM items "
-                                          "WHERE show_id=? AND watched=1 AND season>0) ORDER BY season, episode LIMIT 1",
-                                          {showId, showId});
-        if (!next.isEmpty())
-            out.append(episodeCard(next, showRow(showId)));
+        if (const QVariantMap next = nextEpisodeRow(showId); !next.isEmpty())
+            out.append({v.toMap().value("lp").toLongLong(), episodeCard(next, showRow(showId))});
     }
     return out;
 }
@@ -2048,13 +2057,17 @@ bool Library::isEmpty()
 
 QStringList Library::otherRoots() const
 {
-    QStringList out;
+    // Read for every card list: from QSettings only after the folders change.
+    if (m_otherRootsRead)
+        return m_otherRoots;
+    m_otherRoots.clear();
     for (const QVariant &v : m_settings->roots()) {
         const QVariantMap r = v.toMap();
         if (r.value("kind").toString() == "other")
-            out << QDir::cleanPath(r.value("path").toString()) + '/';
+            m_otherRoots << QDir::cleanPath(r.value("path").toString()) + '/';
     }
-    return out;
+    m_otherRootsRead = true;
+    return m_otherRoots;
 }
 
 bool Library::inOtherRoot(const QString &path, const QStringList &roots) const
@@ -2092,7 +2105,9 @@ QVariantList Library::featured(int max)
             if (movies.contains(lead))
                 continue;
             movies.insert(lead);
-            c = filmCard(lead);
+            c = cachedCard("movie", lead);
+            if (c.isEmpty())
+                c = filmCard(lead);
         } else {
             const int sid = r.value("show_id").toInt();
             if (shows.contains(sid))
@@ -2105,13 +2120,10 @@ QVariantList Library::featured(int max)
     }
     for (const QVariant &v : m_db.rows("SELECT id FROM shows WHERE hidden=1"))
         shows.insert(v.toMap().value("id").toInt()); // nextUp skips them
-    const QVariantList next = nextUp(shows);
-    for (const QVariant &v : next) {
-        QVariantMap c = v.toMap();
-        const int sid = c.value("showId").toInt();
-        shows.insert(sid);
+    QList<QPair<qint64, QVariantMap>> next = nextUp(shows);
+    for (auto &[lp, c] : next) {
+        shows.insert(c.value("showId").toInt());
         c["resume"] = true;
-        const qint64 lp = m_db.scalar("SELECT MAX(last_played) FROM items WHERE show_id=?", {sid}).toLongLong();
         resume.append({lp, c});
     }
     // Then recently added titles that aren't already in the row and aren't
@@ -2124,7 +2136,9 @@ QVariantList Library::featured(int max)
         const int lead = filmParts(r.value("id").toInt()).constFirst();
         if (!movies.contains(lead)) {
             movies.insert(lead);
-            const QVariantMap c = filmCard(lead);
+            QVariantMap c = cachedCard("movie", lead);
+            if (c.isEmpty())
+                c = filmCard(lead);
             if (!c.value("watched").toBool())
                 resume.append({qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), c});
         }
@@ -2134,8 +2148,11 @@ QVariantList Library::featured(int max)
                                        "ORDER BY MAX(added_at, new_since) DESC LIMIT ?",
                                        {max})) {
         const QVariantMap r = v.toMap();
-        if (!shows.contains(r.value("id").toInt()))
-            resume.append({qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), showCard(r)});
+        if (!shows.contains(r.value("id").toInt())) {
+            QVariantMap c = cachedCard("show", r.value("id").toInt());
+            resume.append(
+                {qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), c.isEmpty() ? showCard(r) : c});
+        }
     }
 
     // One row, most recent first: what you were watching last, the next
@@ -2275,7 +2292,13 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         // identified and isn't named like a film (see looksLikeHomeVideo).
         // (Not one the user made a movie: they said what it is.)
         const bool homeVideo = r.value("tmdb_id").toInt() <= 0 && !r.value("locked").toBool()
-            && r.value("kind_lock").toString().isEmpty() && looksLikeHomeVideo(r);
+            && r.value("kind_lock").toString().isEmpty() && [&]() {
+                   const QString key = r.value("path").toString() + '|' + r.value("guess_year").toString();
+                   auto it = m_homeVideo.find(key);
+                   if (it == m_homeVideo.end())
+                       it = m_homeVideo.insert(key, looksLikeHomeVideo(r));
+                   return *it;
+               }();
         c.insert("section", section(r, homeVideo || inOtherRoot(r.value("path").toString(), other) ? "other" : "movies"));
         out.append(c);
     }
@@ -2294,9 +2317,22 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         c.insert("section", section(r, otherShows.contains(r.value("id").toInt()) ? "other" : "shows"));
         out.append(c);
     }
+    QHash<QString, int> index;
+    for (int i = 0; i < out.size(); ++i) {
+        const QVariantMap c = out[i].toMap();
+        index.insert(c.value("type").toString() + ':' + c.value("id").toString(), i);
+    }
     // Reading the counter after the reads: SELECTs don't move it.
-    cache = {out, m_db.writes(), other};
+    cache = {out, index, m_db.writes(), other};
     return cache.cards;
+}
+
+QVariantMap Library::cachedCard(const QString &type, int id)
+{
+    allCards(false);
+    const CardCache &cache = m_cards[0];
+    const auto it = cache.index.constFind(type + ':' + QString::number(id));
+    return it == cache.index.constEnd() ? QVariantMap() : cache.cards.at(*it).toMap();
 }
 
 QVariantList Library::browse(const QString &what, const QString &sort, bool hideWatched)
@@ -2312,10 +2348,12 @@ QVariantList Library::search(const QString &text, const QString &what)
     if (needle.isEmpty())
         return browse(what, m_settings->sortOrder(), false);
     QVariantList out;
-    // sortTitle is the normalized title, the form the needle is in.
-    for (const QVariant &v : browse(what, "title", false))
+    // sortTitle is the normalized title, the form the needle is in. Only the
+    // matches are sorted.
+    for (const QVariant &v : collect(what, false, false))
         if (v.toMap().value("sortTitle").toString().contains(needle))
             out.append(v);
+    sortCards(out, "title", false, false);
     return out;
 }
 
@@ -2527,10 +2565,24 @@ QVariantMap Library::details(const QString &type, int id)
         // with the parts listed and Play going to the part under way.
         const QList<int> partIds = filmParts(id);
         id = partIds.first();
-        const QVariantMap r = m_db.row("SELECT * FROM items WHERE id=?", {id});
+        // Every part's row in one query.
+        QHash<int, QVariantMap> partRows;
+        QStringList marks;
+        QVariantList ids;
+        for (const int pid : partIds) {
+            marks << QStringLiteral("?");
+            ids << pid;
+        }
+        for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE id IN (" + marks.join(',') + ")", ids))
+            partRows.insert(v.toMap().value("id").toInt(), v.toMap());
+        const QVariantMap r = partRows.value(id);
         if (r.isEmpty())
             return {};
-        QVariantMap d = filmCard(id);
+        QList<QVariantMap> rows;
+        for (const int pid : partIds)
+            if (partRows.contains(pid))
+                rows.append(partRows.value(pid));
+        QVariantMap d = filmCardFromRows(rows, false);
         d.insert("overview", r.value("overview").toString());
         d["path"] = r.value("path");
         d["runtimeText"] = runtimeText(r.value("runtime").toInt());
@@ -2541,7 +2593,7 @@ QVariantMap Library::details(const QString &type, int id)
             QVariantMap next; // the part in progress, else the first unwatched
             qint64 latest = -1;
             for (const int pid : partIds) {
-                const QVariantMap p = m_db.row("SELECT * FROM items WHERE id=?", {pid});
+                const QVariantMap p = partRows.value(pid);
                 const double pos = p.value("position").toDouble(), dur = p.value("duration").toDouble();
                 const bool watched = p.value("watched").toBool();
                 const QString frame = p.value("frame").toString();
@@ -2565,7 +2617,7 @@ QVariantMap Library::details(const QString &type, int id)
             }
             if (next.isEmpty())
                 for (const int pid : partIds)
-                    if (const QVariantMap p = m_db.row("SELECT * FROM items WHERE id=?", {pid}); !p.value("watched").toBool()) {
+                    if (const QVariantMap p = partRows.value(pid); !p.isEmpty() && !p.value("watched").toBool()) {
                         next = p;
                         break;
                     }
@@ -2592,14 +2644,22 @@ QVariantMap Library::details(const QString &type, int id)
 
     QVariantList seasons;
     QMap<int, QVariantList> bySeason;
+    QVariantList favorites; // their own tab before the seasons
     for (const QVariant &v :
-         m_db.rows("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season, episode, path", {showId}))
-        bySeason[v.toMap().value("season").toInt()].append(episodeCard(v.toMap(), s));
+         m_db.rows("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season, episode, path", {showId})) {
+        const QVariantMap card = episodeCard(v.toMap(), s);
+        bySeason[v.toMap().value("season").toInt()].append(card);
+        if (v.toMap().value("favorite").toBool())
+            favorites.append(card);
+    }
+    QHash<int, QVariantMap> seasonRows;
+    for (const QVariant &v : m_db.rows("SELECT * FROM seasons WHERE show_id=?", {showId}))
+        seasonRows.insert(v.toMap().value("season").toInt(), v.toMap());
     // Regular seasons first, specials last.
     QList<int> order = bySeason.keys();
     std::stable_partition(order.begin(), order.end(), [](int n) { return n > 0; });
     for (int n : order) {
-        const QVariantMap sr = m_db.row("SELECT * FROM seasons WHERE show_id=? AND season=?", {showId, n});
+        const QVariantMap sr = seasonRows.value(n);
         const QVariantList eps = bySeason.value(n);
         int seen = 0;
         for (const QVariant &e : eps)
@@ -2614,12 +2674,6 @@ QVariantMap Library::details(const QString &type, int id)
             {"watched", seen == eps.size()},
         });
     }
-    // Favorite episodes get their own tab before the seasons.
-    QVariantList favorites;
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE show_id=? AND missing=0 AND favorite=1 "
-                                       "ORDER BY season, episode, path",
-                                       {showId}))
-        favorites.append(episodeCard(v.toMap(), s));
     if (!favorites.isEmpty()) {
         bool allSeen = true;
         for (const QVariant &e : favorites)
@@ -2629,15 +2683,17 @@ QVariantMap Library::details(const QString &type, int id)
     }
     d["seasons"] = seasons;
 
-    // Episode to play from the big Play button: in-progress, else next unwatched.
-    QVariantMap target = m_db.row(
-        "SELECT * FROM items WHERE show_id=? AND missing=0 AND position>30 ORDER BY last_played DESC LIMIT 1", {showId});
-    if (target.isEmpty()) {
-        const QVariantList nu = nextUp({});
-        for (const QVariant &v : nu)
-            if (v.toMap().value("showId").toInt() == showId)
-                target = m_db.row("SELECT * FROM items WHERE id=?", {v.toMap().value("id")});
-    }
+    // Episode to play from the big Play button: the one asked for, else the
+    // one in progress, else the next after the last watched, else the first
+    // unwatched, else the first.
+    QVariantMap target;
+    if (type == "episode")
+        target = m_db.row("SELECT * FROM items WHERE id=?", {id});
+    if (target.isEmpty())
+        target = m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 AND position>30 ORDER BY last_played DESC LIMIT 1",
+                          {showId});
+    if (target.isEmpty())
+        target = nextEpisodeRow(showId);
     if (target.isEmpty())
         target = m_db.row(
             "SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 ORDER BY season=0, season, episode LIMIT 1",
@@ -2645,8 +2701,6 @@ QVariantMap Library::details(const QString &type, int id)
     if (target.isEmpty())
         target
             = m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season=0, season, episode LIMIT 1", {showId});
-    if (type == "episode")
-        target = m_db.row("SELECT * FROM items WHERE id=?", {id});
     if (!target.isEmpty()) {
         const QVariantMap ec = episodeCard(target, s);
         d["playId"] = target.value("id");

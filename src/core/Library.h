@@ -247,12 +247,20 @@ private:
     QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr);
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);
     QVariantMap showRow(int id);
-    QVariantList nextUp(const QSet<int> &excludeShows);
+    // The next episode of shows being watched, most recent first, each with
+    // when the show was last played.
+    QList<QPair<qint64, QVariantMap>> nextUp(const QSet<int> &excludeShows);
+    // The next episode after the last one watched (empty when none).
+    QVariantMap nextEpisodeRow(int showId);
+    // A title's card from the cached list ("movie"/"show"), or empty.
+    QVariantMap cachedCard(const QString &type, int id);
     QVariantList collect(const QString &what, bool hideWatched, bool hiddenOnly);
     // Every title's card with its category in "section", built once and kept
     // until the database or the library folders change.
     const QVariantList &allCards(bool hiddenOnly);
-    QStringList otherRoots() const;
+    QStringList otherRoots() const; // cached until the library folders change
+    mutable QStringList m_otherRoots;
+    mutable bool m_otherRootsRead = false;
     bool inOtherRoot(const QString &path, const QStringList &roots) const;
 
     AppSettings *m_settings;
@@ -271,10 +279,14 @@ private:
     int m_revision = 0;
     struct CardCache {
         QVariantList cards;
+        QHash<QString, int> index; // "type:id" -> position in cards
         quint64 writes = ~quint64(0);
         QStringList otherRoots;
     };
     CardCache m_cards[2]; // shown titles, hidden ones
+    // looksLikeHomeVideo() by path and guessed year: it parses two names, and
+    // every card list rebuild asks again for each unidentified file.
+    QHash<QString, bool> m_homeVideo;
     // A movie split over files (CD1/CD2, "- 1"/"- 2"): parts in one folder
     // with the same TMDB film (or, unidentified, the same title and year).
     // Each part's id -> its film's part ids, by part number. Parts of
