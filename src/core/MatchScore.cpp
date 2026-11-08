@@ -5,6 +5,7 @@
 #include <QSet>
 #include <QStringList>
 #include <algorithm>
+#include <cmath>
 
 namespace MatchScore {
 
@@ -43,7 +44,7 @@ int score(const QString &want, int wantYear, const QString &name, const QString 
         s -= 10;
     // TMDB's own ranking: +10 for its first result, +5 for the second.
     s += rank == 0 ? 10 : rank == 1 ? 5 : 0;
-    return std::clamp(int(s + 0.5), 0, 100);
+    return std::clamp(static_cast<int>(std::lround(s)), 0, 100);
 }
 
 } // namespace MatchScore

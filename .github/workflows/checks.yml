@@ -19,6 +19,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.11.*'
+          modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
           cache: true
 
       - name: Build dependencies
@@ -69,6 +70,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.11.*'
+          modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
           cache: true
       - name: Build dependencies
         run: |
@@ -88,6 +90,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.11.*'
+          modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
           cache: true
       - name: Build dependencies
         run: |

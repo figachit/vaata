@@ -21,13 +21,14 @@ private slots:
         QTest::newRow("same title and year") << "Heat" << 1995 << "Heat" << "Heat" << 1995 << 0 << true << 100;
         QTest::newRow("same title, no year in the name") << "Gilda" << 0 << "Gilda" << "Gilda" << 1946 << 0 << true << 80;
         QTest::newRow("original title matches") << "Golod" << 2008 << "Hunger" << "Golod" << 2008 << 0 << true << 100;
-        QTest::newRow("festival year, one off") << "Black Bear" << 2021 << "Black Bear" << "Black Bear" << 2020 << 0 << true << 90;
-        QTest::newRow("article and punctuation") << "Innocents" << 2021 << "The Innocents" << "De uskyldige" << 2021 << 0
-                                                 << true << 100;
+        QTest::newRow("festival year, one off")
+            << "Black Bear" << 2021 << "Black Bear" << "Black Bear" << 2020 << 0 << true << 90;
+        QTest::newRow("article and punctuation")
+            << "Innocents" << 2021 << "The Innocents" << "De uskyldige" << 2021 << 0 << true << 100;
         QTest::newRow("same title, other year (a remake)")
             << "Solaris" << 1972 << "Solaris" << "Solaris" << 2002 << 0 << false << 60;
-        QTest::newRow("unrelated popular result") << "Smiley Face" << 2007 << "Face/Off" << "Face/Off" << 1997 << 0
-                                                  << false << 18;
+        QTest::newRow("unrelated popular result")
+            << "Smiley Face" << 2007 << "Face/Off" << "Face/Off" << 1997 << 0 << false << 18;
         QTest::newRow("home video") << "VID 20230514 181203" << 0 << "Vid" << "Vid" << 2019 << 0 << false << 38;
     }
     void decisions()

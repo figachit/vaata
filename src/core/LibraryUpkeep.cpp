@@ -144,10 +144,12 @@ void Library::cleanCache()
 {
     QSet<QString> used;
     auto collect = [&](const QString &sql) {
-        for (const QVariant &v : m_db.rows(sql))
-            for (const QVariant &f : v.toMap())
+        for (const QVariant &v : m_db.rows(sql)) {
+            const QVariantMap row = v.toMap(); // const: looping a temporary map would detach it
+            for (const QVariant &f : row)
                 if (const QString s = f.toString(); !s.isEmpty())
                     used.insert(s);
+        }
     };
     collect("SELECT poster, fanart, logo, still, frame FROM items");
     collect("SELECT poster, fanart, logo FROM shows");
