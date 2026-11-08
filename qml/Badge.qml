@@ -42,11 +42,15 @@ Rectangle {
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
+    // 14 in 22: an even gap (4 px a side) keeps the heart on whole pixels;
+    // 13 left it half a pixel off and small. One pixel lower than the
+    // middle: its weight is in the lobes, and the thin tip reads lighter.
     Icon {
         visible: root.isFavorite
-        anchors.centerIn: parent
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2 + Theme.px(1))
         name: "heart"
-        size: Theme.px(13)
+        size: Math.round(Theme.px(14))
         color: "white"
     }
 }

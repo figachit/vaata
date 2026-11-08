@@ -48,6 +48,12 @@ Item {
     readonly property bool dimmed: fadeWhenWatched && card.watched === true && !(card.progress > 0) && !focused && !hoverShown
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
+    // The size the image is decoded at, and whether in the background (a
+    // grid scrolls smoothly). A cover whose size settles over the first
+    // frames fixes the first and turns the second off, so it shows at once
+    // and isn't reloaded (blank meanwhile) at each size.
+    property real artSourceWidth: artWidth * 1.15
+    property bool loadAsync: true
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
     readonly property string art: landscape ? (card.still || card.fanart || "") : (card.poster || "")
 
@@ -100,8 +106,8 @@ Item {
             id: img
             anchors.fill: parent
             source: root.art
-            sourceWidth: root.artWidth * 1.15
-            asynchronous: true
+            sourceWidth: root.artSourceWidth
+            asynchronous: root.loadAsync
             cache: true
         }
 

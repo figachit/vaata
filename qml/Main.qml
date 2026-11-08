@@ -431,10 +431,26 @@ Window {
         // The page underneath stays opaque while the new one fades in over it
         // (and the closing one fades out over it), so the app background
         // never shows through mid-transition.
-        pushEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 } }
+        // The fading page is drawn as one picture (a layer) while it fades:
+        // faded part by part, its backdrop would brighten the page under it
+        // before its dark shading covered it again, and the bottom shade
+        // seemed to vanish and come back (Home → title page).
+        pushEnter: Transition {
+            SequentialAnimation {
+                PropertyAction { property: "layer.enabled"; value: true }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
+                PropertyAction { property: "layer.enabled"; value: false }
+            }
+        }
         pushExit: Transition { PauseAnimation { duration: 180 } }
         popEnter: Transition { PropertyAction { property: "opacity"; value: 1 } }
-        popExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 180 } }
+        popExit: Transition {
+            SequentialAnimation {
+                PropertyAction { property: "layer.enabled"; value: true }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 180 }
+                PropertyAction { property: "layer.enabled"; value: false }
+            }
+        }
     }
 
     Component { id: homeComp; Home {} }

@@ -24,20 +24,72 @@ FocusScope {
         var first = d.id === undefined
         keepFocusedAction()
         d = library.details(type, itemId)
-        if (first && hasParts)
-            Qt.callLater(function() {
-                for (var k = 0; k < page.episodes.length; ++k)
-                    if (page.episodes[k].id === d.playId) episodeList.currentIndex = k
-            })
-        if (first && isShow && d.seasons) {
-            // Open on the season of the episode we'd play next.
-            for (var i = 0; i < d.seasons.length; ++i)
-                if (d.seasons[i].season === d.playSeason) seasonIndex = i
+        if (first && hasStrip) {
+            // Open on the season of the episode we'd play next (a film's
+            // parts have none), on that episode or part.
+            if (isShow && d.seasons)
+                for (var i = 0; i < d.seasons.length; ++i)
+                    if (d.seasons[i].season === d.playSeason) seasonIndex = i
             Qt.callLater(function() {
                 for (var j = 0; j < page.episodes.length; ++j)
-                    if (page.episodes[j].id === d.playId) { episodeList.currentIndex = j; episodeList.positionViewAtIndex(j, ListView.Center) }
+                    if (page.episodes[j].id === d.playId) page.placeInStrip(j)
             })
         }
+    }
+    // Selects a tile in the strip and scrolls it into place before the page
+    // shows (nothing slides in). A series opens on the episode to watch next
+    // as the first tile: what's already watched is behind it, a ◀ away. A
+    // film's parts open where moving along the strip would leave the part:
+    // in place while it fits, else at the strip's resting spot. Either way
+    // the strip can't scroll past its last episode.
+    function placeInStrip(j) {
+        var list = episodeList
+        var duration = list.highlightMoveDuration
+        list.highlightMoveDuration = 0
+        list.currentIndex = j
+        var step = page.stripTileW + list.spacing
+        var span = page.episodes.length * step - list.spacing
+        var at = page.isShow ? list.preferredHighlightBegin                   // first, at the left margin
+                             : list.preferredHighlightEnd - page.stripTileW // furthest a tile's start may sit
+        list.contentX = Math.max(-list.leftMargin, Math.min(j * step - at, span + list.rightMargin - list.width))
+        list.highlightMoveDuration = duration
+    }
+    readonly property real stripTileW: Theme.px(240)
+
+    // --- Reading a long description -----------------------------------------
+    // A cut description can be focused (▲ from the buttons) and expanded in
+    // place: only the text grows, downwards. The cover keeps its size and the
+    // logo, meta line and cover keep their place; the buttons and the episode
+    // strip below are pushed down.
+    readonly property bool descCut: !textEpisode && overview.truncated
+    property bool descExpanded: false
+    // The layout stays frozen (cover size, info block's place) from expanding
+    // until the collapse has finished animating: handing back to the live
+    // layout mid-animation rescaled the cover and jumped the block.
+    property bool descHeld: false
+    property real frozenInfoH: 0
+    property real frozenDescH: 0   // the text's collapsed height
+    property real descRoom: 0      // the expanded text's most height (measured when it expands)
+    readonly property real descGrow: descHeld ? Math.max(0, infoCol.height - frozenInfoH) : 0
+    function expandDesc() {
+        if (descExpanded) return
+        frozenInfoH = infoCol.height
+        frozenDescH = descBox.height
+        // From the text's top to just above the hint bar; the buttons are
+        // pushed down below it.
+        // Whole lines only, so the last one isn't cut in half (more scrolls).
+        descRoom = Math.floor((hints.y - Theme.px(12) - descBox.mapToItem(page, 0, 0).y) / descBox.lineH) * descBox.lineH
+        descHeld = true
+        descExpanded = true   // releases the info row's bottom anchor: it keeps its y and grows down
+        sounds.play("menu-open")
+    }
+    function collapseDesc() {
+        if (!descExpanded) return
+        descFlick.contentY = 0
+        descExpanded = false
+        sounds.play("menu-close")
+        // No animation to wait for (Reduce motion, or no change in height).
+        Qt.callLater(function() { if (!page.descExpanded && Math.abs(descBox.height - page.frozenDescH) < 0.5) page.descHeld = false })
     }
     Component.onCompleted: { refresh(); enterAnim.start() }
 
@@ -108,6 +160,7 @@ FocusScope {
     function goSeason(i) {
         if (!d.seasons || i < 0 || i >= d.seasons.length || i === tabIndex) return
         slideDir = i > tabIndex ? 1 : -1
+        hero.direction = slideDir
         pendingSeason = i
         seasonAnim.restart()
     }
@@ -149,6 +202,7 @@ FocusScope {
     // focused episode's still, cross-faded as on the home screen. Episodes
     // without a still keep the show's backdrop (or its aurora).
     Hero {
+        id: hero
         anchors.fill: parent
         sideShade: false
         card: page.focusedEpisode && page.focusedEpisode.still
@@ -171,7 +225,8 @@ FocusScope {
         // Bottom of the screen, over the dark fade: above the hints for a
         // movie, above the season tabs and episodes for a show.
         anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
-                  bottom: page.hasStrip ? seasonsCol.top : hints.top; bottomMargin: page.hasStrip ? Theme.px(24) : Theme.px(20) }
+                  bottom: page.descHeld ? undefined : page.hasStrip ? seasonsCol.top : hints.top
+                  bottomMargin: page.hasStrip ? Theme.px(24) : Theme.px(20) }
         spacing: Theme.px(32)
         opacity: page.infoIn
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.infoIn) * Theme.px(24) }
@@ -185,11 +240,19 @@ FocusScope {
             showLabel: false
             showCount: false   // the season tabs carry the counts here
             fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
+            // Its size follows the info's height, which settles as the page
+            // lays out: decode once at the posters' own width (342), at once,
+            // so it shows in the first frame and doesn't blink on resizing.
+            artSourceWidth: 342
+            loadAsync: false
             showFavorite: false      // so does the Favorite button's red heart
             visible: !page.hasStrip || page.height > Theme.px(700)
-            artHeight: infoCol.height
-            artWidth: Math.round(infoCol.height * 2 / 3)
-            anchors.bottom: parent.bottom
+            // While a description is expanded the cover keeps its size and
+            // place (its top stays where it was; the info grows below).
+            readonly property real fitH: page.descHeld ? page.frozenInfoH : infoCol.height
+            artHeight: fitH
+            artWidth: Math.round(fitH * 2 / 3)
+            anchors.bottom: page.descHeld ? undefined : parent.bottom
         }
 
         Column {
@@ -222,26 +285,81 @@ FocusScope {
                 font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
-            Text {
-                id: overview
+            // The description: focusable when it's cut (▲ from the buttons),
+            // A expands it in place, A / B / ▼ collapse it.
+            FocusScope {
+                id: descBox
                 // A readable measure (about 65 characters per line), not the full width.
                 width: Math.min(parent.width, Theme.fontBody * 34)
+                readonly property real lineH: Math.ceil(overviewMetrics.lineSpacing * overview.lineHeight)
                 // Shows: always three lines tall, so moving between the series
-                // and its episodes never shifts the page.
-                height: page.isShow ? Math.ceil(overviewMetrics.lineSpacing * lineHeight) * 3 : implicitHeight
-                verticalAlignment: Text.AlignTop
-                readonly property var ep: page.textEpisode
-                readonly property bool missing: !!ep && !ep.episodeOverview
-                text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
-                         : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
-                color: missing ? Theme.textFaint : Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
-                lineHeight: 1.15
-                wrapMode: Text.Wrap
-                maximumLineCount: page.isShow ? 3 : 7
-                elide: Text.ElideRight
+                // and its episodes never shifts the page. Films: up to four.
+                readonly property real collapsedH: page.descHeld ? page.frozenDescH : page.isShow ? lineH * 3 : overview.height
+                // Expanded: the whole text, as far as the screen allows with the
+                // buttons still showing below it; longer still scrolls (▲▼).
+                height: page.descExpanded ? Math.max(collapsedH, Math.min(overview.height, page.descRoom)) : collapsedH
+                // Only expanding and collapsing animate: text arriving or
+                // changing (the page opening, details downloading) sizes at
+                // once, so the cover beside it never grows on screen.
+                Behavior on height { enabled: page.descHeld && !Theme.reduceMotion; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
+                // Collapsed all the way back: the live layout takes over again.
+                onHeightChanged: if (!page.descExpanded && page.descHeld && Math.abs(height - page.frozenDescH) < 0.5) page.descHeld = false
+                activeFocusOnTab: false
+                onActiveFocusChanged: if (!activeFocus) page.collapseDesc()
+
+                // Focus: a soft backdrop around the text (no layout change).
+                Rectangle {
+                    anchors { fill: parent; margins: -Theme.px(10) }
+                    radius: Theme.radius
+                    color: Theme.fillSelected
+                    opacity: descBox.activeFocus ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                }
+                Flickable {
+                    id: descFlick
+                    anchors.fill: parent
+                    clip: page.descExpanded
+                    interactive: page.descExpanded && contentHeight > height
+                    contentHeight: overview.height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Behavior on contentY { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.move(150) } }
+                    Text {
+                        id: overview
+                        width: descBox.width
+                        verticalAlignment: Text.AlignTop
+                        readonly property var ep: page.textEpisode
+                        readonly property bool missing: !!ep && !ep.episodeOverview
+                        text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
+                                 : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
+                        color: missing ? Theme.textFaint : descBox.activeFocus ? Theme.text : Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontBody
+                        lineHeight: 1.15
+                        wrapMode: Text.Wrap
+                        maximumLineCount: page.descExpanded ? 1000 : page.isShow ? 3 : 4
+                        elide: Text.ElideRight
+                    }
+                }
                 FontMetrics { id: overviewMetrics; font: overview.font }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: page.descCut || page.descExpanded
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { descBox.forceActiveFocus(); page.descExpanded ? page.collapseDesc() : page.expandDesc() }
+                }
+                function scroll(dir) {
+                    var max = Math.max(0, descFlick.contentHeight - descFlick.height)
+                    var to = Math.max(0, Math.min(max, descFlick.contentY + dir * lineH * 2))
+                    if (to === descFlick.contentY) return false
+                    descFlick.contentY = to
+                    return true
+                }
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) (page.descExpanded ? page.collapseDesc() : page.expandDesc()) }
+                Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) (page.descExpanded ? page.collapseDesc() : page.expandDesc()) }
+                Keys.onUpPressed: { if (page.descExpanded) scroll(-1) }
+                Keys.onDownPressed: { if (!(page.descExpanded && scroll(1))) actions.forceActiveFocus() }
+                Keys.onEscapePressed: actions.forceActiveFocus()   // collapses on the way (focus leaves)
+                Keys.onBackPressed: actions.forceActiveFocus()
             }
 
             Item { width: 1; height: Theme.px(6) }
@@ -272,6 +390,7 @@ FocusScope {
                     if (page.isShow) seasonTabs.forceActiveFocus()
                     else if (page.hasParts) episodeList.forceActiveFocus()
                 }
+                Keys.onUpPressed: if (page.descCut) descBox.forceActiveFocus()
             }
         }
     }
@@ -308,7 +427,8 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(16) }
         spacing: Theme.px(14)
         opacity: page.listIn
-        transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.listIn) * Theme.px(16) }
+        transform: [Translate { y: Theme.reduceMotion ? 0 : (1 - page.listIn) * Theme.px(16) },
+                    Translate { y: page.descGrow }]   // pushed down by an expanded description
 
         ListView {
             id: seasonTabs
@@ -350,13 +470,15 @@ FocusScope {
                         height: Theme.px(22)
                         width: Math.max(height, countText.implicitWidth + Theme.px(14))
                         radius: height / 2
-                        // A shade of what's under it: darker on the lit tab, lighter elsewhere.
-                        color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.fillSelected
+                        // Solid, so the number reads over any backdrop (a
+                        // translucent chip on a translucent tab vanished on
+                        // light ones); on the lit (white) tab, a shade of it.
+                        color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
                         Text {
                             id: countText
                             anchors.centerIn: parent
                             text: parent.count
-                            color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.7) : Theme.textDim
+                            color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.7) : seasonTab.sel ? Theme.text : Theme.textDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontCaption
                             font.weight: Font.DemiBold
@@ -392,14 +514,25 @@ FocusScope {
             leftMargin: Theme.gutter
             rightMargin: Theme.gutter
             preferredHighlightBegin: Theme.gutter
-            preferredHighlightEnd: width - Theme.gutter - Theme.px(240)
+            // Where the focused tile's far edge may reach: a tile short of the
+            // margin, so the next episode always shows (see placeInStrip).
+            preferredHighlightEnd: width - Theme.gutter - page.stripTileW
             highlightRangeMode: ListView.ApplyRange
             highlightMoveDuration: 200
             model: episodeKeys
             cacheBuffer: Theme.px(1000)
+            // The backdrop slides the way focus moves, as on the home screen.
+            property int lastIndex: 0
+            onCurrentIndexChanged: {
+                hero.direction = currentIndex >= lastIndex ? 1 : -1
+                lastIndex = currentIndex
+            }
             delegate: PosterCard {
                 required property int index
                 landscape: true
+                // On the Favorites tab every episode is one: no heart needed.
+                showFavorite: !(page.season && page.season.favorites)
+                artWidth: page.stripTileW   // placeInStrip counts on it
                 card: page.episodes[index] || ({})
                 focused: ListView.isCurrentItem && episodeList.activeFocus
                 holding: focused && episodeHold.down
@@ -447,7 +580,9 @@ FocusScope {
     HintBar {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
-        hints: episodeList.activeFocus
+        hints: descBox.activeFocus
+               ? [{ btn: "A", text: page.descExpanded ? qsTr("Show less") : qsTr("Read more") }, { btn: "B", text: qsTr("Back") }]
+               : episodeList.activeFocus
                ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
                : seasonTabs.activeFocus
                ? [{ btn: "◀▶", text: qsTr("Season") }, { btn: "X", text: page.season && page.season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched") }, { btn: "B", text: qsTr("Back") }]

@@ -61,6 +61,7 @@ FocusScope {
     signal volumeStep(int dir)
     signal volumeSet(real level)       // 0–100, from the volume pop-up's bar
     signal hideRequested()
+    signal edgeRight()                 // ▶ past the last button (the Up next card is there)
     signal activity()
 
     opacity: shown ? 1 : 0
@@ -99,10 +100,12 @@ FocusScope {
         chapterList.positionViewAtIndex(chapterList.currentIndex, ListView.Center)
         chapterList.forceActiveFocus()
     }
+    function focusLastButton() { buttons[buttons.length - 1].forceActiveFocus() }
     function moveButton(dir) {
         var list = buttons
         var i = -1
         for (var k = 0; k < list.length; ++k) if (list[k].activeFocus) i = k
+        if (dir > 0 && i === list.length - 1) { osd.edgeRight(); return }
         var j = Math.max(0, Math.min(list.length - 1, i + dir))
         list[j].forceActiveFocus()
     }
