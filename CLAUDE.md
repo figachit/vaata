@@ -16,15 +16,37 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 
 - Flatpak: `./build.sh install` builds and installs on the device; `./build.sh` writes the single-file
   installer `kinazala.flatpak`. Developer loop inside the SDK: see README, Development.
-- Plain CMake (needs Qt 6.5+, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
+- Plain CMake (needs Qt 6.5+ with Qt Multimedia, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
   Other presets: `ci` (-Werror), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
   `release`. ccache and mold are used when installed.
 - App test script: `kinazala --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 
+## Adding a dependency
+
+A new Qt module (`find_package(Qt6 ... COMPONENTS ...)`) or library (`pkg_check_modules`) goes in all of these, in
+the same commit:
+- `CMakeLists.txt`: the component and the `target_link_libraries` of the targets that use it.
+- `.github/workflows/checks.yml`: a Qt module in `modules:` of **every** `install-qt-action` (aqt name: `qt` + the
+  component in lower case, e.g. Multimedia -> `qtmultimedia`); a library's `-dev` package in **every** job's
+  `apt-get install`.
+- `org.kinazala.Kinazala.yml`: nothing for Qt modules in the KDE runtime; anything else is a new module there.
+- This file, Build and test: the packages a plain CMake build needs.
+
+`scripts/check.sh deps` checks the first two (no build needed). It runs in CI first and in the pre-push hook;
+run it yourself after touching `CMakeLists.txt`.
+
+## Before pushing
+
+Never push to `main`: push a branch and open a pull request, so CI runs before the change lands (every check must
+pass, and one failing step hides the ones after it). Before pushing, build with the `ci` preset and run
+`scripts/check.sh` (deps, format, tidy, clazy, qml, test) on that build, and fix everything it reports, also
+findings in code you didn't touch. If a tool is missing (clazy, clang-format 18.1.8), install it rather than skip
+the check.
+
 ## Code checks
 
-Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
+Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
 (`build/dev` by default, `BUILD=` for another). CI (`.github/workflows/checks.yml`) runs the same on pull requests and on
 `main`, plus the tests under `asan` and a coverage report; every check must pass.
 - Warnings: `-Wall -Wextra` on our targets, errors in CI (`ci` preset). Fix them rather than silencing.
@@ -34,8 +56,8 @@ Run `scripts/check.sh` (all) or `format` / `fix` / `tidy` / `clazy` / `qml` / `t
 - C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 18.1.8 exactly (other
   versions format differently): `pip install --user clang-format==18.1.8`.
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user lefthook clang-format==18.1.8 && lefthook install`.
-  Commits then format their C++ files automatically, and a push with unformatted code is refused. Never push
-  to `main` directly: go through a pull request so CI runs first.
+  Commits then format their C++ files automatically, and a push with unformatted code or a dependency CI
+  doesn't install is refused.
 - Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
   (`scripts/claude-format-hook.sh`, clang-format 18.1.8; without it, a note says the file wasn't formatted).
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).

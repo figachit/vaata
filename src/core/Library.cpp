@@ -974,7 +974,8 @@ void Library::fetchMovieDetails(int id, int tmdbId)
                  m.value("overview").toString(), m.value("runtime").toInt(), m.value("vote_average").toDouble(),
                  genreNames(m.value("genres").toArray()).join(", "), MetaDone, id});
             QStringList directors;
-            for (const auto &c : m.value("credits").toObject().value("crew").toArray())
+            const QJsonArray crew = m.value("credits").toObject().value("crew").toArray(); // const: no detach
+            for (const auto &c : crew)
                 if (c.toObject().value("job").toString() == QLatin1String("Director"))
                     directors.append(c.toObject().value("name").toString());
             directors.removeDuplicates();
@@ -1090,7 +1091,8 @@ void Library::fetchShowDetails(int showId, int tmdbId)
                  t.value("overview").toString(), t.value("vote_average").toDouble(),
                  genreNames(t.value("genres").toArray()).join(", "), MetaDone, showId});
             QStringList creators;
-            for (const auto &c : t.value("created_by").toArray())
+            const QJsonArray createdBy = t.value("created_by").toArray();
+            for (const auto &c : createdBy)
                 creators.append(c.toObject().value("name").toString());
             if (!creators.isEmpty())
                 m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators.join(", "), showId});
@@ -1953,7 +1955,7 @@ QVariantList Library::featured(int max)
         QVariantMap c;
         if (r.value("kind") == "movie") {
             // A film in parts: one tile for it, whichever part is under way.
-            const int lead = filmParts(r.value("id").toInt()).first();
+            const int lead = filmParts(r.value("id").toInt()).constFirst();
             if (movies.contains(lead))
                 continue;
             movies.insert(lead);
@@ -1986,7 +1988,7 @@ QVariantList Library::featured(int max)
                                        "ORDER BY MAX(added_at, new_since) DESC LIMIT ?",
                                        {max})) {
         const QVariantMap r = v.toMap();
-        const int lead = filmParts(r.value("id").toInt()).first();
+        const int lead = filmParts(r.value("id").toInt()).constFirst();
         if (!movies.contains(lead)) {
             movies.insert(lead);
             const QVariantMap c = filmCard(lead);
@@ -2730,7 +2732,7 @@ void Library::toggleFavorite(const QString &type, int id)
 {
     if (type == "movie") {
         // A film in parts: every part follows the first.
-        const bool on = !m_db.scalar("SELECT favorite FROM items WHERE id=?", {filmParts(id).first()}).toBool();
+        const bool on = !m_db.scalar("SELECT favorite FROM items WHERE id=?", {filmParts(id).constFirst()}).toBool();
         for (const int pid : filmParts(id))
             m_db.write("UPDATE items SET favorite=? WHERE id=?", {on, pid});
     } else {
