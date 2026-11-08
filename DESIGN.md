@@ -293,6 +293,11 @@ files. A new interaction reuses an existing cue; a new cue needs a rank in `UiSo
   or a page ends in ›; a plain action is a button in the control column with no label. B goes back to the list,
   then out.
 
+- **Descriptions** on the title page: films up to 4 lines, series always 3 (so moving between a series and its
+  episodes never shifts the page). A cut one can be focused with ▲ from the buttons and expanded in place with A:
+  only the text grows, downwards, to just above the hint bar (more scrolls with ▲▼), pushing the buttons and the
+  episode strip below it; the cover, logo and meta line don't move or resize, also while it collapses (A, B or ▼).
+
 ## Motion
 
 Motion explains what happened and where you are; it never makes you wait. With a controller you move fast, so

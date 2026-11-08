@@ -381,7 +381,7 @@ FocusScope {
     Timer {
         id: osdTimer
         interval: 4000
-        onTriggered: if (!mpv.paused && !seekMouseActive() && !player.scrubbing) player.hideOsd()
+        onTriggered: if (!mpv.paused && !seekMouseActive() && !player.scrubbing && !nextCard.hasFocus) player.hideOsd()
         function seekMouseActive() { return osd.seekPreview >= 0 }
     }
     Timer { id: volumeFlash; interval: 1500 }
@@ -427,6 +427,8 @@ FocusScope {
         muted: app.muted
         onActivity: osdTimer.restart()
         onHideRequested: player.hideOsd()
+        // The Up next card sits to the right, above the buttons: ▶ goes on into it.
+        onEdgeRight: if (nextCard.visible) cardNext.forceActiveFocus()
         onSeekKey: (dir, autoRepeat) => player.seekKey(dir, autoRepeat)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
@@ -526,7 +528,13 @@ FocusScope {
         color: "#EE161A21"
 
         property int countdown: 15
-        onVisibleChanged: countdown = 15
+        readonly property bool hasFocus: cardNext.activeFocus || cardCredits.activeFocus
+        onVisibleChanged: {
+            countdown = 15
+            if (!visible && hasFocus) player.showOsd("controls")   // don't leave focus on a hidden card
+        }
+        // Back to the player's buttons (the card is above their right end).
+        function leave() { player.showOsd("controls"); osd.focusLastButton() }
         Timer {
             running: nextCard.visible && settings.autoplayNext && !mpv.paused
             interval: 1000
@@ -606,9 +614,15 @@ FocusScope {
             Row {
                 spacing: Theme.px(10)
                 Button {
+                    id: cardNext
                     // A plays it: drawn as the chosen button (the light pill
                     // focus uses), not amber, which would shout over the video.
-                    selected: true
+                    // With focus in the card, only the focused button is lit.
+                    selected: !nextCard.hasFocus
+                    Keys.onRightPressed: cardCredits.forceActiveFocus()
+                    Keys.onLeftPressed: nextCard.leave()
+                    Keys.onDownPressed: nextCard.leave()
+                    Keys.onUpPressed: {}
                     icon: "play"
                     hint: "A"
                     hintOnDemand: true
@@ -616,10 +630,16 @@ FocusScope {
                     onActivated: player.playNext()
                 }
                 Button {
+                    id: cardCredits
+                    Keys.onLeftPressed: cardNext.forceActiveFocus()
+                    Keys.onRightPressed: {}
+                    Keys.onDownPressed: nextCard.leave()
+                    Keys.onUpPressed: {}
                     hint: "B"
                     hintOnDemand: true
                     text: qsTr("Watch credits")
-                    onActivated: { player.nextDismissed = true; player.forceActiveFocus() }
+                    // The card goes; if it had focus, the player's buttons take it (onVisibleChanged).
+                    onActivated: player.nextDismissed = true
                 }
             }
         }
