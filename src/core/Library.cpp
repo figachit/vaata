@@ -731,11 +731,9 @@ void Library::startMetadata()
     setStatus(metadataStatus());
 
     m_localLookup = true;
-    // Parented to this and deleted in its finished handler (an analyzer false alarm).
-    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
-    auto *watcher = new QFutureWatcher<void>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, job]() {
-        watcher->deleteLater();
+    // Applied on this thread once the worker is done (then() with a context:
+    // no watcher object to own, and nothing runs if the library is gone).
+    const auto apply = [this, job]() {
         m_localLookup = false;
         // The title's own data goes in one transaction; online lookups follow.
         m_db.transaction();
@@ -757,15 +755,15 @@ void Library::startMetadata()
                 QTimer::singleShot(0, this, &Library::startMetadata);
             }
         }
-    });
-    watcher->setFuture(QtConcurrent::run([job]() {
+    };
+    (void)QtConcurrent::run([job]() {
         for (auto it = job->moviePaths.cbegin(); it != job->moviePaths.cend(); ++it)
             job->movieFiles.insert(it.key(), movieFiles(it.value()));
         for (auto it = job->showDirs.cbegin(); it != job->showDirs.cend(); ++it)
             job->showFiles.insert(it.key(), showFiles(it.value()));
         for (auto it = job->episodePaths.cbegin(); it != job->episodePaths.cend(); ++it)
             job->episodeFiles.insert(it.key(), episodeFiles(it.value()));
-    }));
+    }).then(this, apply);
 }
 
 void Library::setImage(const QString &table, int id, const QString &column, const QString &url)
