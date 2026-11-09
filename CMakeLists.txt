@@ -135,6 +135,10 @@ qt_add_qml_module(kinazala
         qml/Details.qml
         qml/Player.qml
         qml/Osd.qml
+        qml/VolumeToast.qml
+        qml/UpNextCard.qml
+        qml/PlaybackFailed.qml
+        qml/ShowEndCard.qml
         qml/SidePanel.qml
         qml/SubtitlePanel.qml
         qml/AudioPanel.qml
