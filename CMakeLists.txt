@@ -127,6 +127,7 @@ qt_add_qml_module(kinazala
         qml/HeroInfo.qml
         qml/FeaturedRow.qml
         qml/CategoryBar.qml
+        qml/LibraryGrid.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml
         qml/CoverGrid.qml

@@ -174,6 +174,9 @@ FocusScope {
     readonly property Item drivePill: notices.drive
     readonly property Item tabsFocus: catBar.tabsItem
     readonly property Item searchBtn: catBar.searchItem
+    readonly property CoverGrid grid: gridSection.gridView
+    readonly property Item gridHolder: gridSection.holder
+    readonly property EmptyState gridEmpty: gridSection.emptyNotice
 
     ListModel { id: featuredKeys }
     ListModel { id: gridKeys }
@@ -303,108 +306,12 @@ FocusScope {
         }
 
         // --- Grid ------------------------------------------------------------
-        Item {
+        LibraryGrid {
             id: gridSection
-            // From the category bar's top to the bottom of the screen: the
-            // grid scrolls under the bar (and under the hint bar), its
-            // margins keep the first and last rows clear of them.
-            y: catBar.y
-            width: parent.width
-            height: home.height
-            clip: true
-            visible: row.count > 0
-
-            // Away from the grid the bar is clear over the backdrop, and a
-            // grid left scrolled would show its rows through it: the grid
-            // is cut off below the bar then, and runs under it (for the
-            // frosted copy) only while browsing.
-            Item {
-                id: gridClip
-                y: home.browsing ? 0 : catBar.height
-                Behavior on y { NumberAnimation { duration: Theme.move(300); easing.type: Easing.OutCubic } }
-                width: parent.width
-                height: parent.height - y
-                clip: true
-
-                Item {
-                    id: gridHolder
-                    y: -gridClip.y
-                    width: parent.width
-                    height: gridSection.height
-
-                    CoverGrid {
-                        id: grid
-                        span: gridHolder.width - Theme.gutter * 2
-                        anchors { top: parent.top; bottom: parent.bottom }
-                        topMargin: catBar.height + Theme.px(12) - layout.cardY + Theme.px(10)
-                        // A Flickable keeps its position when the margin grows (the TV
-                        // safe area turning on): on the first row, keep it in view.
-                        onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
-                        bottomMargin: bottomBar.height + Theme.px(8)   // the last row clears the bottom strip
-                        preferredHighlightBegin: topMargin + Theme.px(10)
-                        preferredHighlightEnd: height - Theme.px(80)
-                        model: gridKeys
-                        items: home.gridItems
-                        showNew: true
-                        shineActive: home.browsing
-                        onOpened: (card) => app.openCard(card)
-                        onUpFromTop: tabsFocus.forceActiveFocus()
-                        Keys.onPressed: (e) => {
-                            if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter (as in Steam)
-                            else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
-                        }
-                    }
-                    // Wheel up at the top of the grid goes back to the row.
-                    MouseArea {
-                        anchors.fill: parent
-                        acceptedButtons: Qt.NoButton
-                        onWheel: (w) => {
-                            if (w.angleDelta.y > 0 && grid.atYBeginning) home.leaveBrowse()
-                            else w.accepted = false
-                        }
-                    }
-                }
-            }
-
-            // Nothing in this category: because of its filters (say which,
-            // offer to clear them), or truly empty.
-            EmptyState {
-                id: gridEmpty
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: catBar.height / 2
-                visible: grid.count === 0 && !switchAnim.running
-                readonly property var opts: home.gridOptionsNow
-                readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
-                readonly property bool filtered: show !== "" || !!opts.genre || !!opts.decade
-                readonly property string name: home.categories[home.categoryIndex(home.category)].t
-                art: show === "favorites" ? "heart" : filtered ? "search" : "folder"
-                title: show === "favorites" ? qsTr("No favorites in %1").arg(name)
-                     : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("All caught up in %1").arg(name)
-                     : filtered ? qsTr("Nothing matches these filters")
-                     : qsTr("Nothing here yet")
-                message: show === "favorites" ? qsTr("Hold A on a title and choose Add to favorites, or use ♥ on its page.")
-                       : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("You've watched everything here.")
-                       : filtered ? ""
-                       : home.category === "other"
-                         ? qsTr("Hold A on a title and choose Move to category, or set a library folder's type to Other in Settings.")
-                         : ""
-                actionText: filtered ? qsTr("Clear filters") : ""
-                Keys.onUpPressed: tabsFocus.forceActiveFocus()
-                Keys.onEscapePressed: tabsFocus.forceActiveFocus()
-                onAction: {
-                    // Keep the order; drop what narrows the list.
-                    var o = { sort: opts.sort, reverse: opts.reverse }
-                    if (!o.sort) delete o.sort
-                    if (!o.reverse) delete o.reverse
-                    settings.setGridOptions(home.category, o)
-                    // Reload now (one press, nothing to wait for), not again
-                    // when the options' timer fires.
-                    optionsTimer.stop()
-                    home.loadGrid()
-                    home.refreshCounts()
-                    tabsFocus.forceActiveFocus()
-                }
-            }
+            page: home
+            featuredRow: row
+            bar: catBar
+            bottomStrip: bottomBar
         }
     }
 
