@@ -106,14 +106,17 @@ Item {
             target: heroLayer; property: "shift"; duration: Theme.beatIn; easing.type: Easing.InOutSine
         }
         onShownChanged: {
+            // Either animation may still be running, also when this change is a cut
+            // (animated is off): a leave left running would carry on to its end,
+            // and the picture would stay shifted, with a gap at one side.
+            leave.stop()
+            settleIn.stop()
             if (shown) {
                 root.announce()
                 if (!root.animated || Theme.reduceMotion) { zoom = 1; shift = 0; return }
-                leave.stop()
                 shift = 0.015 * root.direction
                 settleIn.restart()
             } else if (root.animated && !Theme.reduceMotion) {
-                settleIn.stop()
                 leave.to = shift - 0.01 * root.direction
                 leave.restart()
             }
