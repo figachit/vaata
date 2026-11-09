@@ -10,7 +10,7 @@ struct mpv_render_context;
 
 // Video surface backed by libmpv's OpenGL render API. Common properties are
 // observed and exposed as Qt properties; everything else goes through
-// setProp/getProp/command.
+// setProp/command.
 class MpvItem : public QQuickFramebufferObject {
     Q_OBJECT
     QML_ELEMENT
@@ -54,7 +54,6 @@ public:
     Q_INVOKABLE void loadFile(const QString &path, double start);
     Q_INVOKABLE void command(const QVariantList &args);
     Q_INVOKABLE void setProp(const QString &name, const QVariant &value);
-    Q_INVOKABLE QVariant getProp(const QString &name) const;
     Q_INVOKABLE void seek(double seconds, bool absolute = false);
     Q_INVOKABLE void togglePause() { setPaused(!m_paused); }
     Q_INVOKABLE void stop();
@@ -88,6 +87,7 @@ private slots:
     void onMpvEvents();
     void doUpdate();
     void onRenderReady();
+    void onRenderFailed();
 
 private:
     static void onWakeup(void *ctx);

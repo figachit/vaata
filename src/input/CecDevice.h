@@ -10,24 +10,22 @@ class KeyInjector;
 // turns User Control Pressed/Released messages into key presses.
 class CecDevice : public QObject {
     Q_OBJECT
-    Q_PROPERTY(bool available READ available NOTIFY statusChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
 
 public:
     CecDevice(KeyInjector *keys, QObject *parent = nullptr);
     ~CecDevice() override;
 
-    bool available() const { return m_fd >= 0; }
     QString status() const { return m_status; }
 
     Q_INVOKABLE void start();
     Q_INVOKABLE void stop();
-    Q_INVOKABLE void announceActiveSource();
 
 signals:
     void statusChanged();
 
 private:
+    void announceActiveSource();
     void onReadable();
     void onEvent();
     void handleMessage(const unsigned char *msg, int len);

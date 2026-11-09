@@ -121,6 +121,9 @@ QtObject {
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550
+    // Player volume goes past 100% (mpv boosts quiet files); every volume
+    // bar and the ▲▼ steps use this as their top.
+    readonly property int maxVolume: 130
     // Settings → Reduce motion: things that slide, pop or grow change in
     // place instead; fades and feedback stay. move(ms) is the duration for
     // motion that travels, 0 when reduced.

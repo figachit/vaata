@@ -17,7 +17,7 @@
 #include <QtConcurrent>
 
 namespace {
-constexpr char kUserAgent[] = "Kinazala v0.1.0";
+constexpr char kUserAgent[] = "Kinazala v" KINAZALA_VERSION;
 }
 
 OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
@@ -48,7 +48,9 @@ void OpenSubtitlesClient::verify()
             return "valid";
         if (status == 401 || status == 403)
             return "invalid";
-        return "offline";
+        // An answer that isn't yes or no (too many requests, a server fault)
+        // says nothing about the key; no answer at all means no connection.
+        return status > 0 ? "error" : "offline";
     };
     if (!configured()) {
         m_keyStatus = "none";
@@ -68,7 +70,7 @@ void OpenSubtitlesClient::verify()
             return;
         m_keyStatus = classify(keyReply);
         if (m_keyStatus != "valid" && m_loginStatus == "checking")
-            m_loginStatus = m_keyStatus == "offline" ? "offline" : "none"; // can't log in without a key
+            m_loginStatus = m_keyStatus == "invalid" ? "none" : m_keyStatus; // can't log in without a key
         emit statusChanged();
         if (m_keyStatus != "valid" || m_loginStatus != "checking")
             return;
@@ -252,12 +254,18 @@ void OpenSubtitlesClient::download(int fileId, const QString &videoPath, const Q
     withToken([this, fileId, videoPath, language]() { doDownload(fileId, videoPath, language); });
 }
 
-void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const QString &language)
+void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const QString &language, bool retry)
 {
     const QJsonObject body{{"file_id", fileId}};
     QNetworkReply *reply = m_nam.post(request("/download"), QJsonDocument(body).toJson(QJsonDocument::Compact));
-    connect(reply, &QNetworkReply::finished, this, [this, reply, videoPath, language]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, fileId, videoPath, language, retry]() {
         reply->deleteLater();
+        // The login token expires after a while: log in again, once.
+        if (retry && !m_token.isEmpty() && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401) {
+            m_token.clear();
+            withToken([this, fileId, videoPath, language]() { doDownload(fileId, videoPath, language, false); });
+            return;
+        }
         const bool netError = reply->error() != QNetworkReply::NoError;
         const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
         const QString link = o.value("link").toString();

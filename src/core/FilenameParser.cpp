@@ -208,8 +208,8 @@ ParsedName parse(const QString &rawName)
     QRegularExpressionMatch m;
     if ((m = partRe.match(s)).hasMatch() && m.capturedStart(0) > 0) {
         out.part = m.captured(1).toInt();
-        static const QRegularExpression wordy(R"(^[\s\-\[\(]?(?:part|часть))", QRegularExpression::CaseInsensitiveOption);
-        if (!wordy.match(m.captured(0)).hasMatch())
+        static const QRegularExpression partWord(R"(^[\s\-\[\(]?(?:part|часть))", QRegularExpression::CaseInsensitiveOption);
+        if (!partWord.match(m.captured(0)).hasMatch())
             cut = qMin(cut, m.capturedStart(0));
     }
     if (out.part > 0) {

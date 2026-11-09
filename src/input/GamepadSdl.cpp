@@ -158,10 +158,8 @@ void GamepadSdl::poll()
         case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
             if (!accepts(ev.gbutton.which))
                 break;
-            if (const int key = keyForButton(ev.gbutton.button)) {
+            if (const int key = keyForButton(ev.gbutton.button))
                 m_keys->press(key, KeyInjector::isRepeatable(key));
-                emit m_keys->activity("gamepad");
-            }
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (!accepts(ev.gbutton.which))

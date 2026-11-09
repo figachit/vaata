@@ -50,7 +50,7 @@ void writeText(const QString &root, const QString &rel, const QByteArray &text)
 
 QVariantMap card(Library &lib, const QString &title)
 {
-    for (const QVariant &v : lib.browse("all", "title", false))
+    for (const QVariant &v : lib.browse("all", "title"))
         if (v.toMap().value("title").toString() == title)
             return v.toMap();
     return {};
@@ -107,7 +107,7 @@ private slots:
         QCOMPARE(lost2.value("id").toInt(), lost.value("id").toInt());
         QVERIFY(lost2.value("favorite").toBool());
         QCOMPARE(lib.playInfo(ep1).value("position").toDouble(), 600.0);
-        QCOMPARE(lib.browse("all", "title", false).size(), 2);
+        QCOMPARE(lib.browse("all", "title").size(), 2);
     }
 
     // The card list is cached: grids, counts and search must still see each
@@ -143,7 +143,7 @@ private slots:
         // Same files again: nothing changes, watch state stays.
         scan(lib);
         QVERIFY(card(lib, "Heat").value("watched").toBool());
-        QCOMPARE(lib.browse("all", "title", false).size(), 3);
+        QCOMPARE(lib.browse("all", "title").size(), 3);
 
         // Year order: newest first; a favorite keeps its place in it.
         const QVariantList byYear = lib.browseGrid("movies", {{"sort", "year"}});

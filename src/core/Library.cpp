@@ -16,6 +16,7 @@
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QScreen>
+#include <QSqlRecord>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QUrl>
@@ -163,13 +164,11 @@ bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
     return decade <= 0 || c.value("year").toInt() / 10 * 10 == decade;
 }
 
-// Sorts cards by sort: title|year|added|unwatched|runtime, with favorites
-// first if asked. The keys are read out of each card once, not on every
-// comparison.
-void sortCards(QVariantList &cards, const QString &sort, bool reverse, bool favoritesFirst)
+// Sorts cards by sort: title|year|added|unwatched|runtime. The keys are
+// read out of each card once, not on every comparison.
+void sortCards(QVariantList &cards, const QString &sort, bool reverse = false)
 {
     struct Key {
-        bool favorite;
         qint64 value; // the sort's own key, smaller first
         QString title;
     };
@@ -190,14 +189,12 @@ void sortCards(QVariantList &cards, const QString &sort, bool reverse, bool favo
             const int m = c.value("runtimeMin").toInt();
             value = m == 0 ? std::numeric_limits<qint64>::max() : m; // shortest first, unknown last
         }
-        keys.append({favoritesFirst && c.value("favorite").toBool(), value, c.value("sortTitle").toString()});
+        keys.append({value, c.value("sortTitle").toString()});
     }
     QList<qsizetype> order(cards.size());
     std::iota(order.begin(), order.end(), 0);
     std::stable_sort(order.begin(), order.end(), [&](qsizetype ia, qsizetype ib) {
         const Key &a = keys[ia], &b = keys[ib];
-        if (a.favorite != b.favorite)
-            return a.favorite; // favorites first, whatever the order
         int cmp = a.value < b.value ? -1 : a.value > b.value ? 1 : 0;
         if (cmp == 0)
             cmp = a.title.compare(b.title);
@@ -601,9 +598,8 @@ void Library::applyScan(const QList<ScanEntry> &entries)
         m_db.write("DELETE FROM shows WHERE id=?", {newId});
         m_db.write("UPDATE shows SET key=?, dir=? WHERE id=?", {n.value("key"), n.value("dir"), oldId});
     }
-    if (!m_db.commit()) {
+    if (!commitOrReport()) {
         setStatus(tr("Couldn't save the library (is the disk full?)"));
-        emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
         return;
     }
 
@@ -779,8 +775,7 @@ void Library::startMetadata()
             const auto it = job->showFiles.constFind(id);
             processShow(id, it != job->showFiles.constEnd() ? &*it : nullptr, &job->episodeFiles);
         }
-        if (!m_db.commit())
-            emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
+        commitOrReport();
         scheduleChanged();
         if (m_metaPending == 0) {
             setStatus(QString()); // local data only: done already
@@ -1177,8 +1172,15 @@ void Library::processShow(int showId, const LocalMeta *local, const QHash<int, L
 
     if (s.value("meta_state").toInt() != MetaPending) {
         // Show known; only new episodes need data.
-        if (tmdbId > 0 && m_tmdb.isConfigured())
+        if (tmdbId > 0 && m_tmdb.isConfigured()) {
             fetchSeasons(showId, tmdbId);
+        } else {
+            // Nothing online to fetch for them (an unmatched show, or one
+            // known only from its .nfo): settle them, or every pass would
+            // pick the show up again.
+            const int state = s.value("meta_state").toInt() == MetaUnmatched ? MetaUnmatched : MetaDone;
+            m_db.write("UPDATE items SET meta_state=? WHERE show_id=? AND meta_state=0", {state, showId});
+        }
         scheduleChanged();
         return;
     }
@@ -1219,8 +1221,10 @@ void Library::processShow(int showId, const LocalMeta *local, const QHash<int, L
                 s.value("guess_year").toInt(), [this, showId](int tmdbId) {
                     if (tmdbId > 0)
                         fetchShowDetails(showId, tmdbId);
-                    else if (tmdbId == 0)
+                    else if (tmdbId == 0) {
                         m_db.write("UPDATE shows SET meta_state=? WHERE id=?", {MetaUnmatched, showId});
+                        m_db.write("UPDATE items SET meta_state=? WHERE show_id=? AND meta_state=0", {MetaUnmatched, showId});
+                    }
                 });
 }
 
@@ -1268,9 +1272,12 @@ void Library::fetchSeasons(int showId, int tmdbId)
         ++m_metaPending;
         m_tmdb.season(tmdbId, season, [this, showId, season](bool ok, const QJsonObject &js) {
             if (ok) {
-                m_db.write("INSERT OR REPLACE INTO seasons(show_id, season, title, overview, poster) VALUES(?,?,?,?, "
-                           "(SELECT poster FROM seasons WHERE show_id=? AND season=?))",
-                           {showId, season, js.value("name").toString(), js.value("overview").toString(), showId, season});
+                // An upsert keeps the season's other columns: OR REPLACE
+                // deleted the row, losing poster_path (and with it the way
+                // to fetch a missing poster again).
+                m_db.write("INSERT INTO seasons(show_id, season, title, overview) VALUES(?,?,?,?) "
+                           "ON CONFLICT(show_id, season) DO UPDATE SET title=excluded.title, overview=excluded.overview",
+                           {showId, season, js.value("name").toString(), js.value("overview").toString()});
                 QHash<int, QJsonObject> byNumber;
                 const QJsonArray episodes = js.value("episodes").toArray();
                 for (const auto &e : episodes)
@@ -1300,9 +1307,9 @@ void Library::fetchSeasons(int showId, int tmdbId)
                                    {je.value("still_path").toString(), id});
                     }
                 }
-                m_db.commit();
-
-                setSeasonPoster(showId, season, js.value("poster_path").toString());
+                // On a failed save, still count the task done (below).
+                if (commitOrReport())
+                    setSeasonPoster(showId, season, js.value("poster_path").toString());
             } else {
                 // Season unknown to TMDB (e.g. specials numbering) - don't retry every launch.
                 m_db.write("UPDATE items SET meta_state=? WHERE show_id=? AND season=? AND meta_state=0",
@@ -1501,11 +1508,11 @@ void Library::nextFrame()
 QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
 {
     QVariantList out;
-    for (const QVariant &v : collect(what, false, false))
+    for (const QVariant &v : collect(what))
         if (passesOptions(v.toMap(), opts))
             out.append(v);
     // Favorites keep their place in the chosen order (Show → Favorites lists them alone).
-    sortCards(out, opts.value("sort", "title").toString(), opts.value("reverse").toBool(), false);
+    sortCards(out, opts.value("sort", "title").toString(), opts.value("reverse").toBool());
     return out;
 }
 
@@ -1532,7 +1539,7 @@ QVariantMap Library::gridFacets(const QString &what)
 {
     QMap<QString, int> genres;
     QMap<int, int> decades;
-    for (const QVariant &v : collect(what, false, false)) {
+    for (const QVariant &v : collect(what)) {
         const QVariantMap c = v.toMap();
         for (const QString &g : c.value("genres").toString().split(", ", Qt::SkipEmptyParts))
             ++genres[g.trimmed()];
@@ -1608,10 +1615,8 @@ void Library::reidentifyAll()
     m_db.write(QLatin1String(kResetShowSql) + "WHERE id IN " + shows);
     m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE show_id IN " + shows);
     m_db.write("DELETE FROM seasons WHERE show_id IN " + shows);
-    if (!m_db.commit()) {
-        emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
+    if (!commitOrReport())
         return;
-    }
     startMetadata();
     scheduleChanged();
 }
@@ -1742,6 +1747,14 @@ void Library::applyMatch(const QString &type, int id, int tmdbId)
     refreshMetadata(type == "movie" ? "movie" : "show", id);
 }
 
+bool Library::commitOrReport()
+{
+    if (m_db.commit())
+        return true;
+    emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
+    return false;
+}
+
 QVariantList Library::convertToMovies(int showId, int tmdbId)
 {
     // Each file becomes a movie named as the scan would name it alone (the
@@ -1769,7 +1782,8 @@ QVariantList Library::convertToMovies(int showId, int tmdbId)
     }
     m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
     m_db.write("DELETE FROM shows WHERE id=?", {showId});
-    m_db.commit();
+    if (!commitOrReport())
+        return {};
     for (const QVariant &id : std::as_const(ids))
         processMovie(id.toInt());
     scheduleMetaStatus();
@@ -1849,7 +1863,8 @@ int Library::convertToShow(int movieId, int tmdbId)
                    "category='', favorite=0, hidden=0 WHERE id=?",
                    {showId, season, episode, f.value("id")});
     }
-    m_db.commit();
+    if (!commitOrReport())
+        return 0;
     processShow(showId);
     scheduleMetaStatus();
     scheduleChanged();
@@ -2074,11 +2089,6 @@ QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
     return out;
 }
 
-bool Library::isEmpty()
-{
-    return m_db.scalar("SELECT COUNT(*) FROM items WHERE missing=0").toInt() == 0;
-}
-
 QStringList Library::otherRoots() const
 {
     // Read for every card list: from QSettings only after the folders change.
@@ -2113,35 +2123,47 @@ QVariantList Library::featured(int max)
             it = showCache.insert(id, showRow(id));
         return *it;
     };
+    // Reads rows until `max` of them made a tile. A LIMIT in the SQL could
+    // leave the row short: parts of one film and episodes of one show share
+    // a tile, and a title can already be in the row.
+    auto take = [&](const QString &sql, auto &&add) {
+        QSqlQuery q = m_db.exec(sql);
+        const QSqlRecord rec = q.record();
+        for (int added = 0; added < max && q.next();) {
+            QVariantMap r;
+            for (int i = 0; i < rec.count(); ++i)
+                r.insert(rec.fieldName(i), q.value(i));
+            added += add(r) ? 1 : 0;
+        }
+    };
 
     // Started but not finished, and the next episode of shows being watched,
     // by when they were last played.
     QList<QPair<qint64, QVariantMap>> resume;
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE missing=0 AND position>30 AND hidden=0 "
-                                       "AND show_id NOT IN (SELECT id FROM shows WHERE hidden=1) "
-                                       "ORDER BY last_played DESC LIMIT ?",
-                                       {max})) {
-        const QVariantMap r = v.toMap();
-        QVariantMap c;
-        if (r.value("kind") == "movie") {
-            // A film in parts: one tile for it, whichever part is under way.
-            const int lead = filmParts(r.value("id").toInt()).constFirst();
-            if (movies.contains(lead))
-                continue;
-            movies.insert(lead);
-            c = cachedCard("movie", lead);
-            if (c.isEmpty())
-                c = filmCard(lead);
-        } else {
-            const int sid = r.value("show_id").toInt();
-            if (shows.contains(sid))
-                continue;
-            shows.insert(sid);
-            c = episodeCard(r, show(sid));
-        }
-        c["resume"] = true;
-        resume.append({r.value("last_played").toLongLong(), c});
-    }
+    take("SELECT * FROM items WHERE missing=0 AND position>30 AND hidden=0 "
+         "AND show_id NOT IN (SELECT id FROM shows WHERE hidden=1) ORDER BY last_played DESC",
+         [&](const QVariantMap &r) {
+             QVariantMap c;
+             if (r.value("kind") == "movie") {
+                 // A film in parts: one tile for it, whichever part is under way.
+                 const int lead = filmParts(r.value("id").toInt()).constFirst();
+                 if (movies.contains(lead))
+                     return false;
+                 movies.insert(lead);
+                 c = cachedCard("movie", lead);
+                 if (c.isEmpty())
+                     c = filmCard(lead);
+             } else {
+                 const int sid = r.value("show_id").toInt();
+                 if (shows.contains(sid))
+                     return false;
+                 shows.insert(sid);
+                 c = episodeCard(r, show(sid));
+             }
+             c["resume"] = true;
+             resume.append({r.value("last_played").toLongLong(), c});
+             return true;
+         });
     for (const QVariant &v : m_db.rows("SELECT id FROM shows WHERE hidden=1"))
         shows.insert(v.toMap().value("id").toInt()); // nextUp skips them
     QList<QPair<qint64, QVariantMap>> next = nextUp(shows);
@@ -2153,31 +2175,31 @@ QVariantList Library::featured(int max)
     // Then recently added titles that aren't already in the row and aren't
     // watched (a show: not every episode). When a title arrived is the later
     // of its file's date and the scan that found it.
-    for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND watched=0 "
-                                       "ORDER BY MAX(added_at, new_since) DESC LIMIT ?",
-                                       {max})) {
-        const QVariantMap r = v.toMap();
-        const int lead = filmParts(r.value("id").toInt()).constFirst();
-        if (!movies.contains(lead)) {
-            movies.insert(lead);
-            QVariantMap c = cachedCard("movie", lead);
-            if (c.isEmpty())
-                c = filmCard(lead);
-            if (!c.value("watched").toBool())
-                resume.append({qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), c});
-        }
-    }
-    for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE hidden=0 AND id IN "
-                                       "(SELECT show_id FROM items WHERE missing=0 AND watched=0) "
-                                       "ORDER BY MAX(added_at, new_since) DESC LIMIT ?",
-                                       {max})) {
-        const QVariantMap r = v.toMap();
-        if (!shows.contains(r.value("id").toInt())) {
-            QVariantMap c = cachedCard("show", r.value("id").toInt());
-            resume.append(
-                {qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), c.isEmpty() ? showCard(r) : c});
-        }
-    }
+    take("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND watched=0 "
+         "ORDER BY MAX(added_at, new_since) DESC",
+         [&](const QVariantMap &r) {
+             const int lead = filmParts(r.value("id").toInt()).constFirst();
+             if (movies.contains(lead))
+                 return false;
+             movies.insert(lead);
+             QVariantMap c = cachedCard("movie", lead);
+             if (c.isEmpty())
+                 c = filmCard(lead);
+             if (c.value("watched").toBool())
+                 return false;
+             resume.append({qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), c});
+             return true;
+         });
+    take("SELECT * FROM shows WHERE hidden=0 AND id IN (SELECT show_id FROM items WHERE missing=0 AND watched=0) "
+         "ORDER BY MAX(added_at, new_since) DESC",
+         [&](const QVariantMap &r) {
+             if (shows.contains(r.value("id").toInt()))
+                 return false;
+             const QVariantMap c = cachedCard("show", r.value("id").toInt());
+             resume.append(
+                 {qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()), c.isEmpty() ? showCard(r) : c});
+             return true;
+         });
 
     // One row, most recent first: what you were watching last, the next
     // episode of a show you're on, and what just arrived, by when.
@@ -2189,14 +2211,12 @@ QVariantList Library::featured(int max)
 
 // Movies and shows of one category. A title's category is its own setting
 // when set, otherwise "other" for titles in Other folders, else movie/show.
-QVariantList Library::collect(const QString &what, bool hideWatched, bool hiddenOnly)
+QVariantList Library::collect(const QString &what, bool hiddenOnly)
 {
     QVariantList out;
-    for (const QVariant &v : allCards(hiddenOnly)) {
-        const QVariantMap c = v.toMap();
-        if ((what == "all" || c.value("section").toString() == what) && (!hideWatched || !c.value("watched").toBool()))
+    for (const QVariant &v : allCards(hiddenOnly))
+        if (what == "all" || v.toMap().value("section").toString() == what)
             out.append(v);
-    }
     return out;
 }
 
@@ -2359,10 +2379,10 @@ QVariantMap Library::cachedCard(const QString &type, int id)
     return it == cache.index.constEnd() ? QVariantMap() : cache.cards.at(*it).toMap();
 }
 
-QVariantList Library::browse(const QString &what, const QString &sort, bool hideWatched)
+QVariantList Library::browse(const QString &what, const QString &sort)
 {
-    QVariantList out = collect(what, hideWatched, false);
-    sortCards(out, sort, false, false);
+    QVariantList out = collect(what);
+    sortCards(out, sort);
     return out;
 }
 
@@ -2370,14 +2390,14 @@ QVariantList Library::search(const QString &text, const QString &what)
 {
     const QString needle = FilenameParser::normalized(text);
     if (needle.isEmpty())
-        return browse(what, m_settings->sortOrder(), false);
+        return browse(what, m_settings->sortOrder());
     QVariantList out;
     // sortTitle is the normalized title, the form the needle is in. Only the
     // matches are sorted.
-    for (const QVariant &v : collect(what, false, false))
+    for (const QVariant &v : collect(what))
         if (v.toMap().value("sortTitle").toString().contains(needle))
             out.append(v);
-    sortCards(out, "title", false, false);
+    sortCards(out, "title");
     return out;
 }
 
@@ -2388,8 +2408,8 @@ int Library::hiddenCount()
 
 QVariantList Library::hiddenTitles()
 {
-    QVariantList out = collect("all", false, true);
-    sortCards(out, "title", false, false);
+    QVariantList out = collect("all", true);
+    sortCards(out, "title");
     return out;
 }
 
@@ -2915,9 +2935,11 @@ void Library::setWatched(const QString &type, int id, bool watched)
 
 void Library::setSeasonWatched(int showId, int season, bool watched)
 {
+    // last_played as setWatched does, so the show moves up in Continue watching.
     m_db.write("UPDATE items SET watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
-               "ELSE '' END, watched=?, position=0 WHERE show_id=? AND season=?",
-               {watched, watched, showId, season});
+               "ELSE '' END, watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
+               "WHERE show_id=? AND season=?",
+               {watched, watched, watched, QDateTime::currentSecsSinceEpoch(), showId, season});
     scheduleChanged();
 }
 

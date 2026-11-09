@@ -250,12 +250,9 @@ FocusScope {
                 onWheel: (w) => { if (w.angleDelta.y < 0 && row.count > 0) home.enterBrowse() }
             }
 
-            // Background work (scanning, fetching artwork), top left. A pill
-            // of its own: there is no bar or shade up here to read it on.
-            // Offline with titles still waiting for TMDB: say why nothing
-            // arrives, rather than a count that never goes down.
-            // Top left: background work (scanning, fetching artwork, offline),
-            // and a drive that isn't connected while other titles still show
+            // Top left, each a pill of its own (there is no bar or shade up
+            // here to read it on): background work (scanning, fetching
+            // artwork; offline says why nothing arrives), and a drive that isn't connected while other titles still show
             // (its toast is easy to miss on a TV). The drive notice stays
             // until dismissed: ▲ from the row reaches it, A (or a click)
             // dismisses it, until that drive has come back and gone again.
@@ -522,7 +519,12 @@ FocusScope {
                 HoldAction {
                     id: rowHold
                     onTap: if (row.currentIndex >= 0) home.openFeatured(home.featured[row.currentIndex])
-                    onHeld: app.titleMenu(home.featured[row.currentIndex])
+                    // Browse all has no title menu: holding it opens it like a tap.
+                    onHeld: {
+                        var c = home.featured[row.currentIndex]
+                        if (c && c.type === "more") home.openFeatured(c)
+                        else app.titleMenu(c)
+                    }
                 }
                 Keys.onReturnPressed: (e) => rowHold.pressed(e)
                 Keys.onEnterPressed: (e) => rowHold.pressed(e)
@@ -531,8 +533,10 @@ FocusScope {
                 Keys.onUpPressed: if (drivePill.visible) drivePill.forceActiveFocus()
                 Keys.onPressed: (e) => {
                     var c = home.featured[currentIndex]
-                    if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c && c.type !== "more") {
-                        app.titleMenu(c)
+                    // ☰ on Browse all does nothing (it has no menu) rather
+                    // than falling through to Settings.
+                    if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
+                        if (c.type !== "more") app.titleMenu(c)
                         e.accepted = true
                     }
                 }
@@ -716,7 +720,9 @@ FocusScope {
                             }
                             // Number of titles in the category (with its filters).
                             Text {
-                                anchors.verticalCenter: barBody.verticalCenter
+                                // (Centred in the tab's row: barBody isn't an
+                                // item this text can anchor to.)
+                                anchors.verticalCenter: parent.verticalCenter
                                 // Empty categories show no number. Same size as
                                 // the name, just dimmer.
                                 text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
@@ -765,8 +771,8 @@ FocusScope {
                 if (home.browsing && grid.count > 0) grid.forceActiveFocus()
                 else if (home.browsing && gridEmpty.actionText !== "") gridEmpty.forceActiveFocus()
             }
-            Keys.onReturnPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
-            Keys.onEnterPressed: if (home.browsing && grid.count > 0) grid.forceActiveFocus()
+            Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; if (home.browsing && grid.count > 0) grid.forceActiveFocus() }
+            Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; if (home.browsing && grid.count > 0) grid.forceActiveFocus() }
             Keys.onPressed: (e) => {
                 if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter
                 else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
@@ -924,7 +930,7 @@ FocusScope {
                      : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("All caught up in %1").arg(name)
                      : filtered ? qsTr("Nothing matches these filters")
                      : qsTr("Nothing here yet")
-                message: show === "favorites" ? qsTr("Press X on a title, or ♥ on its page, to add it.")
+                message: show === "favorites" ? qsTr("Hold A on a title and choose Add to favorites, or use ♥ on its page.")
                        : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("You've watched everything here.")
                        : filtered ? ""
                        : home.category === "other"

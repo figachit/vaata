@@ -50,17 +50,17 @@ public:
     int hiddenCount();
 
     // --- Browsing ---------------------------------------------------------
-    // browse(what): "all", "movies", "shows" or "other" (titles from library
-    // folders whose type is set to Other).
-    // Home screen row: in-progress movies/episodes and next-up episodes
-    // (most recent first, flagged "resume"), then recently added titles.
+    // Home screen row, most recent first: in-progress movies/episodes and
+    // next-up episodes (flagged "resume"), and recently added titles.
     Q_INVOKABLE QVariantList featured(int max);
-    Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort, bool hideWatched);
+    // what: "all", "movies", "shows" or "other" (titles from library folders
+    // whose type is set to Other).
+    Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort);
     Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
     // Titles hidden from home, the grids and search.
     Q_INVOKABLE QVariantList hiddenTitles();
     // Grid of one category with options {sort: title|year|added|unwatched|runtime,
-    // reverse, genre, decade, hideWatched}. Favorites always come first.
+    // reverse, genre, decade, show: ""|unwatched|watched|favorites}.
     Q_INVOKABLE QVariantList browseGrid(const QString &what, const QVariantMap &options);
     // Number of titles per category, each with its own grid options:
     // {category: options} in, {category: count} out.
@@ -68,7 +68,6 @@ public:
     // Filter choices for a category: {genres: [{name, count}], decades: [{decade, count}]}.
     Q_INVOKABLE QVariantMap gridFacets(const QString &what);
     Q_INVOKABLE QVariantMap details(const QString &type, int id);
-    Q_INVOKABLE bool isEmpty();
 
     // --- Playback ---------------------------------------------------------
     Q_INVOKABLE QVariantMap playInfo(int itemId);
@@ -212,8 +211,6 @@ private:
     // titles, names parsed from the file/folder, and a Cyrillic version of
     // transliterated titles.
     QList<QPair<QString, int>> matchQueries(const QString &title, int year, const QStringList &rawNames) const;
-    // Runs the queries until one has results; done(tmdbId), 0 = nothing
-    // found, -1 = network error (left for a later attempt).
     // Tries each (title, year) search until a result scores MatchScore::kAccept;
     // knownYear is the year the file names (a retry without it, for a year
     // off by one, is still scored against it). done(id), 0 = none, -1 = error.
@@ -239,10 +236,12 @@ private:
     void hashNext();
     void metaTaskDone();
     void scheduleMetaStatus();
+    // Commits; on failure (rolled back) tells the user and returns false.
+    bool commitOrReport();
 
+    static bool isNewSince(qint64 since);
     // brief: for lists, without the long text only the title page shows.
     // counts: the show's episode totals when the caller already has them.
-    static bool isNewSince(qint64 since);
     QVariantMap movieCard(const QVariantMap &r, bool brief = false);
     QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr);
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);
@@ -257,7 +256,7 @@ private:
     QVariantMap nextEpisodeRow(int showId);
     // A title's card from the cached list ("movie"/"show"), or empty.
     QVariantMap cachedCard(const QString &type, int id);
-    QVariantList collect(const QString &what, bool hideWatched, bool hiddenOnly);
+    QVariantList collect(const QString &what, bool hiddenOnly = false);
     // Every title's card with its category in "section", built once and kept
     // until the database or the library folders change.
     const QVariantList &allCards(bool hiddenOnly);

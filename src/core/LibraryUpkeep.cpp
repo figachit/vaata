@@ -359,7 +359,10 @@ void Library::refreshSeasons(int showId, int tmdbId)
                         m_db.write("UPDATE items SET still_path=? WHERE id=?", {still, id});
                     }
                 }
-                m_db.commit();
+                if (!commitOrReport()) {
+                    metaTaskDone(); // the task is over either way
+                    return;
+                }
                 const QString poster = js.value("poster_path").toString();
                 const QVariantMap s = m_db.row("SELECT poster_path FROM seasons WHERE show_id=? AND season=?", {showId, season});
                 if (s.isEmpty())
