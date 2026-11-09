@@ -138,7 +138,10 @@ public:
     // Thumbnail of a video at a time (chapter starts). Returns a file URL
     // when cached; otherwise "" and chapterThumbReady() follows.
     Q_INVOKABLE QString chapterThumb(const QString &videoPath, double seconds);
+    // Only the newest search is answered (identifyResults): an older one still in flight is dropped, as
+    // is one the page that asked has left (cancelIdentifySearch()).
     Q_INVOKABLE void identifySearch(const QString &type, const QString &query, int year);
+    Q_INVOKABLE void cancelIdentifySearch();
     Q_INVOKABLE void applyMatch(const QString &type, int id, int tmdbId);
     Q_INVOKABLE void setManualTitle(const QString &type, int id, const QString &title, int year);
     Q_INVOKABLE void refreshMetadata(const QString &type, int id);
@@ -148,7 +151,9 @@ public:
 
     // Artwork choice for an identified title. artworkOptions() answers with
     // artworkOptionsReady({posters: [{thumb, path}], backdrops: [...]}).
+    // Likewise only the newest request is answered; cancelArtworkOptions() drops the one in flight.
     Q_INVOKABLE void artworkOptions(const QString &type, int id);
+    Q_INVOKABLE void cancelArtworkOptions();
     // kind "poster" or "fanart"; path is TMDB's image path.
     Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path);
     // Back to TMDB's default artwork.
@@ -230,7 +235,7 @@ private:
     // off by one, is still scored against it). done(id), 0 = none, -1 = error.
     void searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done);
     // Identify: tries the queries in turn until one has results.
-    void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries);
+    void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries, int generation);
     void fetchShow(int showId, int tmdbId, bool refresh = false);
     void fetchSeasons(int showId, int tmdbId, bool refresh = false);
     void applySeason(int showId, int season, const QJsonObject &json, bool refresh);
@@ -284,6 +289,9 @@ private:
     Database m_db;
     QNetworkAccessManager m_nam;
     TmdbClient m_tmdb;
+    // Identify and artwork answers are for the newest request only (see identifySearch).
+    int m_identifyGeneration = 0;
+    int m_artworkGeneration = 0;
     ImageCache m_images;
     QFutureWatcher<QList<ScanEntry>> m_scanWatcher;
     QFileSystemWatcher m_fsWatcher;

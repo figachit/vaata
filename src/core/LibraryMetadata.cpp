@@ -724,8 +724,14 @@ QPair<QString, int> Library::artTarget(const QString &type, int id)
     return {"shows", showIdOf(type, id)};
 }
 
+void Library::cancelArtworkOptions()
+{
+    ++m_artworkGeneration;
+}
+
 void Library::artworkOptions(const QString &type, int id)
 {
+    const int generation = ++m_artworkGeneration;
     // Not a structured binding: lambdas below capture these (clang < 16 can't).
     const auto target = artTarget(type, id);
     const QString table = target.first;
@@ -737,7 +743,9 @@ void Library::artworkOptions(const QString &type, int id)
     }
     const QVariantMap cur
         = m_db.row(QStringLiteral("SELECT poster, fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table), {row});
-    m_tmdb.images(table == "shows", tmdbId, [this, cur](bool ok, const QJsonObject &json) {
+    m_tmdb.images(table == "shows", tmdbId, [this, cur, generation](bool ok, const QJsonObject &json) {
+        if (generation != m_artworkGeneration)
+            return; // a newer request (or the picker closing) took over
         if (!ok) {
             emit artworkOptionsReady({{"error", tr("Couldn't load artwork from TMDB.")}});
             return;
@@ -941,10 +949,15 @@ void Library::identifySearch(const QString &type, const QString &query, int year
     if (cleaned.year > 0)
         add(cleaned.title, cleaned.year);
     add(cleaned.title, 0);
-    runIdentifySearch(type == "movie" ? "movie" : "tv", queries);
+    runIdentifySearch(type == "movie" ? "movie" : "tv", queries, ++m_identifyGeneration);
 }
 
-void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries)
+void Library::cancelIdentifySearch()
+{
+    ++m_identifyGeneration;
+}
+
+void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries, int generation)
 {
     if (queries.isEmpty()) {
         emit identifyResults({});
@@ -952,7 +965,9 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
     }
     const auto [query, year] = queries.takeFirst();
     const bool tv = kind == "tv";
-    auto handle = [this, kind, tv, queries](bool ok, const QJsonObject &json) {
+    auto handle = [this, kind, tv, queries, generation](bool ok, const QJsonObject &json) {
+        if (generation != m_identifyGeneration)
+            return; // a newer search (or the page leaving) took over: this answer is for nobody
         QVariantList out;
         if (ok) {
             const QJsonArray results = json.value("results").toArray();
@@ -970,7 +985,7 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
             }
         }
         if (ok && out.isEmpty() && !queries.isEmpty())
-            runIdentifySearch(kind, queries); // nothing yet: next attempt
+            runIdentifySearch(kind, queries, generation); // nothing yet: next attempt
         else
             emit identifyResults(out);
     };
