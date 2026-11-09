@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.25)   # as CMakePresets.json needs
 project(kinazala VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -168,7 +168,7 @@ install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/met
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()
-foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore)
+foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     kinazala_dev_options(${t})

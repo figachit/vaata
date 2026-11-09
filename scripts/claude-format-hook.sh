@@ -14,7 +14,7 @@ case "$f" in
 esac
 [ -f "$f" ] || exit 0
 if ! clang-format --version 2>/dev/null | grep -q " 18\.1\.8"; then
-    echo '{"systemMessage": "C++ not formatted: needs clang-format 18.1.8 (pip install --user clang-format==18.1.8)"}'
+    echo '{"systemMessage": "C++ not formatted: needs clang-format 18.1.8 (pip install --user -r requirements-dev.txt)"}'
     exit 0
 fi
 clang-format -i "$f"

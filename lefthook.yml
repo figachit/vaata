@@ -1,5 +1,5 @@
 # Git hooks (https://github.com/evilmartians/lefthook). Set up once per clone:
-#   pip install --user lefthook clang-format==18.1.8 && lefthook install
+#   pip install --user -r requirements-dev.txt && lefthook install
 pre-commit:
   commands:
     # Format the C++ files being committed and add the result to the commit.

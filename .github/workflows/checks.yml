@@ -20,21 +20,10 @@ jobs:
       - name: Dependencies
         run: scripts/check.sh deps
 
-      # Same Qt as the Flatpak (KDE runtime 6.11), so qmllint knows its types.
-      - uses: jurplel/install-qt-action@v4
+      - uses: ./.github/actions/setup
         with:
-          version: '6.11.*'
-          modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
-          cache: true
-
-      - name: Build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
-            libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
-            libgl-dev libxkbcommon-dev clang-tidy clazy
-          # Pinned, the same version as the lefthook hooks (scripts/check.sh).
-          pip install clang-format==18.1.8
+          apt-extra: clang-tidy clazy
+          dev-tools: 'true'
 
       # Debug build with -Werror for Kinazala's own code.
       - name: Configure
@@ -43,8 +32,7 @@ jobs:
       - name: Build
         run: cmake --build --preset ci
 
-      - name: Tests
-        run: ctest --preset ci
+      # The tests run in the asan and coverage jobs, not a third time here.
 
       - name: qmllint
         run: BUILD=build/ci scripts/check.sh qml
@@ -72,17 +60,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: jurplel/install-qt-action@v4
-        with:
-          version: '6.11.*'
-          modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
-          cache: true
-      - name: Build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
-            libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
-            libgl-dev libxkbcommon-dev
+      - uses: ./.github/actions/setup
       - run: cmake --preset asan
       - run: cmake --build --preset asan
       - run: ctest --preset asan
@@ -92,18 +70,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: jurplel/install-qt-action@v4
+      - uses: ./.github/actions/setup
         with:
-          version: '6.11.*'
-          modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
-          cache: true
-      - name: Build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build pkg-config \
-            libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
-            libgl-dev libxkbcommon-dev
-          pip install gcovr
+          dev-tools: 'true'
       - run: cmake --preset coverage
       - run: cmake --build --preset coverage
       - run: scripts/check.sh coverage

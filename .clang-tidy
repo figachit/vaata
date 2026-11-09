@@ -21,5 +21,7 @@ Checks: >
   readability-container-size-empty,
   readability-redundant-string-init,
   readability-misleading-indentation
-HeaderFilterRegex: '.*/src/.*'
+# Our headers only: not Qt's, and not the generated ones in the build folder
+# (a checkout under some ~/src/ would otherwise match those too).
+HeaderFilterRegex: '.*/src/(core|input|player|subs)/[^/]+\.h$|.*/src/[^/]+\.h$'
 WarningsAsErrors: ''

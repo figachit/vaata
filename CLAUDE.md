@@ -27,9 +27,8 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 A new Qt module (`find_package(Qt6 ... COMPONENTS ...)`) or library (`pkg_check_modules`) goes in all of these, in
 the same commit:
 - `CMakeLists.txt`: the component and the `target_link_libraries` of the targets that use it.
-- `.github/workflows/checks.yml`: a Qt module in `modules:` of **every** `install-qt-action` (aqt name: `qt` + the
-  component in lower case, e.g. Multimedia -> `qtmultimedia`); a library's `-dev` package in **every** job's
-  `apt-get install`.
+- `.github/actions/setup/action.yml` (the setup every CI job uses): a Qt module in `modules:` (aqt name: `qt` +
+  the component in lower case, e.g. Multimedia -> `qtmultimedia`); a library's `-dev` package in `apt-get install`.
 - `org.kinazala.Kinazala.yml`: nothing for Qt modules in the KDE runtime; anything else is a new module there.
 - This file, Build and test: the packages a plain CMake build needs.
 
@@ -40,7 +39,7 @@ run it yourself after touching `CMakeLists.txt`.
 
 Never push to `main`: push a branch and open a pull request, so CI runs before the change lands (every check must
 pass, and one failing step hides the ones after it). Before pushing, build with the `ci` preset and run
-`scripts/check.sh` (deps, format, tidy, clazy, qml, test) on that build, and fix everything it reports, also
+`BUILD=build/ci scripts/check.sh` (deps, format, tidy, clazy, qml, test) on that build, and fix everything it reports, also
 findings in code you didn't touch. If a tool is missing (clazy, clang-format 18.1.8), install it rather than skip
 the check.
 
@@ -54,8 +53,8 @@ Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `
 - Sanitizers: `tsan` is local only (Qt isn't built with TSan, so CI would see false alarms inside Qt). A TSan
   false alarm from an uninstrumented library goes in `tests/sanitizers/tsan.supp` with a reason.
 - C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 18.1.8 exactly (other
-  versions format differently): `pip install --user clang-format==18.1.8`.
-- Git hooks: `lefthook.yml`. Once per clone: `pip install --user lefthook clang-format==18.1.8 && lefthook install`.
+  versions format differently). All developer tools, pinned: `pip install --user -r requirements-dev.txt`.
+- Git hooks: `lefthook.yml`. Once per clone: `pip install --user -r requirements-dev.txt && lefthook install`.
   Commits then format their C++ files automatically, and a push with unformatted code or a dependency CI
   doesn't install is refused.
 - Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
