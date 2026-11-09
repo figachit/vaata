@@ -170,6 +170,9 @@ FocusScope {
         else app.openCard(card)
     }
 
+    // Ids of the parts in their own files, for the code here.
+    readonly property Item drivePill: notices.drive
+
     ListModel { id: featuredKeys }
     ListModel { id: gridKeys }
 
@@ -247,183 +250,16 @@ FocusScope {
                 onWheel: (w) => { if (w.angleDelta.y < 0 && row.count > 0) home.enterBrowse() }
             }
 
-            // Top left, each a pill of its own (there is no bar or shade up
-            // here to read it on): background work (scanning, fetching
-            // artwork; offline says why nothing arrives), and a drive that isn't connected while other titles still show
-            // (its toast is easy to miss on a TV). The drive notice stays
-            // until dismissed: ▲ from the row reaches it, A (or a click)
-            // dismisses it, until that drive has come back and gone again.
-            Column {
-                x: Theme.gutter
-                y: Math.max(Theme.px(20), Theme.safeY)
-                spacing: Theme.px(8)
-                Rectangle {
-                    id: statusPill
-                    readonly property bool offline: library.tmdbKeyStatus === "offline"
-                                                    && (library.status !== "" || library.unmatchedCount > 0)
-                    visible: library.status !== "" || offline
-                    width: statusText.implicitWidth + Theme.px(24)
-                    height: Theme.px(32)
-                    radius: height / 2
-                    color: Theme.glass
-                    Text {
-                        id: statusText
-                        anchors.centerIn: parent
-                        text: library.status !== "" ? library.status
-                            : qsTr("Offline · artwork and details will load when you're back online")
-                        color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                    }
-                }
-                // One pill in two parts, a hairline of clear space between:
-                // the notice, and its ✕. ▲ from the row focuses the ✕ only;
-                // A (or a click on it) dismisses.
-                FocusScope {
-                    id: drivePill
-                    readonly property var away: row.count > 0 && !library.scanning ? home.absentDrives : []
-                    // A dismissed drive that came back is forgotten, so its
-                    // notice shows again the next time it goes.
-                    onAwayChanged: {
-                        if (library.scanning) return
-                        var keep = settings.dismissedDrives.filter(function(d) { return drivePill.away.indexOf(d) >= 0 })
-                        if (keep.length !== settings.dismissedDrives.length) settings.dismissedDrives = keep
-                    }
-                    readonly property var shown: away.filter(function(d) { return settings.dismissedDrives.indexOf(d) < 0 })
-                    visible: shown.length > 0
-                    onVisibleChanged: if (!visible && activeFocus) row.forceActiveFocus()
-                    width: driveRow.width
-                    height: Theme.px(32)
-                    function dismiss() {
-                        settings.dismissedDrives = settings.dismissedDrives.concat(shown)
-                        row.forceActiveFocus()
-                    }
-                    Row {
-                        id: driveRow
-                        spacing: Theme.px(2)   // the clear line between the two parts
-                        // The notice: rounded on the left only.
-                        Item {
-                            width: driveText.implicitWidth + Theme.px(28)
-                            height: drivePill.height
-                            clip: true
-                            Rectangle {
-                                width: parent.width + height
-                                height: parent.height
-                                radius: height / 2
-                                color: Theme.glass   // the same focused or not: only the ✕ lights up
-                                // Focused: a faint outline ties the notice to its lit ✕.
-                                border.width: drivePill.activeFocus ? Math.max(1, Theme.px(1)) : 0
-                                border.color: Theme.fillStrong
-                            }
-                            Text {
-                                id: driveText
-                                anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-                                text: qsTr("%1 isn't connected · its titles come back when it is").arg(drivePill.shown.join(", "))
-                                color: Theme.text
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontSmall
-                            }
-                        }
-                        // The ✕: rounded on the right only; the focus is here.
-                        Item {
-                            width: Theme.px(40)
-                            height: drivePill.height
-                            clip: true
-                            Rectangle {
-                                x: -height
-                                width: parent.width + height
-                                height: parent.height
-                                radius: height / 2
-                                color: drivePill.activeFocus ? Theme.text
-                                     : closeMouse.containsMouse && app.hoverAt(closeMouse) ? Theme.surfaceHi
-                                     : Theme.glass
-                                Behavior on color { ColorAnimation { duration: Theme.anim } }
-                            }
-                            Icon {
-                                anchors.centerIn: parent
-                                anchors.horizontalCenterOffset: -Theme.px(2)
-                                name: "close"
-                                size: Theme.px(14)
-                                color: drivePill.activeFocus ? Theme.bg : Theme.text
-                            }
-                            MouseArea {
-                                id: closeMouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: drivePill.dismiss()
-                            }
-                        }
-                    }
-                    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
-                    Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
-                    Keys.onDownPressed: row.forceActiveFocus()
-                    Keys.onEscapePressed: row.forceActiveFocus()
-                }
-            }
+            // Scanning, offline, a drive away: top left (HomeNotices).
+            HomeNotices { id: notices; page: home; featuredRow: row }
 
-            // Browse all: what the tile opens.
-            Column {
+            // The focused tile's title and facts (HeroInfo).
+            HeroInfo {
                 anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
                 width: parent.width * 0.5
-                spacing: Theme.px(8)
-                opacity: row.activeFocus && home.onBrowseAll ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.anim } }
-                TitleLogo {
-                    width: parent.width
-                    title: qsTr("Browse all")
-                    raised: true
-                }
-                Text {
-                    width: parent.width
-                    text: {
-                        var c = home.counts, p = []
-                        if (c.movies > 0) p.push(c.movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(c.movies))
-                        if (c.shows > 0) p.push(c.shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(c.shows))
-                        if (c.other > 0) p.push(c.other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(c.other))
-                        return p.join("   ·   ")
-                    }
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    elide: Text.ElideRight
-                }
-            }
-
-            // Title info for the focused tile. It changes when the new
-            // backdrop arrives, not when focus moves: the old words fade out
-            // quickly, the new ones rise in with the picture.
-            Column {
-                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
-                width: parent.width * 0.5
-                spacing: Theme.px(8)
-                opacity: row.activeFocus && home.focusedCard && home.infoCard ? home.infoIn : 0
-                Behavior on opacity { enabled: !infoSwap.running; NumberAnimation { duration: Theme.anim } }
-                transform: Translate { y: (1 - home.infoIn) * (Theme.reduceMotion ? 0 : Theme.px(8)) }
-                readonly property var c: home.infoCard
-                TitleLogo {
-                    width: parent.width
-                    title: parent.c ? parent.c.title : ""
-                    logo: parent.c && parent.c.logo ? parent.c.logo : ""
-                    useLogo: settings.titleLogos === "both" || settings.titleLogos === "home"
-                    raised: true
-                }
-                Text {
-                    width: parent.width
-                    text: {
-                        var c = parent.c
-                        if (!c) return ""
-                        var first = c.type === "episode" ? c.code + " · " + c.episodeTitle : (c.runtimeText || "")
-                        return Theme.metaLine(first, c.rating, c.genres)
-                    }
-                    // Plain text colour; the accent is kept for the rating
-                    // (and for actions and progress elsewhere).
-                    textFormat: Text.StyledText
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    elide: Text.ElideRight
-                }
+                page: home
+                featuredRow: row
+                swapping: infoSwap.running
             }
 
             // --- Featured row ---------------------------------------------
