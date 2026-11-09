@@ -36,6 +36,7 @@ LibraryPage {
         backdropRow.showInUse()
     }
 
+    Component.onDestruction: library.cancelArtworkOptions()
     Component.onCompleted: {
         library.artworkOptions(type, itemId)
         coverRow.forceActiveFocus()

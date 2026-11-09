@@ -53,6 +53,7 @@ FocusScope {
                                  : barZone.activeFocus ? "bar" : controlsZone.activeFocus ? "controls"
                                  : chapterList.activeFocus ? "chapters" : ""
     readonly property bool volumeFocused: volumeBtn.activeFocus
+    readonly property bool volumePopupShown: volumePop.shown   // the level bar over the volume button
     signal action(string key)          // pause, back10, fwd10, chapterPrev, chapterNext, next, goto, autoplay, volume, subs, audio, exit
     signal chapterSeek(real time)
     signal seekKey(int dir, bool autoRepeat)

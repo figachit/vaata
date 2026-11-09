@@ -54,6 +54,7 @@ GridView {
     }
     HoldAction {
         id: hold
+        scope: grid
         onTap: grid.activate(grid.currentIndex)
         onHeld: if (grid.items[grid.currentIndex]) app.titleMenu(grid.items[grid.currentIndex])
     }

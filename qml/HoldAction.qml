@@ -7,8 +7,17 @@ Timer {
     id: root
     interval: Theme.holdTime
     property bool down: false
+    // The item whose Keys handlers call pressed() / released(): losing its
+    // focus ends the hold, so a menu doesn't open for an item focus left.
+    required property Item scope
     signal tap()
     signal held()
+
+    function cancel() { stop(); down = false }
+    readonly property Connections focusWatch: Connections {
+        target: root.scope
+        function onActiveFocusChanged() { if (!root.scope.activeFocus) root.cancel() }
+    }
 
     function pressed(e) {
         e.accepted = true

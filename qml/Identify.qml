@@ -56,6 +56,8 @@ LibraryPage {
         }
     }
     Component.onCompleted: { kb.text = initialQuery; kb.forceActiveFocus() }
+    // An answer that comes after the page is gone is for nobody (or for the next Identify page).
+    Component.onDestruction: library.cancelIdentifySearch()
 
     Column {
         id: left

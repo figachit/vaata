@@ -88,6 +88,7 @@ ListView {
     // Tap A opens, hold A (or ☰) shows the title menu.
     HoldAction {
         id: rowHold
+        scope: row
         onTap: if (row.currentIndex >= 0) row.page.openFeatured(row.page.featured[row.currentIndex])
         // Browse all has no title menu: holding it opens it like a tap.
         onHeld: {

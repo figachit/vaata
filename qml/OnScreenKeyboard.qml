@@ -231,6 +231,7 @@ FocusScope {
         case Qt.Key_F2: backspace(); break                                          // X deletes
         case Qt.Key_F1: insert(" "); break                                          // Y types space
         case Qt.Key_PageUp: deleteWord(); break                                     // LB deletes a word
+        case Qt.Key_PageDown: break                                                 // RB: nothing, but kept from the page behind (Settings' next section)
         case Qt.Key_Menu: case Qt.Key_F10: done(); break
         default:
             if (e.text.length === 1 && e.text >= " " && e.modifiers !== Qt.ControlModifier) {

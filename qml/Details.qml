@@ -285,9 +285,10 @@ LibraryPage {
                 // A readable measure (about 65 characters per line), not the full width.
                 width: Math.min(parent.width, Theme.fontBody * 34)
                 readonly property real lineH: Math.ceil(overviewMetrics.lineSpacing * overview.lineHeight)
-                // Shows: always three lines tall, so moving between the series
-                // and its episodes never shifts the page. Films: up to four.
-                readonly property real collapsedH: page.descHeld ? page.frozenDescH : page.isShow ? lineH * 3 : overview.height
+                // As tall as its text, so the buttons follow its last line (a
+                // show's description, or an episode's, is cut at three lines,
+                // a film's at four).
+                readonly property real collapsedH: page.descHeld ? page.frozenDescH : overview.height
                 // Expanded: the whole text, as far as the screen allows with the
                 // buttons still showing below it; longer still scrolls (▲▼).
                 height: page.descExpanded ? Math.max(collapsedH, Math.min(overview.height, page.descRoom)) : collapsedH
@@ -434,6 +435,9 @@ LibraryPage {
             model: page.d.seasons || []
             currentIndex: page.tabIndex
             keyNavigationEnabled: false
+            // A refreshed season list is a new model, and a new model scrolls the row
+            // back to the first tab: keep the selected one in view.
+            onModelChanged: Qt.callLater(function() { seasonTabs.positionViewAtIndex(page.tabIndex, ListView.Contain) })
             delegate: TabPill {
                 required property var modelData
                 required property int index
@@ -506,6 +510,7 @@ LibraryPage {
             // Tap A plays, hold A (or ☰) opens the episode menu.
             HoldAction {
                 id: episodeHold
+                scope: episodeList
                 onTap: if (episodeList.currentIndex >= 0) app.playItem(page.episodes[episodeList.currentIndex].id)
                 onHeld: app.episodeMenu(page.episodes[episodeList.currentIndex])
             }

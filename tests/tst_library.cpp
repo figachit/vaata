@@ -11,6 +11,7 @@
 #include "core/AppSettings.h"
 #include "core/Database.h"
 #include "core/Library.h"
+#include "core/LibraryInternal.h"
 
 // Watch state follows files that move, and stays while a drive is away.
 namespace {
@@ -61,6 +62,23 @@ class TstLibrary : public QObject {
     Q_OBJECT
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
+    void mountParentIsWhereTheDriveReturns()
+    {
+        QTemporaryDir base;
+        const QString b = base.path();
+        QVERIFY(QDir().mkpath(b + "/deck/Other"));
+        const QStringList bases{b};
+        // A drive that is out: its mount point's parent.
+        QCOMPARE(LibraryInternal::mountParent(b + "/deck/Card/Movies", bases), b + "/deck");
+        QCOMPARE(LibraryInternal::mountParent(b + "/deck/Card", bases), b + "/deck");
+        // Not even the user's folder: the base.
+        QCOMPARE(LibraryInternal::mountParent(b + "/gone/Card/Movies", bases), b);
+        // A folder that exists, one outside the bases, and the base itself: nothing to watch.
+        QCOMPARE(LibraryInternal::mountParent(b + "/deck/Other", bases), QString());
+        QCOMPARE(LibraryInternal::mountParent("/home/nobody/Movies", bases), QString());
+        QCOMPARE(LibraryInternal::mountParent(b + "/../elsewhere", bases), QString());
+    }
 
     void movedFilesKeepState()
     {
