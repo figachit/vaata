@@ -114,7 +114,8 @@ FocusScope {
         osd.activity()
         switch (e.key) {
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
-            osd.hideRequested(); break
+            if (!e.isAutoRepeat) osd.hideRequested()
+            break
         case Qt.Key_Left: case Qt.Key_Right:
             var dir = e.key === Qt.Key_Left ? -1 : 1
             if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat)
@@ -330,107 +331,11 @@ FocusScope {
             }
         }
 
-        FocusScope {
+        SeekBar {
             id: barZone
-            x: Theme.gutter
-            y: timesZone.height + Theme.px(8)
-            width: parent.width - Theme.gutter * 2
-            height: Theme.px(30)
-            activeFocusOnTab: true
-
-            Rectangle {
-                id: track
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                height: barZone.activeFocus || (seekMouse.containsMouse && app.hoverAt(seekMouse)) ? Theme.px(7) : Theme.px(5)
-                radius: height / 2
-                color: Theme.track
-                readonly property real frac: bottomBar.dur > 0 ? Math.min(1, bottomBar.pos / bottomBar.dur) : 0
-                // White at rest; the accent while the bar is focused (or
-                // hovered), when it is the thing being used.
-                Rectangle {
-                    width: parent.width * track.frac
-                    height: parent.height
-                    radius: height / 2
-                    color: barZone.activeFocus || (seekMouse.containsMouse && app.hoverAt(seekMouse)) ? Theme.accent : Theme.text
-                    Behavior on color { ColorAnimation { duration: Theme.anim } }
-                }
-                Repeater {
-                    model: osd.mpv ? osd.mpv.chapters : []
-                    Rectangle {
-                        visible: bottomBar.dur > 0 && modelData.time > 1
-                        x: parent.width * modelData.time / Math.max(1, bottomBar.dur) - width / 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.px(3); height: Theme.px(11)
-                        color: "#CCFFFFFF"
-                    }
-                }
-                Rectangle {
-                    readonly property real d: barZone.activeFocus ? Theme.px(22) : Theme.px(16)
-                    x: parent.width * track.frac - d / 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: d; height: d; radius: d / 2
-                    color: Theme.text
-                    border.width: barZone.activeFocus ? Theme.px(3) : 0
-                    border.color: Theme.accent
-                }
-                // While scrubbing: the target time, with how far it jumps beside
-                // it in a quieter tone. With a mouse over the bar (not pressed):
-                // the time under the pointer. A small single-line pill.
-                Rectangle {
-                    id: bubble
-                    readonly property bool scrubbing: osd.seekPreview >= 0
-                    readonly property bool hovering: !scrubbing && seekMouse.containsMouse && app.hoverAt(seekMouse) && bottomBar.dur > 0
-                    readonly property real at: scrubbing ? osd.seekPreview : bottomBar.dur * Math.max(0, Math.min(1, seekMouse.mouseX / track.width))
-                    visible: scrubbing || hovering
-                    readonly property real cx: scrubbing ? parent.width * track.frac : seekMouse.mouseX
-                    x: Math.max(0, Math.min(parent.width - width, cx - width / 2))
-                    // Centred 30 px above the bar's middle, level with the times
-                    // at its ends (whatever the bar's own height, focused or not).
-                    y: track.height / 2 - Theme.px(30) - height / 2
-                    width: bubbleRow.implicitWidth + Theme.px(20)
-                    height: Theme.px(30)
-                    radius: height / 2
-                    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.9)
-                    border.width: 1
-                    border.color: Theme.hairline
-                    Row {
-                        id: bubbleRow
-                        anchors.centerIn: parent
-                        spacing: Theme.px(8)
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Theme.formatTime(bubble.at)
-                            color: Theme.text
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                            font.features: { "tnum": 1 }
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: bubble.scrubbing
-                            readonly property real d: osd.mpv ? osd.seekPreview - osd.mpv.position : 0
-                            text: (d >= 0 ? "+" : "−") + Theme.formatTime(Math.abs(d))
-                            color: Theme.textDim
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontSmall
-                            font.features: { "tnum": 1 }
-                        }
-                    }
-                }
-                // Click or drag to seek; the video jumps on release.
-                MouseArea {
-                    id: seekMouse
-                    anchors { fill: parent; topMargin: -Theme.px(12); bottomMargin: -Theme.px(12) }
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    function frac(m) { return Math.max(0, Math.min(1, m.x / track.width)) }
-                    onPressed: (m) => { barZone.forceActiveFocus(); osd.seekPreview = bottomBar.dur * frac(m); osd.activity() }
-                    onPositionChanged: (m) => { if (pressed) { osd.seekPreview = bottomBar.dur * frac(m); osd.activity() } }
-                    onReleased: (m) => { osd.seekPreview = bottomBar.dur * frac(m); osd.mpv.seek(osd.seekPreview, true); osd.endPreview(true) }
-                    onCanceled: osd.endPreview(false)
-                }
-            }
+            overlay: osd
+            bar: bottomBar
+            timesRow: timesZone
         }
 
         FocusScope {
@@ -477,62 +382,10 @@ FocusScope {
                     icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
                     onActivated: osd.action("volume")
 
-                    Rectangle {
+                    VolumePopup {
                         id: volumePop
-                        readonly property bool shown: volumeBtn.activeFocus || (volumeBtn.hovered && volMouse.containsMouse) || volMouse.containsMouse
-                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.px(10) }
-                        width: Theme.px(44)
-                        height: Theme.px(168)
-                        radius: width / 2
-                        color: "#F0161A21"
-                        border.width: 1
-                        border.color: Theme.hairline
-                        visible: opacity > 0
-                        opacity: shown ? 1 : 0
-                        scale: shown || Theme.reduceMotion ? 1 : 0.94
-                        transformOrigin: Item.Bottom
-                        Behavior on opacity { NumberAnimation { duration: volumePop.shown ? 150 : 100 } }
-                        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                        Text {
-                            id: volText
-                            anchors { top: parent.top; topMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
-                            text: osd.muted ? "—" : Math.round(osd.volume)
-                            color: Theme.text
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            font.features: { "tnum": 1 }
-                        }
-                        // The level: muted shows the track empty, the set level kept faint.
-                        Rectangle {
-                            id: volTrack
-                            anchors { top: volText.bottom; topMargin: Theme.px(8); bottom: parent.bottom; bottomMargin: Theme.px(16)
-                                      horizontalCenter: parent.horizontalCenter }
-                            width: Theme.px(6)
-                            radius: width / 2
-                            color: Theme.track
-                            Rectangle {
-                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                                height: parent.height * Math.min(1, osd.volume / Theme.maxVolume)
-                                radius: width / 2
-                                color: osd.muted ? Theme.textFaint : Theme.text
-                                Behavior on height { NumberAnimation { duration: 100 } }
-                            }
-                        }
-                        // Mouse: click or drag along the bar to set it.
-                        MouseArea {
-                            id: volMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            function setAt(y) {
-                                var p = volTrack.mapFromItem(volMouse, 0, y).y
-                                var v = Math.round(Math.max(0, Math.min(1, 1 - p / volTrack.height)) * Theme.maxVolume)
-                                osd.volumeSet(v)
-                            }
-                            onPressed: (m) => setAt(m.y)
-                            onPositionChanged: (m) => { if (pressed) setAt(m.y) }
-                            onWheel: (w) => osd.volumeStep(w.angleDelta.y > 0 ? 1 : -1)
-                        }
+                        overlay: osd
+                        button: volumeBtn
                     }
                 }
                 Button { id: subsBtn; visible: osd.showTrackButtons; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
@@ -541,100 +394,11 @@ FocusScope {
         }
 
         // Chapter tiles with a frame from the start of each chapter.
-        ListView {
+        ChapterStrip {
             id: chapterList
-            y: controlsZone.y + controlsZone.height + Theme.px(28)
-            width: parent.width
-            height: bottomBar.stripH - Theme.px(36)
-            orientation: ListView.Horizontal
-            spacing: Theme.px(16)
-            leftMargin: Theme.gutter
-            rightMargin: Theme.gutter
-            clip: false
-            visible: osd.hasChapters
-            model: osd.chaptersLoaded && osd.mpv ? osd.mpv.chapters : []
-            // New chapters (first peek with the wheel, next episode): start at the playing one.
-            onCountChanged: if (count > 0 && !activeFocus) {
-                currentIndex = Math.max(0, Math.min(count - 1, osd.mpv ? osd.mpv.chapter : 0))
-                positionViewAtIndex(currentIndex, ListView.Center)
-            }
-            highlightRangeMode: ListView.ApplyRange
-            preferredHighlightBegin: Theme.gutter
-            preferredHighlightEnd: width - Theme.gutter - Theme.px(220)
-            highlightMoveDuration: 200
-            delegate: Item {
-                id: chapterTile
-                required property int index
-                required property var modelData
-                readonly property bool isCurrent: ListView.isCurrentItem && chapterList.activeFocus
-                readonly property bool isPlaying: osd.mpv && osd.mpv.chapter === index
-                property string thumb: ""
-                width: Theme.px(220)
-                height: chapterList.height
-                Component.onCompleted: thumb = library.chapterThumb(osd.videoPath, modelData.time)
-                Connections {
-                    target: library
-                    function onChapterThumbReady(path, seconds, url) {
-                        if (path === osd.videoPath && Math.abs(seconds - chapterTile.modelData.time) < 0.5) chapterTile.thumb = url
-                    }
-                }
-                Rectangle {
-                    id: frame
-                    width: parent.width
-                    height: width * 9 / 16
-                    radius: Theme.radius
-                    color: Theme.surface
-                    scale: chapterTile.isCurrent ? 1.06 : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? 1.03 : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim) } }
-                    Image {
-                        anchors.fill: parent
-                        source: chapterTile.thumb
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: width * Screen.devicePixelRatio // not the full video frame
-                    }
-                    Badge {
-                        kind: "current"
-                        text: qsTr("Now")
-                        shown: chapterTile.isPlaying
-                        anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
-                    }
-                    Rectangle {
-                        anchors { fill: parent; margins: -Theme.px(3) }
-                        radius: Theme.radius + Theme.px(3)
-                        color: "transparent"
-                        border.width: Theme.px(3)
-                        border.color: Theme.text
-                        visible: chapterTile.isCurrent
-                    }
-                    MouseArea {
-                        id: tileMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { chapterList.currentIndex = chapterTile.index; osd.chapterSeek(chapterTile.modelData.time) }
-                    }
-                }
-                Column {
-                    anchors { top: frame.bottom; topMargin: Theme.px(10); left: parent.left; right: parent.right }
-                    Text {
-                        width: parent.width
-                        text: chapterTile.modelData.title || qsTr("Chapter %1").arg(chapterTile.index + 1)
-                        color: chapterTile.isCurrent ? Theme.text : Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                        font.weight: chapterTile.isCurrent ? Font.DemiBold : Font.Normal
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        text: Theme.formatTime(chapterTile.modelData.time)
-                        color: Theme.textFaint
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontCaption
-                        font.features: { "tnum": 1 }
-                    }
-                }
-            }
+            overlay: osd
+            bar: bottomBar
+            buttonsRow: controlsZone
         }
     }
 }

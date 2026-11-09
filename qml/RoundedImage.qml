@@ -21,19 +21,34 @@ Item {
         sourceSize.width: root.sourceWidth
         fillMode: Image.PreserveAspectCrop
     }
-    Item {
-        id: mask
-        anchors.fill: parent
-        visible: false
-        layer.enabled: true
-        Rectangle { anchors.fill: parent; radius: root.radius; antialiasing: true }
+    // The mask is shared with every image of this size and radius
+    // (MaskPool), not drawn again for each one.
+    property Item mask: null
+    property string maskKey: ""
+    function updateMask() {
+        if (width < 1 || height < 1) return
+        var key = MaskPool.keyFor(width, height, radius)
+        if (key === maskKey) return
+        var old = maskKey
+        mask = MaskPool.acquire(key, width, height, radius)
+        maskKey = mask ? key : ""
+        if (old !== "") MaskPool.release(old)
     }
+    onWidthChanged: updateMask()
+    onHeightChanged: updateMask()
+    onRadiusChanged: updateMask()
+    // (Main sets the pool's holder once the window is built: images made
+    // before that pick their mask up then.)
+    Connections { target: MaskPool; function onHolderChanged() { root.updateMask() } }
+    Component.onCompleted: updateMask()
+    Component.onDestruction: if (maskKey !== "") MaskPool.release(maskKey)
+
     MultiEffect {
         anchors.fill: parent
-        visible: img.status === Image.Ready
+        visible: img.status === Image.Ready && root.mask !== null
         source: img
         maskEnabled: true
-        maskSource: mask
+        maskSource: root.mask
         // A one-pixel soft edge, so the corners aren't jagged.
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1.0

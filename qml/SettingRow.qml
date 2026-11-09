@@ -58,7 +58,7 @@ Rectangle {
         anchors { left: parent.left; leftMargin: Theme.px(14) + (root.selected ? Theme.px(22) : 0); right: valueText.left; rightMargin: Theme.px(10)
                   bottom: parent.bottom; bottomMargin: Theme.px(9) }
         text: root.detail
-        color: root.current ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
+        color: root.current ? Theme.inkOnLight : Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontSmall   // reading text: not smaller than 13 px
         wrapMode: Text.Wrap

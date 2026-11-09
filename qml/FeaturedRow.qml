@@ -1,0 +1,113 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+
+// Home's featured row: what you're watching and what just arrived (wide
+// tiles), then the Browse all tile. A (or a click) opens a tile, holding it
+// (or ☰) shows its menu; ▲ goes to a drive notice when there is one.
+ListView {
+    id: row
+    property var page       // Home
+    property var backdrop   // Home's Hero: which way the next picture slides in
+    onCurrentIndexChanged: {
+        row.backdrop.direction = currentIndex >= row.page.lastRowIndex ? 1 : -1
+        row.page.lastRowIndex = currentIndex
+    }
+    readonly property real tileH: Theme.px(225)
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.px(8) }
+    height: tileH + Theme.px(28)   // room for the focus zoom
+    orientation: ListView.Horizontal
+    spacing: Theme.px(18)
+    focus: true
+    clip: false
+    visible: count > 0
+    leftMargin: Theme.gutter
+    rightMargin: Theme.gutter
+    cacheBuffer: Theme.px(1200)
+    preferredHighlightBegin: Theme.gutter
+    preferredHighlightEnd: width - Theme.gutter - Theme.px(200)
+    highlightRangeMode: ListView.ApplyRange
+    highlightMoveDuration: 220
+                    onCountChanged: Qt.callLater(row.page.focusContent)
+
+    delegate: Item {
+        id: tile
+        required property int index
+        readonly property var card: row.page.featured[index] || ({})
+        readonly property bool wide: index === 0 && card.type !== "more"
+        readonly property bool isFocused: ListView.isCurrentItem && row.activeFocus
+        width: wide ? row.tileH * 16 / 9 : row.tileH * 2 / 3
+        height: row.height
+
+        PosterCard {
+            visible: tile.card.type !== "more"
+            card: tile.card
+            landscape: tile.wide
+            artWidth: tile.width
+            artHeight: row.tileH
+            showLabel: false
+            showFavorite: false
+            focused: tile.isFocused
+            holding: tile.isFocused && rowHold.down
+            pressed: tileMouse.pressedLook
+            hovered: tileMouse.containsMouse
+        }
+        // "Browse all" tile at the end of the row.
+        Rectangle {
+            visible: tile.card.type === "more"
+            width: tile.width
+            height: row.tileH
+            radius: Theme.coverRadius
+            color: tile.isFocused ? Theme.fillStrong : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? Theme.fillSelected : Theme.fillSubtle
+            border.width: tile.isFocused ? Theme.px(3) : 0
+            border.color: Theme.text
+            scale: tileMouse.pressed ? 0.97 : tile.isFocused ? 1.07 : 1
+            Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
+            Column {
+                anchors.centerIn: parent
+                spacing: Theme.px(12)
+                Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "grid"; size: Theme.px(40) }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Browse all")
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    font.weight: Font.DemiBold
+                }
+            }
+        }
+        HoldMouseArea {
+            id: tileMouse
+            width: tile.width
+            height: row.tileH
+            onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); row.page.openFeatured(tile.card) }
+            onHeld: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
+        }
+    }
+
+    // Tap A opens, hold A (or ☰) shows the title menu.
+    HoldAction {
+        id: rowHold
+        onTap: if (row.currentIndex >= 0) row.page.openFeatured(row.page.featured[row.currentIndex])
+        // Browse all has no title menu: holding it opens it like a tap.
+        onHeld: {
+            var c = row.page.featured[row.currentIndex]
+            if (c && c.type === "more") row.page.openFeatured(c)
+            else app.titleMenu(c)
+        }
+    }
+    Keys.onReturnPressed: (e) => rowHold.pressed(e)
+    Keys.onEnterPressed: (e) => rowHold.pressed(e)
+    Keys.onReleased: (e) => rowHold.keyReleased(e)
+    Keys.onDownPressed: row.page.enterBrowse()
+    Keys.onUpPressed: if (row.page.drivePill.visible) row.page.drivePill.forceActiveFocus()
+    Keys.onPressed: (e) => {
+        var c = row.page.featured[currentIndex]
+        // ☰ on Browse all does nothing (it has no menu) rather
+        // than falling through to Settings.
+        if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
+            if (c.type !== "more") app.titleMenu(c)
+            e.accepted = true
+        }
+    }
+}

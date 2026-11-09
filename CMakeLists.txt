@@ -47,6 +47,12 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
+# Without SDL3 the gamepad code is left out; CI asks for it so that code is
+# compiled and checked too.
+option(KINAZALA_REQUIRE_SDL3 "Fail when SDL3 (gamepads) isn't found" OFF)
+if(KINAZALA_REQUIRE_SDL3 AND NOT SDL3_FOUND)
+    message(FATAL_ERROR "SDL3 not found (pkg-config sdl3)")
+endif()
 pkg_check_modules(AV REQUIRED IMPORTED_TARGET libavformat libavcodec libswscale libavutil)
 
 qt_standard_project_setup(REQUIRES 6.5)
@@ -61,6 +67,12 @@ add_library(kinazala_core STATIC
     src/core/ImageCache.cpp
     src/core/TmdbClient.cpp
     src/core/Library.cpp
+    src/core/LibraryCards.cpp
+    src/core/LibraryFiles.cpp
+    src/core/LibraryInternal.cpp
+    src/core/LibraryMetadata.cpp
+    src/core/LibraryPlayback.cpp
+    src/core/LibraryScan.cpp
     src/core/LibraryUpkeep.cpp
     src/core/AppSettings.cpp
     src/core/FrameGrabber.cpp
@@ -72,21 +84,37 @@ target_include_directories(kinazala_core PUBLIC src)
 target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
 kinazala_dev_options(kinazala_core)
 
-qt_add_executable(kinazala
-    src/main.cpp
-    src/player/MpvItem.cpp
+# The app's other C++ (input, subtitles, trailers, system helpers): a library
+# too, so the tests can use it. Only what QML registers (MpvItem) stays in the
+# executable with the QML module.
+add_library(kinazala_app STATIC
     src/player/MpvNode.cpp
     src/player/TrailerResolver.cpp
+    src/input/InputMapping.cpp
     src/input/GamepadSdl.cpp
     src/input/CecDevice.cpp
     src/input/KeyInjector.cpp
     src/subs/OpenSubtitlesClient.cpp
     src/ScreenInhibitor.cpp
+    src/ScriptRunner.cpp
     src/SteamArtwork.cpp
     src/UiSounds.cpp
 )
+target_include_directories(kinazala_app PUBLIC src src/player)
+target_link_libraries(kinazala_app PUBLIC kinazala_core Qt6::Quick Qt6::DBus Qt6::Multimedia PkgConfig::MPV)
+target_compile_definitions(kinazala_app PUBLIC KINAZALA_VERSION="${PROJECT_VERSION}")
+kinazala_dev_options(kinazala_app)
+if(SDL3_FOUND)
+    target_link_libraries(kinazala_app PRIVATE PkgConfig::SDL3)
+    target_compile_definitions(kinazala_app PRIVATE KINAZALA_HAVE_SDL3)
+endif()
 
-set_source_files_properties(qml/Theme.qml qml/IconData.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_executable(kinazala
+    src/main.cpp
+    src/player/MpvItem.cpp
+)
+
+set_source_files_properties(qml/Theme.qml qml/IconData.qml qml/MaskPool.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kinazala
     URI Kinazala
     VERSION 1.0
@@ -94,13 +122,28 @@ qt_add_qml_module(kinazala
         qml/Main.qml
         qml/Theme.qml
         qml/IconData.qml
+        qml/MaskPool.qml
         qml/Home.qml
+        qml/HomeNotices.qml
+        qml/HeroInfo.qml
+        qml/FeaturedRow.qml
+        qml/CategoryBar.qml
+        qml/LibraryGrid.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml
+        qml/CoverGrid.qml
         qml/Hero.qml
         qml/Details.qml
         qml/Player.qml
         qml/Osd.qml
+        qml/VolumeToast.qml
+        qml/UpNextCard.qml
+        qml/PlaybackFailed.qml
+        qml/ShowEndCard.qml
+        qml/PlaybackOverlay.qml
+        qml/SeekBar.qml
+        qml/VolumePopup.qml
+        qml/ChapterStrip.qml
         qml/SidePanel.qml
         qml/SubtitlePanel.qml
         qml/AudioPanel.qml
@@ -121,12 +164,18 @@ qt_add_qml_module(kinazala
         qml/Badge.qml
         qml/ConfirmDialog.qml
         qml/Toast.qml
+        qml/Modal.qml
+        qml/TabPill.qml
+        qml/TitleActions.qml
         qml/HintBar.qml
         qml/SettingRow.qml
+        qml/FormRow.qml
+        qml/LibraryPage.qml
         qml/Icon.qml
         qml/TimeDialog.qml
         qml/Aurora.qml
         qml/HoldAction.qml
+        qml/HoldMouseArea.qml
         qml/ArtworkPicker.qml
         qml/GridOptions.qml
         qml/RemovedTitles.qml
@@ -143,14 +192,10 @@ qt_add_resources(kinazala "fonts"
     FILES fonts/Inter-Regular.ttf fonts/Inter-Medium.ttf fonts/Inter-SemiBold.ttf fonts/Inter-Bold.ttf
 )
 
-target_include_directories(kinazala PRIVATE src/player)
-target_link_libraries(kinazala PRIVATE kinazala_core Qt6::Quick Qt6::QuickShapes Qt6::DBus Qt6::OpenGL Qt6::Multimedia PkgConfig::MPV)
-target_compile_definitions(kinazala PRIVATE KINAZALA_VERSION="${PROJECT_VERSION}")
+# Qt Quick named here too: the QML type registration of MpvItem looks for
+# the modules this target links itself.
+target_link_libraries(kinazala PRIVATE kinazala_app Qt6::Quick Qt6::QuickShapes Qt6::OpenGL)
 kinazala_dev_options(kinazala)
-if(SDL3_FOUND)
-    target_link_libraries(kinazala PRIVATE PkgConfig::SDL3)
-    target_compile_definitions(kinazala PRIVATE KINAZALA_HAVE_SDL3)
-endif()
 
 install(TARGETS kinazala RUNTIME DESTINATION bin)
 # Steam library artwork, copied into Steam when launched from a shortcut.
@@ -168,9 +213,17 @@ install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/met
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()
-foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database)
+foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
+        tst_tmdbpicks)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
+    kinazala_dev_options(${t})
+    add_test(NAME ${t} COMMAND ${t})
+endforeach()
+# Tests of the app's own C++ (input, player helpers, subtitles).
+foreach(t tst_input tst_player tst_opensubtitles)
+    add_executable(${t} tests/${t}.cpp)
+    target_link_libraries(${t} PRIVATE kinazala_app Qt6::Test)
     kinazala_dev_options(${t})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()

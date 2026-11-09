@@ -59,6 +59,16 @@ QtObject {
     // still shows on a dark backdrop.
     readonly property color glass: Qt.rgba(surfaceHi.r, surfaceHi.g, surfaceHi.b, 0.78)
     readonly property color hairline: Qt.rgba(1, 1, 1, 0.12)      // thin borders on dark panels
+    readonly property color inkOnLight: Qt.rgba(0, 0, 0, 0.6)     // secondary text on a lit (light) row or pill
+    readonly property color dimVideo: "#99000000"                  // over the video, under a dialog
+    readonly property color textShadow: "#60000000"                // raised text over artwork
+    // The page background, see-through: bars and badges over content.
+    function panel(alpha) { return Qt.rgba(bg.r, bg.g, bg.b, alpha) }
+
+    // The library's categories (grid tabs, search filters, Move to), without "All".
+    readonly property var categories: [{ k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") },
+                                       { k: "other", t: qsTr("Other") }]
+    readonly property var allCategories: [{ k: "all", t: qsTr("All") }].concat(categories)
 
     // A metadata line (e.g. "2020 · 1h 25m · ★ 6.6 · Drama") as styled text:
     // the parts in the text colour, only the rating in the accent.
@@ -161,6 +171,31 @@ QtObject {
         // One append for all rows: views then rebuild once, not per row.
         model.append(arr.map(function(c) { return { uid: keyFn(c) } }))
         return true
+    }
+    // syncKeys for a view: when the model had to be rebuilt (the view then
+    // goes back to its first item), the view keeps its place: on the same
+    // title (by key), or at the same position when that title is gone.
+    function syncView(view, model, arr, keyFn) {
+        var was = view.currentIndex
+        var keep = was >= 0 && was < model.count ? model.get(was).uid : ""
+        if (!syncKeys(model, arr, keyFn)) return false
+        var at = -1
+        for (var j = 0; keep !== "" && at < 0 && j < arr.length; ++j)
+            if (keyFn(arr[j]) === keep) at = j
+        view.currentIndex = arr.length === 0 ? -1 : at >= 0 ? at : Math.max(0, Math.min(was, arr.length - 1))
+        return true
+    }
+    // Shows tile `index` of a horizontal list `at` pixels from its left, as
+    // far as the list's ends allow, at once (positionViewAtIndex ignores the
+    // list's margins: the tile sat half off screen, then jumped on a move).
+    function placeAt(list, index, tileW, count, at) {
+        var duration = list.highlightMoveDuration
+        list.highlightMoveDuration = 0
+        list.currentIndex = index
+        var step = tileW + list.spacing
+        var span = count * step - list.spacing
+        list.contentX = Math.max(-list.leftMargin, Math.min(index * step - at, span + list.rightMargin - list.width))
+        list.highlightMoveDuration = duration
     }
     function cardKey(c) { return c.type + ":" + c.id }
     // The value after (dir 1) or before (dir -1) `value` in `list`, wrapping:

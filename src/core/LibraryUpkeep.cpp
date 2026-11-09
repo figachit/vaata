@@ -4,7 +4,7 @@
 
 #include "Library.h"
 
-#include "LibraryText.h"
+#include "LibraryInternal.h"
 #include "NfoReader.h"
 #include "TmdbClient.h"
 
@@ -18,9 +18,7 @@
 #include <QSet>
 #include <QtConcurrent>
 
-using LibraryText::genreNames;
-using LibraryText::sortKey;
-using LibraryText::yearOf;
+using namespace LibraryInternal;
 
 namespace {
 
@@ -200,7 +198,7 @@ void Library::measureCache()
     watcher->setFuture(QtConcurrent::run([dirs = QStringList{m_imagesDir, m_framesDir}]() {
         qint64 total = 0;
         for (const QString &dir : dirs)
-            total += LibraryText::pathSize(dir);
+            total += pathSize(dir);
         return total;
     }));
 }
@@ -235,7 +233,7 @@ void Library::refreshStale()
                     "ORDER BY refreshed_at LIMIT ?",
                     {MetaDone, t - kRefreshOngoing, t - kRefreshAfter, left});
     for (const QVariant &v : shows) {
-        refreshShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt());
+        fetchShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
         --left;
     }
     if (left <= 0)
@@ -244,138 +242,5 @@ void Library::refreshStale()
                                           "AND meta_state=? AND refreshed_at < ? ORDER BY refreshed_at LIMIT ?",
                                           {MetaDone, t - kRefreshAfter, left});
     for (const QVariant &v : movies)
-        refreshMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt());
-}
-
-void Library::refreshMovie(int id, int tmdbId)
-{
-    ++m_metaPending;
-    m_tmdb.movie(tmdbId, [this, id](bool ok, const QJsonObject &m) {
-        const QVariantMap r = m_db.row("SELECT path, locked, poster, poster_path, art_locked FROM items WHERE id=?", {id});
-        if (ok && !r.isEmpty()) {
-            // An .nfo next to the film wins over TMDB, as on the first lookup.
-            const bool nfo
-                = !r.value("locked").toBool() && NfoReader::read(NfoReader::findMovieNfo(r.value("path").toString())).valid;
-            if (!nfo) {
-                const QString title = m.value("title").toString();
-                m_db.write(
-                    "UPDATE items SET title=COALESCE(NULLIF(?,''), title), sort_title=CASE WHEN ?='' THEN sort_title ELSE ? "
-                    "END, year=CASE WHEN ?>0 THEN ? ELSE year END, overview=COALESCE(NULLIF(?,''), overview), "
-                    "runtime=CASE WHEN ?>0 THEN ? ELSE runtime END, rating=?, genres=COALESCE(NULLIF(?,''), genres) "
-                    "WHERE id=?",
-                    {title, title, sortKey(title), yearOf(m.value("release_date").toString()).toInt(),
-                     yearOf(m.value("release_date").toString()).toInt(), m.value("overview").toString(),
-                     m.value("runtime").toInt(), m.value("runtime").toInt(), m.value("vote_average").toDouble(),
-                     genreNames(m.value("genres").toArray()).join(", "), id});
-            }
-            // A new poster only when TMDB's changed, and never one picked by
-            // hand or a local poster.jpg.
-            const QString poster = m.value("poster_path").toString();
-            const QString file = r.value("poster").toString();
-            if (!(r.value("art_locked").toInt() & 1) && !poster.isEmpty() && (file.isEmpty() || isCached(file))
-                && poster != r.value("poster_path").toString()) {
-                setImage("items", id, "poster", TmdbClient::imageUrl(poster, "w342"));
-                m_db.write("UPDATE items SET poster_path=? WHERE id=?", {poster, id});
-            }
-            applyExtras("items", id, m, true);
-            m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {now(), id});
-            scheduleChanged();
-        }
-        metaTaskDone();
-    });
-}
-
-void Library::refreshShow(int showId, int tmdbId)
-{
-    ++m_metaPending;
-    m_tmdb.tv(tmdbId, [this, showId, tmdbId](bool ok, const QJsonObject &t) {
-        const QVariantMap r = m_db.row("SELECT dir, locked, poster, poster_path, art_locked FROM shows WHERE id=?", {showId});
-        if (ok && !r.isEmpty()) {
-            const bool nfo
-                = !r.value("locked").toBool() && NfoReader::read(NfoReader::findShowNfo(r.value("dir").toString())).valid;
-            if (!nfo) {
-                const QString title = t.value("name").toString();
-                m_db.write(
-                    "UPDATE shows SET title=COALESCE(NULLIF(?,''), title), sort_title=CASE WHEN ?='' THEN sort_title ELSE ? "
-                    "END, overview=COALESCE(NULLIF(?,''), overview), rating=?, genres=COALESCE(NULLIF(?,''), genres) "
-                    "WHERE id=?",
-                    {title, title, sortKey(title), t.value("overview").toString(), t.value("vote_average").toDouble(),
-                     genreNames(t.value("genres").toArray()).join(", "), showId});
-            }
-            const QString poster = t.value("poster_path").toString();
-            const QString file = r.value("poster").toString();
-            if (!(r.value("art_locked").toInt() & 1) && !poster.isEmpty() && (file.isEmpty() || isCached(file))
-                && poster != r.value("poster_path").toString()) {
-                setImage("shows", showId, "poster", TmdbClient::imageUrl(poster, "w342"));
-                m_db.write("UPDATE shows SET poster_path=? WHERE id=?", {poster, showId});
-            }
-            applyExtras("shows", showId, t, true);
-            m_db.writeQuiet("UPDATE shows SET refreshed_at=?, ongoing=? WHERE id=?", {now(), isOngoing(t), showId});
-            refreshSeasons(showId, tmdbId);
-            scheduleChanged();
-        }
-        metaTaskDone();
-    });
-}
-
-// Episode titles, descriptions and stills of the seasons on disk, and the
-// season posters, as TMDB has them now (new episodes get theirs this way too).
-void Library::refreshSeasons(int showId, int tmdbId)
-{
-    const QVariantList seasons
-        = m_db.rows("SELECT DISTINCT season FROM items WHERE show_id=? AND missing=0 AND season>0", {showId});
-    for (const QVariant &v : seasons) {
-        const int season = v.toMap().value("season").toInt();
-        ++m_metaPending;
-        m_tmdb.season(tmdbId, season, [this, showId, season](bool ok, const QJsonObject &js) {
-            if (ok) {
-                QHash<int, QJsonObject> byNumber;
-                const QJsonArray episodes = js.value("episodes").toArray();
-                for (const auto &e : episodes)
-                    byNumber.insert(e.toObject().value("episode_number").toInt(), e.toObject());
-                const QVariantList eps = m_db.rows("SELECT id, path, episode, still, still_path FROM items "
-                                                   "WHERE show_id=? AND season=? AND missing=0",
-                                                   {showId, season});
-                m_db.transaction();
-                for (const QVariant &ev : eps) {
-                    const QVariantMap e = ev.toMap();
-                    const auto it = byNumber.constFind(e.value("episode").toInt());
-                    if (it == byNumber.constEnd())
-                        continue;
-                    const QJsonObject &je = *it;
-                    const int id = e.value("id").toInt();
-                    if (!NfoReader::read(NfoReader::findEpisodeNfo(e.value("path").toString())).valid)
-                        m_db.write(
-                            "UPDATE items SET title=COALESCE(NULLIF(?,''), title), overview=COALESCE(NULLIF(?,''), overview), "
-                            "air_date=?, runtime=CASE WHEN ?>0 THEN ? ELSE runtime END, rating=?, tmdb_id=?, meta_state=? "
-                            "WHERE id=?",
-                            {je.value("name").toString(), je.value("overview").toString(), je.value("air_date").toString(),
-                             je.value("runtime").toInt(), je.value("runtime").toInt(), je.value("vote_average").toDouble(),
-                             je.value("id").toInt(), MetaDone, id});
-                    const QString still = je.value("still_path").toString();
-                    const QString file = e.value("still").toString();
-                    if (!still.isEmpty() && (file.isEmpty() || isCached(file)) && still != e.value("still_path").toString()) {
-                        setImage("items", id, "still", TmdbClient::imageUrl(still, "w780"));
-                        m_db.write("UPDATE items SET still_path=? WHERE id=?", {still, id});
-                    }
-                }
-                if (!commitOrReport()) {
-                    metaTaskDone(); // the task is over either way
-                    return;
-                }
-                const QString poster = js.value("poster_path").toString();
-                const QVariantMap s = m_db.row("SELECT poster_path FROM seasons WHERE show_id=? AND season=?", {showId, season});
-                if (s.isEmpty())
-                    m_db.write("INSERT OR IGNORE INTO seasons(show_id, season, title, overview) VALUES(?,?,?,?)",
-                               {showId, season, js.value("name").toString(), js.value("overview").toString()});
-                else
-                    m_db.write("UPDATE seasons SET title=?, overview=? WHERE show_id=? AND season=?",
-                               {js.value("name").toString(), js.value("overview").toString(), showId, season});
-                if (!poster.isEmpty() && poster != s.value("poster_path").toString())
-                    setSeasonPoster(showId, season, poster);
-                scheduleChanged();
-            }
-            metaTaskDone();
-        });
-    }
+        fetchMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
 }

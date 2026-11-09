@@ -1,0 +1,189 @@
+import QtQuick
+
+// The menus for a title, an episode and a file (hold A, ☰, a long press or
+// More… on a title page), and what their choices do. One instance, in Main.
+Item {   // (an Item only to hold the Connections below)
+    id: actions
+
+    // Everything you can do with a title, from anywhere a poster is shown
+    // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page).
+    function titleMenu(card, fromDetails) {
+        sounds.input()   // often after a long press: its menu still answers it
+        if (!card || card.type === "more") return
+        var type = card.type === "movie" ? "movie" : "show"
+        var id = card.type === "episode" ? card.showId : card.id
+        var d = library.details(type, id)
+        if (d.id === undefined) return
+        if (fromDetails) {
+            // The title page's ⋯ button: only what the page has no button for
+            // (play, watched, favorite and Identify are there already), and
+            // the More… items directly, not one menu deeper.
+            var rest = []
+            if (d.matched)
+                rest.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
+            app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)))
+            return
+        }
+        var playId = card.type === "episode" ? card.id : d.playId
+        var pos = playId > 0 ? (library.playInfo(playId).position || 0) : 0
+        var label = card.type === "episode" ? card.code : (type === "show" ? d.playLabel : "")
+        var list = []
+        if (playId > 0) {
+            if (pos > 30) {
+                list.push({ text: label ? qsTr("Resume %1").arg(label) : qsTr("Resume from %1").arg(Theme.formatTime(pos)),
+                            action: function() { app.startPlayer(playId, pos) } })
+                list.push({ text: qsTr("Start over"), action: function() { app.startPlayer(playId, 0) } })
+            } else {
+                list.push({ text: label ? qsTr("Play %1").arg(label) : qsTr("Play"), action: function() { app.startPlayer(playId, 0) } })
+            }
+        }
+        list.push({ text: qsTr("Open title page"), action: function() { app.openDetails(type, id) } })
+        list.push({ text: d.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
+                    action: function() { library.setWatched(type, id, !d.watched) } })
+        list.push({ text: d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+                    action: function() { library.toggleFavorite(type, id) } })
+        if (d.matched)
+            list.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
+        else
+            list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
+        list.push({ text: qsTr("More…"), action: function() { actions.moreMenu(type, id, d) } })
+        app.confirm(d.title, d.subtitle || "", list)
+    }
+    // One episode: play/resume, watched, favorite (its own, shown in the
+    // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
+    function episodeMenu(ep) {
+        sounds.input()   // often after a long press: its menu still answers it
+        if (!ep || ep.id === undefined) return
+        var pos = library.playInfo(ep.id).position || 0
+        var list = []
+        if (pos > 30) {
+            list.push({ text: qsTr("Resume from %1").arg(Theme.formatTime(pos)), action: function() { app.startPlayer(ep.id, pos) } })
+            list.push({ text: qsTr("Start over"), action: function() { app.startPlayer(ep.id, 0) } })
+        } else {
+            list.push({ text: qsTr("Play"), action: function() { app.startPlayer(ep.id, 0) } })
+        }
+        list.push({ text: ep.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
+                    action: function() { library.setWatched("episode", ep.id, !ep.watched) } })
+        list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(ep.id) } })
+        // (A film's part is no episode: the film itself is the favourite.)
+        if (ep.type !== "part")
+            list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
+                        action: function() {
+                            library.toggleEpisodeFavorite(ep.id)
+                            app.toast(ep.episodeFavorite ? qsTr("Removed from favorites") : qsTr("Added to the show's favorites"))
+                        } })
+        app.confirm((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
+    }
+
+    // File info: the probe reads the file in the background; the dialog
+    // opens when it answers (only for the file asked for last).
+    property int fileInfoId: 0
+    function showFileInfo(itemId) {
+        fileInfoId = itemId
+        library.requestFileInfo(itemId)
+    }
+    Connections {
+        target: library
+        function onFileInfoReady(itemId, info) {
+            if (itemId !== actions.fileInfoId) return
+            actions.fileInfoId = 0
+            var p = library.playInfo(itemId)
+            var title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
+            app.openFileInfo(title, info)
+        }
+    }
+
+    // Less frequent actions, behind More… in the title menu (and listed
+    // directly in the title page's ⋯ menu).
+    function moreMenu(type, id, d) { app.confirm(d.title, d.subtitle || "", actions.moreItems(type, id, d)) }
+    function moreItems(type, id, d) {
+        var list = []
+        if (d.matched)
+            list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
+        // A show's file: the episode Play would start.
+        var fileId = type === "movie" ? id : (d.playId || 0)
+        if (fileId > 0)
+            list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(fileId) } })
+        list.push({ text: qsTr("Move to category…"), action: function() { actions.categoryMenu(type, id, d.title, d.category || "") } })
+        list.push({ text: d.hidden ? qsTr("Unhide") : qsTr("Hide"), action: function() {
+            library.setHidden(type, id, !d.hidden)
+            app.toast(d.hidden ? qsTr("“%1” is visible again").arg(d.title)
+                           : qsTr("“%1” hidden. Settings → Hidden titles brings it back.").arg(d.title))
+        } })
+        list.push({ text: qsTr("Remove from library…"), danger: true, action: function() { actions.removeMenu(type, id, d.title) } })
+        return list
+    }
+    // Remove a title for good: out of the library (files kept, never re-added),
+    // or with its files deleted from disk after a second confirmation.
+    function removeMenu(type, id, title) {
+        var info = library.removalInfo(type, id)
+        var where = info.paths.join("\n")
+        // Don't stay on the page of a title that no longer exists.
+        var leave = function() { app.leaveTitlePage() }
+        app.confirm(qsTr("Remove “%1”?").arg(title),
+                    qsTr("It disappears from Kinazala and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back."), [
+            { text: qsTr("Remove from library"), action: function() {
+                library.removeTitle(type, id, false)
+                sounds.play("remove")
+                app.toast(qsTr("“%1” removed from the library").arg(title))
+                leave()
+            } },
+            { text: qsTr("Delete files from disk…"), action: function() {
+                app.confirm(qsTr("Delete “%1” from disk?").arg(title),
+                            (info.files === 1 ? qsTr("1 file, %1, will be deleted permanently:").arg(Theme.formatSize(info.bytes))
+                                               : qsTr("%1 files, %2, will be deleted permanently:").arg(info.files).arg(Theme.formatSize(info.bytes)))
+                            + "\n" + where + "\n" + qsTr("This can't be undone."), [
+                    { text: qsTr("Cancel"), action: null },
+                    { text: qsTr("Delete permanently"), danger: true, action: function() {
+                        if (library.removeTitle(type, id, true)) {
+                            sounds.play("remove")
+                            app.toast(qsTr("“%1” deleted").arg(title))
+                            leave()
+                        } else {
+                            app.toast(qsTr("Couldn't delete all files of “%1”. Is the drive read-only?").arg(title))
+                        }
+                    } },
+                ])
+            } },
+            { text: qsTr("Cancel"), action: null },
+        ])
+    }
+    function categoryMenu(type, id, title, current) {
+        var cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)
+        app.confirm(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
+            return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
+                // A show moved to Movies is probably a film in parts, or a
+                // movie misread as a show: offer to make it movies for real.
+                if (type === "show" && c.k === "movies") app.showToMoviesMenu(id, title)
+                else if (type === "movie" && c.k === "shows") app.movieToShowMenu(id, title)
+                else library.setCategory(type, id, c.k)
+            } }
+        }))
+    }
+    function showToMoviesMenu(id, title) {
+        app.confirm(qsTr("Make “%1” movies?").arg(title),
+                    qsTr("Each of its files becomes a movie and is looked up again. Watch state is kept, and a rescan won't make it a series again."), [
+            { text: qsTr("Make movies"), action: function() {
+                var n = library.convertToMovies(id, 0).length
+                if (n === 0) return   // not saved: the library error says why
+                app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(title) : qsTr("“%1” is now %2 movies").arg(title).arg(n))
+                app.backPast("show", id)
+            } },
+            { text: qsTr("List under Movies only"), action: function() { library.setCategory("show", id, "movies") } },
+            { text: qsTr("Cancel"), action: null } ])
+    }
+
+    function movieToShowMenu(id, title) {
+        app.confirm(qsTr("Make “%1” a series?").arg(title),
+                    qsTr("It and the other videos in its folder become episodes of one series, looked up again. Watch state is kept, and a rescan won't make them movies again."), [
+            { text: qsTr("Make a series"), action: function() {
+                var showId = library.convertToShow(id, 0)
+                if (showId <= 0) return
+                app.toast(qsTr("“%1” is now a series").arg(title))
+                app.backPast("movie", id)
+                app.openDetails("show", showId)
+            } },
+            { text: qsTr("List under Series only"), action: function() { library.setCategory("movie", id, "shows") } },
+            { text: qsTr("Cancel"), action: null } ])
+    }
+}

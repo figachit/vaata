@@ -2,11 +2,9 @@ import QtQuick
 
 // Pick a library folder with the D-pad. A opens a folder, "Use this folder"
 // adds it, B goes up a level (or closes at the top).
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    backKeys: false   // its own Back handling, below
     property string path: ""
     readonly property var entries: {
         var out = []
@@ -86,8 +84,9 @@ FocusScope {
         hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
     }
 
-    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
-    Keys.onEscapePressed: {
+    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
+    Keys.onEscapePressed: (e) => {
+        if (e.isAutoRepeat) return
         if (path === "") app.back()
         else {
             // Back to the list of places at a place or at "/" (above Home via

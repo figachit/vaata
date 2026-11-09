@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QObject>
 #include <QPointer>
 #include <QProcess>
@@ -15,6 +16,13 @@ public:
     // Answers with resolved(); a newer call cancels the one before.
     Q_INVOKABLE void resolve(const QString &youtubeKey);
     Q_INVOKABLE void cancel();
+
+    // The stream URLs in yt-dlp's -j output: separate video and audio when it
+    // picked two formats, else one URL with both.
+    struct Streams {
+        QString video, audio, userAgent;
+    };
+    static Streams streamsFrom(const QJsonObject &info);
 
 signals:
     // On success video is set (audio when separate); otherwise error is.

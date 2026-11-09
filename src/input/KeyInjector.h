@@ -14,6 +14,11 @@
 // keyboard keys (B -> Esc, D-pad -> arrows) for the same button press we read
 // through SDL. A key from one source is dropped if the other source produced
 // the same key moments earlier.
+//
+// Each press names its holder (a device, or one part of it: the gamepad's
+// buttons and its stick are separate holders). A key two holders press (the
+// D-pad and the stick both on Up) is released when the last one lets go, and
+// one device going away releases only what it held.
 class KeyInjector : public QObject {
     Q_OBJECT
     // "gamepad", "remote" (HDMI-CEC) or "keyboard": whichever was used last.
@@ -26,12 +31,13 @@ public:
     explicit KeyInjector(QObject *parent = nullptr);
 
     // mode: the input method shown in button hints ("gamepad" or "remote").
-    void press(int key, bool repeatable, const QString &mode = QStringLiteral("gamepad"));
+    void press(int key, bool repeatable, const QString &mode, const QString &holder);
     // Keys that repeat while held (moving and seeking), the same for every
     // input device.
     static bool isRepeatable(int key);
-    void release(int key);
-    void releaseAll();
+    void release(int key, const QString &holder);
+    // Everything the holder still holds, e.g. when its device goes away.
+    void releaseAll(const QString &holder);
 
     // Every key press that reaches the window (keyboard, controller or
     // remote), before the items see it; not repeats.
@@ -54,7 +60,8 @@ private:
     void setMouseActive(bool active);
     bool m_mouseActive = false;
     QString m_inputMode = "gamepad";
-    QHash<int, QTimer *> m_repeat;
+    QHash<int, QTimer *> m_repeat; // held keys (a null timer: no repeat)
+    QHash<int, QSet<QString>> m_holders; // held key -> who holds it
     QElapsedTimer m_clock;
     QHash<int, qint64> m_lastInjected; // key -> ms timestamp of our last press
     QHash<int, qint64> m_lastReal; // key -> ms timestamp of last keyboard press

@@ -5,8 +5,12 @@ import Kinazala
 // Same overlay as the movie player (without subtitle/audio buttons); no watch
 // state. A / Space pauses, ◀▶ seek 10 s, ▲▼ show the controls, B hides
 // them and then leaves. While loading, the title logo breathes.
-FocusScope {
+PlaybackOverlay {
     id: page
+    video: mpv
+    controls: osd
+    osdAllowed: started
+    onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
     Binding { target: sounds; property: "suppressed"; value: true }   // nothing over a trailer
     property string youtubeKey
     property string title
@@ -21,49 +25,15 @@ FocusScope {
         anchors.fill: parent
         onFileLoaded: { page.started = true; page.error = ""; loadTimeout.stop() }
         onEofChanged: if (eof && page.started) app.back()
-        onPausedChanged: if (paused) page.showOsd(); else osdTimer.restart()
+        onPausedChanged: if (paused) page.showOsd(); else page.restartOsdTimer()
     }
 
-    function showOsd(zone) {
-        if (!page.started) return
-        osd.shown = true
-        osdTimer.restart()
-        if (zone) osd.focusZone(zone)
-    }
-    function hideOsd() {
-        osd.shown = false
-        osd.focus = false
-        page.forceActiveFocus()
-    }
-    function setVolume(v) {
-        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / 5) * 5))
-        app.muted = false
-        mpv.setProp("volume", app.volume)
-        mpv.setProp("mute", false)
-    }
-    Timer { id: osdTimer; interval: 4000; onTriggered: if (!mpv.paused) page.hideOsd() }
-
-    // Mouse: move to show the controls, click to pause, wheel for volume.
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        onPositionChanged: page.showOsd()
-        onClicked: { if (page.started) { mpv.togglePause(); page.showOsd() } }
-        onWheel: (w) => { if (w.angleDelta.y !== 0) page.setVolume(app.volume + (w.angleDelta.y > 0 ? 5 : -5)) }
-    }
 
     Component.onCompleted: {
-        mpv.setProp("volume", app.volume)
-        mpv.setProp("mute", app.muted)
         trailers.resolve(youtubeKey)
-        inhibitor.active = true
-        library.playing = true
     }
     Component.onDestruction: {
-        sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
         trailers.cancel()
-        inhibitor.active = false
-        library.playing = false
     }
 
     Connections {
@@ -120,7 +90,7 @@ FocusScope {
         muted: app.muted
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
-        onActivity: osdTimer.restart()
+        onActivity: page.restartOsdTimer()
         onHideRequested: page.hideOsd()
         onSeekKey: (dir, autoRepeat) => mpv.seek(dir * 10)
         onVolumeStep: (dir) => page.setVolume(app.volume + dir * 5)
@@ -133,15 +103,16 @@ FocusScope {
             case "fwd10": mpv.seek(10); break
             case "chapterPrev": mpv.command(["add", "chapter", -1]); break
             case "chapterNext": mpv.command(["add", "chapter", 1]); break
-            case "volume": app.muted = !app.muted; mpv.setProp("mute", app.muted); break
+            case "volume": page.toggleMute(); break
             case "exit": app.back(); return
             }
-            osdTimer.restart()
+            page.restartOsdTimer()
         }
     }
 
     focus: true
     Keys.onPressed: (e) => {
+        if (page.ignoreRepeat(e)) return
         switch (e.key) {
         case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: case Qt.Key_MediaPlay: case Qt.Key_MediaPause:
             if (page.started) { mpv.togglePause(); page.showOsd("bar") }

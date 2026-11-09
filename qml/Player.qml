@@ -1,9 +1,24 @@
 import QtQuick
-import QtQuick.Effects
 import Kinazala
 
-FocusScope {
+PlaybackOverlay {
     id: player
+    video: mpv
+    controls: osd
+    osdAllowed: panel === ""
+    keepOsd: nextCard.hasFocus
+    onScrubCancelled: cancelScrub()
+    onVideoClicked: {
+        if (player.panel === "subs") subPanel.close()
+        else if (player.panel === "audio") audioPanel.close()
+        else if (player.panel === "goto") timeDialog.close()
+        else { mpv.togglePause(); player.showOsd() }
+    }
+    onVideoDoubleClicked: {
+        if (player.panel !== "") return
+        mpv.togglePause()   // undo the first click's pause toggle
+        app.toggleFullScreen()
+    }
     property int itemId: 0
     property real startPosition: 0
     property var info: ({})
@@ -155,22 +170,6 @@ FocusScope {
     }
     readonly property var nextInfo: hasNext ? library.playInfo(info.nextId) : ({})
 
-    // Shows the overlay. `zone` ("bar", "controls", "top" or a button key)
-    // also moves focus into it; without it focus stays where it is (mouse).
-    function showOsd(zone) {
-        if (panel !== "") return
-        osd.shown = true
-        osdTimer.restart()
-        if (zone) osd.focusZone(zone)
-    }
-    function hideOsd() {
-        if (scrubbing) { cancelScrub(); return }
-        osd.shown = false
-        // Clear the overlay's focus first, otherwise the player FocusScope
-        // hands active focus straight back to it.
-        osd.focus = false
-        player.forceActiveFocus()
-    }
     function seekBy(sec) {
         mpv.seek(sec, false)
         showOsd("bar")
@@ -180,7 +179,6 @@ FocusScope {
     //  • holding scrubs a preview marker (the video keeps playing) that
     //    speeds up the longer the button is held, capped relative to the
     //    film's length; releasing jumps there, B cancels.
-    property bool scrubbing: false
     property real scrubPos: 0
     property real holdStart: 0
     property real lastTick: 0
@@ -212,23 +210,11 @@ FocusScope {
         scrubbing = false
         mpv.seek(scrubPos, true)
         osd.endPreview(true)
-        osdTimer.restart()
+        player.restartOsdTimer()
     }
     function cancelScrub() {
         scrubbing = false
         osd.endPreview(false)
-    }
-    function setVolume(v) {
-        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / 5) * 5))
-        app.muted = false
-        mpv.setProp("volume", app.volume)
-        mpv.setProp("mute", false)
-        volumeFlash.restart()
-    }
-    function toggleMute() {
-        app.muted = !app.muted
-        mpv.setProp("mute", app.muted)
-        volumeFlash.restart()
     }
     function nextChapter() {
         if (mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)
@@ -263,20 +249,13 @@ FocusScope {
         mpv.setProp("alang", settings.audioLanguages)
         applySubStyle()
         applyAudio()
-        mpv.setProp("volume", app.volume)
-        mpv.setProp("mute", app.muted)
         load(itemId, startPosition)
-        inhibitor.active = true
-        library.playing = true   // pauses background work (episode stills)
     }
     Component.onDestruction: {
-        sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
         if (!exiting) {   // exit() saved already; after mpv.stop() the position reads 0
             save()
             endSession(false)
         }
-        inhibitor.active = false
-        library.playing = false
     }
 
     Connections {
@@ -329,7 +308,7 @@ FocusScope {
             player.save()
             inhibitor.active = !paused
             if (paused) player.showOsd()
-            else osdTimer.restart()
+            else player.restartOsdTimer()
         }
         onEofChanged: {
             if (!eof) return
@@ -349,34 +328,12 @@ FocusScope {
                 player.failedDrive = f.drive || ""
                 player.failure = f.state === "drive" || f.state === "missing" ? f.state : "decode"
                 player.hideOsd()
-                Qt.callLater(function() { failCard.forceActiveFocus() })
+                Qt.callLater(function() { failView.focusCard() })
             }
         }
         onChapterChanged: if (player.inIntro && settings.skipIntro) player.nextChapter()
     }
 
-    // Mouse: move to show the controls, click to pause (or close an open
-    // panel), double-click for fullscreen, wheel for volume.
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        onPositionChanged: player.showOsd()
-        onClicked: {
-            if (player.panel === "subs") subPanel.close()
-            else if (player.panel === "audio") audioPanel.close()
-            else if (player.panel === "goto") timeDialog.close()
-            else { mpv.togglePause(); player.showOsd() }
-        }
-        onDoubleClicked: {
-            if (player.panel !== "") return
-            mpv.togglePause()   // undo the first click's pause toggle
-            app.toggleFullScreen()
-        }
-        onWheel: (w) => {
-            if (player.panel === "" && w.angleDelta.y !== 0)
-                player.setVolume(app.volume + (w.angleDelta.y > 0 ? 5 : -5))
-        }
-    }
 
     Timer { interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
@@ -390,13 +347,6 @@ FocusScope {
         finishTimer.start()
     }
     Timer { id: finishTimer; interval: 7000; onTriggered: player.exit() }
-    Timer {
-        id: osdTimer
-        interval: 4000
-        onTriggered: if (!mpv.paused && !seekMouseActive() && !player.scrubbing && !nextCard.hasFocus) player.hideOsd()
-        function seekMouseActive() { return osd.seekPreview >= 0 }
-    }
-    Timer { id: volumeFlash; interval: 1500 }
 
     // Opening / buffering: the title logo breathes (as for trailers).
     LoadingLogo {
@@ -415,7 +365,7 @@ FocusScope {
         anchors.centerIn: parent
         visible: mpv.paused && player.panel === "" && !loadingLogo.visible && !player.finished
         width: Theme.px(88); height: width; radius: width / 2
-        color: "#99000000"
+        color: Theme.dimVideo
         Text {
             anchors.centerIn: parent
             text: "❚❚"
@@ -437,10 +387,10 @@ FocusScope {
         hasNext: player.hasNext
         volume: app.volume
         muted: app.muted
-        onActivity: osdTimer.restart()
+        onActivity: player.restartOsdTimer()
         onHideRequested: player.hideOsd()
         // The Up next card sits to the right, above the buttons: ▶ goes on into it.
-        onEdgeRight: if (nextCard.visible) cardNext.forceActiveFocus()
+        onEdgeRight: if (nextCard.visible) nextCard.focusIn()
         onSeekKey: (dir, autoRepeat) => player.seekKey(dir, autoRepeat)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
@@ -448,7 +398,7 @@ FocusScope {
         // button applies to them too).
         isEpisode: player.info.kind === "episode" || player.info.part > 0
         autoplay: settings.autoplayNext
-        onChapterSeek: (t) => { mpv.seek(t, true); osdTimer.restart() }
+        onChapterSeek: (t) => { mpv.seek(t, true); player.restartOsdTimer() }
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
@@ -471,45 +421,14 @@ FocusScope {
             case "audio": player.openPanel("audio"); return
             case "exit": player.exit(); return
             }
-            osdTimer.restart()
+            player.restartOsdTimer()
         }
     }
 
     // Volume level, shown briefly after a change.
-    Rectangle {
-        visible: volumeFlash.running && !osd.volumeFocused
-        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.px(36) }
-        width: volRow.width + Theme.px(32)
-        height: Theme.px(48)
-        radius: height / 2
-        color: "#CC161A21"
-        Row {
-            id: volRow
-            anchors.centerIn: parent
-            spacing: Theme.px(12)
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                name: app.muted || app.volume <= 0 ? "mute" : app.volume < 50 ? "volumeLow" : "volume"
-            }
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.px(160); height: Theme.px(6); radius: height / 2
-                color: Theme.track
-                Rectangle {
-                    width: parent.width * (app.muted ? 0 : Math.min(1, app.volume / Theme.maxVolume))
-                    height: parent.height; radius: height / 2
-                    color: Theme.accent
-                }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: app.muted ? qsTr("Muted") : Math.round(app.volume) + "%"
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
-                font.features: { "tnum": 1 }
-            }
-        }
+    VolumeToast {
+        visible: player.volumeShown && !osd.volumeFocused
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.max(Theme.px(36), Theme.safeY) }
     }
 
     // Skip intro (Netflix style: the button takes A while visible).
@@ -527,260 +446,23 @@ FocusScope {
     // Up next: appears when the credits start. A plays the next episode now
     // (this one counts as watched), B keeps watching the credits. With
     // autoplay on, the next episode starts by itself after a countdown.
-    Rectangle {
+UpNextCard {
         id: nextCard
-        visible: player.started && player.hasNext && !player.nextDismissed && player.panel === "" && !osd.chaptersOpen
-                 && mpv.position >= player.creditsStart
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.px(200) : Theme.px(48)) + Theme.safeY }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
-        width: Theme.px(440)
-        // At least the still's 16:9; taller when a long title wraps.
-        height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48))
-        radius: Theme.radius * 1.5
-        color: "#EE161A21"
-
-        property int countdown: 15
-        readonly property bool hasFocus: cardNext.activeFocus || cardCredits.activeFocus
-        onVisibleChanged: {
-            countdown = 15
-            if (!visible && hasFocus) player.showOsd("controls")   // don't leave focus on a hidden card
-        }
-        // Back to the player's buttons (the card is above their right end).
-        function leave() { player.showOsd("controls"); osd.focusLastButton() }
-        Timer {
-            running: nextCard.visible && settings.autoplayNext && !mpv.paused
-            interval: 1000
-            repeat: true
-            onTriggered: if (--nextCard.countdown == 0) player.playNext()   // once, not on every later tick
-        }
-        MouseArea { anchors.fill: parent }   // clicks on the card don't pause the video
-
-        // The next episode's still fills the card, darkening towards the
-        // bottom where the text and buttons sit (no still: the plain card).
-        RoundedImage {
-            anchors.fill: parent
-            radius: nextCard.radius
-            source: player.nextInfo.still || ""
-            sourceWidth: width * 1.2
-            asynchronous: true
-        }
-        // Dark enough behind the text (about 80% from where it starts) for
-        // a bright still too.
-        Scrim {
-            anchors.fill: parent
-            radius: nextCard.radius
-            tone: "black"
-            from: 0.15
-            to: 0.9
-            end: 0.55
-        }
-
-        readonly property bool newSeason: player.info.season > 0 && player.nextInfo.season > player.info.season
-
-        Column {
-            id: cardCol
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(20) }
-            spacing: Theme.px(4)
-            // "UP NEXT   S1 · E51": the label in amber, the episode dim; the
-            // first episode of a new season says so, in amber too.
-            Text {
-                width: parent.width
-                textFormat: Text.StyledText
-                text: {
-                    var n = player.nextInfo
-                    // A film in parts: "UP NEXT   PART 2".
-                    var ep = n.part > 0 ? Theme.escapeHtml(qsTr("Part %1").arg(n.part))
-                           : n.season > 0 ? (nextCard.newSeason ? "<font color=\"" + Theme.accent + "\">"
-                                                                   + Theme.escapeHtml(qsTr("Season %1").arg(n.season)) + "</font>"
-                                                                 : Theme.escapeHtml(qsTr("S%1").arg(n.season)))
-                                             + "&nbsp;·&nbsp;" + Theme.escapeHtml(qsTr("E%1").arg(n.episode))
-                           : n.episode > 0 ? Theme.escapeHtml(qsTr("Special %1").arg(n.episode)) : ""
-                    return "<font color=\"" + Theme.accent + "\">" + Theme.escapeHtml(qsTr("Up next")) + "</font>"
-                           + (ep ? "&nbsp;&nbsp;&nbsp;" + ep : "")
-                }
-                color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontSmall
-                font.weight: Font.DemiBold
-                font.capitalization: Font.AllUppercase
-                font.letterSpacing: Theme.capsSpacing
-                font.features: { "tnum": 1 }
-                elide: Text.ElideRight
-            }
-            Text {
-                width: parent.width
-                visible: text !== ""
-                // An episode's title; for a film's next part, the film's.
-                text: player.nextInfo.episodeTitle || (player.nextInfo.part > 0 ? player.nextInfo.title || "" : "")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                style: Text.Raised; styleColor: "#60000000"
-            }
-            Item { width: 1; height: Theme.px(14) }
-            Row {
-                spacing: Theme.px(10)
-                Button {
-                    id: cardNext
-                    // A plays it: drawn as the chosen button (the light pill
-                    // focus uses), not amber, which would shout over the video.
-                    // With focus in the card, only the focused button is lit.
-                    selected: !nextCard.hasFocus
-                    Keys.onRightPressed: cardCredits.forceActiveFocus()
-                    Keys.onLeftPressed: nextCard.leave()
-                    Keys.onDownPressed: nextCard.leave()
-                    Keys.onUpPressed: {}
-                    icon: "play"
-                    hint: "A"
-                    hintOnDemand: true
-                    text: qsTr("Next episode")
-                    onActivated: player.playNext()
-                }
-                Button {
-                    id: cardCredits
-                    Keys.onLeftPressed: cardNext.forceActiveFocus()
-                    Keys.onRightPressed: {}
-                    Keys.onDownPressed: nextCard.leave()
-                    Keys.onUpPressed: {}
-                    hint: "B"
-                    hintOnDemand: true
-                    text: qsTr("Watch credits")
-                    // The card goes; if it had focus, the player's buttons take it (onVisibleChanged).
-                    onActivated: player.nextDismissed = true
-                }
-            }
-        }
-        // Autoplay: a thin accent line right along the card's bottom edge
-        // drains over the countdown (and stops while paused), instead of a
-        // number ticking in the button's label. Masked to the card's shape,
-        // so it follows the rounded corners.
-        Item {
-            id: drain
-            anchors.fill: parent
-            visible: settings.autoplayNext
-            property real remaining: 1   // of the countdown, 1 → 0
-            NumberAnimation on remaining {
-                running: nextCard.visible && settings.autoplayNext
-                paused: running && mpv.paused
-                from: 1; to: 0; duration: 15000
-            }
-            layer.enabled: visible
-            layer.effect: MultiEffect {
-                maskEnabled: true
-                maskSource: drainMask
-                maskThresholdMin: 0.5
-                maskSpreadAtMin: 1.0
-            }
-            Rectangle {
-                anchors { left: parent.left; bottom: parent.bottom }
-                width: parent.width * drain.remaining
-                height: Theme.px(3)
-                color: Theme.accent
-            }
-        }
-        Item {
-            id: drainMask
-            anchors.fill: parent
-            visible: false
-            layer.enabled: true
-            Rectangle { anchors.fill: parent; radius: nextCard.radius; antialiasing: true }
-        }
-        // The edge on top of the picture, so the card stays crisp on bright video.
-        Rectangle { anchors.fill: parent; radius: nextCard.radius; color: "transparent"; border.width: 1; border.color: Theme.hairline }
+        playback: player
+        video: mpv
+        controls: osd
     }
 
-    // Playback failed: a card that says why, with Try again and Back. It
-    // stays until you choose (no timer closing the player under you).
-    Item {
+    // Playback failed: why, and what to do (PlaybackFailed).
+PlaybackFailed {
         id: failView
-        anchors.fill: parent
-        z: 6
-        visible: player.failure !== ""
-        Rectangle { anchors.fill: parent; color: "#CC000000" }
-        MouseArea { anchors.fill: parent }
-        EmptyState {
-            id: failCard
-            anchors.centerIn: parent
-            error: true
-            art: player.failure === "drive" ? "drive" : player.failure === "missing" ? "file" : "film"
-            title: player.failure === "drive" ? qsTr("%1 isn't connected").arg(player.failedDrive || qsTr("The drive"))
-                 : player.failure === "missing" ? qsTr("This file was moved or renamed")
-                 : qsTr("Couldn't play this file")
-            message: player.failure === "drive" ? qsTr("Plug the drive back in, then try again. Your place is saved.")
-                   : player.failure === "missing" ? qsTr("Rescan the library to find it again.") + "\n" + (player.info.path || "")
-                   : qsTr("It may be damaged, or in a format that can't be played.")
-            actionText: player.failure === "missing" ? qsTr("Rescan library") : qsTr("Try again")
-            secondaryText: qsTr("Back")
-            onAction: {
-                if (player.failure === "missing") { library.rescan(); app.toast(qsTr("Rescanning the library…")); player.exit() }
-                else player.load(player.itemId, library.playInfo(player.itemId).position || 0)
-            }
-            onSecondary: player.exit()
-        }
+        playback: player
     }
 
     // End of the show (see finish()).
-    Item {
+ShowEndCard {
         id: endCard
-        anchors.fill: parent
-        z: 5
-        visible: opacity > 0
-        opacity: player.finished ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 400 } }
-        Rectangle { anchors.fill: parent; color: "#B3000000" }   // dims the final frame
-        MouseArea { anchors.fill: parent; enabled: player.finished; onClicked: player.exit() }
-        Column {
-            anchors.centerIn: parent
-            width: Math.min(parent.width * 0.6, Theme.px(640))
-            spacing: Theme.px(20)
-            // The logo settles in, a little slower than routine motion: this
-            // happens once per show.
-            transform: Translate {
-                y: player.finished ? 0 : Theme.px(16)
-                Behavior on y { NumberAnimation { duration: Theme.move(700); easing.type: Theme.enterEasing } }
-            }
-            TitleLogo {
-                width: parent.width
-                maxLogoWidth: width
-                maxLogoHeight: Theme.px(180)
-                centered: true
-                title: player.info.title || ""
-                logo: player.info.logo || ""
-            }
-            Text {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("That's the last episode.")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.DemiBold
-            }
-            Text {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: (player.info.code || "") + (player.info.episodeTitle ? " · " + player.info.episodeTitle : "")
-                color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
-                elide: Text.ElideRight
-            }
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                primary: true
-                hint: "A"
-                hintOnDemand: true
-                text: qsTr("Back to the show")
-                selected: player.finished      // drawn focused; the player handles the keys
-                onActivated: player.exit()
-            }
-        }
+        playback: player
     }
 
     // The panels are made the first time they open, not with every video,
@@ -819,8 +501,54 @@ FocusScope {
         }
     }
 
+    // What each key does while playing, when no card, panel or dialog has
+    // taken it: key → function(event).
+    readonly property var keyActions: {
+        var t = {}
+        function on(keys, f) { keys.forEach(function(k) { t[k] = f }) }
+        function playPause(paused) {
+            if (paused === undefined) mpv.togglePause()
+            else mpv.paused = paused
+            player.showOsd(osd.activeFocus ? undefined : "bar")
+        }
+        on([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_MediaTogglePlayPause], function() { playPause() })
+        on([Qt.Key_MediaPlay], function() { playPause(false) })
+        on([Qt.Key_MediaPause], function() { playPause(true) })
+        on([Qt.Key_Left], function(e) { player.seekKey(-1, e.isAutoRepeat) })
+        on([Qt.Key_Right], function(e) { player.seekKey(1, e.isAutoRepeat) })
+        on([Qt.Key_AudioRewind], function() { player.seekBy(-30) })
+        on([Qt.Key_AudioForward], function() { player.seekBy(30) })
+        // LB / RB: the chapter before or after, else a minute.
+        on([Qt.Key_PageUp], function() {
+            if (mpv.chapters.length > 1) mpv.command(["add", "chapter", -1]); else mpv.seek(-60, false)
+            player.showOsd("bar")
+        })
+        on([Qt.Key_PageDown], function() {
+            if (mpv.chapters.length > 1) player.nextChapter(); else mpv.seek(60, false)
+            player.showOsd("bar")
+        })
+        on([Qt.Key_Up, Qt.Key_Down, Qt.Key_Menu, Qt.Key_Info, Qt.Key_F10], function() { player.showOsd("controls") })
+        on([Qt.Key_VolumeUp, Qt.Key_Plus, Qt.Key_Equal, Qt.Key_0], function() { player.setVolume(app.volume + 5) })
+        on([Qt.Key_VolumeDown, Qt.Key_Minus, Qt.Key_9], function() { player.setVolume(app.volume - 5) })
+        on([Qt.Key_VolumeMute, Qt.Key_M], function() { player.toggleMute() })
+        on([Qt.Key_G, Qt.Key_T], function() { player.openGoto() })
+        on([Qt.Key_F1, Qt.Key_S], function() { player.openPanel("subs") })
+        on([Qt.Key_F2, Qt.Key_A], function() { player.openPanel("audio") })
+        on([Qt.Key_MediaNext], function() { player.playNext() })
+        on([Qt.Key_MediaPrevious], function() { mpv.seek(0, true); player.showOsd("bar") })
+        on([Qt.Key_MediaStop], function() { player.exit() })
+        // B: the first press hides the controls, the next one leaves. The
+        // position is saved, so leaving is safe; the title page offers Resume.
+        on([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace], function() {
+            if (osd.shown) player.hideOsd()
+            else player.exit()
+        })
+        return t
+    }
+
     // Keys reach the player when the overlay is hidden, or fall through from it.
     Keys.onPressed: (e) => {
+        if (player.ignoreRepeat(e)) return
         if (player.failure !== "") {
             // B leaves; A is the focused button's.
             if ([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace, Qt.Key_MediaStop].indexOf(e.key) >= 0)
@@ -842,48 +570,9 @@ FocusScope {
         if (skipIntro.visible && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
             player.nextChapter(); e.accepted = true; return
         }
-        switch (e.key) {
-        case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
-        case Qt.Key_MediaTogglePlayPause: case Qt.Key_MediaPlay: case Qt.Key_MediaPause:
-            if (e.key === Qt.Key_MediaPlay) mpv.paused = false
-            else if (e.key === Qt.Key_MediaPause) mpv.paused = true
-            else mpv.togglePause()
-            player.showOsd(osd.activeFocus ? undefined : "bar")
-            break
-        case Qt.Key_Left: player.seekKey(-1, e.isAutoRepeat); break
-        case Qt.Key_Right: player.seekKey(1, e.isAutoRepeat); break
-        case Qt.Key_AudioRewind: player.seekBy(-30); break
-        case Qt.Key_AudioForward: player.seekBy(30); break
-        case Qt.Key_PageUp:
-            if (mpv.chapters.length > 1) mpv.command(["add", "chapter", -1]); else mpv.seek(-60, false)
-            player.showOsd("bar"); break
-        case Qt.Key_PageDown:
-            if (mpv.chapters.length > 1) player.nextChapter(); else mpv.seek(60, false)
-            player.showOsd("bar"); break
-        case Qt.Key_Up: case Qt.Key_Down: case Qt.Key_Menu: case Qt.Key_Info: case Qt.Key_F10:
-            player.showOsd("controls")
-            break
-        case Qt.Key_VolumeUp: case Qt.Key_Plus: case Qt.Key_Equal: case Qt.Key_0:
-            player.setVolume(app.volume + 5); break
-        case Qt.Key_VolumeDown: case Qt.Key_Minus: case Qt.Key_9:
-            player.setVolume(app.volume - 5); break
-        case Qt.Key_VolumeMute: case Qt.Key_M:
-            player.toggleMute(); break
-        case Qt.Key_G: case Qt.Key_T: player.openGoto(); break
-        case Qt.Key_F1: case Qt.Key_S: player.openPanel("subs"); break
-        case Qt.Key_F2: case Qt.Key_A: player.openPanel("audio"); break
-        case Qt.Key_MediaNext: player.playNext(); break
-        case Qt.Key_MediaPrevious: mpv.seek(0, true); player.showOsd("bar"); break
-        case Qt.Key_MediaStop: player.exit(); break
-        case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
-            // First press hides the controls, the next one leaves. The position
-            // is saved, so leaving is safe; the details page offers Resume.
-            if (osd.shown) player.hideOsd()
-            else player.exit()
-            break
-        default:
-            return
-        }
+        var act = player.keyActions[e.key]
+        if (!act) return
+        act(e)
         e.accepted = true
     }
     Keys.onReleased: (e) => {

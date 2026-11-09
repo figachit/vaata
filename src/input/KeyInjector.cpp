@@ -97,10 +97,11 @@ bool KeyInjector::isRepeatable(int key)
     }
 }
 
-void KeyInjector::press(int key, bool repeatable, const QString &mode)
+void KeyInjector::press(int key, bool repeatable, const QString &mode, const QString &holder)
 {
+    m_holders[key].insert(holder);
     if (m_repeat.contains(key))
-        return;
+        return; // already down: one more holder
     const qint64 now = m_clock.elapsed();
     if (now - m_lastReal.value(key, -kDuplicateWindowMs - 1) <= kDuplicateWindowMs) {
         // The keyboard path already delivered this press (Steam desktop layout).
@@ -126,8 +127,14 @@ void KeyInjector::press(int key, bool repeatable, const QString &mode)
     m_repeat.insert(key, t);
 }
 
-void KeyInjector::release(int key)
+void KeyInjector::release(int key, const QString &holder)
 {
+    auto holders = m_holders.find(key);
+    if (holders == m_holders.end() || !holders->remove(holder))
+        return;
+    if (!holders->isEmpty())
+        return; // someone else still holds it
+    m_holders.remove(key);
     if (!m_repeat.contains(key))
         return;
     if (QTimer *t = m_repeat.take(key)) {
@@ -139,11 +146,11 @@ void KeyInjector::release(int key)
     send(key, false, false);
 }
 
-void KeyInjector::releaseAll()
+void KeyInjector::releaseAll(const QString &holder)
 {
-    const auto keys = m_repeat.keys();
+    const auto keys = m_holders.keys();
     for (int k : keys)
-        release(k);
+        release(k, holder);
 }
 
 void KeyInjector::tap(int key)

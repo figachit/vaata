@@ -165,9 +165,12 @@ QString normalized(const QString &title)
     return t.simplified();
 }
 
-ParsedName parse(const QString &rawName)
+namespace {
+
+// The name without extension, leading [Group] tags and "_by.Releaser"
+// credits, with dots and underscores as spaces.
+QString separated(const QString &rawName)
 {
-    ParsedName out;
     QString s = stripExtension(rawName);
 
     // Leading [Group] tags (common for anime releases).
@@ -186,10 +189,14 @@ ParsedName parse(const QString &rawName)
     static const QRegularExpression dotYear(R"(\.(?=(?:19|20)\d{2}(?:\D|$)))");
     s.replace(dotYear, " ");
     s.replace('_', ' ');
+    return s;
+}
 
-    int cut = s.size();
-
-    // --- Episode markers -------------------------------------------------
+// A film's part number, or else the season and episode markers, into out;
+// returns where the title ends because of them (s.size() if it doesn't).
+int findParts(const QString &s, ParsedName &out)
+{
+    int cut = int(s.size());
     static const QRegularExpression sxe(R"((?:^|[\s\-\[\(])s(\d{1,3})[\s.\-]?e(\d{1,4})(?:[\s\-]?e?(\d{1,4}))?(?=$|[^\d]))",
                                         QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression nxn(R"((?:^|[\s\-\[\(])(\d{1,2})x(\d{1,3})(?=$|[^\d]))",
@@ -210,88 +217,106 @@ ParsedName parse(const QString &rawName)
         out.part = m.captured(1).toInt();
         static const QRegularExpression partWord(R"(^[\s\-\[\(]?(?:part|часть))", QRegularExpression::CaseInsensitiveOption);
         if (!partWord.match(m.captured(0)).hasMatch())
-            cut = qMin(cut, m.capturedStart(0));
+            cut = qMin(cut, int(m.capturedStart(0)));
+        return cut; // no episode markers on a movie part
     }
-    if (out.part > 0) {
-        // (no episode markers on a movie part)
-    } else if ((m = sxe.match(s)).hasMatch()) {
+    if ((m = sxe.match(s)).hasMatch()) {
         out.season = m.captured(1).toInt();
         out.episode = m.captured(2).toInt();
         if (!m.captured(3).isEmpty() && m.captured(3).toInt() > out.episode)
             out.episodeEnd = m.captured(3).toInt();
-        cut = qMin(cut, m.capturedStart(0));
     } else if ((m = wordy.match(s)).hasMatch()) {
         out.season = m.captured(1).toInt();
         out.episode = m.captured(2).toInt();
-        cut = qMin(cut, m.capturedStart(0));
     } else if ((m = nxn.match(s)).hasMatch() && m.captured(1).toInt() > 0) {
         out.season = m.captured(1).toInt();
         out.episode = m.captured(2).toInt();
-        cut = qMin(cut, m.capturedStart(0));
     } else if ((m = epOnly.match(s)).hasMatch()) {
         out.episode = m.captured(1).toInt();
-        cut = qMin(cut, m.capturedStart(0));
     } else if ((m = animeDash.match(s)).hasMatch()) {
         out.episode = m.captured(1).toInt();
-        cut = qMin(cut, m.capturedStart(0));
+    } else {
+        return cut;
     }
+    return qMin(cut, int(m.capturedStart(0)));
+}
 
-    // --- Year ------------------------------------------------------------
+// The release year into out; returns where it starts (-1: none).
+int findYear(const QString &s, ParsedName &out)
+{
     // Take the last plausible year that is not the very start of the name
     // (so "2001 A Space Odyssey 1968" → title "2001 A Space Odyssey", 1968).
     static const QRegularExpression yearRe(R"([\(\[\s\-]((?:19|20)\d{2})(?=$|[\)\]\s\-]))");
     // A range ("Collection 1964-1980") is a span, not a release year: the
     // title ends where it starts.
     static const QRegularExpression rangeRe(R"([\(\[\s]((?:19|20)\d{2})\s?[-–]\s?(?:19|20)\d{2}(?=$|[\)\]\s]))");
-    auto it = yearRe.globalMatch(s);
-    int yearPos = -1;
     const auto range = rangeRe.match(s);
     if (range.hasMatch() && range.capturedStart(0) > 0) {
         out.year = range.captured(1).toInt();
-        yearPos = range.capturedStart(0);
-        it = QRegularExpressionMatchIterator();
+        return int(range.capturedStart(0));
     }
+    int yearPos = -1;
+    auto it = yearRe.globalMatch(s);
     while (it.hasNext()) {
         const auto ym = it.next();
         if (ym.capturedStart(1) == 0)
             continue;
         // A year after an episode marker is usually an air date; keep it but
-        // don't let it move the cut point beyond the marker.
+        // don't let it move the cut point beyond the marker (see parse()).
         out.year = ym.captured(1).toInt();
-        yearPos = ym.capturedStart(0);
+        yearPos = int(ym.capturedStart(0));
     }
-    if (yearPos > 0 && !out.isEpisode())
-        cut = qMin(cut, yearPos);
+    return yearPos;
+}
 
-    // --- Release junk ----------------------------------------------------
+// Where release details end the title: scene tags, file sizes, a bracketed
+// part. Sets out.release when the name looks like a release.
+int releaseCut(const QString &s, ParsedName &out)
+{
+    int cut = int(s.size());
     const auto jm = junkRe().match(s);
     if (jm.hasMatch() && jm.capturedStart(0) > 0)
-        cut = qMin(cut, jm.capturedStart(0));
+        cut = qMin(cut, int(jm.capturedStart(0)));
     out.release = jm.hasMatch() || out.year > 0;
     // File sizes ("1,46", "[2.18]", "1.46 Гб") end the title too.
     static const QRegularExpression sizeRe(R"((?:^|[\s\[\(])\d{1,2}[.,]\d{1,2}(?:\s?(?:gb|mb|гб|мб))?(?=$|[\s\]\)]))",
                                            QRegularExpression::CaseInsensitiveOption);
     if (const auto sm = sizeRe.match(s); sm.hasMatch() && sm.capturedStart(0) > 0)
-        cut = qMin(cut, sm.capturedStart(0));
+        cut = qMin(cut, int(sm.capturedStart(0)));
     // A bracketed part after the title is an alternate title or a tag
     // ("Noroi [Проклятие (демона)]"); see alternateTitles().
     // Country tags such as "(US)" belong to the title.
     static const QRegularExpression openBracket(R"(\s[\[\(](?!(?:US|UK|AU|NZ|CA|IE)[\]\)]))");
     if (const auto bm = openBracket.match(s); bm.hasMatch() && bm.capturedStart(0) > 0)
         cut = qMin(cut, int(bm.capturedStart(0)));
+    return cut;
+}
 
-    // Trailing bracket groups: "Title [1080p]" or "Title (Extended)".
-    QString title = s.left(cut);
+// The title without trailing bracket groups ("Title [1080p]", "Title (Extended)").
+QString withoutTrailingBrackets(QString title)
+{
     static const QRegularExpression trailingBrackets(R"(\s*[\[\(](?!(?:US|UK|AU|NZ|CA|IE)[\]\)])[^\]\)]*[\]\)]\s*$)");
     while (trailingBrackets.match(title).hasMatch() && title.size() > 1) {
         const QString before = title;
         title.remove(trailingBrackets);
-        if (title.trimmed().isEmpty()) {
-            title = before;
-            break;
-        }
+        if (title.trimmed().isEmpty())
+            return before;
     }
-    out.title = cleanTitle(title);
+    return title;
+}
+
+} // namespace
+
+ParsedName parse(const QString &rawName)
+{
+    ParsedName out;
+    const QString s = separated(rawName);
+    int cut = findParts(s, out);
+    const int yearPos = findYear(s, out);
+    if (yearPos > 0 && !out.isEpisode())
+        cut = qMin(cut, yearPos);
+    cut = qMin(cut, releaseCut(s, out));
+    out.title = cleanTitle(withoutTrailingBrackets(s.left(cut)));
     if (out.title.isEmpty())
         out.title = cleanTitle(s);
     return out;

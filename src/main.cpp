@@ -3,10 +3,8 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
-#include <QMouseEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
-#include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QStandardPaths>
@@ -15,6 +13,7 @@
 #include <clocale>
 
 #include "ScreenInhibitor.h"
+#include "ScriptRunner.h"
 #include "SteamArtwork.h"
 #include "UiSounds.h"
 #include "core/AppSettings.h"
@@ -24,105 +23,6 @@
 #include "input/KeyInjector.h"
 #include "player/TrailerResolver.h"
 #include "subs/OpenSubtitlesClient.h"
-
-namespace {
-
-// Test hook: --script "wait 1500; key Down; shot /tmp/a.png; quit"
-// "hold Right 2000" holds a controller button (with auto-repeat) for 2 s.
-void runScript(const QStringList &steps, int index, KeyInjector *keys, QQmlApplicationEngine *engine)
-{
-    if (index >= steps.size())
-        return;
-    const QString step = steps[index].trimmed();
-    const QString cmd = step.section(' ', 0, 0);
-    const QString arg = step.section(' ', 1);
-    int delay = 250;
-    if (cmd == "wait") {
-        delay = arg.toInt();
-    } else if (cmd == "hold") {
-        static const QHash<QString, int> dirs{{"Up", Qt::Key_Up},
-                                              {"Down", Qt::Key_Down},
-                                              {"Left", Qt::Key_Left},
-                                              {"Right", Qt::Key_Right},
-                                              {"Return", Qt::Key_Return}};
-        const int key = dirs.value(arg.section(' ', 0, 0), Qt::Key_unknown);
-        const int ms = arg.section(' ', 1, 1).toInt();
-        keys->press(key, true);
-        QTimer::singleShot(ms, keys, [keys, key]() { keys->release(key); });
-    } else if (cmd == "key" || cmd == "pad" || cmd == "real" || cmd == "dup" || cmd == "dupr") {
-        static const QHash<QString, int> names{
-            {"Up", Qt::Key_Up},         {"Down", Qt::Key_Down},     {"Left", Qt::Key_Left},     {"Right", Qt::Key_Right},
-            {"Return", Qt::Key_Return}, {"Escape", Qt::Key_Escape}, {"F1", Qt::Key_F1},         {"F2", Qt::Key_F2},
-            {"F3", Qt::Key_F3},         {"Menu", Qt::Key_Menu},     {"PageUp", Qt::Key_PageUp}, {"PageDown", Qt::Key_PageDown},
-            {"Space", Qt::Key_Space},   {"F10", Qt::Key_F10},       {"F11", Qt::Key_F11},       {"Backspace", Qt::Key_Backspace},
-        };
-        // Single characters are typed as text ("real h").
-        const bool isChar = arg.size() == 1;
-        const int key = isChar ? int(arg.toUpper().at(0).unicode()) : names.value(arg, Qt::Key_unknown);
-        const QString text = isChar ? arg : key == Qt::Key_Space ? QStringLiteral(" ") : QString();
-        auto *win = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
-        auto postReal = [&]() {
-            if (!win)
-                return;
-            // A "real" keyboard event: non-zero native scan code.
-            for (auto type : {QEvent::KeyPress, QEvent::KeyRelease})
-                QCoreApplication::postEvent(win, new QKeyEvent(type, key, Qt::NoModifier, 9, 0, 0, text));
-        };
-        // dup: controller press and keyboard press at the same moment (Steam
-        // desktop layout); dupr: keyboard first.
-        if (cmd == "dup" || cmd == "dupr") {
-            if (cmd == "dupr")
-                postReal();
-            keys->press(key, false);
-            if (cmd == "dup")
-                postReal();
-            QTimer::singleShot(30, keys, [keys, key]() { keys->release(key); });
-        } else if (cmd == "key") {
-            keys->tap(key);
-        } else if (cmd == "pad") {
-            // Same path as a controller button (sets the gamepad input mode).
-            keys->press(key, false);
-            keys->release(key);
-        } else {
-            postReal();
-        }
-    } else if (cmd == "click" || cmd == "rclick" || cmd == "move") {
-        auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0));
-        if (!w) { // QML failed to load
-            QTimer::singleShot(delay, engine, [=]() { runScript(steps, index + 1, keys, engine); });
-            return;
-        }
-        const QPointF p(arg.section(' ', 0, 0).toDouble(), arg.section(' ', 1, 1).toDouble());
-        const Qt::MouseButton b = cmd == "rclick" ? Qt::RightButton : Qt::LeftButton;
-        if (cmd == "move") {
-            QCoreApplication::postEvent(
-                w, new QMouseEvent(QEvent::MouseMove, p, w->mapToGlobal(p), Qt::NoButton, Qt::NoButton, Qt::NoModifier));
-        } else {
-            QCoreApplication::postEvent(w, new QMouseEvent(QEvent::MouseButtonPress, p, w->mapToGlobal(p), b, b, Qt::NoModifier));
-            QCoreApplication::postEvent(
-                w, new QMouseEvent(QEvent::MouseButtonRelease, p, w->mapToGlobal(p), b, Qt::NoButton, Qt::NoModifier));
-        }
-    } else if (cmd == "activate") {
-        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
-            w->requestActivate();
-    } else if (cmd == "focus") {
-        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0))) {
-            QStringList chain;
-            for (QQuickItem *i = w->activeFocusItem(); i; i = i->parentItem())
-                chain << QString::fromLatin1(i->metaObject()->className());
-            qInfo().noquote() << "focus:" << chain.join(" < ");
-        }
-    } else if (cmd == "shot") {
-        if (auto *w = qobject_cast<QQuickWindow *>(engine->rootObjects().value(0)))
-            w->grabWindow().save(arg);
-    } else if (cmd == "quit") {
-        QCoreApplication::quit();
-        return;
-    }
-    QTimer::singleShot(delay, engine, [=]() { runScript(steps, index + 1, keys, engine); });
-}
-
-} // namespace
 
 int main(int argc, char *argv[])
 {
@@ -222,7 +122,7 @@ int main(int argc, char *argv[])
     (void)QtConcurrent::run(&SteamArtwork::installForShortcut);
 
     if (cli.isSet(script))
-        runScript(cli.value(script).split(';', Qt::SkipEmptyParts), 0, &keys, &engine);
+        (new ScriptRunner(cli.value(script).split(';', Qt::SkipEmptyParts), &keys, &engine))->start(); // owned by the engine
 
     return app.exec();
 }

@@ -4,11 +4,9 @@ import QtQuick
 // Two titled rows that scroll sideways: covers, then backdrops.
 //   ◀▶ move along a row, ▲▼ (or LB/RB) switch rows, A (or a click) uses the
 //   image, X goes back to the default, B leaves.
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    backKeys: false   // its own Back handling, below
     property string type: "movie"
     property int itemId: 0
     property string title
@@ -87,20 +85,11 @@ FocusScope {
 
         // Opens on the image in use, centred (as far as the row's ends
         // allow), so it's inside the range the row keeps the current tile in
-        // and nothing moves until you navigate. (positionViewAtIndex with
-        // Contain ignores the row's margins: the tile sat half off the screen
-        // and jumped back on the first move.)
+        // and nothing moves until you navigate.
         function showInUse() {
             var i = 0
             for (var k = 0; k < items.length; ++k) if (page.inUse(kind, items[k])) i = k
-            var duration = list.highlightMoveDuration
-            list.highlightMoveDuration = 0
-            list.currentIndex = i
-            var step = thumbW + list.spacing
-            var span = items.length * step - list.spacing
-            var x = i * step - (list.width - thumbW) / 2
-            list.contentX = Math.max(-list.leftMargin, Math.min(x, span + list.rightMargin - list.width))
-            list.highlightMoveDuration = duration
+            Theme.placeAt(list, i, thumbW, items.length, (list.width - thumbW) / 2)
         }
 
         // Row title, with the number of images TMDB has.
@@ -332,7 +321,7 @@ FocusScope {
         case Qt.Key_PageUp: coverRow.forceActiveFocus(); break
         case Qt.Key_PageDown: backdropRow.forceActiveFocus(); break
         case Qt.Key_F2: page.resetDefault(); break
-        case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: app.back(); break
+        case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: if (!e.isAutoRepeat) app.back(); break
         default: return
         }
         e.accepted = true

@@ -21,7 +21,7 @@ Rectangle {
     radius: height / 2
     color: kind === "current" ? Theme.accent
          : isFavorite ? Theme.danger
-         : Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.8)
+         : Theme.panel(0.8)
     border.width: kind === "neutral" ? 1 : 0
     border.color: Theme.hairline
 

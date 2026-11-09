@@ -27,7 +27,7 @@ jobs:
 
       # Debug build with -Werror for Kinazala's own code.
       - name: Configure
-        run: cmake --preset ci
+        run: cmake --preset ci -DKINAZALA_REQUIRE_SDL3=ON
 
       - name: Build
         run: cmake --build --preset ci

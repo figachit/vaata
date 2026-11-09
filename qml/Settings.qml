@@ -1,10 +1,9 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    backKeys: false   // its own Back handling, below
 
     readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
@@ -40,7 +39,11 @@ FocusScope {
         if (opensubs.keyStatus !== "valid") opensubs.verify()
     }
 
-    readonly property var rows: {
+    // Every row of every section, in order: a section starts at its header.
+    // (One function per section; reading settings in them makes this binding
+    // follow those settings.)
+    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), aboutRows())
+    function libraryRows() {
         var r = []
         r.push({ header: true, label: qsTr("Library folders"), icon: "grid" })
         var roots = settings.roots
@@ -53,7 +56,7 @@ FocusScope {
                              settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
                          },
                          remove: function() {
-                             dialog.open(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
+                             app.confirm(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
                                  { text: qsTr("Remove"), action: function() { settings.removeRoot(idx) } },
                                  { text: qsTr("Cancel"), action: null } ])
                          } })
@@ -62,7 +65,10 @@ FocusScope {
         r.push({ label: qsTr("Add folder…"), action: function() { app.openFolderPicker() } })
         r.push({ label: qsTr("Rescan library"), button: true, value: function() { return library.scanning ? qsTr("Scanning…") : "" },
                  action: function() { library.rescan() } })
-
+        return r
+    }
+    function metadataRows() {
+        var r = []
         r.push({ header: true, label: qsTr("Metadata"), icon: "image" })
         r.push({ label: qsTr("TMDB API key"),
                  value: function() { return settings.tmdbKey || library.tmdbKeyStatus === "none" ? page.masked(settings.tmdbKey) : qsTr("From environment") },
@@ -81,7 +87,7 @@ FocusScope {
                  detail: qsTr("Fetch metadata for the whole library again; titles you identified by hand keep their match"),
                  action: function() {
                      if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
-                     dialog.open(qsTr("Re-identify all titles?"), qsTr("Descriptions and artwork are downloaded again. This can take a few minutes."), [
+                     app.confirm(qsTr("Re-identify all titles?"), qsTr("Descriptions and artwork are downloaded again. This can take a few minutes."), [
                          { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
@@ -92,11 +98,14 @@ FocusScope {
         r.push({ label: qsTr("Storage"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
                  detail: qsTr("Artwork and video stills kept on this device. Updated from TMDB now and then"),
                  action: function() {
-                     dialog.open(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
+                     app.confirm(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
                          { text: qsTr("Clear cache"), action: function() { library.clearCache(); app.toast(qsTr("Cache cleared")) } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
-
+        return r
+    }
+    function playbackRows() {
+        var r = []
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
         r.push({ label: qsTr("Subtitle languages"), value: function() { return settings.subtitleLanguages || qsTr("Any") },
                  detail: qsTr("Comma separated, in order of preference (e.g. en,uk)"),
@@ -131,7 +140,10 @@ FocusScope {
         r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
-
+        return r
+    }
+    function subtitleRows() {
+        var r = []
         r.push({ header: true, label: qsTr("Online subtitles"), icon: "subtitles", note: qsTr("From OpenSubtitles.com") })
         r.push({ label: qsTr("API key"), value: function() { return page.masked(settings.osApiKey) },
                  status: function() { return opensubs.keyStatus },
@@ -145,7 +157,10 @@ FocusScope {
                  action: function() { editor.edit(qsTr("OpenSubtitles username"), settings.osUser, function(v) { settings.osUser = v.trim() }) } })
         r.push({ label: qsTr("Password"), value: function() { return settings.osPassword ? "••••••" : qsTr("Not set") },
                  action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
-
+        return r
+    }
+    function appearanceRows() {
+        var r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
         r.push({ label: qsTr("Title logos"),
                  value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
@@ -188,6 +203,10 @@ FocusScope {
         r.push({ label: qsTr("Removed titles"), value: function() { return String(settings.excludedPaths.length) },
                  detail: qsTr("Files and folders removed from the library; put them back here"),
                  action: function() { app.openRemoved() } })
+        return r
+    }
+    function inputRows() {
+        var r = []
         r.push({ header: true, label: qsTr("Remote & controller"), icon: "keyboard" })
         r.push({ label: qsTr("HDMI-CEC TV remote"), toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
@@ -196,7 +215,10 @@ FocusScope {
                  detail: qsTr("Which keyboard search and text fields use. Steam keyboard: Steam's own keyboard opens by itself. STEAM + X opens it anytime"),
                  action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
         r.push({ label: qsTr("Controller"), detail: qsTr("Detected controller (information only); button labels in hints follow it"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
-
+        return r
+    }
+    function aboutRows() {
+        var r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
         r.push({ label: "Kinazala", value: function() { return appVersion } })
         return r
@@ -249,6 +271,8 @@ FocusScope {
             currentIndex: page.section
             delegate: Rectangle {
                 id: navRow
+                required property var modelData
+                required property int index
                 readonly property bool sel: index === page.section
                 readonly property bool lit: sel && nav.activeFocus
                 width: nav.width
@@ -347,155 +371,10 @@ FocusScope {
                 rowList.positionViewAtIndex(rowList.currentIndex, ListView.Contain)
             })
 
-            delegate: Rectangle {
-                id: formRow
-                required property var modelData
-                required property int index
-                readonly property var r: modelData
-                readonly property bool cur: ListView.isCurrentItem && rowList.activeFocus
-                readonly property bool isToggle: r.toggle !== undefined
-                readonly property bool on: isToggle && r.toggle()
-                // Only the row being changed: rows refreshing or the list
-                // moving past them stay quiet.
-                onOnChanged: if (cur) sounds.play(on ? "toggle-on" : "toggle-off")
-                onValueChanged: if (cur && r.adjustable) sounds.play("adjust")
-                readonly property string value: r.value ? r.value() : ""
-                readonly property string detail: typeof r.detail === "function" ? r.detail() : (r.detail || "")
-                readonly property string status: r.status ? r.status() : ""
-                // A plain action ("Add folder…", "Rescan library"): a button in
-                // the control column, no label, as Plasma does.
-                readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
-                readonly property color ink: cur ? Theme.bg : Theme.text
-                readonly property color soft: cur ? Qt.rgba(0, 0, 0, 0.6) : Theme.textDim
-                width: rowList.width
-                height: Math.max(Theme.px(52), control.height + Theme.px(20))
-                radius: Theme.radius
-                color: cur ? Theme.text : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
-
-                // Divider under each row (not under the highlighted one).
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.px(12); rightMargin: Theme.px(12) }
-                    height: 1
-                    color: Theme.hairline
-                    visible: !formRow.cur && formRow.index < rowList.count - 1
-                }
-
-                Text {
-                    // Right-aligned against the centre line, level with the control.
-                    x: 0
-                    width: pane.labelWidth - Theme.px(16)
-                    y: control.y + controlLine.y + (controlLine.height - height) / 2
-                    visible: !formRow.isButton
-                    horizontalAlignment: Text.AlignRight
-                    text: formRow.r.label
-                    color: formRow.ink
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    elide: Text.ElideMiddle
-                }
-
-                Column {
-                    id: control
-                    x: pane.labelWidth
-                    width: parent.width - x - Theme.px(14)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.px(4)
-
-                    Item {
-                        id: controlLine
-                        width: parent.width
-                        height: Theme.px(32)
-
-                        // On/off: a switch.
-                        Rectangle {
-                            visible: formRow.isToggle
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.px(46); height: Theme.px(26); radius: height / 2
-                            color: formRow.on ? Theme.accent : formRow.cur ? Qt.rgba(0, 0, 0, 0.18) : Theme.track
-                            Behavior on color { ColorAnimation { duration: Theme.anim } }
-                            Rectangle {
-                                width: Theme.px(20); height: width; radius: width / 2
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: formRow.on ? parent.width - width - Theme.px(3) : Theme.px(3)
-                                Behavior on x { NumberAnimation { duration: Theme.move(140); easing.type: Easing.OutCubic } }
-                                color: "white"
-                            }
-                        }
-
-                        // A choice: ◀ value ▶.
-                        Row {
-                            visible: formRow.r.adjustable === true
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.px(12)
-                            Text { text: "◀"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontSmall; anchors.verticalCenter: parent.verticalCenter
-                                   MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { rowList.select(formRow.index); formRow.r.adjust(-1) } } }
-                            Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
-                                   anchors.verticalCenter: parent.verticalCenter }
-                            Text { text: "▶"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontSmall; anchors.verticalCenter: parent.verticalCenter
-                                   MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { rowList.select(formRow.index); formRow.r.adjust(1) } } }
-                        }
-
-                        // A value that opens an editor or a page: value ›.
-                        Row {
-                            visible: !formRow.isToggle && !formRow.r.adjustable && !formRow.isButton
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: Theme.px(8)
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: ["valid", "invalid", "offline", "error"].indexOf(formRow.status) >= 0
-                                text: formRow.status === "valid" ? "✓" : "✕"
-                                color: formRow.status === "valid" ? Theme.good : Theme.danger
-                                font.pixelSize: Theme.fontBody
-                                font.bold: true
-                            }
-                            Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
-                                   anchors.verticalCenter: parent.verticalCenter }
-                            Text { visible: !!formRow.r.action; text: "›"; color: formRow.soft; font.pixelSize: Theme.fontTitle; anchors.verticalCenter: parent.verticalCenter
-                                   anchors.verticalCenterOffset: -Theme.px(2) }
-                        }
-
-                        // A plain action: a button.
-                        Rectangle {
-                            visible: formRow.isButton
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: buttonText.implicitWidth + Theme.px(32)
-                            height: Theme.px(34)
-                            radius: height / 2
-                            color: formRow.cur ? Qt.rgba(0, 0, 0, 0.08) : Theme.fillControl
-                            Text {
-                                id: buttonText
-                                anchors.centerIn: parent
-                                // A button's own value replaces its label while it runs ("Scanning…").
-                                text: formRow.value || formRow.r.label
-                                color: formRow.ink
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.DemiBold
-                            }
-                        }
-                    }
-                    // What it does, under the control (Plasma puts help there).
-                    Text {
-                        width: parent.width
-                        visible: text !== ""
-                        text: formRow.detail
-                        color: formRow.cur ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                    }
-                }
-
-                MouseArea {
-                    id: rowMouse
-                    anchors.fill: parent
-                    z: -1
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { rowList.select(formRow.index); rowList.activate() }
-                }
+            delegate: FormRow {
+                labelWidth: pane.labelWidth
+                onSelected: rowList.select(index)
+                onActivated: { rowList.select(index); rowList.activate() }
             }
 
             function select(i) { forceActiveFocus(); currentIndex = keepIndex = i }
@@ -587,16 +466,16 @@ FocusScope {
             }
             HintBar { hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }] }
         }
-        Keys.onEscapePressed: finish(false)
+        Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) finish(false) }
     }
 
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_Backspace) { keyInjector.tap(Qt.Key_Escape); e.accepted = true }
+        if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true }
         // L1 / R1: the previous / next category, from either pane.
         else if (e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown) {
             page.goSection(page.section + (e.key === Qt.Key_PageUp ? -1 : 1))
             e.accepted = true
         }
     }
-    Keys.onEscapePressed: app.back()
+    Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) app.back() }
 }

@@ -208,6 +208,7 @@ FocusScope {
             typing = false
         switch (e.key) {
         case Qt.Key_Return: case Qt.Key_Enter:
+            if (e.isAutoRepeat) break   // a held A types the key once
             if (typing) done(); else press(layout[row][col])
             break
         case Qt.Key_Left: if (col === 0) exitLeft(); else col--; break
