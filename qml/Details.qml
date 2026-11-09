@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Movie or show page. Shows get season tabs and an episode strip.
@@ -434,6 +435,8 @@ LibraryPage {
             currentIndex: page.tabIndex
             keyNavigationEnabled: false
             delegate: TabPill {
+                required property var modelData
+                required property int index
                 label: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
                 count: modelData.episodes && modelData.episodes.length > 0 ? modelData.episodes.length : ""
                 chip: true

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 LibraryPage {
@@ -270,6 +271,8 @@ LibraryPage {
             currentIndex: page.section
             delegate: Rectangle {
                 id: navRow
+                required property var modelData
+                required property int index
                 readonly property bool sel: index === page.section
                 readonly property bool lit: sel && nav.activeFocus
                 width: nav.width

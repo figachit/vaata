@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Home's category bar: Search, the category tabs (with L1 / R1 at their
@@ -138,6 +139,7 @@ FocusScope {
             model: catBar.page.categories
             TabPill {
                 id: tabPill
+                required property var modelData
                 label: modelData.t
                 // Empty categories show no number.
                 count: catBar.page.counts[modelData.k] > 0 ? catBar.page.counts[modelData.k] : ""

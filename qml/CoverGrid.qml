@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // A grid of covers between the gutters (see CoverGridLayout), as Home, Search

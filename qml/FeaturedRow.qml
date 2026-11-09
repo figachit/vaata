@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Home's featured row: what you're watching and what just arrived (wide
