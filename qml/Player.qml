@@ -1,8 +1,24 @@
 import QtQuick
 import Kinazala
 
-FocusScope {
+PlaybackOverlay {
     id: player
+    video: mpv
+    controls: osd
+    osdAllowed: panel === ""
+    keepOsd: nextCard.hasFocus
+    onScrubCancelled: cancelScrub()
+    onVideoClicked: {
+        if (player.panel === "subs") subPanel.close()
+        else if (player.panel === "audio") audioPanel.close()
+        else if (player.panel === "goto") timeDialog.close()
+        else { mpv.togglePause(); player.showOsd() }
+    }
+    onVideoDoubleClicked: {
+        if (player.panel !== "") return
+        mpv.togglePause()   // undo the first click's pause toggle
+        app.toggleFullScreen()
+    }
     property int itemId: 0
     property real startPosition: 0
     property var info: ({})
@@ -154,22 +170,6 @@ FocusScope {
     }
     readonly property var nextInfo: hasNext ? library.playInfo(info.nextId) : ({})
 
-    // Shows the overlay. `zone` ("bar", "controls", "top" or a button key)
-    // also moves focus into it; without it focus stays where it is (mouse).
-    function showOsd(zone) {
-        if (panel !== "") return
-        osd.shown = true
-        osdTimer.restart()
-        if (zone) osd.focusZone(zone)
-    }
-    function hideOsd() {
-        if (scrubbing) { cancelScrub(); return }
-        osd.shown = false
-        // Clear the overlay's focus first, otherwise the player FocusScope
-        // hands active focus straight back to it.
-        osd.focus = false
-        player.forceActiveFocus()
-    }
     function seekBy(sec) {
         mpv.seek(sec, false)
         showOsd("bar")
@@ -179,7 +179,6 @@ FocusScope {
     //  • holding scrubs a preview marker (the video keeps playing) that
     //    speeds up the longer the button is held, capped relative to the
     //    film's length; releasing jumps there, B cancels.
-    property bool scrubbing: false
     property real scrubPos: 0
     property real holdStart: 0
     property real lastTick: 0
@@ -211,23 +210,11 @@ FocusScope {
         scrubbing = false
         mpv.seek(scrubPos, true)
         osd.endPreview(true)
-        osdTimer.restart()
+        player.restartOsdTimer()
     }
     function cancelScrub() {
         scrubbing = false
         osd.endPreview(false)
-    }
-    function setVolume(v) {
-        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / 5) * 5))
-        app.muted = false
-        mpv.setProp("volume", app.volume)
-        mpv.setProp("mute", false)
-        volumeFlash.restart()
-    }
-    function toggleMute() {
-        app.muted = !app.muted
-        mpv.setProp("mute", app.muted)
-        volumeFlash.restart()
     }
     function nextChapter() {
         if (mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)
@@ -262,20 +249,13 @@ FocusScope {
         mpv.setProp("alang", settings.audioLanguages)
         applySubStyle()
         applyAudio()
-        mpv.setProp("volume", app.volume)
-        mpv.setProp("mute", app.muted)
         load(itemId, startPosition)
-        inhibitor.active = true
-        library.playing = true   // pauses background work (episode stills)
     }
     Component.onDestruction: {
-        sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
         if (!exiting) {   // exit() saved already; after mpv.stop() the position reads 0
             save()
             endSession(false)
         }
-        inhibitor.active = false
-        library.playing = false
     }
 
     Connections {
@@ -328,7 +308,7 @@ FocusScope {
             player.save()
             inhibitor.active = !paused
             if (paused) player.showOsd()
-            else osdTimer.restart()
+            else player.restartOsdTimer()
         }
         onEofChanged: {
             if (!eof) return
@@ -354,28 +334,6 @@ FocusScope {
         onChapterChanged: if (player.inIntro && settings.skipIntro) player.nextChapter()
     }
 
-    // Mouse: move to show the controls, click to pause (or close an open
-    // panel), double-click for fullscreen, wheel for volume.
-    MouseArea {
-        anchors.fill: parent
-        hoverEnabled: true
-        onPositionChanged: player.showOsd()
-        onClicked: {
-            if (player.panel === "subs") subPanel.close()
-            else if (player.panel === "audio") audioPanel.close()
-            else if (player.panel === "goto") timeDialog.close()
-            else { mpv.togglePause(); player.showOsd() }
-        }
-        onDoubleClicked: {
-            if (player.panel !== "") return
-            mpv.togglePause()   // undo the first click's pause toggle
-            app.toggleFullScreen()
-        }
-        onWheel: (w) => {
-            if (player.panel === "" && w.angleDelta.y !== 0)
-                player.setVolume(app.volume + (w.angleDelta.y > 0 ? 5 : -5))
-        }
-    }
 
     Timer { interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
@@ -389,13 +347,6 @@ FocusScope {
         finishTimer.start()
     }
     Timer { id: finishTimer; interval: 7000; onTriggered: player.exit() }
-    Timer {
-        id: osdTimer
-        interval: 4000
-        onTriggered: if (!mpv.paused && !seekMouseActive() && !player.scrubbing && !nextCard.hasFocus) player.hideOsd()
-        function seekMouseActive() { return osd.seekPreview >= 0 }
-    }
-    Timer { id: volumeFlash; interval: 1500 }
 
     // Opening / buffering: the title logo breathes (as for trailers).
     LoadingLogo {
@@ -436,7 +387,7 @@ FocusScope {
         hasNext: player.hasNext
         volume: app.volume
         muted: app.muted
-        onActivity: osdTimer.restart()
+        onActivity: player.restartOsdTimer()
         onHideRequested: player.hideOsd()
         // The Up next card sits to the right, above the buttons: ▶ goes on into it.
         onEdgeRight: if (nextCard.visible) nextCard.focusIn()
@@ -447,7 +398,7 @@ FocusScope {
         // button applies to them too).
         isEpisode: player.info.kind === "episode" || player.info.part > 0
         autoplay: settings.autoplayNext
-        onChapterSeek: (t) => { mpv.seek(t, true); osdTimer.restart() }
+        onChapterSeek: (t) => { mpv.seek(t, true); player.restartOsdTimer() }
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
@@ -470,13 +421,13 @@ FocusScope {
             case "audio": player.openPanel("audio"); return
             case "exit": player.exit(); return
             }
-            osdTimer.restart()
+            player.restartOsdTimer()
         }
     }
 
     // Volume level, shown briefly after a change.
     VolumeToast {
-        visible: volumeFlash.running && !osd.volumeFocused
+        visible: player.volumeShown && !osd.volumeFocused
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.px(36) }
     }
 
