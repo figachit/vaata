@@ -1,4 +1,5 @@
 #include "GamepadSdl.h"
+#include "InputMapping.h"
 #include "KeyInjector.h"
 
 #include <QDebug>
@@ -11,14 +12,16 @@
 namespace {
 enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 
+// Holders (see KeyInjector): buttons, and the stick and triggers, each hold
+// their own keys, so the D-pad and the stick can both hold Up.
+const QString kButtons = QStringLiteral("gamepad");
+const QString kAxes = QStringLiteral("gamepad-axes");
+
 #ifdef KINAZALA_HAVE_SDL3
 constexpr int kPollMs = 8;
 // With no pad connected, only looking out for one: a few checks a second
 // instead of 125 keeps the Deck's CPU asleep.
 constexpr int kIdlePollMs = 500;
-constexpr int kStickThreshold = 16000;
-constexpr int kStickRelease = 9000;
-constexpr int kTriggerThreshold = 12000;
 
 bool onSteamDeck()
 {
@@ -112,10 +115,10 @@ void GamepadSdl::setAxisKey(int group, int key)
     if (current == key)
         return;
     if (current)
-        m_keys->release(current);
+        m_keys->release(current, kAxes);
     m_axisKey[group] = key;
     if (key)
-        m_keys->press(key, true);
+        m_keys->press(key, true, QStringLiteral("gamepad"), kAxes);
 }
 
 void GamepadSdl::poll()
@@ -151,7 +154,8 @@ void GamepadSdl::poll()
                 SDL_CloseGamepad(pad);
             m_pads.remove(ev.gdevice.which);
             m_count = qMax(0, m_count - 1);
-            m_keys->releaseAll();
+            m_keys->releaseAll(kButtons);
+            m_keys->releaseAll(kAxes);
             m_axisKey.clear();
             emit connectedChanged();
             break;
@@ -159,13 +163,13 @@ void GamepadSdl::poll()
             if (!accepts(ev.gbutton.which))
                 break;
             if (const int key = keyForButton(ev.gbutton.button))
-                m_keys->press(key, KeyInjector::isRepeatable(key));
+                m_keys->press(key, KeyInjector::isRepeatable(key), QStringLiteral("gamepad"), kButtons);
             break;
         case SDL_EVENT_GAMEPAD_BUTTON_UP:
             if (!accepts(ev.gbutton.which))
                 break;
             if (const int key = keyForButton(ev.gbutton.button))
-                m_keys->release(key);
+                m_keys->release(key, kButtons);
             break;
         case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
             if (!accepts(ev.gaxis.which))
@@ -178,17 +182,12 @@ void GamepadSdl::poll()
                 default: return 0;
                 }
             }();
-            // Hysteresis: a held direction releases below a lower threshold.
-            const int threshold = held ? kStickRelease : kStickThreshold;
+            using namespace InputMapping;
             switch (ev.gaxis.axis) {
-            case SDL_GAMEPAD_AXIS_LEFTX:
-                setAxisKey(StickX, v < -threshold ? Qt::Key_Left : v > threshold ? Qt::Key_Right : 0);
-                break;
-            case SDL_GAMEPAD_AXIS_LEFTY:
-                setAxisKey(StickY, v < -threshold ? Qt::Key_Up : v > threshold ? Qt::Key_Down : 0);
-                break;
-            case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: setAxisKey(TriggerL, v > kTriggerThreshold ? Qt::Key_AudioRewind : 0); break;
-            case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: setAxisKey(TriggerR, v > kTriggerThreshold ? Qt::Key_AudioForward : 0); break;
+            case SDL_GAMEPAD_AXIS_LEFTX: setAxisKey(StickX, stickKey(v, held, Qt::Key_Left, Qt::Key_Right)); break;
+            case SDL_GAMEPAD_AXIS_LEFTY: setAxisKey(StickY, stickKey(v, held, Qt::Key_Up, Qt::Key_Down)); break;
+            case SDL_GAMEPAD_AXIS_LEFT_TRIGGER: setAxisKey(TriggerL, triggerKey(v, Qt::Key_AudioRewind)); break;
+            case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER: setAxisKey(TriggerR, triggerKey(v, Qt::Key_AudioForward)); break;
             default: break;
             }
             break;

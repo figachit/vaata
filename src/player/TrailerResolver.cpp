@@ -23,6 +23,22 @@ TrailerResolver::TrailerResolver(QObject *parent)
 {
 }
 
+TrailerResolver::Streams TrailerResolver::streamsFrom(const QJsonObject &info)
+{
+    Streams s;
+    const QJsonArray parts = info.value("requested_formats").toArray();
+    if (parts.size() >= 2) {
+        for (const auto &v : parts) {
+            const QJsonObject f = v.toObject();
+            (f.value("vcodec").toString() == QLatin1String("none") ? s.audio : s.video) = f.value("url").toString();
+        }
+    } else {
+        s.video = info.value("url").toString();
+    }
+    s.userAgent = info.value("http_headers").toObject().value("User-Agent").toString();
+    return s;
+}
+
 void TrailerResolver::cancel()
 {
     if (m_proc) {
@@ -50,18 +66,8 @@ void TrailerResolver::resolve(const QString &key)
             emit resolved(key, {}, {}, {}, err.isEmpty() ? tr("Trailer couldn't load") : err);
             return;
         }
-        QString video, audio;
-        const QJsonArray parts = info.value("requested_formats").toArray();
-        if (parts.size() >= 2) {
-            for (const auto &v : parts) {
-                const QJsonObject f = v.toObject();
-                (f.value("vcodec").toString() == QLatin1String("none") ? audio : video) = f.value("url").toString();
-            }
-        } else {
-            video = info.value("url").toString();
-        }
-        const QString ua = info.value("http_headers").toObject().value("User-Agent").toString();
-        emit resolved(key, video, audio, ua, video.isEmpty() ? tr("Trailer couldn't load") : QString());
+        const Streams s = streamsFrom(info);
+        emit resolved(key, s.video, s.audio, s.userAgent, s.video.isEmpty() ? tr("Trailer couldn't load") : QString());
     });
     connect(p, &QProcess::errorOccurred, this, [this, p, key](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart)

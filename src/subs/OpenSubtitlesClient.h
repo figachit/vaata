@@ -4,6 +4,9 @@
 #include <QObject>
 #include <QTimer>
 #include <QVariantList>
+#include <functional>
+
+class QNetworkReply;
 
 class AppSettings;
 
@@ -35,6 +38,15 @@ public:
     // OpenSubtitles "moviehash": size + 64-bit sums of the first and last 64 KiB.
     static QString fileHash(const QString &path);
 
+    // The parts that need no network, for the tests:
+    // A verify() status from an HTTP status (0: no answer).
+    static QString statusOf(int httpStatus);
+    // The API's languages parameter from the setting ("en,eng,de" -> "de,en").
+    static QString languagesFor(const QString &setting);
+    // Search results from a /subtitles reply, file-hash matches first, then
+    // by downloads.
+    static QVariantList parseResults(const QByteArray &json);
+
 signals:
     void busyChanged();
     void statusChanged();
@@ -45,6 +57,9 @@ signals:
 
 private:
     QNetworkRequest request(const QString &path) const;
+    // Logs in with the saved account, keeping the token; done(reply) runs
+    // before the reply is freed.
+    void login(const std::function<void(QNetworkReply *)> &done);
     void withToken(const std::function<void()> &next);
     void doDownload(int fileId, const QString &videoPath, const QString &language, bool retry = true);
     void searchWithHash(const QString &hash, const QString &title, int season, int episode, int serial);

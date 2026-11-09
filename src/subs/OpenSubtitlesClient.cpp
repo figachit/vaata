@@ -42,16 +42,7 @@ OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
 void OpenSubtitlesClient::verify()
 {
     const int serial = ++m_verifySerial;
-    auto classify = [](QNetworkReply *r) -> QString {
-        const int status = r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (status >= 200 && status < 300)
-            return "valid";
-        if (status == 401 || status == 403)
-            return "invalid";
-        // An answer that isn't yes or no (too many requests, a server fault)
-        // says nothing about the key; no answer at all means no connection.
-        return status > 0 ? "error" : "offline";
-    };
+    auto classify = [](QNetworkReply *r) { return statusOf(r->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt()); };
     if (!configured()) {
         m_keyStatus = "none";
         m_loginStatus = "none";
@@ -75,20 +66,10 @@ void OpenSubtitlesClient::verify()
         if (m_keyStatus != "valid" || m_loginStatus != "checking")
             return;
         // Then the account, by logging in (the token is kept for downloads).
-        const QJsonObject body{{"username", m_settings->osUser().trimmed()}, {"password", m_settings->osPassword()}};
-        QNetworkReply *login = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
-        connect(login, &QNetworkReply::finished, this, [this, login, serial, classify]() {
-            login->deleteLater();
+        login([this, serial, classify](QNetworkReply *reply) {
             if (serial != m_verifySerial)
                 return;
-            m_loginStatus = classify(login);
-            const QJsonObject o = QJsonDocument::fromJson(login->readAll()).object();
-            if (m_loginStatus == "valid") {
-                m_token = o.value("token").toString();
-                const QString base = o.value("base_url").toString();
-                if (!base.isEmpty())
-                    m_baseUrl = QStringLiteral("https://%1/api/v1").arg(base);
-            }
+            m_loginStatus = classify(reply);
             emit statusChanged();
         });
     });
@@ -109,9 +90,25 @@ void OpenSubtitlesClient::setBusy(bool b)
 
 QString OpenSubtitlesClient::languages() const
 {
+    return languagesFor(m_settings->subtitleLanguages());
+}
+
+QString OpenSubtitlesClient::statusOf(int httpStatus)
+{
+    if (httpStatus >= 200 && httpStatus < 300)
+        return QStringLiteral("valid");
+    if (httpStatus == 401 || httpStatus == 403)
+        return QStringLiteral("invalid");
+    // An answer that isn't yes or no (too many requests, a server fault)
+    // says nothing about the key; no answer at all means no connection.
+    return httpStatus > 0 ? QStringLiteral("error") : QStringLiteral("offline");
+}
+
+QString OpenSubtitlesClient::languagesFor(const QString &setting)
+{
     // API wants ISO 639-1 codes: "en,eng,de" -> "de,en"
     QStringList out;
-    for (QString l : m_settings->subtitleLanguages().split(',', Qt::SkipEmptyParts)) {
+    for (QString l : setting.split(',', Qt::SkipEmptyParts)) {
         l = l.trimmed().toLower();
         if (l.size() == 3) {
             const QLocale::Language lang = QLocale::codeToLanguage(l, QLocale::ISO639Part2);
@@ -191,56 +188,66 @@ void OpenSubtitlesClient::searchWithHash(const QString &hash, const QString &tit
             emit error(tr("Search failed: %1").arg(reply->errorString()));
             return;
         }
-        QVariantList out;
-        const QJsonArray data = QJsonDocument::fromJson(reply->readAll()).object().value("data").toArray();
-        for (const auto &v : data) {
-            const QJsonObject a = v.toObject().value("attributes").toObject();
-            const QJsonArray files = a.value("files").toArray();
-            if (files.isEmpty())
-                continue;
-            const QJsonObject file = files.first().toObject();
-            out.append(QVariantMap{
-                {"fileId", file.value("file_id").toInt()},
-                {"name",
-                 a.value("release").toString().isEmpty() ? file.value("file_name").toString() : a.value("release").toString()},
-                {"language", a.value("language").toString()},
-                {"downloads", a.value("download_count").toInt()},
-                {"hearingImpaired", a.value("hearing_impaired").toBool()},
-                {"hashMatch", a.value("moviehash_match").toBool()},
-            });
-        }
-        std::stable_sort(out.begin(), out.end(), [](const QVariant &x, const QVariant &y) {
-            const QVariantMap a = x.toMap(), b = y.toMap();
-            if (a.value("hashMatch") != b.value("hashMatch"))
-                return a.value("hashMatch").toBool();
-            return a.value("downloads").toInt() > b.value("downloads").toInt();
+        emit results(parseResults(reply->readAll()));
+    });
+}
+
+QVariantList OpenSubtitlesClient::parseResults(const QByteArray &json)
+{
+    QVariantList out;
+    const QJsonArray data = QJsonDocument::fromJson(json).object().value("data").toArray();
+    for (const auto &v : data) {
+        const QJsonObject a = v.toObject().value("attributes").toObject();
+        const QJsonArray files = a.value("files").toArray();
+        if (files.isEmpty())
+            continue;
+        const QJsonObject file = files.first().toObject();
+        out.append(QVariantMap{
+            {"fileId", file.value("file_id").toInt()},
+            {"name",
+             a.value("release").toString().isEmpty() ? file.value("file_name").toString() : a.value("release").toString()},
+            {"language", a.value("language").toString()},
+            {"downloads", a.value("download_count").toInt()},
+            {"hearingImpaired", a.value("hearing_impaired").toBool()},
+            {"hashMatch", a.value("moviehash_match").toBool()},
         });
-        emit results(out);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const QVariant &x, const QVariant &y) {
+        const QVariantMap a = x.toMap(), b = y.toMap();
+        if (a.value("hashMatch") != b.value("hashMatch"))
+            return a.value("hashMatch").toBool();
+        return a.value("downloads").toInt() > b.value("downloads").toInt();
+    });
+    return out;
+}
+
+void OpenSubtitlesClient::login(const std::function<void(QNetworkReply *)> &done)
+{
+    const QJsonObject body{{"username", m_settings->osUser().trimmed()}, {"password", m_settings->osPassword()}};
+    QNetworkReply *reply = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
+    // The slot object belongs to the connection, not a leak.
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+    connect(reply, &QNetworkReply::finished, this, [this, reply, done]() {
+        reply->deleteLater();
+        const QJsonObject o = QJsonDocument::fromJson(reply->peek(reply->bytesAvailable())).object();
+        m_token = o.value("token").toString();
+        const QString base = o.value("base_url").toString();
+        if (!base.isEmpty())
+            m_baseUrl = QStringLiteral("https://%1/api/v1").arg(base);
+        done(reply);
     });
 }
 
 void OpenSubtitlesClient::withToken(const std::function<void()> &next)
 {
-    const QString user = m_settings->osUser().trimmed();
-    if (!m_token.isEmpty() || user.isEmpty()) {
+    if (!m_token.isEmpty() || m_settings->osUser().trimmed().isEmpty()) {
         next();
         return;
     }
-    const QJsonObject body{{"username", user}, {"password", m_settings->osPassword()}};
-    QNetworkReply *reply = m_nam.post(request("/login"), QJsonDocument(body).toJson(QJsonDocument::Compact));
-    // The slot object belongs to the connection, not a leak.
-    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
-    connect(reply, &QNetworkReply::finished, this, [this, reply, next]() {
-        reply->deleteLater();
-        const bool netError = reply->error() != QNetworkReply::NoError;
-        const QJsonObject o = QJsonDocument::fromJson(reply->readAll()).object();
-        m_token = o.value("token").toString();
-        const QString base = o.value("base_url").toString();
-        if (!base.isEmpty())
-            m_baseUrl = QStringLiteral("https://%1/api/v1").arg(base);
+    login([this, next](QNetworkReply *reply) {
         if (m_token.isEmpty()) {
             // No answer at all (offline, timeout) is not a wrong password.
-            const bool noAnswer = netError && o.isEmpty();
+            const bool noAnswer = reply->error() != QNetworkReply::NoError && reply->bytesAvailable() == 0;
             emit error(noAnswer ? tr("Couldn't reach OpenSubtitles to log in (%1), trying anonymously").arg(reply->errorString())
                                 : tr("OpenSubtitles login failed, trying anonymously"));
         }

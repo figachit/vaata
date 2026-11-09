@@ -18,8 +18,6 @@ runs:
         version: '6.11.*'
         modules: 'qtmultimedia'   # QSoundEffect, for the interface sounds
         cache: true
-    # No libsdl3-dev on Ubuntu 24.04, so the SDL3 gamepad code
-    # (KINAZALA_HAVE_SDL3) isn't compiled here; the Flatpak build compiles it.
     - name: Build dependencies
       shell: bash
       run: |
@@ -31,3 +29,25 @@ runs:
       if: inputs.dev-tools == 'true'
       shell: bash
       run: pip install -r requirements-dev.txt
+    # SDL3 (the gamepad code) isn't packaged for Ubuntu 24.04: build the
+    # joystick parts of a pinned release once and keep it in the cache, so the
+    # code CMake compiles only with SDL3 (KINAZALA_HAVE_SDL3) is checked too.
+    - uses: actions/cache@v4
+      id: sdl3
+      with:
+        path: ~/sdl3
+        key: sdl3-3.2.26-${{ runner.os }}
+    - name: SDL3
+      if: steps.sdl3.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        curl -sSfL -o /tmp/sdl3.tar.gz https://github.com/libsdl-org/SDL/releases/download/release-3.2.26/SDL3-3.2.26.tar.gz
+        echo "dad488474a51a0b01d547cd2834893d6299328d2e30f479a3564088b5476bae2  /tmp/sdl3.tar.gz" | sha256sum -c -
+        tar xzf /tmp/sdl3.tar.gz -C /tmp
+        cmake -S /tmp/SDL3-3.2.26 -B /tmp/sdl3-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/sdl3" \
+          -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_VIDEO=OFF -DSDL_AUDIO=OFF -DSDL_RENDER=OFF -DSDL_GPU=OFF -DSDL_CAMERA=OFF
+        cmake --build /tmp/sdl3-build
+        cmake --install /tmp/sdl3-build
+    - name: Use SDL3
+      shell: bash
+      run: echo "PKG_CONFIG_PATH=$HOME/sdl3/lib/pkgconfig:$HOME/sdl3/lib64/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
