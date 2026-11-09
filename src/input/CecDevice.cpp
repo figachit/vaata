@@ -53,12 +53,6 @@ int keyForUiCommand(int code)
     }
 }
 
-bool repeatable(int key)
-{
-    return key == Qt::Key_Up || key == Qt::Key_Down || key == Qt::Key_Left || key == Qt::Key_Right || key == Qt::Key_AudioRewind
-        || key == Qt::Key_AudioForward;
-}
-
 } // namespace
 
 CecDevice::CecDevice(KeyInjector *keys, QObject *parent)
@@ -228,7 +222,7 @@ void CecDevice::handleMessage(const unsigned char *msg, int len)
         }
         if (m_heldKey != key) {
             // TVs resend "pressed" while a button is held; our injector repeats.
-            m_keys->press(key, repeatable(key), QStringLiteral("remote"));
+            m_keys->press(key, KeyInjector::isRepeatable(key), QStringLiteral("remote"));
             emit m_keys->activity("cec");
             m_heldKey = key;
         }

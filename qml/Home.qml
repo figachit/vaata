@@ -506,7 +506,7 @@ FocusScope {
                     }
                     MouseArea {
                         id: tileMouse
-                        pressAndHoldInterval: 550   // as holding A
+                        pressAndHoldInterval: Theme.holdTime
                         property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
                         onPressed: menuOpened = false
                         width: tile.width
@@ -526,7 +526,7 @@ FocusScope {
                 }
                 Keys.onReturnPressed: (e) => rowHold.pressed(e)
                 Keys.onEnterPressed: (e) => rowHold.pressed(e)
-                Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) rowHold.released(e) }
+                Keys.onReleased: (e) => rowHold.keyReleased(e)
                 Keys.onDownPressed: home.enterBrowse()
                 Keys.onUpPressed: if (drivePill.visible) drivePill.forceActiveFocus()
                 Keys.onPressed: (e) => {
@@ -611,7 +611,7 @@ FocusScope {
                 }
                 Keys.onReturnPressed: (e) => tabHold.pressed(e)
                 Keys.onEnterPressed: (e) => tabHold.pressed(e)
-                Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) tabHold.released(e) }
+                Keys.onReleased: (e) => tabHold.keyReleased(e)
                 Keys.onLeftPressed: {
                     if (home.categoryIndex(home.category) > 0) home.switchCategory(-1)
                     else searchBtn.forceActiveFocus()
@@ -739,7 +739,7 @@ FocusScope {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            pressAndHoldInterval: 550   // as holding A
+                            pressAndHoldInterval: Theme.holdTime
                             property bool menuOpened: false
                             onPressed: menuOpened = false
                             onClicked: {
@@ -863,7 +863,7 @@ FocusScope {
                             }
                             MouseArea {
                                 id: cellMouse
-                                pressAndHoldInterval: 550   // as holding A
+                                pressAndHoldInterval: Theme.holdTime
                                 property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
                                 onPressed: menuOpened = false
                                 anchors.fill: parent
@@ -885,7 +885,7 @@ FocusScope {
                         }
                         Keys.onReturnPressed: (e) => gridHold.pressed(e)
                         Keys.onEnterPressed: (e) => gridHold.pressed(e)
-                        Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
+                        Keys.onReleased: (e) => gridHold.keyReleased(e)
                         Keys.onPressed: (e) => {
                             var c = home.gridItems[currentIndex]
                             if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter (as in Steam)

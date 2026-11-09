@@ -59,10 +59,6 @@ FocusScope {
         opts = o
         settings.setGridOptions(category, o)
     }
-    function cycle(list, current, dir) {
-        var i = list.indexOf(current)
-        return list[(i + dir + list.length) % list.length]
-    }
     function orderText() {
         var r = opts.reverse === true
         switch (sort) {
@@ -75,7 +71,7 @@ FocusScope {
     }
     readonly property var rows: [
         { key: "sort", label: qsTr("Sort by"), value: function() { return (panel.sorts.filter(function(x) { return x.k === panel.sort })[0] || panel.sorts[0]).t },
-          adjust: function(d) { panel.setOpt("sort", panel.cycle(panel.sorts.map(function(x) { return x.k }), panel.sort, d)) } },
+          adjust: function(d) { panel.setOpt("sort", Theme.cycle(panel.sorts.map(function(x) { return x.k }), panel.sort, d)) } },
         { key: "reverse", label: qsTr("Order"), value: function() { return panel.orderText() },
           adjust: function() { panel.setOpt("reverse", !panel.opts.reverse) } },
         // Which titles: all, or only unwatched / watched / favorites (X opens here).
@@ -84,19 +80,19 @@ FocusScope {
               var o = Object.assign({}, panel.opts)
               delete o.hideWatched   // the older on/off filter, now one of these
               panel.opts = o
-              panel.setOpt("show", panel.cycle(["", "unwatched", "watched", "favorites"], panel.showFilter, d))
+              panel.setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], panel.showFilter, d))
           } },
         { key: "genre", label: qsTr("Genre"),
           detail: function() { return panel.facets.genres.length === 0 ? qsTr("Genres come from TMDB metadata") : "" },
           value: function() { return panel.opts.genre || qsTr("Any") },
           adjust: function(d) {
               var names = [""].concat(panel.facets.genres.map(function(g) { return g.name }))
-              panel.setOpt("genre", panel.cycle(names, panel.opts.genre || "", d))
+              panel.setOpt("genre", Theme.cycle(names, panel.opts.genre || "", d))
           } },
         { key: "decade", label: qsTr("Decade"), value: function() { return panel.opts.decade ? panel.opts.decade + "s" : qsTr("Any") },
           adjust: function(d) {
               var ds = [0].concat(panel.facets.decades.map(function(x) { return x.decade }))
-              panel.setOpt("decade", panel.cycle(ds, panel.opts.decade || 0, d))
+              panel.setOpt("decade", Theme.cycle(ds, panel.opts.decade || 0, d))
           } },
         { key: "reset", label: qsTr("Reset to defaults"), value: function() { return "" },
           action: function() { panel.opts = {}; settings.setGridOptions(panel.category, {}) } },

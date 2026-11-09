@@ -119,6 +119,8 @@ QtObject {
     // hold outlines sit 3 px outside, at this + 3).
     readonly property int coverRadius: px(4)
     readonly property int anim: 160
+    // How long A (or a press) is held to open a title's menu instead of the title.
+    readonly property int holdTime: 550
     // Settings → Reduce motion: things that slide, pop or grow change in
     // place instead; fades and feedback stay. move(ms) is the duration for
     // motion that travels, 0 when reduced.
@@ -158,6 +160,12 @@ QtObject {
         return true
     }
     function cardKey(c) { return c.type + ":" + c.id }
+    // The value after (dir 1) or before (dir -1) `value` in `list`, wrapping:
+    // what ◀ ▶ does on a setting.
+    function cycle(list, value, dir) {
+        var i = list.indexOf(value)
+        return list[(i + dir + list.length) % list.length]
+    }
 
     function formatSize(bytes) {
         if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB"

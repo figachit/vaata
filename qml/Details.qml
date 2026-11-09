@@ -540,7 +540,7 @@ FocusScope {
                 hovered: epMouse.containsMouse
                 MouseArea {
                     id: epMouse
-                    pressAndHoldInterval: 550   // as holding A
+                    pressAndHoldInterval: Theme.holdTime
                     property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
                     onPressed: menuOpened = false
                     anchors.fill: parent
@@ -559,7 +559,7 @@ FocusScope {
             Keys.onUpPressed: page.isShow ? seasonTabs.forceActiveFocus() : actions.forceActiveFocus()
             Keys.onReturnPressed: (e) => episodeHold.pressed(e)
             Keys.onEnterPressed: (e) => episodeHold.pressed(e)
-            Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) episodeHold.released(e) }
+            Keys.onReleased: (e) => episodeHold.keyReleased(e)
             Keys.onPressed: (e) => {
                 var ep = page.episodes[currentIndex]
                 if (e.key === Qt.Key_F2 && ep) {

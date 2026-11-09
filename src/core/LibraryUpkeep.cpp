@@ -199,11 +199,8 @@ void Library::measureCache()
     });
     watcher->setFuture(QtConcurrent::run([dirs = QStringList{m_imagesDir, m_framesDir}]() {
         qint64 total = 0;
-        for (const QString &dir : dirs) {
-            QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
-            while (it.hasNext())
-                total += QFileInfo(it.next()).size();
-        }
+        for (const QString &dir : dirs)
+            total += LibraryText::pathSize(dir);
         return total;
     }));
 }

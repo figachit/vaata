@@ -27,6 +27,9 @@ public:
 
     // mode: the input method shown in button hints ("gamepad" or "remote").
     void press(int key, bool repeatable, const QString &mode = QStringLiteral("gamepad"));
+    // Keys that repeat while held (moving and seeking), the same for every
+    // input device.
+    static bool isRepeatable(int key);
     void release(int key);
     void releaseAll();
 

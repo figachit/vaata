@@ -185,7 +185,7 @@ FocusScope {
             }
             MouseArea {
                 id: gridMouse
-                pressAndHoldInterval: 550   // as holding A
+                pressAndHoldInterval: Theme.holdTime
                 property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
                 onPressed: menuOpened = false
                 anchors.fill: parent
@@ -203,7 +203,7 @@ FocusScope {
         }
         Keys.onReturnPressed: (e) => gridHold.pressed(e)
         Keys.onEnterPressed: (e) => gridHold.pressed(e)
-        Keys.onReleased: (e) => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) gridHold.released(e) }
+        Keys.onReleased: (e) => gridHold.keyReleased(e)
         Keys.onUpPressed: (e) => {
             if (currentIndex < columns) kb.forceActiveFocus()
             else moveCurrentIndexUp()
