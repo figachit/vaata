@@ -286,6 +286,8 @@ Window {
         }
     }
 
+    // Where RoundedImage's shared corner masks live (MaskPool).
+    Item { id: maskHolder; width: 0; height: 0; Component.onCompleted: MaskPool.holder = maskHolder }
     Component { id: homeComp; Home {} }
     Component { id: detailsComp; Details {} }
     Component { id: searchComp; Search {} }
