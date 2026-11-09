@@ -13,10 +13,12 @@ SidePanel {
 
     function show() {
         open = true
-        var sel = 0
-        for (var i = 0; i < rows.length; ++i)
-            if (rows[i].kind === "track" && String(rows[i].id) === mpv.aid) sel = i
-        list.currentIndex = sel
+        var sel = -1
+        for (var i = 0; i < rows.length; ++i) {
+            if (rows[i].kind === "track" && String(rows[i].id) === mpv.aid) { sel = i; break }
+            if (sel < 0 && rows[i].kind !== "header") sel = i   // else the first row that isn't a heading
+        }
+        list.currentIndex = Math.max(0, sel)
         list.forceActiveFocus()
     }
     function close() { open = false; closed() }
@@ -38,7 +40,8 @@ SidePanel {
             if (t["default"]) tags.push(qsTr("Default"))
             out.push({ kind: "track", id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " – " + t.title : ""), detail: tags.join(" · ") })
         }
-        out.push({ kind: "header", label: qsTr("Options") })
+        // The heading names the options below the tracks; with no tracks it would head the whole list.
+        if (out.length > 0) out.push({ kind: "header", label: qsTr("Options") })
         out.push({ kind: "night", label: qsTr("Night mode"), detail: qsTr("Evens out loud and quiet scenes") })
         out.push({ kind: "speed", label: qsTr("Speed") })
         out.push({ kind: "delay", label: qsTr("Audio delay") })
@@ -82,7 +85,7 @@ SidePanel {
             value: panel.valueFor(modelData)
             adjustable: modelData.kind === "speed" || modelData.kind === "delay"
             selected: modelData.kind === "track" && String(modelData.id) === panel.mpv.aid
-            current: ListView.isCurrentItem && list.activeFocus
+            current: ListView.isCurrentItem && list.activeFocus && modelData.kind !== "header"
             onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
             onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; panel.adjust(panel.rows[index], dir) }
         }

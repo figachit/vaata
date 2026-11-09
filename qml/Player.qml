@@ -475,7 +475,7 @@ ShowEndCard {
         id: subPanelComp
         SubtitlePanel {
             z: 10   // above the video and overlay, so its outside-click catcher is too
-            mpv: mpv
+            mpv: player.video   // not `mpv`: inside a Component that names the panel's own property
             info: player.info
             onClosed: player.closePanel()
             onSubtitleAdded: (path) => {
@@ -489,7 +489,7 @@ ShowEndCard {
         id: audioPanelComp
         AudioPanel {
             z: 10   // above the video and overlay, so its outside-click catcher is too
-            mpv: mpv
+            mpv: player.video
             onClosed: player.closePanel()
         }
     }
