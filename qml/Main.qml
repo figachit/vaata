@@ -133,6 +133,8 @@ Window {
     function confirm(title, message, choices, onCancel, opts) { dialog.open(title, message, choices, onCancel, opts) }
     function openFileInfo(title, info) { fileInfoDialog.open(title, info) }
     // Back, when the page on top is a title's own page (it was just removed).
+    // Focus to the page on top, when the item a dialog meant to give it back to is gone.
+    function focusPage() { if (stack.currentItem) stack.currentItem.forceActiveFocus() }
     function leaveTitlePage() {
         var cur = stack.currentItem
         // Any page can be on top, so this is a dynamic lookup.
@@ -168,11 +170,11 @@ Window {
     // soon after (not at once: a glance back is still possible). Only for
     // action buttons; the d-pad moving around is often still looking.
     property real lastMissAt: 0
-    property real holdKeyAt: 0   // when a HoldAction took A's press (see onKeyPressed)
-    // Interface sounds for key presses: what a press did decides the cue.
     // The playback page that last set up the app's playing state (see PlaybackOverlay): a page that
     // closes only takes that state down while it is still the owner, not after the next page set it up.
     property Item playbackOwner: null
+    property real holdKeyAt: 0   // when a HoldAction took A's press (see onKeyPressed)
+    // Interface sounds for key presses: what a press did decides the cue.
     // Toggles and notices add their own, and the most telling one of a
     // press plays (UiSounds). The player and trailer set when they allow it.
     Connections {

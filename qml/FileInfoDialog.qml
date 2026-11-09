@@ -16,7 +16,7 @@ Modal {
     function open(t, f) {
         title = t
         info = f || {}
-        returnFocus = parent.Window.activeFocusItem
+        if (!shown) returnFocus = parent.Window.activeFocusItem   // (not the dialog's own button, when opened while shown)
         flick.contentY = 0
         shown = true
         closeBtn.forceActiveFocus()
@@ -24,7 +24,8 @@ Modal {
     onDismissed: close()
     function close() {
         shown = false
-        if (returnFocus) returnFocus.forceActiveFocus()
+        if (returnFocus && returnFocus.visible) returnFocus.forceActiveFocus()
+        else app.focusPage()
     }
 
     readonly property string fileName: String(info.path || "").split("/").pop()

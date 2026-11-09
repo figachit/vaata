@@ -25,7 +25,8 @@ Modal {
         message = msg || ""
         choices = list
         onCancel = cancel || null
-        returnFocus = parent.Window.activeFocusItem
+        // Opened again while shown, the focus is the dialog's own button: keep the page's item.
+        if (!shown) returnFocus = parent.Window.activeFocusItem
         shown = true
         buttons.currentIndex = 0
         buttons.forceActiveFocus()
@@ -37,7 +38,8 @@ Modal {
     }
     function close() {
         shown = false
-        if (returnFocus) returnFocus.forceActiveFocus()
+        if (returnFocus && returnFocus.visible) returnFocus.forceActiveFocus()
+        else app.focusPage()   // that item is gone or hidden (the page changed under the dialog)
     }
 
     Column {
