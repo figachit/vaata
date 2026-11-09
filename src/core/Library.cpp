@@ -143,9 +143,15 @@ void Library::updateWatcher()
     if (!m_fsWatcher.directories().isEmpty())
         m_fsWatcher.removePaths(m_fsWatcher.directories());
     QStringList dirs;
+    // A folder on a removable drive that is unplugged: watch where the drive mounts, so
+    // plugging it back in is noticed (the watches inside it went with it).
+    static const QStringList mountBases{QStringLiteral("/run/media"), QStringLiteral("/media"), QStringLiteral("/mnt")};
     for (const LibraryRoot &r : m_settings->libraryRoots()) {
-        if (!QFileInfo(r.path).isDir())
+        if (!QFileInfo(r.path).isDir()) {
+            if (const QString up = LibraryInternal::mountParent(r.path, mountBases); !up.isEmpty())
+                dirs << up;
             continue;
+        }
         dirs << r.path;
         const auto subs = QDir(r.path).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
         for (const QString &s : subs)

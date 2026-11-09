@@ -32,6 +32,12 @@ int displayYear(const QVariantMap &r);
 
 QString fileUrl(const QString &path);
 
+// For a folder on a removable drive that is not there now (under one of
+// `bases`, e.g. /run/media), the nearest folder above it that exists: where
+// its mount point appears when the drive is plugged back in. Empty when the
+// folder exists, or is not under any of the bases.
+QString mountParent(const QString &path, const QStringList &bases);
+
 QString runtimeText(int minutes);
 
 // How far into a file its saved position is, 0 to 1. A saved position means a

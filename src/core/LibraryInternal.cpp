@@ -30,6 +30,26 @@ QString fileUrl(const QString &path)
     return path.isEmpty() ? QString() : QUrl::fromLocalFile(path).toString();
 }
 
+QString mountParent(const QString &path, const QStringList &bases)
+{
+    if (QFileInfo(path).isDir())
+        return {};
+    for (const QString &b : bases) {
+        const QString base = QDir::cleanPath(b);
+        QString up = QDir::cleanPath(path);
+        if (!up.startsWith(base + QLatin1Char('/')))
+            continue;
+        // (By name: QDir::cdUp() fails on a folder that is not there.)
+        while (up.size() > base.size()) {
+            up = QFileInfo(up).path();
+            if (QFileInfo(up).isDir())
+                return up;
+        }
+        return {};
+    }
+    return {};
+}
+
 QString runtimeText(int minutes)
 {
     if (minutes <= 0)
