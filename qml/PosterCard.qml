@@ -22,6 +22,9 @@ Item {
     // Held by any means: the same bar and sink for A, a mouse button or a finger.
     readonly property bool held: holding || pressed
     property int holdTime: 550
+    // The hold ring is made on the first hold, not with every cover.
+    property bool everHeld: false
+    onHeldChanged: if (held) everHeld = true
 
     // New titles (arrived in a later scan, never focused; the grid only):
     // an accent outline until first focused, and a light sweeps across the
@@ -38,7 +41,8 @@ Item {
         }
     }
     onCardChanged: seenHere = false
-    function shine() { if (isNew && !Theme.reduceMotion) shineAnim.restart() }
+    signal shineNow() // to the shine, made only for new titles
+    function shine() { if (isNew && !Theme.reduceMotion) shineNow() }
     onShineActiveChanged: if (shineActive) shine()
     Component.onCompleted: if (shineActive) shine()
     // Watched titles and episodes are dimmed until focused or hovered: a dark
@@ -193,38 +197,49 @@ Item {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
-        // ...and a soft band of light that crosses it once.
-        Item {
+        // ...and a soft band of light that crosses it once. Made only for new
+        // titles: most covers never shine.
+        Loader {
+            id: shineLoader
             anchors.fill: parent
-            clip: true
-            visible: shineAnim.running
-            Rectangle {
-                id: shineBand
-                width: parent.width * 0.45
-                height: parent.height * 1.6
-                y: -parent.height * 0.3
-                x: -width * 1.5
-                rotation: 18
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
-                    GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
-                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+            active: root.isNew
+            onLoaded: if (root.shineActive) root.shine()
+            sourceComponent: Item {
+                Connections { target: root; function onShineNow() { shineAnim.restart() } }
+                clip: true
+                visible: shineAnim.running
+                Rectangle {
+                    id: shineBand
+                    width: parent.width * 0.45
+                    height: parent.height * 1.6
+                    y: -parent.height * 0.3
+                    x: -width * 1.5
+                    rotation: 18
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0) }
+                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.28) }
+                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) }
+                    }
                 }
-            }
-            SequentialAnimation {
-                id: shineAnim
-                PauseAnimation { duration: 250 + root.shineDelay }
-                NumberAnimation {
-                    target: shineBand; property: "x"
-                    from: -shineBand.width * 1.5; to: shineBand.parent.width + shineBand.width * 0.5
-                    duration: 900; easing.type: Easing.InOutSine
+                SequentialAnimation {
+                    id: shineAnim
+                    PauseAnimation { duration: 250 + root.shineDelay }
+                    NumberAnimation {
+                        target: shineBand; property: "x"
+                        from: -shineBand.width * 1.5; to: shineBand.parent.width + shineBand.width * 0.5
+                        duration: 900; easing.type: Easing.InOutSine
+                    }
                 }
             }
         }
 
         // Hold progress around the cover (see HoldRing).
-        HoldRing { active: root.held; holdTime: root.holdTime; radius: Theme.coverRadius }
+        Loader {
+            anchors.fill: parent
+            active: root.everHeld
+            sourceComponent: HoldRing { active: root.held; holdTime: root.holdTime; radius: Theme.coverRadius }
+        }
     }
 
     Column {

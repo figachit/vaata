@@ -123,8 +123,11 @@ FocusScope {
     }
     Connections {
         target: settings
-        function onGridOptionsChanged() { home.loadGrid(); home.refreshCounts() }
+        // A held ◀ ▶ in Sort & filter changes the options many times a
+        // second: reload once it rests.
+        function onGridOptionsChanged() { optionsTimer.restart() }
     }
+    Timer { id: optionsTimer; interval: 120; onTriggered: { home.loadGrid(); home.refreshCounts() } }
     Component.onCompleted: refresh()
 
     // Something inside the page must always hold focus (rows arrive async).
@@ -186,10 +189,10 @@ FocusScope {
     }
     // An empty library still looks like Kinazala: the aurora that stands in
     // for missing artwork, in the accent's hue.
-    Aurora {
+    Loader {
         anchors.fill: parent
-        visible: row.count === 0
-        base: Theme.accent
+        active: row.count === 0
+        sourceComponent: Aurora { base: Theme.accent }
     }
 
     // The first scan of an empty library: once it is done, say what it found
@@ -936,7 +939,11 @@ FocusScope {
                     if (!o.sort) delete o.sort
                     if (!o.reverse) delete o.reverse
                     settings.setGridOptions(home.category, o)
-                    home.refresh()
+                    // Reload now (one press, nothing to wait for), not again
+                    // when the options' timer fires.
+                    optionsTimer.stop()
+                    home.loadGrid()
+                    home.refreshCounts()
                     tabsFocus.forceActiveFocus()
                 }
             }
@@ -969,16 +976,18 @@ FocusScope {
         z: 50
     }
 
-    // While browsing, the hints sit on a frosted strip across the bottom
-    // that the grid scrolls under (only while they show). Not on the hero
-    // screen, where the category bar takes the bottom edge. Sort & filter
-    // is a hold on a category tab, or Y / X.
-    GlassPanel {
+    // While browsing, the hints sit on a strip across the bottom that the
+    // grid scrolls under (only while they show). Not on the hero screen,
+    // where the category bar takes the bottom edge. Sort & filter is a hold
+    // on a category tab, or Y / X. A plain tinted strip, not frosted glass:
+    // behind a 60 px hint bar the blur barely showed, and it re-drew the
+    // whole grid on every frame of scrolling.
+    Rectangle {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.px(60)
-        sourceItem: gridSection
-        sourceRect: Qt.rect(0, gridSection.height - height, width, height)
+        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.88)
+        visible: opacity > 0
         opacity: home.browsing && hints.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
     }

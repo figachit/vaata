@@ -219,7 +219,8 @@ FocusScope {
         Text {
             anchors.right: parent.right
             visible: osd.mpv && osd.mpv.duration > 0
-            text: osd.mpv ? qsTr("Ends at %1").arg(Qt.formatTime(new Date(clock.now.getTime() + (osd.mpv.duration - osd.mpv.position) * 1000 / Math.max(0.1, osd.mpv.speed)), "hh:mm")) : ""
+            // Rests while the overlay is hidden, like the times below.
+            text: osd.mpv && osd.visible ? qsTr("Ends at %1").arg(Qt.formatTime(new Date(clock.now.getTime() + (osd.mpv.duration - osd.mpv.position) * 1000 / Math.max(0.1, osd.mpv.speed)), "hh:mm")) : ""
             color: Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
@@ -261,9 +262,11 @@ FocusScope {
         }
 
         readonly property real dur: osd.mpv ? osd.mpv.duration : 0
+        // Follows playback only while the overlay shows: the times and the
+        // bar under it needn't update four times a second when hidden.
         readonly property real pos: osd.seekPreview >= 0 ? osd.seekPreview
                                   : osd.seekHeld >= 0 ? osd.seekHeld
-                                  : (osd.mpv ? osd.mpv.position : 0)
+                                  : (osd.mpv && osd.visible ? osd.mpv.position : 0)
 
         // Times above the bar. A / click on the current time: go to a time;
         // on the right-hand time: switch between total and remaining.
@@ -588,6 +591,7 @@ FocusScope {
                         source: chapterTile.thumb
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
+                        sourceSize.width: width * Screen.devicePixelRatio // not the full video frame
                     }
                     Badge {
                         kind: "current"

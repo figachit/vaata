@@ -24,6 +24,7 @@ FocusScope {
         results = library.search(kb.text, filter)
     }
     onResultsChanged: Theme.syncKeys(resultKeys, results, Theme.cardKey)
+    Timer { id: searchTimer; interval: 150; onTriggered: page.refresh() }
     Component.onCompleted: {
         kb.text = initialText
         kb.typing = initialText !== ""
@@ -48,8 +49,13 @@ FocusScope {
             id: kb
             focus: true
             doneLabel: qsTr("Results")
-            onTextChanged: page.refresh()
-            onDone: if (grid.count > 0) grid.forceActiveFocus()
+            // Typing waits for a short pause, so the results don't rebuild
+            // on every letter; Results applies it at once.
+            onTextChanged: searchTimer.restart()
+            onDone: {
+                if (searchTimer.running) { searchTimer.stop(); page.refresh() }
+                if (grid.count > 0) grid.forceActiveFocus()
+            }
             onExitDown: if (grid.count > 0) grid.forceActiveFocus()
             onExitRight: filters.forceActiveFocus()
         }

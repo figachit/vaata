@@ -76,7 +76,7 @@ Item {
     }
 
     component Layer: Item {
-        id: layer
+        id: heroLayer
         property string src
         property color tint: "transparent"
         property bool front: false
@@ -93,17 +93,17 @@ Item {
         property real zoom: 1
         property real shift: 0
         transform: [
-            Scale { origin.x: layer.width / 2; origin.y: layer.height / 2; xScale: layer.zoom; yScale: layer.zoom },
-            Translate { x: layer.shift * layer.width }
+            Scale { origin.x: heroLayer.width / 2; origin.y: heroLayer.height / 2; xScale: heroLayer.zoom; yScale: heroLayer.zoom },
+            Translate { x: heroLayer.shift * heroLayer.width }
         ]
         ParallelAnimation {
             id: settleIn
-            NumberAnimation { target: layer; property: "zoom"; from: 1.03; to: 1; duration: Theme.beatSettle; easing.type: Theme.enterEasing }
-            NumberAnimation { target: layer; property: "shift"; to: 0; duration: Theme.beatSettle; easing.type: Theme.enterEasing }
+            NumberAnimation { target: heroLayer; property: "zoom"; from: 1.03; to: 1; duration: Theme.beatSettle; easing.type: Theme.enterEasing }
+            NumberAnimation { target: heroLayer; property: "shift"; to: 0; duration: Theme.beatSettle; easing.type: Theme.enterEasing }
         }
         NumberAnimation {
             id: leave
-            target: layer; property: "shift"; duration: Theme.beatIn; easing.type: Easing.InOutSine
+            target: heroLayer; property: "shift"; duration: Theme.beatIn; easing.type: Easing.InOutSine
         }
         onShownChanged: {
             if (shown) {
@@ -121,16 +121,17 @@ Item {
         Image {
             id: img
             anchors.fill: parent
-            source: layer.src
+            source: heroLayer.src
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             // Decode at screen size: sharp on a 4K TV, light on the Deck.
             sourceSize.width: Math.max(1280, root.width * Screen.devicePixelRatio)
         }
-        Aurora {
+        // Made only when shown: about 50 items, and most titles have art.
+        Loader {
             anchors.fill: parent
-            visible: layer.aurora && layer.opacity > 0
-            base: layer.tint
+            active: heroLayer.aurora && heroLayer.opacity > 0
+            sourceComponent: Aurora { base: heroLayer.tint }
         }
     }
     Layer { id: a; front: !root.flip }

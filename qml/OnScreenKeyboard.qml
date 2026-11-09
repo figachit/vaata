@@ -135,6 +135,7 @@ FocusScope {
                 Repeater {
                     model: kb.layout[keyRow.r]
                     Rectangle {
+                        id: keyRect
                         readonly property bool cur: kb.activeFocus && kb.row === keyRow.r && kb.col === index
                         width: kb.keyWidth(modelData)
                         height: kb.keySize
@@ -145,21 +146,25 @@ FocusScope {
                         Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
                         // Controller shortcut for this key (X deletes, Y types a
                         // space, ☰ finishes), in the corner like Steam's keyboard.
-                        ButtonGlyph {
+                        // Loaded only on the three keys that have one (and the
+                        // icon only on its key): not on every key.
+                        Loader {
                             id: keyGlyph
                             readonly property string shortcut: ({ "⌫": "X", "space": "Y", "done": "☰" })[modelData] || ""
-                            visible: shortcut !== "" && app.hintsShown && !keyInjector.mouseActive
-                            btn: shortcut
-                            size: Theme.px(15)
+                            active: shortcut !== ""
+                            visible: active && app.hintsShown && !keyInjector.mouseActive
                             anchors { top: parent.top; right: parent.right; margins: Theme.px(3) }
                             z: 1
+                            sourceComponent: ButtonGlyph { btn: keyGlyph.shortcut; size: Theme.px(15) }
                         }
-                        Icon {
-                            visible: modelData === "⌨"
+                        Loader {
+                            active: modelData === "⌨"
                             anchors.centerIn: parent
-                            name: "keyboard"
-                            size: Theme.px(22)
-                            color: parent.cur ? Theme.bg : Theme.text
+                            sourceComponent: Icon {
+                                name: "keyboard"
+                                size: Theme.px(22)
+                                color: keyRect.cur ? Theme.bg : Theme.text
+                            }
                         }
                         Text {
                             visible: modelData !== "⌨"
