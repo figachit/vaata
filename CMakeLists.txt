@@ -151,6 +151,7 @@ qt_add_qml_module(kinazala
         qml/Toast.qml
         qml/Modal.qml
         qml/TabPill.qml
+        qml/TitleActions.qml
         qml/HintBar.qml
         qml/SettingRow.qml
         qml/Icon.qml
