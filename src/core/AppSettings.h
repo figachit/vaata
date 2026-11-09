@@ -49,8 +49,7 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, osUser, OsUser, "opensubtitles/user", QString())
     KZ_SETTING(QString, osPassword, OsPassword, "opensubtitles/password", QString())
     KZ_SETTING(bool, cecEnabled, CecEnabled, "input/cec", true)
-    // Open Steam's on-screen keyboard automatically for text fields.
-    // Accent colour name (see Theme.qml) and dimming of watched titles everywhere.
+    // Accent colour name (see Theme.qml).
     KZ_SETTING(QString, accentColor, AccentColor, "ui/accent", QStringLiteral("amber"))
     // Title and year under each cover in the grids; off shows covers only.
     KZ_SETTING(bool, coverTitles, CoverTitles, "ui/coverTitles", true)
@@ -75,12 +74,12 @@ class AppSettings : public QObject {
     // The player's volume button: "auto" (hidden on a TV, whose remote sets
     // the volume), "on", "off".
     KZ_SETTING(QString, volumeButton, VolumeButton, "player/volumeButton", QStringLiteral("auto"))
+    // Open Steam's on-screen keyboard automatically for text fields.
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
-    // Files and folders removed from the library (scans skip them).
     // Version of the title-matching rules last applied to unmatched titles.
     KZ_SETTING(int, matcherVersion, MatcherVersion, "library/matcherVersion", 0)
+    // Files and folders removed from the library (scans skip them).
     KZ_SETTING(QStringList, excludedPaths, ExcludedPaths, "library/excluded", QStringList())
-    KZ_SETTING(bool, hideWatched, HideWatched, "ui/hideWatched", false)
     // TMDB size the cached backdrops were fetched at ("w1280" or "original").
     KZ_SETTING(QString, backdropSize, BackdropSize, "library/backdropSize", QStringLiteral("w1280"))
     // Where a title's logo replaces its name: "both", "home", "details" or "off".

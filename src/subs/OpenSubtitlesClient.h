@@ -13,7 +13,8 @@ class OpenSubtitlesClient : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool configured READ configured NOTIFY configuredChanged)
-    // Results of verify(): "none", "checking", "valid", "invalid" or "offline".
+    // Results of verify(): "none", "checking", "valid", "invalid", "offline"
+    // (no answer) or "error" (the service answered with a fault).
     Q_PROPERTY(QString keyStatus READ keyStatus NOTIFY statusChanged)
     Q_PROPERTY(QString loginStatus READ loginStatus NOTIFY statusChanged)
 
@@ -45,7 +46,7 @@ signals:
 private:
     QNetworkRequest request(const QString &path) const;
     void withToken(const std::function<void()> &next);
-    void doDownload(int fileId, const QString &videoPath, const QString &language);
+    void doDownload(int fileId, const QString &videoPath, const QString &language, bool retry = true);
     void searchWithHash(const QString &hash, const QString &title, int season, int episode, int serial);
     void setBusy(bool b);
     QString languages() const;

@@ -12,8 +12,6 @@ Rectangle {
     property bool selected: false     // radio-style tick
     property bool adjustable: false
     property bool header: false
-    // "valid" shows a green check before the value, "invalid"/"offline" a red ✕.
-    property string status: ""
     readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
     signal clicked()
     // ◀▶ on a value (subtitle size, delay, …) ticks; a radio-style pick chooses.
@@ -40,7 +38,7 @@ Rectangle {
     }
 
     Text {
-        anchors { left: parent.left; leftMargin: Theme.px(14); right: statusIcon.visible ? statusIcon.left : valueText.left; rightMargin: Theme.px(10)
+        anchors { left: parent.left; leftMargin: Theme.px(14); right: valueText.left; rightMargin: Theme.px(10)
                   top: parent.top; topMargin: root.detail !== "" ? Theme.px(9) : 0
                   bottom: root.detail !== "" ? undefined : parent.bottom; bottomMargin: root.header ? Theme.px(8) : 0 }
         verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
@@ -57,7 +55,7 @@ Rectangle {
     Text {
         id: detailText
         visible: root.detail !== ""
-        anchors { left: parent.left; leftMargin: Theme.px(14) + (root.selected ? Theme.px(22) : 0); right: statusIcon.visible ? statusIcon.left : valueText.left; rightMargin: Theme.px(10)
+        anchors { left: parent.left; leftMargin: Theme.px(14) + (root.selected ? Theme.px(22) : 0); right: valueText.left; rightMargin: Theme.px(10)
                   bottom: parent.bottom; bottomMargin: Theme.px(9) }
         text: root.detail
         color: root.current ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
@@ -66,14 +64,6 @@ Rectangle {
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
-    }
-    Icon {
-        id: statusIcon
-        visible: root.status === "valid" || root.status === "invalid" || root.status === "offline"
-        anchors { right: valueText.left; rightMargin: Theme.px(8); verticalCenter: parent.verticalCenter }
-        name: root.status === "valid" ? "check" : "close"
-        size: Theme.px(20)
-        color: root.status === "valid" ? Theme.good : Theme.danger
     }
     Text {
         id: valueText

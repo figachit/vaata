@@ -59,7 +59,7 @@ FocusScope {
     signal seekRelease()
     signal toggleRemaining()
     signal volumeStep(int dir)
-    signal volumeSet(real level)       // 0–100, from the volume pop-up's bar
+    signal volumeSet(real level)       // 0 to Theme.maxVolume, from the volume pop-up's bar
     signal hideRequested()
     signal edgeRight()                 // ▶ past the last button (the Up next card is there)
     signal activity()
@@ -513,7 +513,7 @@ FocusScope {
                             color: Theme.track
                             Rectangle {
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                                height: parent.height * Math.min(1, osd.volume / 100)
+                                height: parent.height * Math.min(1, osd.volume / Theme.maxVolume)
                                 radius: width / 2
                                 color: osd.muted ? Theme.textFaint : Theme.text
                                 Behavior on height { NumberAnimation { duration: 100 } }
@@ -526,7 +526,7 @@ FocusScope {
                             hoverEnabled: true
                             function setAt(y) {
                                 var p = volTrack.mapFromItem(volMouse, 0, y).y
-                                var v = Math.round(Math.max(0, Math.min(1, 1 - p / volTrack.height)) * 100)
+                                var v = Math.round(Math.max(0, Math.min(1, 1 - p / volTrack.height)) * Theme.maxVolume)
                                 osd.volumeSet(v)
                             }
                             onPressed: (m) => setAt(m.y)

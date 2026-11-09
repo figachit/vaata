@@ -289,8 +289,15 @@ void MpvItem::setPaused(bool p)
 void MpvItem::setRenderContext(mpv_render_context *ctx)
 {
     m_gl = ctx;
-    if (ctx)
-        QMetaObject::invokeMethod(this, "onRenderReady", Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, ctx ? "onRenderReady" : "onRenderFailed", Qt::QueuedConnection);
+}
+
+// Without a render context nothing can play: end the waiting file as an
+// error, so the player shows why instead of a black screen forever.
+void MpvItem::onRenderFailed()
+{
+    if (!std::exchange(m_pendingPath, QString()).isEmpty())
+        emit endFile(QStringLiteral("error: video output unavailable"));
 }
 
 void MpvItem::onRenderReady()
@@ -335,16 +342,6 @@ void MpvItem::setProp(const QString &name, const QVariant &value)
 {
     MpvNode::Builder b(value);
     mpv_set_property_async(m_mpv, 0, name.toUtf8().constData(), MPV_FORMAT_NODE, b.node());
-}
-
-QVariant MpvItem::getProp(const QString &name) const
-{
-    mpv_node node;
-    if (mpv_get_property(m_mpv, name.toUtf8().constData(), MPV_FORMAT_NODE, &node) < 0)
-        return {};
-    const QVariant v = MpvNode::toVariant(&node);
-    mpv_free_node_contents(&node);
-    return v;
 }
 
 QString MpvItem::languageName(const QString &code)

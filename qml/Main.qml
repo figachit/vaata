@@ -290,6 +290,7 @@ Window {
                     qsTr("Each of its files becomes a movie and is looked up again. Watch state is kept, and a rescan won't make it a series again."), [
             { text: qsTr("Make movies"), action: function() {
                 var n = library.convertToMovies(id, 0).length
+                if (n === 0) return   // not saved: the library error says why
                 app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(title) : qsTr("“%1” is now %2 movies").arg(title).arg(n))
                 app.backPast("show", id)
             } },
@@ -302,9 +303,10 @@ Window {
                     qsTr("It and the other videos in its folder become episodes of one series, looked up again. Watch state is kept, and a rescan won't make them movies again."), [
             { text: qsTr("Make a series"), action: function() {
                 var showId = library.convertToShow(id, 0)
+                if (showId <= 0) return
                 app.toast(qsTr("“%1” is now a series").arg(title))
                 app.backPast("movie", id)
-                if (showId > 0) app.openDetails("show", showId)
+                app.openDetails("show", showId)
             } },
             { text: qsTr("List under Series only"), action: function() { library.setCategory("movie", id, "shows") } },
             { text: qsTr("Cancel"), action: null } ])

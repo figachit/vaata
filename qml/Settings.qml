@@ -7,7 +7,6 @@ FocusScope {
     Rectangle { anchors.fill: parent; color: Theme.bg }
 
     readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
-    readonly property var sorts: [{ k: "title", t: qsTr("Title") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Date added") }]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
 
     readonly property var logoModes: [{ k: "both", t: qsTr("Home and title page") }, { k: "home", t: qsTr("Home only") },
@@ -30,6 +29,7 @@ FocusScope {
         case "valid": return okText
         case "invalid": return badText
         case "offline": return qsTr("Couldn't check: no connection to the service")
+        case "error": return qsTr("Couldn't check: the service had a problem, try again later")
         }
         return hint
     }
@@ -286,8 +286,8 @@ FocusScope {
             Keys.onUpPressed: page.goSection(page.section - 1)
             Keys.onDownPressed: page.goSection(page.section + 1)
             Keys.onRightPressed: rowList.forceActiveFocus()
-            Keys.onReturnPressed: rowList.forceActiveFocus()
-            Keys.onEnterPressed: rowList.forceActiveFocus()
+            Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
+            Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
         }
         // The divider between the two panes.
         Rectangle {
@@ -442,7 +442,7 @@ FocusScope {
                             spacing: Theme.px(8)
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: formRow.status === "valid" || formRow.status === "invalid" || formRow.status === "offline"
+                                visible: ["valid", "invalid", "offline", "error"].indexOf(formRow.status) >= 0
                                 text: formRow.status === "valid" ? "✓" : "✕"
                                 color: formRow.status === "valid" ? Theme.good : Theme.danger
                                 font.pixelSize: Theme.fontBody

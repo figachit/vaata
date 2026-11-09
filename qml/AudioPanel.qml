@@ -95,8 +95,8 @@ SidePanel {
         Keys.onDownPressed: step(1)
         Keys.onLeftPressed: panel.adjust(panel.rows[currentIndex], -1)
         Keys.onRightPressed: panel.adjust(panel.rows[currentIndex], 1)
-        Keys.onReturnPressed: activate()
-        Keys.onEnterPressed: activate()
+        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; activate() }
+        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; activate() }
         function activate() {
             var r = panel.rows[currentIndex]
             if (r.kind === "track") panel.mpv.setProp("aid", r.id)

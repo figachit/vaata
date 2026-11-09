@@ -95,7 +95,7 @@ FocusScope {
             }
         }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat && currentIndex >= 0) app.titleMenu(page.items[currentIndex]) }
-        Keys.onEnterPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
+        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; if (currentIndex >= 0) app.titleMenu(page.items[currentIndex]) }
         Keys.onMenuPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
     }
 

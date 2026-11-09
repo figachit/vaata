@@ -157,7 +157,8 @@ FocusScope {
             }
             Keys.onUpPressed: { if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus() }
             Keys.onDownPressed: { if (currentIndex < count - 1) incrementCurrentIndex(); else saveBtn.forceActiveFocus() }
-            Keys.onReturnPressed: page.useOrigin(page.origins[currentIndex])
+            Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; page.useOrigin(page.origins[currentIndex]) }
+            Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; page.useOrigin(page.origins[currentIndex]) }
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
         Button {
@@ -235,7 +236,8 @@ FocusScope {
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.apply(index) }
         }
         Keys.onLeftPressed: kb.forceActiveFocus()
-        Keys.onReturnPressed: page.apply(currentIndex)
+        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; page.apply(currentIndex) }
+        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; page.apply(currentIndex) }
     }
     function apply(i) {
         var r = results[i]
@@ -243,6 +245,7 @@ FocusScope {
         if (type !== "movie" && searchAs === "movie") {
             // The show becomes movies matched to this film; its page is gone.
             var n = library.convertToMovies(itemId, r.tmdbId).length
+            if (n === 0) return   // not saved: the library error says why
             sounds.play("success")
             app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(r.title) : qsTr("“%1” is now %2 movies").arg(r.title).arg(n))
             app.backPast("show", itemId)
@@ -251,10 +254,11 @@ FocusScope {
         if (type === "movie" && searchAs === "show") {
             // The movie (and the others in its folder) become this series.
             var showId = library.convertToShow(itemId, r.tmdbId)
+            if (showId <= 0) return
             sounds.play("success")
             app.toast(qsTr("“%1” is now a series").arg(r.title))
             app.backPast("movie", itemId)
-            if (showId > 0) app.openDetails("show", showId)
+            app.openDetails("show", showId)
             return
         }
         library.applyMatch(type, itemId, r.tmdbId)

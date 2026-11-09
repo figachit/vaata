@@ -8,7 +8,7 @@ FocusScope {
     // (and then vanish at once when the fade ends).
     Rectangle { anchors.fill: parent; color: Theme.bg }
     property var results: []
-    property string filter: "all"   // all, movies, shows
+    property string filter: "all"   // all, movies, shows, other
     property string initialText: ""
 
     // A search that led to a title goes to the front of the recent ones.

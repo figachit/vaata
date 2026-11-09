@@ -105,8 +105,8 @@ SidePanel {
         Keys.onLeftPressed: panel.switchTab(-1)
         Keys.onRightPressed: panel.switchTab(1)
         Keys.onDownPressed: panel.focusContent()
-        Keys.onReturnPressed: panel.focusContent()
-        Keys.onEnterPressed: panel.focusContent()
+        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; panel.focusContent() }
+        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; panel.focusContent() }
     }
 
     function switchTab(delta) {
@@ -143,8 +143,8 @@ SidePanel {
             var t = panel.tracks[currentIndex]
             if (t) panel.mpv.setProp("sid", t.id === "no" ? "no" : t.id)
         }
-        Keys.onReturnPressed: activate()
-        Keys.onEnterPressed: activate()
+        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; activate() }
+        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; activate() }
     }
 
     // --- Style ---------------------------------------------------------------

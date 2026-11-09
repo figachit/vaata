@@ -36,7 +36,7 @@ FocusScope {
         page.forceActiveFocus()
     }
     function setVolume(v) {
-        app.volume = Math.max(0, Math.min(130, Math.round(v / 5) * 5))
+        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / 5) * 5))
         app.muted = false
         mpv.setProp("volume", app.volume)
         mpv.setProp("mute", false)

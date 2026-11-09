@@ -14,7 +14,6 @@
 class Database {
 public:
     bool open(const QString &path);
-    QSqlDatabase &db() { return m_db; }
 
     // Run a statement with positional bindings; returns the executed query
     // (for reading a long result row by row).

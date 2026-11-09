@@ -494,7 +494,7 @@ FocusScope {
             Keys.onRightPressed: page.goSeason(page.tabIndex + 1)
             Keys.onUpPressed: actions.forceActiveFocus()
             Keys.onDownPressed: episodeList.forceActiveFocus()
-            Keys.onReturnPressed: episodeList.forceActiveFocus()
+            Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; episodeList.forceActiveFocus() }
             Keys.onPressed: (e) => {
                 if (e.key === Qt.Key_F2 && page.season) {
                     // (not for the Favorites tab, which isn't a real season)
@@ -546,7 +546,8 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: app.playItem(page.episodes[index].id)
+                    // Selects it too, so focus comes back to it after playback.
+                    onClicked: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.playItem(page.episodes[index].id) }
                     onPressAndHold: { epMouse.menuOpened = true;  episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
                 }
             }
@@ -583,7 +584,9 @@ FocusScope {
         hints: descBox.activeFocus
                ? [{ btn: "A", text: page.descExpanded ? qsTr("Show less") : qsTr("Read more") }, { btn: "B", text: qsTr("Back") }]
                : episodeList.activeFocus
-               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }, { btn: "LB/RB", text: qsTr("Season") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
+                 .concat(page.isShow ? [{ btn: "LB/RB", text: qsTr("Season") }] : [])   // a film's parts have no seasons
+                 .concat([{ btn: "B", text: qsTr("Back") }])
                : seasonTabs.activeFocus
                ? [{ btn: "◀▶", text: qsTr("Season") }, { btn: "X", text: page.season && page.season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]

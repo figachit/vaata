@@ -118,7 +118,14 @@ FocusScope {
         mpv.setProp("af", settings.nightMode ? "lavfi=[dynaudnorm=f=250:g=15:p=0.9]" : "")
     }
 
+    // Once only: the end-of-film timers and a key press can both ask, and a
+    // second app.back() would close the page under the player too.
+    property bool exiting: false
     function exit() {
+        if (exiting) return
+        exiting = true
+        exitTimer.stop()
+        finishTimer.stop()
         save()
         endSession(false)
         mpv.stop()
@@ -212,7 +219,7 @@ FocusScope {
         osd.endPreview(false)
     }
     function setVolume(v) {
-        app.volume = Math.max(0, Math.min(130, Math.round(v / 5) * 5))
+        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / 5) * 5))
         app.muted = false
         mpv.setProp("volume", app.volume)
         mpv.setProp("mute", false)
@@ -264,8 +271,10 @@ FocusScope {
     }
     Component.onDestruction: {
         sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
-        save()
-        endSession(false)
+        if (!exiting) {   // exit() saved already; after mpv.stop() the position reads 0
+            save()
+            endSession(false)
+        }
         inhibitor.active = false
         library.playing = false
     }
@@ -487,7 +496,7 @@ FocusScope {
                 width: Theme.px(160); height: Theme.px(6); radius: height / 2
                 color: Theme.track
                 Rectangle {
-                    width: parent.width * (app.muted ? 0 : Math.min(1, app.volume / 130))
+                    width: parent.width * (app.muted ? 0 : Math.min(1, app.volume / Theme.maxVolume))
                     height: parent.height; radius: height / 2
                     color: Theme.accent
                 }
