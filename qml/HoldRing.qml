@@ -21,6 +21,8 @@ Shape {
         if (active) anim.restart()
         else { anim.stop(); progress = 0 }
     }
+    // Created already active (a cover loads its ring on the first hold).
+    Component.onCompleted: if (active) anim.restart()
     SequentialAnimation {
         id: anim
         PauseAnimation { duration: 150 }

@@ -23,9 +23,11 @@ FocusScope {
     property string failedDrive: ""
 
     readonly property bool hasNext: (info.nextId || -1) > 0
-    readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < mpv.chapters.length ? mpv.chapters[mpv.chapter] : null
+    // Read once: each read of mpv.chapters builds a new JavaScript array.
+    readonly property var chapters: mpv.chapters
+    readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < chapters.length ? chapters[mpv.chapter] : null
     readonly property bool inIntro: chapterNow !== null && /^(intro|opening|op|recap|previously)/i.test(chapterNow.title || "")
-                                    && mpv.chapter + 1 < mpv.chapters.length
+                                    && mpv.chapter + 1 < chapters.length
 
     // Watching stats: the seconds actually played in this viewing (not the
     // position: seeks and pauses don't count), and whether it got to the
@@ -230,8 +232,8 @@ FocusScope {
         osd.shown = false
         osd.focus = false
         panel = name
-        if (name === "subs") subPanel.show()
-        else audioPanel.show()
+        if (name === "subs") (subPanel = made(subPanel, subPanelComp)).show()
+        else (audioPanel = made(audioPanel, audioPanelComp)).show()
     }
     function openGoto() {
         if (!(mpv.duration > 0)) return
@@ -239,6 +241,7 @@ FocusScope {
         osd.shown = false
         osd.focus = false
         panel = "goto"
+        timeDialog = made(timeDialog, timeDialogComp)
         timeDialog.duration = mpv.duration
         timeDialog.show(mpv.position)
     }
@@ -771,28 +774,40 @@ FocusScope {
         }
     }
 
-    SubtitlePanel {
-        id: subPanel
-        z: 10   // above the video and overlay, so its outside-click catcher is too
-        mpv: mpv
-        info: player.info
-        onClosed: player.closePanel()
-        onSubtitleAdded: (path) => {
-            player.subFile = path
-            mpv.command(["sub-add", path, "select"])
-            app.toast(qsTr("Subtitle added"))
+    // The panels are made the first time they open, not with every video,
+    // and then kept (an online subtitle search goes on after closing).
+    property SubtitlePanel subPanel: null
+    property AudioPanel audioPanel: null
+    property TimeDialog timeDialog: null
+    function made(current, comp) { return current || comp.createObject(player) }
+    Component {
+        id: subPanelComp
+        SubtitlePanel {
+            z: 10   // above the video and overlay, so its outside-click catcher is too
+            mpv: mpv
+            info: player.info
+            onClosed: player.closePanel()
+            onSubtitleAdded: (path) => {
+                player.subFile = path
+                mpv.command(["sub-add", path, "select"])
+                app.toast(qsTr("Subtitle added"))
+            }
         }
     }
-    AudioPanel {
-        id: audioPanel
-        z: 10   // above the video and overlay, so its outside-click catcher is too
-        mpv: mpv
-        onClosed: player.closePanel()
+    Component {
+        id: audioPanelComp
+        AudioPanel {
+            z: 10   // above the video and overlay, so its outside-click catcher is too
+            mpv: mpv
+            onClosed: player.closePanel()
+        }
     }
-    TimeDialog {
-        id: timeDialog
-        onAccepted: (t) => { mpv.seek(t, true); player.closePanel() }
-        onClosed: player.closePanel()
+    Component {
+        id: timeDialogComp
+        TimeDialog {
+            onAccepted: (t) => { mpv.seek(t, true); player.closePanel() }
+            onClosed: player.closePanel()
+        }
     }
 
     // Keys reach the player when the overlay is hidden, or fall through from it.

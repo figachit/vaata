@@ -30,8 +30,9 @@ Item {
         sourceItem: root.sourceItem
         sourceRect: Qt.rect(root.sourceRect.x - root.pad, root.sourceRect.y - root.pad,
                             root.sourceRect.width + root.pad * 2, root.sourceRect.height + root.pad * 2)
-        // Half resolution: it is blurred anyway, and it halves the cost.
-        textureSize: Qt.size(Math.ceil(sourceRect.width / 2), Math.ceil(sourceRect.height / 2))
+        // Quarter resolution: it is blurred anyway, and the copy (re-drawn
+        // on every frame while the content under it moves) costs a sixteenth.
+        textureSize: Qt.size(Math.ceil(sourceRect.width / 4), Math.ceil(sourceRect.height / 4))
         live: root.visible
         hideSource: false
         visible: false
@@ -44,7 +45,7 @@ Item {
         source: snap
         blurEnabled: true
         blur: 1.0
-        blurMax: 48
+        blurMax: 24 // on the quarter-size copy: as soft as 48 on a half-size one
         saturation: 0.15
         autoPaddingEnabled: false
     }

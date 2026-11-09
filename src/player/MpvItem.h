@@ -28,8 +28,6 @@ class MpvItem : public QQuickFramebufferObject {
     Q_PROPERTY(QString aid READ aid NOTIFY aidChanged)
     Q_PROPERTY(double subDelay READ subDelay NOTIFY subDelayChanged)
     Q_PROPERTY(double speed READ speed NOTIFY speedChanged)
-    Q_PROPERTY(QString hwdec READ hwdec NOTIFY hwdecChanged)
-    Q_PROPERTY(QString videoCodec READ videoCodec NOTIFY hwdecChanged)
 
 public:
     explicit MpvItem(QQuickItem *parent = nullptr);
@@ -51,8 +49,6 @@ public:
     QString aid() const { return m_aid; }
     double subDelay() const { return m_subDelay; }
     double speed() const { return m_speed; }
-    QString hwdec() const { return m_hwdec; }
-    QString videoCodec() const { return m_videoCodec; }
 
     // Starts playback; `start` in seconds (0 = beginning).
     Q_INVOKABLE void loadFile(const QString &path, double start);
@@ -85,7 +81,6 @@ signals:
     void aidChanged();
     void subDelayChanged();
     void speedChanged();
-    void hwdecChanged();
     void fileLoaded();
     void endFile(const QString &reason);
 
@@ -123,6 +118,4 @@ private:
     QString m_aid;
     double m_subDelay = 0;
     double m_speed = 1;
-    QString m_hwdec;
-    QString m_videoCodec;
 };
