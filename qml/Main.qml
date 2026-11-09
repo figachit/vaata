@@ -170,6 +170,9 @@ Window {
     property real lastMissAt: 0
     property real holdKeyAt: 0   // when a HoldAction took A's press (see onKeyPressed)
     // Interface sounds for key presses: what a press did decides the cue.
+    // The playback page that last set up the app's playing state (see PlaybackOverlay): a page that
+    // closes only takes that state down while it is still the owner, not after the next page set it up.
+    property Item playbackOwner: null
     // Toggles and notices add their own, and the most telling one of a
     // press plays (UiSounds). The player and trailer set when they allow it.
     Connections {

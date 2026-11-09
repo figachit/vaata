@@ -10,6 +10,7 @@ PlaybackOverlay {
     video: mpv
     controls: osd
     osdAllowed: started
+    awake: !mpv.paused && error === ""
     onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
     Binding { target: sounds; property: "suppressed"; value: true }   // nothing over a trailer
     property string youtubeKey
@@ -17,6 +18,13 @@ PlaybackOverlay {
     property string logo
     property string error: ""
     property bool started: false
+    // Once only, and not while the page is already closing: the end of the file, B and a button can all ask.
+    property bool exiting: false
+    function leave() {
+        if (exiting || leaving) return
+        exiting = true
+        app.back()
+    }
 
     Rectangle { anchors.fill: parent; color: "black" }
 
@@ -24,7 +32,7 @@ PlaybackOverlay {
         id: mpv
         anchors.fill: parent
         onFileLoaded: { page.started = true; page.error = ""; loadTimeout.stop() }
-        onEofChanged: if (eof && page.started) app.back()
+        onEofChanged: if (eof && page.started) page.leave()
         onPausedChanged: if (paused) page.showOsd(); else page.restartOsdTimer()
     }
 
@@ -32,8 +40,9 @@ PlaybackOverlay {
     Component.onCompleted: {
         trailers.resolve(youtubeKey)
     }
+    // Not when the next page has taken over (a new trailer's search is under way).
     Component.onDestruction: {
-        trailers.cancel()
+        if (app.playbackOwner === null || app.playbackOwner === page) trailers.cancel()
     }
 
     Connections {
@@ -75,7 +84,7 @@ PlaybackOverlay {
         title: qsTr("Trailer couldn't load")
         message: page.error !== qsTr("Trailer couldn't load") ? page.error.replace(/^ERROR:\s*/, "") : ""
         actionText: qsTr("Back")
-        onAction: app.back()
+        onAction: page.leave()
     }
 
     Osd {
@@ -104,7 +113,7 @@ PlaybackOverlay {
             case "chapterPrev": mpv.command(["add", "chapter", -1]); break
             case "chapterNext": mpv.command(["add", "chapter", 1]); break
             case "volume": page.toggleMute(); break
-            case "exit": app.back(); return
+            case "exit": page.leave(); return
             }
             page.restartOsdTimer()
         }
@@ -125,10 +134,10 @@ PlaybackOverlay {
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
             // First press hides the controls, the next one leaves.
             if (osd.shown) page.hideOsd()
-            else app.back()
+            else page.leave()
             break
         case Qt.Key_MediaStop:
-            app.back()
+            page.leave()
             break
         default:
             return

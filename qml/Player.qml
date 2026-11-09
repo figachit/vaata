@@ -6,6 +6,7 @@ PlaybackOverlay {
     video: mpv
     controls: osd
     osdAllowed: panel === ""
+    awake: !mpv.paused && failure === "" && !finished
     keepOsd: nextCard.hasFocus
     onScrubCancelled: cancelScrub()
     onVideoClicked: {
@@ -306,7 +307,6 @@ PlaybackOverlay {
         }
         onPausedChanged: {
             player.save()
-            inhibitor.active = !paused
             if (paused) player.showOsd()
             else player.restartOsdTimer()
         }
