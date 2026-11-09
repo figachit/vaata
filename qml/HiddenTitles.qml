@@ -36,58 +36,16 @@ LibraryPage {
         font.pixelSize: Theme.fontBody
     }
 
-    GridView {
+    CoverGrid {
         id: grid
-        // Fills the width between the gutters (see CoverGridLayout).
-        readonly property CoverGridLayout layout: CoverGridLayout { span: page.width - Theme.gutter * 2 }
-        readonly property int columns: layout.columns
+        span: page.width - Theme.gutter * 2
         anchors { top: sub.bottom; topMargin: Theme.px(20) - layout.cardY + Theme.px(10); bottom: hints.top; bottomMargin: Theme.px(8) }
-        x: layout.x
-        width: layout.width
         clip: true
         focus: true
-        cellWidth: layout.cellWidth
-        cellHeight: layout.cellHeight
         model: keys
-        keyNavigationEnabled: true
-        // Down into a shorter last row lands on its last item instead of doing nothing.
-        Keys.onDownPressed: {
-            var cols = columns
-            if (currentIndex + cols < count) moveCurrentIndexDown()
-            else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
-        }
-        flickableDirection: Flickable.VerticalFlick
-        highlightRangeMode: GridView.ApplyRange
-        preferredHighlightBegin: Theme.px(10)
-        preferredHighlightEnd: height - Theme.px(10)
-        delegate: Item {
-            id: cell
-            required property int index
-            readonly property bool isCurrent: GridView.isCurrentItem
-            width: grid.cellWidth
-            height: grid.cellHeight
-            PosterCard {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: grid.layout.cardY
-                artWidth: grid.layout.coverWidth
-                artHeight: grid.layout.coverHeight
-                showLabel: grid.layout.labels
-                card: page.items[cell.index] || ({})
-                focused: cell.isCurrent && grid.activeFocus
-                hovered: cellMouse.containsMouse
-                opacity: 0.85
-            }
-            MouseArea {
-                id: cellMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(page.items[cell.index]) }
-            }
-        }
-        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat && currentIndex >= 0) app.titleMenu(page.items[currentIndex]) }
-        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; if (currentIndex >= 0) app.titleMenu(page.items[currentIndex]) }
-        Keys.onMenuPressed: if (currentIndex >= 0) app.titleMenu(page.items[currentIndex])
+        items: page.items
+        menuOnTap: true    // A: the menu, where Unhide is
+        cardOpacity: 0.85
     }
 
     EmptyState {

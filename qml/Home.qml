@@ -767,92 +767,26 @@ FocusScope {
                     width: parent.width
                     height: gridSection.height
 
-                    GridView {
+                    CoverGrid {
                         id: grid
-                        // Fills the width between the gutters (see CoverGridLayout).
-                        // Placed with x and an exact width, not left/right margins:
-                        // margins kept a stale offset when the window was resized
-                        // after start-up.
-                        readonly property CoverGridLayout layout: CoverGridLayout { span: gridHolder.width - Theme.gutter * 2 }
-                        readonly property int columns: layout.columns
+                        span: gridHolder.width - Theme.gutter * 2
                         anchors { top: parent.top; bottom: parent.bottom }
                         topMargin: catBar.height + Theme.px(12) - layout.cardY + Theme.px(10)
                         // A Flickable keeps its position when the margin grows (the TV
                         // safe area turning on): on the first row, keep it in view.
                         onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
-                        x: layout.x
-                        width: layout.width
                         bottomMargin: bottomBar.height + Theme.px(8)   // the last row clears the bottom strip
-                        cellWidth: layout.cellWidth
-                        cellHeight: layout.cellHeight
-                        model: gridKeys
-                        keyNavigationEnabled: true
-                        // Down into a shorter last row lands on its last item instead of doing nothing.
-                        Keys.onDownPressed: {
-                            var cols = columns
-                            if (currentIndex + cols < count) moveCurrentIndexDown()
-                            else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
-                        }
-                        // Only ever scroll vertically; a trackpad swipe could
-                        // otherwise shift the columns sideways.
-                        flickableDirection: Flickable.VerticalFlick
-                        // Delegates are created only for visible rows (plus this
-                        // buffer), so large libraries load progressively.
-                        cacheBuffer: Theme.px(600)
-                        highlightFollowsCurrentItem: true
                         preferredHighlightBegin: topMargin + Theme.px(10)
                         preferredHighlightEnd: height - Theme.px(80)
-                        highlightRangeMode: GridView.ApplyRange
-                        
-                        delegate: Item {
-                            id: cell
-                            required property int index
-                            readonly property bool isCurrent: GridView.isCurrentItem
-                            width: grid.cellWidth
-                            height: grid.cellHeight
-                            PosterCard {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: grid.layout.cardY
-                                artWidth: grid.layout.coverWidth
-                                artHeight: grid.layout.coverHeight
-                                showLabel: grid.layout.labels
-                                card: home.gridItems[cell.index] || ({})
-                                showNew: true
-                                shineActive: home.browsing
-                                shineDelay: Math.min(cell.index, 12) * 50   // a light stagger, capped
-                                focused: cell.isCurrent && grid.activeFocus
-                                holding: focused && gridHold.down
-                                pressed: cellMouse.pressedLook
-                                hovered: cellMouse.containsMouse
-                            }
-                            HoldMouseArea {
-                                id: cellMouse
-                                anchors.fill: parent
-                                onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.openCard(home.gridItems[cell.index]) }
-                                onHeld: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
-                            }
-                        }
-
-                        Keys.onUpPressed: (e) => {
-                            if (currentIndex < columns) tabsFocus.forceActiveFocus()
-                            else moveCurrentIndexUp()
-                        }
-                        HoldAction {
-                            id: gridHold
-                            onTap: if (grid.currentIndex >= 0) app.openCard(home.gridItems[grid.currentIndex])
-                            onHeld: app.titleMenu(home.gridItems[grid.currentIndex])
-                        }
-                        Keys.onReturnPressed: (e) => gridHold.pressed(e)
-                        Keys.onEnterPressed: (e) => gridHold.pressed(e)
-                        Keys.onReleased: (e) => gridHold.keyReleased(e)
+                        model: gridKeys
+                        items: home.gridItems
+                        showNew: true
+                        shineActive: home.browsing
+                        onOpened: (card) => app.openCard(card)
+                        onUpFromTop: tabsFocus.forceActiveFocus()
                         Keys.onPressed: (e) => {
-                            var c = home.gridItems[currentIndex]
                             if (e.key === Qt.Key_F2) { home.openOptions(2); e.accepted = true }        // X: filter (as in Steam)
                             else if (e.key === Qt.Key_F1) { home.openOptions(0); e.accepted = true }   // Y: sort
-                            else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
-                                app.titleMenu(c)
-                                e.accepted = true
-                            }
                         }
                     }
                     // Wheel up at the top of the grid goes back to the row.

@@ -1,0 +1,97 @@
+import QtQuick
+
+// A grid of covers between the gutters (see CoverGridLayout), as Home, Search
+// and Hidden titles show them. A (or a click) opens a title: opened(card).
+// Holding it (or ☰, or a long press) shows its menu. With menuOnTap (Hidden
+// titles) A shows the menu too. ▲ on the first row: upFromTop().
+GridView {
+    id: grid
+    property var items: []          // the cards; the model only keys them (Theme.syncKeys)
+    property real span: 0           // the width between the gutters
+    property bool menuOnTap: false
+    property real cardOpacity: 1
+    property bool showNew: false
+    property bool shineActive: false
+    readonly property CoverGridLayout layout: CoverGridLayout { span: grid.span }
+    readonly property int columns: layout.columns
+    signal opened(var card)
+    signal upFromTop()
+
+    // Placed with x and an exact width, not left/right margins: margins kept
+    // a stale offset when the window was resized after start-up.
+    x: layout.x
+    width: layout.width
+    cellWidth: layout.cellWidth
+    cellHeight: layout.cellHeight
+    keyNavigationEnabled: true
+    // Only ever scroll vertically; a trackpad swipe could otherwise shift the
+    // columns sideways.
+    flickableDirection: Flickable.VerticalFlick
+    // Delegates are made only for the rows in view (plus this buffer), so a
+    // large library loads bit by bit.
+    cacheBuffer: Theme.px(600)
+    highlightFollowsCurrentItem: true
+    highlightRangeMode: GridView.ApplyRange
+    preferredHighlightBegin: Theme.px(10)
+    preferredHighlightEnd: height - Theme.px(10)
+
+    function activate(i) {
+        var c = items[i]
+        if (!c) return
+        if (menuOnTap) app.titleMenu(c)
+        else opened(c)
+    }
+
+    // Down into a shorter last row lands on its last item instead of doing nothing.
+    Keys.onDownPressed: {
+        if (currentIndex + columns < count) moveCurrentIndexDown()
+        else if (Math.floor(currentIndex / columns) < Math.floor((count - 1) / columns)) currentIndex = count - 1
+    }
+    Keys.onUpPressed: {
+        if (currentIndex < columns) upFromTop()
+        else moveCurrentIndexUp()
+    }
+    HoldAction {
+        id: hold
+        onTap: grid.activate(grid.currentIndex)
+        onHeld: if (grid.items[grid.currentIndex]) app.titleMenu(grid.items[grid.currentIndex])
+    }
+    Keys.onReturnPressed: (e) => hold.pressed(e)
+    Keys.onEnterPressed: (e) => hold.pressed(e)
+    Keys.onReleased: (e) => hold.keyReleased(e)
+    Keys.onPressed: (e) => {
+        var c = grid.items[grid.currentIndex]
+        if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) { app.titleMenu(c); e.accepted = true }
+    }
+
+    delegate: Item {
+        id: cell
+        required property int index
+        // Attached properties only exist on the delegate root.
+        readonly property bool isCurrent: GridView.isCurrentItem
+        width: grid.cellWidth
+        height: grid.cellHeight
+        PosterCard {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: grid.layout.cardY
+            artWidth: grid.layout.coverWidth
+            artHeight: grid.layout.coverHeight
+            showLabel: grid.layout.labels
+            card: grid.items[cell.index] || ({})
+            showNew: grid.showNew
+            shineActive: grid.shineActive
+            shineDelay: Math.min(cell.index, 12) * 50   // a light stagger, capped
+            opacity: grid.cardOpacity
+            focused: cell.isCurrent && grid.activeFocus
+            holding: focused && hold.down
+            pressed: cellMouse.pressedLook
+            hovered: cellMouse.containsMouse
+        }
+        HoldMouseArea {
+            id: cellMouse
+            anchors.fill: parent
+            onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); grid.activate(cell.index) }
+            onHeld: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(grid.items[cell.index]) }
+        }
+    }
+}

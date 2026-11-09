@@ -130,75 +130,19 @@ LibraryPage {
         }
     }
 
-    GridView {
+    CoverGrid {
         id: grid
-        // Fills the width between the gutters (see CoverGridLayout). Placed
-        // with x and an exact width: margins kept a stale offset when the
-        // window was resized after start-up.
-        readonly property CoverGridLayout layout: CoverGridLayout { span: page.width - Theme.gutter * 2 }
-        readonly property int columns: layout.columns
+        span: page.width - Theme.gutter * 2
         anchors { top: top.bottom; topMargin: Theme.px(28) - layout.cardY + Theme.px(10); bottom: hints.top; bottomMargin: Theme.px(8) }
-        x: layout.x
-        width: layout.width
         clip: true
-        cellWidth: layout.cellWidth
-        cellHeight: layout.cellHeight
         model: resultKeys
-        keyNavigationEnabled: true
-        // Down into a shorter last row lands on its last item instead of doing nothing.
-        Keys.onDownPressed: {
-            var cols = columns
-            if (currentIndex + cols < count) moveCurrentIndexDown()
-            else if (Math.floor(currentIndex / cols) < Math.floor((count - 1) / cols)) currentIndex = count - 1
-        }
-        highlightFollowsCurrentItem: true
-        preferredHighlightBegin: Theme.px(10)
-        preferredHighlightEnd: height - Theme.px(10)
-        highlightRangeMode: GridView.ApplyRange
-        cacheBuffer: Theme.px(600)
-        delegate: Item {
-            id: cell
-            required property int index
-            // Attached properties only exist on the delegate root.
-            readonly property bool isCurrent: GridView.isCurrentItem
-            width: grid.cellWidth
-            height: grid.cellHeight
-            PosterCard {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: grid.layout.cardY
-                artWidth: grid.layout.coverWidth
-                artHeight: grid.layout.coverHeight
-                showLabel: grid.layout.labels
-                card: page.results[index] || ({})
-                focused: cell.isCurrent && grid.activeFocus
-                holding: focused && gridHold.down
-                pressed: gridMouse.pressedLook
-                hovered: gridMouse.containsMouse
-            }
-            HoldMouseArea {
-                id: gridMouse
-                anchors.fill: parent
-                onClicked: { grid.currentIndex = index; grid.forceActiveFocus(); page.remember(); app.openCard(page.results[index]) }
-                onHeld: { grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
-            }
-        }
-        flickableDirection: Flickable.VerticalFlick
-        HoldAction {
-            id: gridHold
-            onTap: if (grid.currentIndex >= 0) { page.remember(); app.openCard(page.results[grid.currentIndex]) }
-            onHeld: app.titleMenu(page.results[grid.currentIndex])
-        }
-        Keys.onReturnPressed: (e) => gridHold.pressed(e)
-        Keys.onEnterPressed: (e) => gridHold.pressed(e)
-        Keys.onReleased: (e) => gridHold.keyReleased(e)
-        Keys.onUpPressed: (e) => {
-            if (currentIndex < columns) kb.forceActiveFocus()
-            else moveCurrentIndexUp()
-        }
+        items: page.results
+        onOpened: (card) => { page.remember(); app.openCard(card) }
+        onUpFromTop: kb.forceActiveFocus()
+        // (☰ is the grid's own.)
         Keys.onPressed: (e) => {
             var c = page.results[currentIndex]
             if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
-            else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) { app.titleMenu(c); e.accepted = true }
             else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
             else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }
         }
