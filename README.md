@@ -251,7 +251,7 @@ flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app
 flatpak build --filesystem=$PWD --filesystem=home --socket=x11 --share=ipc --device=dri --socket=pulseaudio --share=network build-dir build/dev/kinazala --windowed
 ```
 
-Git hooks: `pip install --user lefthook clang-format==18.1.8 && lefthook install` once per clone; commits then
+Git hooks: `pip install --user -r requirements-dev.txt && lefthook install` once per clone; commits then
 format their C++ automatically and unformatted code can't be pushed.
 
 Presets (`CMakePresets.json`, CMake 3.25+): `cmake --preset <name> && cmake --build --preset <name> && ctest --preset
@@ -260,14 +260,14 @@ Presets (`CMakePresets.json`, CMake 3.25+): `cmake --preset <name> && cmake --bu
 - `asan`: AddressSanitizer + UBSan (memory errors, undefined behavior).
 - `tsan`: ThreadSanitizer (data races). Local only: Qt isn't built with it, so it can report false alarms inside Qt.
   Known ones are in `tests/sanitizers/tsan.supp`.
-- `coverage`: then `scripts/check.sh coverage` writes `build/coverage/coverage.html` (needs `pip install gcovr`).
+- `coverage`: then `scripts/check.sh coverage` writes `build/coverage/coverage.html` (gcovr is in `requirements-dev.txt`).
 - `profile`: optimized with frame pointers, for `perf record -g build/profile/kinazala` + hotspot (CPU) or
   `heaptrack build/profile/kinazala` + heaptrack_gui (memory).
 - `release`: optimized.
 ccache and the mold linker are used when installed (`-DKINAZALA_FAST_TOOLS=OFF` turns that off).
 
-Code checks (the same ones CI runs on every push): `scripts/check.sh` for everything, or `format`, `fix`, `tidy`,
-`clazy`, `qml`, `test`. C++ style is `.clang-format`, clang-tidy checks are `.clang-tidy`, qmllint settings
+Code checks (the same ones CI runs on every push): `scripts/check.sh` for everything, or `deps`, `format`, `fix`,
+`tidy`, `clazy`, `qml`, `test`, `coverage`. C++ style is `.clang-format`, clang-tidy checks are `.clang-tidy`, qmllint settings
 `.qmllint.ini`, clazy needs `clazy` installed. `tidy`, `clazy`, `qml` and `test` use `build/dev` (or set `BUILD=`).
 Editors: clangd picks up `.clangd` (the `build/dev` compile database, clang-tidy and clang-format).
 

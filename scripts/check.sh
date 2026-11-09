@@ -12,10 +12,13 @@
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
 #
 # tidy, clazy, qml and test need a CMake build: build/dev by default (the
-# dev preset), or BUILD=<dir>. Set one up once with
+# dev preset), or BUILD=<dir>; coverage uses build/coverage by default. Set
+# one up once with
 #   cmake --preset dev && cmake --build --preset dev
+# Tools: pip install --user -r requirements-dev.txt
 set -e
 cd "$(dirname "$0")/.."
+BUILD_GIVEN=${BUILD:-}
 BUILD=${BUILD:-build/dev}
 what=${1:-all}
 
@@ -26,7 +29,7 @@ CLANG_FORMAT_VERSION=18.1.8
 need_clang_format() {
     if ! command -v clang-format >/dev/null 2>&1 \
         || ! clang-format --version | grep -q " $CLANG_FORMAT_VERSION"; then
-        echo "Needs clang-format $CLANG_FORMAT_VERSION: pip install --user clang-format==$CLANG_FORMAT_VERSION" >&2
+        echo "Needs clang-format $CLANG_FORMAT_VERSION: pip install --user -r requirements-dev.txt" >&2
         exit 2
     fi
 }
@@ -58,47 +61,53 @@ tidy() {
     need_build
     echo "== clang-tidy"
     [ -f "$BUILD/compile_commands.json" ] || { echo "Reconfigure $BUILD with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON" >&2; exit 2; }
-    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
+    # One file per run, as many runs as cores; a file that doesn't compile
+    # shows as error:.
+    out=$(git ls-files 'src/*.cpp' 'tests/*.cpp' | xargs -n 1 -P "$(nproc)" clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
     echo "$out"
-    if echo "$out" | grep -q "warning:"; then
-        echo "clang-tidy: $(echo "$out" | grep -c "warning:") warning(s)" >&2
+    if echo "$out" | grep -qE "warning:|error:"; then
+        echo "clang-tidy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
         return 1
     fi
 }
 
 # A Qt module or library added to CMakeLists.txt but not to CI fails every
 # CI job at configure time, after the push. This catches it before: each
-# Qt component outside qtbase/qtdeclarative must be in the `modules:` of
-# every Qt install in the workflow, and each REQUIRED pkg-config library
-# in every job's apt-get install. No build needed.
-WORKFLOW=.github/workflows/checks.yml
+# Qt component outside qtbase/qtdeclarative must be in the `modules:` of the
+# Qt install in the setup action every job uses, and each REQUIRED
+# pkg-config library in its apt-get install. No build needed.
+SETUP=.github/actions/setup/action.yml
 deps() {
-    echo "== dependencies (CMakeLists.txt vs $WORKFLOW)"
+    echo "== dependencies (CMakeLists.txt vs $SETUP)"
     status=0
     # Installed with every Qt (qtbase and qtdeclarative).
     base=" Core Gui Widgets Sql Network Concurrent DBus OpenGL Test Xml PrintSupport Qml Quick QuickShapes QuickControls2 QuickLayouts QuickTest "
-    qt_jobs=$(grep -c "uses: jurplel/install-qt-action" "$WORKFLOW")
+    modules=$(grep -E "^[[:space:]]*modules:" "$SETUP")
     for c in $(sed -n 's/.*find_package(Qt6[^)]*COMPONENTS \([^)]*\)).*/\1/p' CMakeLists.txt); do
         case "$base" in *" $c "*) continue ;; esac
         # aqt's module name: Multimedia -> qtmultimedia, Svg -> qtsvg, ...
         m="qt$(echo "$c" | tr '[:upper:]' '[:lower:]')"
-        have=$(grep -cE "^[[:space:]]*modules:.*\b$m\b" "$WORKFLOW" || true) # grep -c fails on 0
-        if [ "$have" -lt "$qt_jobs" ]; then
-            echo "Qt$c: add '$m' to modules: of all $qt_jobs Qt installs in $WORKFLOW ($have have it)" >&2
+        if ! echo "$modules" | grep -qE "\b$m\b"; then
+            echo "Qt$c: add '$m' to modules: in $SETUP" >&2
             status=1
         fi
     done
-    # apt-get lines with their continuation lines joined, one per job.
-    apt=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } { print }' "$WORKFLOW" | grep "apt-get install")
-    apt_jobs=$(echo "$apt" | grep -c .)
+    # The apt-get line with its continuation lines joined.
+    apt=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } { print }' "$SETUP" | grep "apt-get install")
     for p in $(sed -n 's/.*pkg_check_modules([A-Za-z0-9_]* REQUIRED IMPORTED_TARGET \([^)]*\)).*/\1/p' CMakeLists.txt); do
         case "$p" in lib*) dev="$p-dev" ;; *) dev="lib$p-dev" ;; esac
-        have=$(echo "$apt" | grep -cE "[[:space:]]$dev([[:space:]]|$)" || true)
-        if [ "$have" -lt "$apt_jobs" ]; then
-            echo "$p: add '$dev' to the apt-get install of all $apt_jobs jobs in $WORKFLOW ($have have it)" >&2
+        if ! echo "$apt" | grep -qE "[[:space:]]$dev([[:space:]]|$)"; then
+            echo "$p: add '$dev' to the apt-get install in $SETUP" >&2
             status=1
         fi
     done
+    # Every job sets up the same way, so none can miss one.
+    jobs=$(sed -n '/^jobs:/,$p' .github/workflows/checks.yml | grep -cE "^  [a-z_-]+:$")
+    uses=$(grep -c "uses: ./.github/actions/setup" .github/workflows/checks.yml)
+    if [ "$uses" -lt "$jobs" ]; then
+        echo "Each job in .github/workflows/checks.yml should use ./.github/actions/setup ($uses of $jobs do)" >&2
+        status=1
+    fi
     [ $status -eq 0 ] && echo "ok"
     return $status
 }
@@ -121,13 +130,15 @@ clazy_() {
 }
 
 coverage() {
-    BUILD=build/coverage
+    BUILD=${BUILD_GIVEN:-build/coverage}
     need_build
-    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr: pip install --user gcovr" >&2; exit 2; }
+    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr: pip install --user -r requirements-dev.txt" >&2; exit 2; }
     echo "== coverage"
     find "$BUILD" -name '*.gcda' -delete
-    ctest --preset coverage
-    gcovr --root . --filter 'src/' --exclude-unreachable-branches --print-summary \
+    QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure
+    # The core only: the tests cover it, and the UI, player and input code
+    # they can't reach would only dilute the number.
+    gcovr --root . --filter 'src/core/' --exclude-unreachable-branches --print-summary \
         --txt "$BUILD/coverage.txt" --html-details "$BUILD/coverage.html" "$BUILD"
     echo "Report: $BUILD/coverage.html (summary in $BUILD/coverage.txt)"
 }
@@ -168,5 +179,5 @@ case "$what" in
         qml || status=1
         test_ || status=1
         exit $status ;;
-    *) sed -n '2,17p' "$0"; exit 2 ;;
+    *) sed -n '2,18p' "$0"; exit 2 ;;
 esac
