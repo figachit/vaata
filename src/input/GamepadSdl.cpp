@@ -48,20 +48,6 @@ int keyForButton(int button)
     }
 }
 
-bool isRepeatable(int key)
-{
-    switch (key) {
-    case Qt::Key_Up:
-    case Qt::Key_Down:
-    case Qt::Key_Left:
-    case Qt::Key_Right:
-    case Qt::Key_PageUp:
-    case Qt::Key_PageDown:
-    case Qt::Key_AudioRewind:
-    case Qt::Key_AudioForward: return true;
-    default: return false;
-    }
-}
 #endif
 } // namespace
 
@@ -173,7 +159,7 @@ void GamepadSdl::poll()
             if (!accepts(ev.gbutton.which))
                 break;
             if (const int key = keyForButton(ev.gbutton.button)) {
-                m_keys->press(key, isRepeatable(key));
+                m_keys->press(key, KeyInjector::isRepeatable(key));
                 emit m_keys->activity("gamepad");
             }
             break;

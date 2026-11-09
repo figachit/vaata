@@ -5,7 +5,7 @@ import QtQuick
 // emits held() at once (used to open the title menu).
 Timer {
     id: root
-    interval: 550
+    interval: Theme.holdTime
     property bool down: false
     signal tap()
     signal held()
@@ -23,6 +23,8 @@ Timer {
         down = false
         if (running) { stop(); sounds.input(); sounds.play("activate"); tap() }
     }
+    // For a Keys.onReleased handler: only A / Enter end the hold.
+    function keyReleased(e) { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) released(e) }
     // The hold completing is input too: what it opens answers it like a click
     // (the press itself was over half a second ago).
     onTriggered: { down = false; sounds.input(); sounds.play("hold"); held() }

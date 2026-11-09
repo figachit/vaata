@@ -22,10 +22,6 @@ FocusScope {
         for (var i = 0; i < subFonts.length; ++i) if (subFonts[i].key === settings.subFont) return subFonts[i].name
         return subFonts[0].name
     }
-    function cycle(list, value, dir) {
-        var i = list.indexOf(value)
-        return list[(i + dir + list.length) % list.length]
-    }
     function masked(s) { return s ? "••••••" + s.slice(-4) : qsTr("Not set") }
     // Line under a key/login row describing the last check.
     function statusText(st, okText, badText, hint) {
@@ -54,7 +50,7 @@ FocusScope {
                          detail: root.path + "  ·  " + qsTr("X removes it"),
                          adjust: function(dir) {
                              var ks = page.kinds.map(function(k) { return k.k })
-                             settings.setRootKind(idx, page.cycle(ks, root.kind, dir))
+                             settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
                          },
                          remove: function() {
                              dialog.open(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
@@ -90,7 +86,7 @@ FocusScope {
                          { text: qsTr("Cancel"), action: null } ])
                  } })
         r.push({ label: qsTr("Metadata language"), value: function() { return settings.metadataLanguage }, adjustable: true,
-                 adjust: function(dir) { settings.metadataLanguage = page.cycle(page.languages, settings.metadataLanguage, dir) } })
+                 adjust: function(dir) { settings.metadataLanguage = Theme.cycle(page.languages, settings.metadataLanguage, dir) } })
         // Artwork and video stills kept on the device. Details and artwork
         // refresh by themselves now and then; clearing just starts over.
         r.push({ label: qsTr("Storage"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
@@ -120,7 +116,7 @@ FocusScope {
         r.push({ label: qsTr("Subtitle font"), adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
-                 adjust: function(dir) { settings.subFont = page.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "noto", dir) } })
+                 adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "noto", dir) } })
         r.push({ label: qsTr("Subtitle size"), adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
                  adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
@@ -131,7 +127,7 @@ FocusScope {
         r.push({ label: qsTr("Volume button"), adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
                  detail: qsTr("In the player. Auto: hidden on a TV, where its remote sets the volume"),
-                 adjust: function(dir) { settings.volumeButton = page.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
+                 adjust: function(dir) { settings.volumeButton = Theme.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
         r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
@@ -154,17 +150,17 @@ FocusScope {
         r.push({ label: qsTr("Title logos"),
                  value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
                  detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
-                 adjust: function(dir) { settings.titleLogos = page.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
+                 adjust: function(dir) { settings.titleLogos = Theme.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
         r.push({ label: qsTr("Accent color"), adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  adjust: function(dir) {
                      var ks = Theme.accents.map(function(a) { return a.k })
-                     settings.accentColor = page.cycle(ks, Theme.accentEntry(settings.accentColor).k, dir)
+                     settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, dir)
                  },
                  action: function() {
                      var ks = Theme.accents.map(function(a) { return a.k })
-                     settings.accentColor = page.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
+                     settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
         r.push({ label: qsTr("Titles under covers"), toggle: function() { return settings.coverTitles },
                  detail: qsTr("Off shows only the covers in the grids"),
@@ -175,11 +171,11 @@ FocusScope {
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
                  detail: qsTr("Larger reads better from across a room. Auto: Larger on a TV, Default on the Deck's own screen"),
-                 adjust: function(dir) { settings.textSize = page.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
+                 adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
         r.push({ label: qsTr("TV safe area"), adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
-                 adjust: function(dir) { settings.tvSafeArea = page.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
+                 adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
         r.push({ label: qsTr("Interface sounds"), toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
                  action: function() { settings.uiSounds = !settings.uiSounds } })

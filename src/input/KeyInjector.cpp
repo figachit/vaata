@@ -82,6 +82,21 @@ void KeyInjector::send(int key, bool press, bool autorepeat)
         w, new QKeyEvent(press ? QEvent::KeyPress : QEvent::KeyRelease, key, Qt::NoModifier, text, autorepeat));
 }
 
+bool KeyInjector::isRepeatable(int key)
+{
+    switch (key) {
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+    case Qt::Key_Left:
+    case Qt::Key_Right:
+    case Qt::Key_PageUp:
+    case Qt::Key_PageDown:
+    case Qt::Key_AudioRewind:
+    case Qt::Key_AudioForward: return true;
+    default: return false;
+    }
+}
+
 void KeyInjector::press(int key, bool repeatable, const QString &mode)
 {
     if (m_repeat.contains(key))

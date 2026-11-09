@@ -21,7 +21,7 @@ Item {
     property bool pressed: false        // touch / mouse press, until the menu opens (the delegate's MouseArea)
     // Held by any means: the same bar and sink for A, a mouse button or a finger.
     readonly property bool held: holding || pressed
-    property int holdTime: 550
+    property int holdTime: Theme.holdTime
     // The hold ring is made on the first hold, not with every cover.
     property bool everHeld: false
     onHeldChanged: if (held) everHeld = true

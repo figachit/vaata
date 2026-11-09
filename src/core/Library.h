@@ -247,6 +247,9 @@ private:
     QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr);
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);
     QVariantMap showRow(int id);
+    int showIdOf(const QString &type, int id); // the show, or an episode's show
+    bool isLibraryRoot(const QString &dir) const;
+    QPair<QString, int> artTarget(const QString &type, int id); // table and row
     // The next episode of shows being watched, most recent first, each with
     // when the show was last played.
     QList<QPair<qint64, QVariantMap>> nextUp(const QSet<int> &excludeShows);
