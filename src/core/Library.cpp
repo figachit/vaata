@@ -2472,7 +2472,7 @@ QVariantMap Library::removalInfo(const QString &type, int id)
         // The whole show folder only when every video in it is this show's:
         // loose episodes in a shared folder ("Downloads/Show.S01E01.mkv")
         // must not take the folder's other videos with them.
-        const bool folderIsOwn = !dir.isEmpty() && dir != "." && QFileInfo(dir).isDir() && !isLibraryRoot(dir);
+        bool folderIsOwn = !dir.isEmpty() && dir != "." && QFileInfo(dir).isDir() && !isLibraryRoot(dir);
         if (folderIsOwn) {
             QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
             while (it.hasNext() && folderIsOwn) {
