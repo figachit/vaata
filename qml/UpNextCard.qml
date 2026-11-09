@@ -13,7 +13,7 @@ Rectangle {
     function focusIn() { cardNext.forceActiveFocus() }
     visible: nextCard.playback.started && nextCard.playback.hasNext && !nextCard.playback.nextDismissed && nextCard.playback.panel === "" && !nextCard.controls.chaptersOpen
              && nextCard.video.position >= nextCard.playback.creditsStart
-    anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.px(200) : Theme.px(48)) + Theme.safeY }
+    anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.px(200) + (nextCard.controls.volumePopupShown ? Theme.px(96) : 0) : Theme.px(48)) + Theme.safeY }
     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
     width: Theme.px(440)
     // At least the still's 16:9; taller when a long title wraps.
