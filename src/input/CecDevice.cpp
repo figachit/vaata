@@ -14,7 +14,7 @@
 
 namespace {
 // The remote's input mode and its holder in KeyInjector.
-const QString kRemote = QStringLiteral("remote");
+constexpr QLatin1String kRemote("remote");
 } // namespace
 
 CecDevice::CecDevice(KeyInjector *keys, QObject *parent)

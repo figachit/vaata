@@ -12,7 +12,7 @@
 #include <QTimer>
 
 namespace {
-const QString kHolder = QStringLiteral("script");
+constexpr QLatin1String kHolder("script");
 }
 
 ScriptRunner::ScriptRunner(const QStringList &steps, KeyInjector *keys, QQmlApplicationEngine *engine)

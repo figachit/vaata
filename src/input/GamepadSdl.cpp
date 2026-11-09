@@ -14,10 +14,10 @@ enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 
 // Holders (see KeyInjector): buttons, and the stick and triggers, each hold
 // their own keys, so the D-pad and the stick can both hold Up.
-const QString kButtons = QStringLiteral("gamepad");
-const QString kAxes = QStringLiteral("gamepad-axes");
+constexpr QLatin1String kAxes("gamepad-axes");
 
 #ifdef KINAZALA_HAVE_SDL3
+constexpr QLatin1String kButtons("gamepad");
 constexpr int kPollMs = 8;
 // With no pad connected, only looking out for one: a few checks a second
 // instead of 125 keeps the Deck's CPU asleep.

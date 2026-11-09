@@ -129,12 +129,12 @@ void KeyInjector::press(int key, bool repeatable, const QString &mode, const QSt
 
 void KeyInjector::release(int key, const QString &holder)
 {
-    const auto holders = m_holders.find(key);
+    auto holders = m_holders.find(key);
     if (holders == m_holders.end() || !holders->remove(holder))
         return;
     if (!holders->isEmpty())
         return; // someone else still holds it
-    m_holders.erase(holders);
+    m_holders.remove(key);
     if (!m_repeat.contains(key))
         return;
     if (QTimer *t = m_repeat.take(key)) {
