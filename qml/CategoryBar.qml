@@ -55,6 +55,7 @@ FocusScope {
         // this category (hold = more options, as on a cover).
         HoldAction {
             id: tabHold
+            scope: tabsFocus
             onTap: if (catBar.gridView.count > 0) catBar.gridView.forceActiveFocus()
             onHeld: catBar.page.openOptions(0)
         }

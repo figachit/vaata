@@ -510,6 +510,7 @@ LibraryPage {
             // Tap A plays, hold A (or ☰) opens the episode menu.
             HoldAction {
                 id: episodeHold
+                scope: episodeList
                 onTap: if (episodeList.currentIndex >= 0) app.playItem(page.episodes[episodeList.currentIndex].id)
                 onHeld: app.episodeMenu(page.episodes[episodeList.currentIndex])
             }
