@@ -125,6 +125,7 @@ qt_add_qml_module(kinazala
         qml/Home.qml
         qml/HomeNotices.qml
         qml/HeroInfo.qml
+        qml/FeaturedRow.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml
         qml/CoverGrid.qml
