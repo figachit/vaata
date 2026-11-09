@@ -32,6 +32,7 @@ runs:
     # SDL3 (the gamepad code) isn't packaged for Ubuntu 24.04: build the
     # joystick parts of a pinned release once and keep it in the cache, so the
     # code CMake compiles only with SDL3 (KINAZALA_HAVE_SDL3) is checked too.
+    # Console build: no window system needed (SDL_UNIX_CONSOLE_BUILD).
     - uses: actions/cache@v4
       id: sdl3
       with:
@@ -45,7 +46,7 @@ runs:
         echo "dad488474a51a0b01d547cd2834893d6299328d2e30f479a3564088b5476bae2  /tmp/sdl3.tar.gz" | sha256sum -c -
         tar xzf /tmp/sdl3.tar.gz -C /tmp
         cmake -S /tmp/SDL3-3.2.26 -B /tmp/sdl3-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/sdl3" \
-          -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_VIDEO=OFF -DSDL_AUDIO=OFF -DSDL_RENDER=OFF -DSDL_GPU=OFF -DSDL_CAMERA=OFF
+          -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_VIDEO=OFF -DSDL_AUDIO=OFF -DSDL_RENDER=OFF -DSDL_GPU=OFF -DSDL_CAMERA=OFF
         cmake --build /tmp/sdl3-build
         cmake --install /tmp/sdl3-build
     - name: Use SDL3
