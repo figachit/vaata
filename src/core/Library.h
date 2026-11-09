@@ -15,7 +15,9 @@
 #include "TmdbClient.h"
 
 class AppSettings;
-struct LocalMeta; // a title's .nfo and artwork files, read off the UI thread (Library.cpp)
+struct LocalMeta; // a title's .nfo and artwork files, read off the UI thread (LibraryMetadata.cpp)
+struct ScanState; // what a scan found and changed (LibraryScan.cpp)
+struct FeaturedRow; // the home row being built (LibraryCards.cpp)
 
 // The media library: scanning, metadata, watch state. Exposed to QML as
 // `library`. All read methods return plain maps/lists for QML models.
@@ -195,6 +197,12 @@ signals:
 
 private:
     void applyScan(const QList<ScanEntry> &entries);
+    void loadScanState(ScanState &st, const QList<ScanEntry> &entries);
+    void keepUserKind(ScanEntry &e, const ScanState &st);
+    void applyScanEntry(ScanState &st, const ScanEntry &found);
+    void markMissing(ScanState &st);
+    void keepMovedShows(const ScanState &st);
+    void finishScan(const ScanState &st);
     void setStatus(const QString &s);
     QString metadataStatus();
     static QString driveName(const QString &path);
@@ -206,7 +214,13 @@ private:
     // local: the title's files, already looked up; null looks them up now.
     void processMovie(int id, const LocalMeta *local = nullptr);
     void processShow(int id, const LocalMeta *local = nullptr, const QHash<int, LocalMeta> *episodes = nullptr);
-    void fetchMovieDetails(int id, int tmdbId);
+    // A title's own .nfo and artwork (nothing when its match is locked); the
+    // .nfo's TMDB id goes into tmdbId. False when TMDB isn't set up: the
+    // title is then settled with what it has.
+    bool applyLocal(const QString &table, int id, bool locked, const LocalMeta &files, int &tmdbId);
+    // TMDB's details for a title. The first lookup fills only what local
+    // data left empty; a refresh (refresh=true) takes TMDB's current data.
+    void fetchMovie(int id, int tmdbId, bool refresh = false);
     // Searches to try in turn: title with/without year, bracketed alternate
     // titles, names parsed from the file/folder, and a Cyrillic version of
     // transliterated titles.
@@ -217,17 +231,18 @@ private:
     void searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done);
     // Identify: tries the queries in turn until one has results.
     void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries);
-    void fetchShowDetails(int showId, int tmdbId);
-    void fetchSeasons(int showId, int tmdbId);
+    void fetchShow(int showId, int tmdbId, bool refresh = false);
+    void fetchSeasons(int showId, int tmdbId, bool refresh = false);
+    void applySeason(int showId, int season, const QJsonObject &json, bool refresh);
+    bool wantsTmdbImage(const QString &file, const QString &storedPath, const QString &tmdbPath) const;
+    // Fetches the image into column and keeps its TMDB path in column_path.
+    void setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath, const char *size);
     void localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *episodes);
     void setImage(const QString &table, int id, const QString &column, const QString &url);
     // TMDB backdrop size for the largest connected screen.
     QString backdropSize() const;
     void applyExtras(const QString &table, int id, const QJsonObject &json, bool refresh = false);
     void setSeasonPoster(int showId, int season, const QString &tmdbPath);
-    void refreshMovie(int id, int tmdbId);
-    void refreshShow(int showId, int tmdbId);
-    void refreshSeasons(int showId, int tmdbId);
     // A file in the artwork cache (not a local poster.jpg next to the video).
     bool isCached(const QString &file) const;
     static bool isOngoing(const QJsonObject &tv);
@@ -294,7 +309,24 @@ private:
     // Each part's id -> its film's part ids, by part number. Parts of
     // different films (Kill Bill Vol. 1/2) stay separate titles.
     const QHash<int, QList<int>> &partGroups();
-    QList<int> filmParts(int id); // the film's parts, or just {id}
+    QList<QVariantMap> moviesIn(const QString &dir);
+    static QList<QPair<int, int>> episodeNumbers(const QList<QVariantMap> &files);
+    void takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add);
+    QVariantMap filmTile(FeaturedRow &row, int itemId);
+    void addResumeTiles(FeaturedRow &row, int max);
+    void addRecentTiles(FeaturedRow &row, int max);
+    QVariantMap filmDetails(int id);
+    QVariantList partTiles(const QList<QVariantMap> &rows, const QVariantMap &film);
+    static QVariantMap partToPlay(const QList<QVariantMap> &rows);
+    QVariantMap showDetails(const QString &type, int id);
+    QVariantList seasonTabs(int showId, const QVariantMap &show);
+    QVariantMap episodeToPlay(int episodeId, int showId);
+    QList<int> filmParts(int id);
+    // The parts' ids for an SQL "id IN (...)": "12,13".
+    QString partList(int id);
+    // Sets a column of a title: every part of a film, or the show.
+    void setTitleColumn(const QString &type, int id, const QString &column,
+                        const QVariant &value); // the film's parts, or just {id}
     // One card for a film in parts: the first part's, with the parts' watch
     // state and progress combined.
     QVariantMap filmCard(int id, bool brief = false);

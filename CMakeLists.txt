@@ -67,6 +67,12 @@ add_library(kinazala_core STATIC
     src/core/ImageCache.cpp
     src/core/TmdbClient.cpp
     src/core/Library.cpp
+    src/core/LibraryCards.cpp
+    src/core/LibraryFiles.cpp
+    src/core/LibraryInternal.cpp
+    src/core/LibraryMetadata.cpp
+    src/core/LibraryPlayback.cpp
+    src/core/LibraryScan.cpp
     src/core/LibraryUpkeep.cpp
     src/core/AppSettings.cpp
     src/core/FrameGrabber.cpp
@@ -184,7 +190,8 @@ install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/met
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()
-foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database)
+foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
+        tst_tmdbpicks)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     kinazala_dev_options(${t})
