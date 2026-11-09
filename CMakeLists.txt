@@ -155,6 +155,7 @@ qt_add_qml_module(kinazala
         qml/HintBar.qml
         qml/SettingRow.qml
         qml/FormRow.qml
+        qml/LibraryPage.qml
         qml/Icon.qml
         qml/TimeDialog.qml
         qml/Aurora.qml

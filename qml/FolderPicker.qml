@@ -2,11 +2,9 @@ import QtQuick
 
 // Pick a library folder with the D-pad. A opens a folder, "Use this folder"
 // adds it, B goes up a level (or closes at the top).
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    backKeys: false   // its own Back handling, below
     property string path: ""
     readonly property var entries: {
         var out = []

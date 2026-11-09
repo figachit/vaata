@@ -1,9 +1,11 @@
 import QtQuick
-import QtQuick.Controls as QQC
 
 // Movie or show page. Shows get season tabs and an episode strip.
-FocusScope {
+LibraryPage {
     id: page
+    opaque: false   // the backdrop is the page's own
+    followLibrary: true
+    onLibraryChanged: refresh()
     property string type: "movie"
     property int itemId: 0
     property var d: ({})
@@ -20,7 +22,6 @@ FocusScope {
     readonly property var textEpisode: isShow ? focusedEpisode : null
 
     function refresh() {
-        stale = false
         var first = d.id === undefined
         keepFocusedAction()
         d = library.details(type, itemId)
@@ -177,15 +178,6 @@ FocusScope {
             NumberAnimation { target: episodeList; property: "x"; to: 0; duration: 220; easing.type: Easing.OutCubic }
             NumberAnimation { target: episodeList; property: "opacity"; to: 1; duration: 220 }
         }
-    }
-    // Library changes while another page is on top (the player saves its
-    // progress every few seconds) are caught up on when this page is back.
-    readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
-    property bool stale: false
-    onOnTopChanged: if (onTop && stale) refresh()
-    Connections {
-        target: library
-        function onRevisionChanged() { if (page.onTop) page.refresh(); else page.stale = true }
     }
     onEpisodesChanged: Theme.syncKeys(episodeKeys, episodes, Theme.cardKey)
     ListModel { id: episodeKeys }
@@ -541,7 +533,4 @@ FocusScope {
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
     }
 
-    Keys.onEscapePressed: app.back()
-    Keys.onBackPressed: app.back()
-    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { app.back(); e.accepted = true } }
 }

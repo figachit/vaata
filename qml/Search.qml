@@ -1,12 +1,11 @@
 import QtQuick
-import QtQuick.Controls as QQC
 
 // Search and browse the whole library: keyboard on top, poster grid below.
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    followLibrary: true
+    onLibraryChanged: refresh()
+    backKeys: false   // its own Back handling, below
     property var results: []
     property string filter: "all"   // all, movies, shows, other
     property string initialText: ""
@@ -20,7 +19,6 @@ FocusScope {
         settings.recentSearches = list.slice(0, 6)
     }
     function refresh() {
-        stale = false
         results = library.search(kb.text, filter)
     }
     onResultsChanged: Theme.syncKeys(resultKeys, results, Theme.cardKey)
@@ -31,12 +29,6 @@ FocusScope {
         refresh()
         kb.forceActiveFocus()
     }
-    // Library changes while another page is on top (the player saves its
-    // progress every few seconds) are caught up on when this page is back.
-    readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
-    property bool stale: false
-    onOnTopChanged: if (onTop && stale) refresh()
-    Connections { target: library; function onRevisionChanged() { if (page.onTop) page.refresh(); else page.stale = true } }
     ListModel { id: resultKeys }
 
     Row {

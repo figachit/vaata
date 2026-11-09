@@ -1,28 +1,19 @@
 import QtQuick
-import QtQuick.Controls as QQC
 
 // Titles hidden with the title menu. A (or a click) opens the menu, where
 // Unhide brings a title back.
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
+    followLibrary: true
+    onLibraryChanged: refresh()
     property var items: []
 
     function refresh() {
-        stale = false
         items = library.hiddenTitles()
         Theme.syncKeys(keys, items, Theme.cardKey)
         if (grid.currentIndex >= grid.count) grid.currentIndex = Math.max(0, grid.count - 1)
     }
     Component.onCompleted: { refresh(); grid.forceActiveFocus() }
-    // Library changes while another page is on top (the player saves its
-    // progress every few seconds) are caught up on when this page is back.
-    readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
-    property bool stale: false
-    onOnTopChanged: if (onTop && stale) refresh()
-    Connections { target: library; function onRevisionChanged() { if (page.onTop) page.refresh(); else page.stale = true } }
     ListModel { id: keys }
 
     Text {
@@ -113,7 +104,4 @@ FocusScope {
         hints: [{ btn: "A", text: qsTr("Options") }, { btn: "B", text: qsTr("Back") }]
     }
 
-    Keys.onEscapePressed: app.back()
-    Keys.onBackPressed: app.back()
-    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { app.back(); e.accepted = true } }
 }

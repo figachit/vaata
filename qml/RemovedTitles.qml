@@ -2,11 +2,8 @@ import QtQuick
 
 // Files and folders removed from the library. A (or a click) puts one back;
 // the library is rescanned and the title returns.
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
     readonly property var paths: settings.excludedPaths
 
     Component.onCompleted: list.forceActiveFocus()
@@ -77,7 +74,4 @@ FocusScope {
         hints: [{ btn: "A", text: qsTr("Put back") }, { btn: "B", text: qsTr("Back") }]
     }
 
-    Keys.onEscapePressed: app.back()
-    Keys.onBackPressed: app.back()
-    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { app.back(); e.accepted = true } }
 }

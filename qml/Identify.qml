@@ -2,11 +2,8 @@ import QtQuick
 
 // Fix a wrong or missing match: type a title (optionally ending in a year),
 // search TMDB and pick a result, or just save the typed title.
-FocusScope {
+LibraryPage {
     id: page
-    // Opaque, so Home doesn't show through while this page fades in over it
-    // (and then vanish at once when the fade ends).
-    Rectangle { anchors.fill: parent; color: Theme.bg }
     property string type: "movie"
     property int itemId: 0
     property string initialQuery: ""
@@ -294,5 +291,4 @@ FocusScope {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
-    Keys.onEscapePressed: app.back()
 }
