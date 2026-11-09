@@ -84,7 +84,8 @@ FocusScope {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: bubble.scrubbing
-                    readonly property real d: barZone.overlay.mpv ? barZone.overlay.seekPreview - barZone.overlay.mpv.position : 0
+                    // (Only while scrubbing: it needn't follow playback, four times a second, otherwise.)
+                    readonly property real d: bubble.scrubbing && barZone.overlay.mpv ? barZone.overlay.seekPreview - barZone.overlay.mpv.position : 0
                     text: (d >= 0 ? "+" : "−") + Theme.formatTime(Math.abs(d))
                     color: Theme.textDim
                     font.family: Theme.font

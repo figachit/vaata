@@ -428,7 +428,7 @@ PlaybackOverlay {
     // Volume level, shown briefly after a change.
     VolumeToast {
         visible: player.volumeShown && !osd.volumeFocused
-        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.px(36) }
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.max(Theme.px(36), Theme.safeY) }
     }
 
     // Skip intro (Netflix style: the button takes A while visible).
@@ -548,6 +548,7 @@ ShowEndCard {
 
     // Keys reach the player when the overlay is hidden, or fall through from it.
     Keys.onPressed: (e) => {
+        if (player.ignoreRepeat(e)) return
         if (player.failure !== "") {
             // B leaves; A is the focused button's.
             if ([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace, Qt.Key_MediaStop].indexOf(e.key) >= 0)

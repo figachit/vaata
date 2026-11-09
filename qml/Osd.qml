@@ -114,7 +114,8 @@ FocusScope {
         osd.activity()
         switch (e.key) {
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
-            osd.hideRequested(); break
+            if (!e.isAutoRepeat) osd.hideRequested()
+            break
         case Qt.Key_Left: case Qt.Key_Right:
             var dir = e.key === Qt.Key_Left ? -1 : 1
             if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat)

@@ -7,7 +7,14 @@ import QtQuick.Shapes
 Item {
     id: root
     property color base: "#2a6a5a"
-    property bool running: visible
+    // The glows drift while it's shown, unless motion is reduced. After a
+    // while they stop where they are: nothing else on the screen moves, and
+    // an animation that never stops keeps the render loop (and the GPU)
+    // busy on every frame, which is the normal state without artwork.
+    property bool running: visible && !Theme.reduceMotion && !settled
+    property bool settled: false
+    onVisibleChanged: if (visible) settled = false
+    Timer { interval: 45000; running: root.visible; onTriggered: root.settled = true }
     clip: true
 
     readonly property real hue: base.hslHue < 0 ? 0.45 : base.hslHue

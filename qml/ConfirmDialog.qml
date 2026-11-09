@@ -105,7 +105,8 @@ Modal {
         }
     }
 
-    Keys.onEscapePressed: {
+    Keys.onEscapePressed: (e) => {
+        if (e.isAutoRepeat) return
         var c = onCancel
         close()
         if (c) c()

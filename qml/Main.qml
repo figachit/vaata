@@ -127,6 +127,17 @@ Window {
 
     // Title, episode and file menus: TitleActions.
     TitleActions { id: actions }
+    // The confirmation dialog, the file info dialog and the page stack, for
+    // the files that need them: reached through app, the one id every file
+    // may use.
+    function confirm(title, message, choices, onCancel, opts) { dialog.open(title, message, choices, onCancel, opts) }
+    function openFileInfo(title, info) { fileInfoDialog.open(title, info) }
+    // Back, when the page on top is a title's own page (it was just removed).
+    function leaveTitlePage() {
+        var cur = stack.currentItem
+        // Any page can be on top, so this is a dynamic lookup.
+        if (cur && cur.itemId !== undefined && stack.depth > 1) back() // qmllint disable missing-property
+    }
     function titleMenu(card, fromDetails) { actions.titleMenu(card, fromDetails) }
     function episodeMenu(ep) { actions.episodeMenu(ep) }
 

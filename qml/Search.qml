@@ -4,7 +4,7 @@ import QtQuick
 LibraryPage {
     id: page
     followLibrary: true
-    onLibraryChanged: refresh()
+    onLibraryChanged: refresh(true)
     backKeys: false   // its own Back handling, below
     property var results: []
     property string filter: "all"   // all, movies, shows, other
@@ -18,10 +18,13 @@ LibraryPage {
         list.unshift(q)
         settings.recentSearches = list.slice(0, 6)
     }
-    function refresh() {
+    // keepPlace: the library changed under the results (a title hidden, say):
+    // the grid stays on the same title. A new search starts at the top.
+    function refresh(keepPlace) {
         results = library.search(kb.text, filter)
+        if (keepPlace === true) Theme.syncView(grid, resultKeys, results, Theme.cardKey)
+        else Theme.syncKeys(resultKeys, results, Theme.cardKey)
     }
-    onResultsChanged: Theme.syncKeys(resultKeys, results, Theme.cardKey)
     Timer { id: searchTimer; interval: 150; onTriggered: page.refresh() }
     Component.onCompleted: {
         kb.text = initialText
@@ -167,7 +170,8 @@ LibraryPage {
                : [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
 
-    Keys.onEscapePressed: {
+    Keys.onEscapePressed: (e) => {
+        if (e.isAutoRepeat) return
         if (grid.activeFocus || filters.activeFocus) kb.forceActiveFocus()
         else app.back()
     }

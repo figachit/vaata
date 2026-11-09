@@ -21,7 +21,7 @@ Item {   // (an Item only to hold the Connections below)
             var rest = []
             if (d.matched)
                 rest.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
-            dialog.open(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)))
+            app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)))
             return
         }
         var playId = card.type === "episode" ? card.id : d.playId
@@ -47,7 +47,7 @@ Item {   // (an Item only to hold the Connections below)
         else
             list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
         list.push({ text: qsTr("More…"), action: function() { actions.moreMenu(type, id, d) } })
-        dialog.open(d.title, d.subtitle || "", list)
+        app.confirm(d.title, d.subtitle || "", list)
     }
     // One episode: play/resume, watched, favorite (its own, shown in the
     // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
@@ -72,7 +72,7 @@ Item {   // (an Item only to hold the Connections below)
                             library.toggleEpisodeFavorite(ep.id)
                             app.toast(ep.episodeFavorite ? qsTr("Removed from favorites") : qsTr("Added to the show's favorites"))
                         } })
-        dialog.open((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
+        app.confirm((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
     }
 
     // File info: the probe reads the file in the background; the dialog
@@ -89,13 +89,13 @@ Item {   // (an Item only to hold the Connections below)
             actions.fileInfoId = 0
             var p = library.playInfo(itemId)
             var title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
-            fileInfoDialog.open(title, info)
+            app.openFileInfo(title, info)
         }
     }
 
     // Less frequent actions, behind More… in the title menu (and listed
     // directly in the title page's ⋯ menu).
-    function moreMenu(type, id, d) { dialog.open(d.title, d.subtitle || "", actions.moreItems(type, id, d)) }
+    function moreMenu(type, id, d) { app.confirm(d.title, d.subtitle || "", actions.moreItems(type, id, d)) }
     function moreItems(type, id, d) {
         var list = []
         if (d.matched)
@@ -118,13 +118,9 @@ Item {   // (an Item only to hold the Connections below)
     function removeMenu(type, id, title) {
         var info = library.removalInfo(type, id)
         var where = info.paths.join("\n")
-        var leave = function() {
-            // Don't stay on the page of a title that no longer exists.
-            var cur = stack.currentItem
-            // Any page can be on top, so this is a dynamic lookup.
-            if (cur && cur.itemId !== undefined && stack.depth > 1) app.back() // qmllint disable missing-property
-        }
-        dialog.open(qsTr("Remove “%1”?").arg(title),
+        // Don't stay on the page of a title that no longer exists.
+        var leave = function() { app.leaveTitlePage() }
+        app.confirm(qsTr("Remove “%1”?").arg(title),
                     qsTr("It disappears from Kinazala and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back."), [
             { text: qsTr("Remove from library"), action: function() {
                 library.removeTitle(type, id, false)
@@ -133,7 +129,7 @@ Item {   // (an Item only to hold the Connections below)
                 leave()
             } },
             { text: qsTr("Delete files from disk…"), action: function() {
-                dialog.open(qsTr("Delete “%1” from disk?").arg(title),
+                app.confirm(qsTr("Delete “%1” from disk?").arg(title),
                             (info.files === 1 ? qsTr("1 file, %1, will be deleted permanently:").arg(Theme.formatSize(info.bytes))
                                                : qsTr("%1 files, %2, will be deleted permanently:").arg(info.files).arg(Theme.formatSize(info.bytes)))
                             + "\n" + where + "\n" + qsTr("This can't be undone."), [
@@ -154,7 +150,7 @@ Item {   // (an Item only to hold the Connections below)
     }
     function categoryMenu(type, id, title, current) {
         var cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)
-        dialog.open(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
+        app.confirm(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
             return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
                 // A show moved to Movies is probably a film in parts, or a
                 // movie misread as a show: offer to make it movies for real.
@@ -165,7 +161,7 @@ Item {   // (an Item only to hold the Connections below)
         }))
     }
     function showToMoviesMenu(id, title) {
-        dialog.open(qsTr("Make “%1” movies?").arg(title),
+        app.confirm(qsTr("Make “%1” movies?").arg(title),
                     qsTr("Each of its files becomes a movie and is looked up again. Watch state is kept, and a rescan won't make it a series again."), [
             { text: qsTr("Make movies"), action: function() {
                 var n = library.convertToMovies(id, 0).length
@@ -178,7 +174,7 @@ Item {   // (an Item only to hold the Connections below)
     }
 
     function movieToShowMenu(id, title) {
-        dialog.open(qsTr("Make “%1” a series?").arg(title),
+        app.confirm(qsTr("Make “%1” a series?").arg(title),
                     qsTr("It and the other videos in its folder become episodes of one series, looked up again. Watch state is kept, and a rescan won't make them movies again."), [
             { text: qsTr("Make a series"), action: function() {
                 var showId = library.convertToShow(id, 0)

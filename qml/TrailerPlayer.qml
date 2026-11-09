@@ -112,6 +112,7 @@ PlaybackOverlay {
 
     focus: true
     Keys.onPressed: (e) => {
+        if (page.ignoreRepeat(e)) return
         switch (e.key) {
         case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: case Qt.Key_MediaPlay: case Qt.Key_MediaPause:
             if (page.started) { mpv.togglePause(); page.showOsd("bar") }

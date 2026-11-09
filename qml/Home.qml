@@ -95,7 +95,7 @@ FocusScope {
     function loadGrid() {
         gridOptionsNow = settings.gridOptions(category)
         gridItems = library.browseGrid(category, gridOptionsNow)
-        Theme.syncKeys(gridKeys, gridItems, Theme.cardKey)
+        Theme.syncView(grid, gridKeys, gridItems, Theme.cardKey)
     }
     property var counts: ({})
     function refreshCounts() {
@@ -124,7 +124,20 @@ FocusScope {
         // second: reload once it rests.
         function onGridOptionsChanged() { optionsTimer.restart() }
     }
-    Timer { id: optionsTimer; interval: 120; onTriggered: { home.loadGrid(); home.refreshCounts() } }
+    Timer { id: optionsTimer; interval: 120; onTriggered: home.reloadNow() }
+    // Reload the grid and the counts now, and not again when the timer fires.
+    function reloadNow() {
+        optionsTimer.stop()
+        loadGrid()
+        refreshCounts()
+    }
+    // A category change is sliding the grid out and in (switchAnim).
+    readonly property bool switching: switchAnim.running
+    // Each half of the page is drawn only while it is in the window, or
+    // sliding through it: Qt Quick doesn't skip items outside the window,
+    // and every frame would still process the covers of the other half.
+    readonly property bool heroShown: !browsing || content.y > -heroSection.height
+    readonly property bool gridShown: browsing || content.y < 0
     Component.onCompleted: refresh()
 
     // Something inside the page must always hold focus (rows arrive async).
@@ -245,6 +258,7 @@ FocusScope {
         // --- Hero section (one screen minus the peeking category bar) -------
         Item {
             id: heroSection
+            visible: home.heroShown
             width: parent.width
             height: home.height - catBar.height
 
@@ -268,7 +282,7 @@ FocusScope {
             }
 
             // --- Featured row ---------------------------------------------
-            FeaturedRow { id: row; page: home; backdrop: hero }
+            FeaturedRow { id: row; page: home; backdrop: hero; model: featuredKeys }
 
             // --- Empty library ----------------------------------------------
             // Or nothing to show because its drive is unplugged: say that,
@@ -312,6 +326,7 @@ FocusScope {
             featuredRow: row
             bar: catBar
             bottomStrip: bottomBar
+            keys: gridKeys
         }
     }
 
@@ -391,6 +406,8 @@ FocusScope {
             e.accepted = true; break
         case Qt.Key_Backspace:
         case Qt.Key_Escape: case Qt.Key_Back:
+            // Holding B must not step back through everything, up to Quit.
+            if (e.isAutoRepeat) { e.accepted = true; break }
             if (browsing) home.leaveBrowse()
             else if (!row.activeFocus && row.count > 0) row.forceActiveFocus()
             else app.confirmQuit()

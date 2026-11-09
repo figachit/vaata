@@ -55,7 +55,7 @@ LibraryPage {
                              settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
                          },
                          remove: function() {
-                             dialog.open(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
+                             app.confirm(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
                                  { text: qsTr("Remove"), action: function() { settings.removeRoot(idx) } },
                                  { text: qsTr("Cancel"), action: null } ])
                          } })
@@ -86,7 +86,7 @@ LibraryPage {
                  detail: qsTr("Fetch metadata for the whole library again; titles you identified by hand keep their match"),
                  action: function() {
                      if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
-                     dialog.open(qsTr("Re-identify all titles?"), qsTr("Descriptions and artwork are downloaded again. This can take a few minutes."), [
+                     app.confirm(qsTr("Re-identify all titles?"), qsTr("Descriptions and artwork are downloaded again. This can take a few minutes."), [
                          { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
@@ -97,7 +97,7 @@ LibraryPage {
         r.push({ label: qsTr("Storage"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
                  detail: qsTr("Artwork and video stills kept on this device. Updated from TMDB now and then"),
                  action: function() {
-                     dialog.open(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
+                     app.confirm(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
                          { text: qsTr("Clear cache"), action: function() { library.clearCache(); app.toast(qsTr("Cache cleared")) } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
@@ -463,16 +463,16 @@ LibraryPage {
             }
             HintBar { hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }] }
         }
-        Keys.onEscapePressed: finish(false)
+        Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) finish(false) }
     }
 
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_Backspace) { keyInjector.tap(Qt.Key_Escape); e.accepted = true }
+        if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true }
         // L1 / R1: the previous / next category, from either pane.
         else if (e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown) {
             page.goSection(page.section + (e.key === Qt.Key_PageUp ? -1 : 1))
             e.accepted = true
         }
     }
-    Keys.onEscapePressed: app.back()
+    Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) app.back() }
 }

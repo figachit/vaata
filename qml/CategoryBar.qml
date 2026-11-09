@@ -184,6 +184,8 @@ FocusScope {
     Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; if (catBar.page.browsing && catBar.gridView.count > 0) catBar.gridView.forceActiveFocus() }
     Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; if (catBar.page.browsing && catBar.gridView.count > 0) catBar.gridView.forceActiveFocus() }
     Keys.onPressed: (e) => {
+        // On the hero screen Y is Search (Home's own handler), not Sort.
+        if (!catBar.page.browsing) return
         if (e.key === Qt.Key_F2) { catBar.page.openOptions(2); e.accepted = true }        // X: filter
         else if (e.key === Qt.Key_F1) { catBar.page.openOptions(0); e.accepted = true }   // Y: sort
     }

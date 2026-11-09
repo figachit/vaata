@@ -84,8 +84,9 @@ LibraryPage {
         hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
     }
 
-    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
-    Keys.onEscapePressed: {
+    Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
+    Keys.onEscapePressed: (e) => {
+        if (e.isAutoRepeat) return
         if (path === "") app.back()
         else {
             // Back to the list of places at a place or at "/" (above Home via

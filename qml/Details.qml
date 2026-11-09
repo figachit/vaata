@@ -24,7 +24,14 @@ LibraryPage {
     function refresh() {
         var first = d.id === undefined
         keepFocusedAction()
+        // The season shown, by number: the Favorites tab (-1) comes and goes,
+        // and the tabs after it shift.
+        var shown = season ? season.season : undefined
         d = library.details(type, itemId)
+        if (!first && isShow && d.seasons && shown !== undefined) {
+            var at = d.seasons.findIndex(function(s) { return s.season === shown })
+            seasonIndex = at >= 0 ? at : Math.min(seasonIndex, d.seasons.length - 1)
+        }
         if (first && hasStrip) {
             // Open on the season of the episode we'd play next (a film's
             // parts have none), on that episode or part.
@@ -179,7 +186,7 @@ LibraryPage {
             NumberAnimation { target: episodeList; property: "opacity"; to: 1; duration: 220 }
         }
     }
-    onEpisodesChanged: Theme.syncKeys(episodeKeys, episodes, Theme.cardKey)
+    onEpisodesChanged: Theme.syncView(episodeList, episodeKeys, episodes, Theme.cardKey)
     ListModel { id: episodeKeys }
 
     // --- Backdrop ------------------------------------------------------------
@@ -441,6 +448,7 @@ LibraryPage {
             Keys.onUpPressed: actions.forceActiveFocus()
             Keys.onDownPressed: episodeList.forceActiveFocus()
             Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; episodeList.forceActiveFocus() }
+            Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; episodeList.forceActiveFocus() }
             Keys.onPressed: (e) => {
                 if (e.key === Qt.Key_F2 && page.season) {
                     // (not for the Favorites tab, which isn't a real season)

@@ -18,7 +18,6 @@ ListView {
     spacing: Theme.px(18)
     focus: true
     clip: false
-    model: featuredKeys
     visible: count > 0
     leftMargin: Theme.gutter
     rightMargin: Theme.gutter

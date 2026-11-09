@@ -60,7 +60,7 @@ LibraryPage {
     Column {
         id: left
         x: Theme.gutter
-        y: Theme.px(36)
+        y: Theme.edgeTop   // below a TV's cropped edge
         spacing: Theme.px(16)
 
         Text {
@@ -178,7 +178,7 @@ LibraryPage {
 
     ListView {
         id: resultList
-        anchors { left: left.right; leftMargin: Theme.px(36); right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.px(36); bottom: parent.bottom; bottomMargin: Theme.px(56) }
+        anchors { left: left.right; leftMargin: Theme.px(36); right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.edgeTop; bottom: parent.bottom; bottomMargin: Theme.px(56) }
         clip: true
         spacing: Theme.px(8)
         model: page.results

@@ -10,6 +10,7 @@ Item {
     property ListView featuredRow
     property Item bar             // the category bar, which the grid scrolls under
     property Item bottomStrip     // the hints strip, which the last row clears
+    property ListModel keys       // the grid's keys (see Theme.syncKeys)
     readonly property CoverGrid gridView: grid
     readonly property Item holder: gridHolder
     readonly property EmptyState emptyNotice: gridEmpty
@@ -20,7 +21,7 @@ Item {
     width: parent.width
     height: gridSection.page.height
     clip: true
-    visible: gridSection.featuredRow.count > 0
+    visible: gridSection.featuredRow.count > 0 && gridSection.page.gridShown
 
     // Away from the grid the bar is clear over the backdrop, and a
     // grid left scrolled would show its rows through it: the grid
@@ -51,7 +52,7 @@ Item {
                 bottomMargin: gridSection.bottomStrip.height + Theme.px(8)   // the last row clears the bottom strip
                 preferredHighlightBegin: topMargin + Theme.px(10)
                 preferredHighlightEnd: height - Theme.px(80)
-                model: gridKeys
+                model: gridSection.keys
                 items: gridSection.page.gridItems
                 showNew: true
                 shineActive: gridSection.page.browsing
@@ -80,7 +81,7 @@ Item {
         id: gridEmpty
         anchors.centerIn: parent
         anchors.verticalCenterOffset: gridSection.bar.height / 2
-        visible: grid.count === 0 && !switchAnim.running
+        visible: grid.count === 0 && !gridSection.page.switching
         readonly property var opts: gridSection.page.gridOptionsNow
         readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
         readonly property bool filtered: show !== "" || !!opts.genre || !!opts.decade
@@ -107,9 +108,7 @@ Item {
             settings.setGridOptions(gridSection.page.category, o)
             // Reload now (one press, nothing to wait for), not again
             // when the options' timer fires.
-            optionsTimer.stop()
-            gridSection.page.loadGrid()
-            gridSection.page.refreshCounts()
+            gridSection.page.reloadNow()
             gridSection.page.tabsFocus.forceActiveFocus()
         }
     }

@@ -321,7 +321,7 @@ LibraryPage {
         case Qt.Key_PageUp: coverRow.forceActiveFocus(); break
         case Qt.Key_PageDown: backdropRow.forceActiveFocus(); break
         case Qt.Key_F2: page.resetDefault(); break
-        case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: app.back(); break
+        case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: if (!e.isAutoRepeat) app.back(); break
         default: return
         }
         e.accepted = true

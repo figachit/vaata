@@ -10,8 +10,7 @@ LibraryPage {
 
     function refresh() {
         items = library.hiddenTitles()
-        Theme.syncKeys(keys, items, Theme.cardKey)
-        if (grid.currentIndex >= grid.count) grid.currentIndex = Math.max(0, grid.count - 1)
+        Theme.syncView(grid, keys, items, Theme.cardKey)
     }
     Component.onCompleted: { refresh(); grid.forceActiveFocus() }
     ListModel { id: keys }

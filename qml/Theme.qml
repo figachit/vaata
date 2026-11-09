@@ -172,6 +172,19 @@ QtObject {
         model.append(arr.map(function(c) { return { uid: keyFn(c) } }))
         return true
     }
+    // syncKeys for a view: when the model had to be rebuilt (the view then
+    // goes back to its first item), the view keeps its place: on the same
+    // title (by key), or at the same position when that title is gone.
+    function syncView(view, model, arr, keyFn) {
+        var was = view.currentIndex
+        var keep = was >= 0 && was < model.count ? model.get(was).uid : ""
+        if (!syncKeys(model, arr, keyFn)) return false
+        var at = -1
+        for (var j = 0; keep !== "" && at < 0 && j < arr.length; ++j)
+            if (keyFn(arr[j]) === keep) at = j
+        view.currentIndex = arr.length === 0 ? -1 : at >= 0 ? at : Math.max(0, Math.min(was, arr.length - 1))
+        return true
+    }
     // Shows tile `index` of a horizontal list `at` pixels from its left, as
     // far as the list's ends allow, at once (positionViewAtIndex ignores the
     // list's margins: the tile sat half off screen, then jumped on a move).

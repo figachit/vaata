@@ -13,13 +13,18 @@ Row {
     readonly property bool shown: always || app.hintsShown
     opacity: shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 250 } }
+    // While hidden (and faded out) there are no hint items to rebuild: the
+    // hints of a page change on every step of a list.
+    readonly property bool built: shown || opacity > 0
+    // The pages anchor to the bar: it keeps its height (a glyph's) with no items.
+    height: built ? implicitHeight : Theme.px(24)
     spacing: Theme.px(22)
 
     readonly property var buttonKeys: ({ "A": Qt.Key_Return, "B": Qt.Key_Escape, "X": Qt.Key_F2, "Y": Qt.Key_F1,
                                          "☰": Qt.Key_Menu, "VIEW": Qt.Key_F3, "LB": Qt.Key_PageUp, "RB": Qt.Key_PageDown })
 
     Repeater {
-        model: root.hints
+        model: root.built ? root.hints : []
         Item {
             id: hint
             readonly property int key: modelData.key || root.buttonKeys[modelData.btn] || 0

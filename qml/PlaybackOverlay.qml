@@ -17,6 +17,19 @@ FocusScope {
     signal videoDoubleClicked()
     signal scrubCancelled()            // B while scrubbing: put the position back
 
+    // Keys that do one thing per press (B, A, pause, go to...): a real
+    // keyboard repeats a held key, and these must not run again. ◀▶, volume
+    // and the like do repeat.
+    readonly property var oneShotKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace,
+        Qt.Key_MediaStop, Qt.Key_MediaPlay, Qt.Key_MediaPause, Qt.Key_MediaTogglePlayPause, Qt.Key_MediaNext,
+        Qt.Key_MediaPrevious, Qt.Key_G, Qt.Key_T, Qt.Key_S, Qt.Key_A, Qt.Key_M, Qt.Key_F1, Qt.Key_F2]
+    // True (and the key swallowed) for a repeat of a one-shot key.
+    function ignoreRepeat(e) {
+        if (!e.isAutoRepeat || oneShotKeys.indexOf(e.key) < 0) return false
+        e.accepted = true
+        return true
+    }
+
     // Shows the controls. `zone` ("bar", "controls", "top" or a button key)
     // also moves focus into them; without it focus stays where it is (mouse).
     function showOsd(zone) {
