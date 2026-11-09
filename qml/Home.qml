@@ -11,14 +11,11 @@ import QtQuick.Controls as QQC
 FocusScope {
     id: home
     readonly property int maxFeatured: 20
-    readonly property var categories: [
-        { k: "all", t: qsTr("All") }, { k: "movies", t: qsTr("Movies") },
-        { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") },
-    ]
+    readonly property var categories: Theme.allCategories
     property var featured: []          // cards plus a trailing {type: "more"}
     property var gridItems: []
     // The tab you were on, also after a restart.
-    property string category: ["all", "movies", "shows", "other"].indexOf(settings.homeCategory) >= 0 ? settings.homeCategory : "all"
+    property string category: categories.some(function(c) { return c.k === settings.homeCategory }) ? settings.homeCategory : "all"
     onCategoryChanged: settings.homeCategory = category
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
@@ -473,7 +470,7 @@ FocusScope {
                         showFavorite: false
                         focused: tile.isFocused
                         holding: tile.isFocused && rowHold.down
-                        pressed: tileMouse.pressed && !tileMouse.menuOpened
+                        pressed: tileMouse.pressedLook
                         hovered: tileMouse.containsMouse
                     }
                     // "Browse all" tile at the end of the row.
@@ -501,17 +498,12 @@ FocusScope {
                             }
                         }
                     }
-                    MouseArea {
+                    HoldMouseArea {
                         id: tileMouse
-                        pressAndHoldInterval: Theme.holdTime
-                        property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
-                        onPressed: menuOpened = false
                         width: tile.width
                         height: row.tileH
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
                         onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); home.openFeatured(tile.card) }
-                        onPressAndHold: { tileMouse.menuOpened = true;  row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
+                        onHeld: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
                     }
                 }
 
@@ -692,68 +684,34 @@ FocusScope {
                 spacing: Theme.px(10)
                 Repeater {
                     model: home.categories
-                    Rectangle {
+                    TabPill {
                         id: tabPill
-                        readonly property bool sel: home.category === modelData.k
-                        readonly property bool lit: sel && tabsFocus.activeFocus
+                        label: modelData.t
+                        // Empty categories show no number.
+                        count: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
+                        sel: home.category === modelData.k
+                        lit: sel && tabsFocus.activeFocus
+                        selFill: home.browsing
+                        hovered: tabMouse.containsMouse && app.hoverAt(tabMouse)
+                        pressedLook: tabMouse.pressedLook
+                        caps: true
+                        fontSize: Theme.px(17)
                         height: Theme.px(44)
-                        width: tabRow.implicitWidth + Theme.px(44)
-                        radius: height / 2
-                        color: lit ? Theme.text
-                             : sel && home.browsing ? Theme.fillSelected
-                             : (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.fillControl : "transparent"
-                        Behavior on color { ColorAnimation { duration: Theme.anim } }
-                        scale: tabMouse.pressed && !tabMouse.menuOpened ? 0.96 : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
-                        Row {
-                            id: tabRow
-                            anchors.centerIn: parent
-                            spacing: Theme.px(8)
-                            Text {
-                                text: modelData.t
-                                color: tabPill.lit ? Theme.bg : tabPill.sel || (tabMouse.containsMouse && app.hoverAt(tabMouse)) ? Theme.text : Theme.textDim
-                                font.family: Theme.font
-                                font.pixelSize: Theme.px(17)
-                                font.weight: Font.Bold
-                                font.capitalization: Font.AllUppercase
-                                font.letterSpacing: Theme.capsSpacing
-                            }
-                            // Number of titles in the category (with its filters).
-                            Text {
-                                // (Centred in the tab's row: barBody isn't an
-                                // item this text can anchor to.)
-                                anchors.verticalCenter: parent.verticalCenter
-                                // Empty categories show no number. Same size as
-                                // the name, just dimmer.
-                                text: home.counts[modelData.k] > 0 ? home.counts[modelData.k] : ""
-                                visible: text !== ""
-                                color: tabPill.lit ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint   // 5.5:1 on the pill
-                                font.family: Theme.font
-                                font.pixelSize: Theme.px(17)
-                                font.weight: Font.DemiBold
-                                font.features: { "tnum": 1 }
-                            }
-                        }
+                        padding: Theme.px(44)
                         // Hold A on the lit tab, or press and hold it: the accent
                         // draws round the pill and Sort & filter opens.
                         HoldRing {
                             radius: tabPill.radius
-                            active: (tabPill.lit && tabHold.down) || (tabMouse.pressed && !tabMouse.menuOpened)
+                            active: (tabPill.lit && tabHold.down) || (tabMouse.pressedLook)
                         }
-                        MouseArea {
+                        HoldMouseArea {
                             id: tabMouse
                             anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            pressAndHoldInterval: Theme.holdTime
-                            property bool menuOpened: false
-                            onPressed: menuOpened = false
                             onClicked: {
                                 if (!home.browsing) home.enterBrowse(modelData.k)
                                 else { home.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
                             }
-                            onPressAndHold: {
-                                menuOpened = true
+                            onHeld: {
                                 if (!home.browsing) home.enterBrowse(modelData.k)
                                 else { home.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
                                 home.openOptions(0)
@@ -864,19 +822,14 @@ FocusScope {
                                 shineDelay: Math.min(cell.index, 12) * 50   // a light stagger, capped
                                 focused: cell.isCurrent && grid.activeFocus
                                 holding: focused && gridHold.down
-                                pressed: cellMouse.pressed && !cellMouse.menuOpened
+                                pressed: cellMouse.pressedLook
                                 hovered: cellMouse.containsMouse
                             }
-                            MouseArea {
+                            HoldMouseArea {
                                 id: cellMouse
-                                pressAndHoldInterval: Theme.holdTime
-                                property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
-                                onPressed: menuOpened = false
                                 anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
                                 onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.openCard(home.gridItems[cell.index]) }
-                                onPressAndHold: { cellMouse.menuOpened = true;  grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
+                                onHeld: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(home.gridItems[cell.index]) }
                             }
                         }
 
@@ -992,7 +945,7 @@ FocusScope {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.px(60)
-        color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.88)
+        color: Theme.panel(0.88)
         visible: opacity > 0
         opacity: home.browsing && hints.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }

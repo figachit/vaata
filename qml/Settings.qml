@@ -366,7 +366,7 @@ FocusScope {
                 // the control column, no label, as Plasma does.
                 readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
                 readonly property color ink: cur ? Theme.bg : Theme.text
-                readonly property color soft: cur ? Qt.rgba(0, 0, 0, 0.6) : Theme.textDim
+                readonly property color soft: cur ? Theme.inkOnLight : Theme.textDim
                 width: rowList.width
                 height: Math.max(Theme.px(52), control.height + Theme.px(20))
                 radius: Theme.radius
@@ -479,7 +479,7 @@ FocusScope {
                         width: parent.width
                         visible: text !== ""
                         text: formRow.detail
-                        color: formRow.cur ? Qt.rgba(0, 0, 0, 0.6) : Theme.textFaint
+                        color: formRow.cur ? Theme.inkOnLight : Theme.textFaint
                         font.family: Theme.font
                         font.pixelSize: Theme.fontSmall
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere

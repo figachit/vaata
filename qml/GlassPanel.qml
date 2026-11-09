@@ -11,7 +11,7 @@ Item {
     id: root
     property Item sourceItem
     property rect sourceRect
-    property color tint: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.62)
+    property color tint: Theme.panel(0.62)
     readonly property real pad: Theme.px(32)
 
     clip: true

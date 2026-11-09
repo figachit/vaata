@@ -273,8 +273,7 @@ Window {
         ])
     }
     function categoryMenu(type, id, title, current) {
-        var cats = [{ k: "", t: qsTr("Automatic") }, { k: "movies", t: qsTr("Movies") },
-                    { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") }]
+        var cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)
         dialog.open(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
             return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
                 // A show moved to Movies is probably a film in parts, or a

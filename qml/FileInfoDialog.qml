@@ -3,21 +3,15 @@ import QtQuick
 // File info: what's in one video file, read by MediaProbe. The file at the
 // top, its key facts as four figures, then one row per track under Video,
 // Audio and Subtitles. ▲▼ scroll a long list; A or B closes.
-FocusScope {
+Modal {
     id: root
+    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), root.contentWidth + Theme.px(64))
+    cardHeight: Math.min(root.height - Theme.px(48), body.implicitHeight + footer.height + Theme.px(56))
     property string title
     property var info: ({})
     property Item returnFocus: null
 
-    anchors.fill: parent
     z: 900
-    // Opens and closes like ConfirmDialog.
-    property bool shown: false
-    onShownChanged: sounds.play(shown ? "menu-open" : "menu-close")
-    visible: shown || opacity > 0
-    enabled: shown
-    opacity: shown ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: root.shown ? 180 : 120 } }
 
     function open(t, f) {
         title = t
@@ -27,6 +21,7 @@ FocusScope {
         shown = true
         closeBtn.forceActiveFocus()
     }
+    onDismissed: close()
     function close() {
         shown = false
         if (returnFocus) returnFocus.forceActiveFocus()
@@ -86,193 +81,179 @@ FocusScope {
         return Math.ceil(w)
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.scrim }
-    MouseArea { anchors.fill: parent; onClicked: root.close(); onWheel: (w) => w.accepted = true }
+    MouseArea { anchors.fill: parent; onWheel: (w) => { flick.flick(0, w.angleDelta.y * 8); w.accepted = true } }
 
-    Rectangle {
-        id: box
-        anchors.centerIn: parent
-        width: Math.min(parent.width - Theme.gutter * 2, Theme.px(720), root.contentWidth + Theme.px(64))
-        height: Math.min(parent.height - Theme.px(48), body.implicitHeight + footer.height + Theme.px(56))
-        radius: Theme.radius * 2
-        color: Theme.surface
-        scale: root.shown || Theme.reduceMotion ? 1 : 0.96
-        Behavior on scale { NumberAnimation { duration: root.shown ? 200 : 120; easing.type: Theme.enterEasing } }
-        MouseArea { anchors.fill: parent; onWheel: (w) => { flick.flick(0, w.angleDelta.y * 8); w.accepted = true } }
+    Flickable {
+        id: flick
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top
+                  leftMargin: Theme.px(32); rightMargin: Theme.px(32); topMargin: Theme.px(28) }
+        contentHeight: body.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        Behavior on contentY { NumberAnimation { duration: Theme.move(160); easing.type: Easing.OutCubic } }
 
-        Flickable {
-            id: flick
-            anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top
-                      leftMargin: Theme.px(32); rightMargin: Theme.px(32); topMargin: Theme.px(28) }
-            contentHeight: body.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            Behavior on contentY { NumberAnimation { duration: Theme.move(160); easing.type: Easing.OutCubic } }
+        Column {
+            id: body
+            width: flick.width
+            spacing: Theme.px(18)
 
+            // --- The file ---------------------------------------------
             Column {
-                id: body
-                width: flick.width
-                spacing: Theme.px(18)
-
-                // --- The file ---------------------------------------------
-                Column {
-                    width: parent.width
-                    spacing: Theme.px(4)
-                    Text {
-                        width: parent.width
-                        text: root.title
-                        color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontTitle
-                        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        width: parent.width
-                        text: root.fileName
-                        color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                        // Release names have no spaces to break at.
-                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                    }
-                    Text {
-                        width: parent.width
-                        text: root.folder
-                        color: Theme.textFaint
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
-                        elide: Text.ElideMiddle
-                    }
-                }
-
+                width: parent.width
+                spacing: Theme.px(4)
                 Text {
-                    visible: !root.readable
                     width: parent.width
-                    text: qsTr("The file can't be read. Is its drive connected?")
+                    text: root.title
                     color: Theme.text
                     font.family: Theme.font
+                    font.pixelSize: Theme.fontTitle
+                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    width: parent.width
+                    text: root.fileName
+                    color: Theme.textDim
+                    font.family: Theme.font
                     font.pixelSize: Theme.fontBody
-                    wrapMode: Text.Wrap
+                    // Release names have no spaces to break at.
+                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+                    maximumLineCount: 2
+                    elide: Text.ElideRight
                 }
-
-                // --- Key facts: figures side by side, a fixed gap apart ------
-                Row {
-                    visible: root.readable
-                    spacing: root.factGap
-                    Repeater {
-                        model: root.facts
-                        Column {
-                            spacing: Theme.px(2)
-                            Text {
-                                text: modelData.value
-                                color: Theme.text
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.DemiBold
-                                font.features: { "tnum": 1 }
-                            }
-                            Text {
-                                text: modelData.label
-                                color: Theme.textFaint
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontSmall
-                            }
-                        }
-                    }
+                Text {
+                    width: parent.width
+                    text: root.folder
+                    color: Theme.textFaint
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontSmall
+                    elide: Text.ElideMiddle
                 }
+            }
 
-                // --- Tracks, by kind ----------------------------------------
+            Text {
+                visible: !root.readable
+                width: parent.width
+                text: qsTr("The file can't be read. Is its drive connected?")
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                wrapMode: Text.Wrap
+            }
+
+            // --- Key facts: figures side by side, a fixed gap apart ------
+            Row {
+                visible: root.readable
+                spacing: root.factGap
                 Repeater {
-                    model: root.sections
+                    model: root.facts
                     Column {
-                        id: section
-                        required property var modelData
-                        visible: modelData.rows.length > 0
-                        width: body.width
                         spacing: Theme.px(2)
-                        // VIDEO / AUDIO · 3, like Settings' section headers.
                         Text {
-                            bottomPadding: Theme.px(6)
-                            text: section.modelData.rows.length > 1
-                                  ? section.modelData.name + "  ·  " + section.modelData.rows.length : section.modelData.name
+                            text: modelData.value
+                            color: Theme.text
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontBody
+                            font.weight: Font.DemiBold
+                            font.features: { "tnum": 1 }
+                        }
+                        Text {
+                            text: modelData.label
                             color: Theme.textFaint
                             font.family: Theme.font
                             font.pixelSize: Theme.fontSmall
-                            font.weight: Font.DemiBold
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: Theme.capsSpacing
                         }
-                        Repeater {
-                            model: section.modelData.rows
-                            // One track: language and its name on the left,
-                            // codec and channels on the right.
-                            Item {
-                                width: section.width
-                                height: Theme.px(36)
+                    }
+                }
+            }
+
+            // --- Tracks, by kind ----------------------------------------
+            Repeater {
+                model: root.sections
+                Column {
+                    id: section
+                    required property var modelData
+                    visible: modelData.rows.length > 0
+                    width: body.width
+                    spacing: Theme.px(2)
+                    // VIDEO / AUDIO · 3, like Settings' section headers.
+                    Text {
+                        bottomPadding: Theme.px(6)
+                        text: section.modelData.rows.length > 1
+                              ? section.modelData.name + "  ·  " + section.modelData.rows.length : section.modelData.name
+                        color: Theme.textFaint
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontSmall
+                        font.weight: Font.DemiBold
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: Theme.capsSpacing
+                    }
+                    Repeater {
+                        model: section.modelData.rows
+                        // One track: language and its name on the left,
+                        // codec and channels on the right.
+                        Item {
+                            width: section.width
+                            height: Theme.px(36)
+                            Rectangle {
+                                                            radius: Theme.radius
+                                color: Theme.fillSubtle
+                                visible: index % 2 === 0   // banded, so long lists stay easy to follow
+                            }
+                            Row {
+                                anchors { left: parent.left; leftMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
+                                width: parent.width - detailRow.width - Theme.px(36)
+                                spacing: Theme.px(10)
+                                Text {
+                                    id: mainText
+                                    // Gives way only after the track's name has.
+                                    width: Math.min(implicitWidth, parent.width)
+                                    elide: Text.ElideRight
+                                    text: modelData.main
+                                    color: Theme.text
+                                    font.family: Theme.font
+                                    font.pixelSize: Theme.fontBody
+                                }
+                                Text {
+                                    width: Math.max(0, parent.width - mainText.width - parent.spacing)
+                                    visible: text !== ""
+                                    anchors.baseline: mainText.baseline
+                                    text: modelData.sub
+                                    color: Theme.textDim
+                                    font.family: Theme.font
+                                    font.pixelSize: Theme.fontSmall
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Row {
+                                id: detailRow
+                                anchors { right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
+                                spacing: Theme.px(10)
                                 Rectangle {
-                                    anchors.fill: parent
-                                    radius: Theme.radius
-                                    color: Theme.fillSubtle
-                                    visible: index % 2 === 0   // banded, so long lists stay easy to follow
-                                }
-                                Row {
-                                    anchors { left: parent.left; leftMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
-                                    width: parent.width - detailRow.width - Theme.px(36)
-                                    spacing: Theme.px(10)
+                                    visible: modelData.isDefault
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: defaultText.implicitWidth + Theme.px(14)
+                                    height: Theme.px(20)
+                                    radius: height / 2
+                                    color: Theme.fillSelected
                                     Text {
-                                        id: mainText
-                                        // Gives way only after the track's name has.
-                                        width: Math.min(implicitWidth, parent.width)
-                                        elide: Text.ElideRight
-                                        text: modelData.main
-                                        color: Theme.text
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontBody
-                                    }
-                                    Text {
-                                        width: Math.max(0, parent.width - mainText.width - parent.spacing)
-                                        visible: text !== ""
-                                        anchors.baseline: mainText.baseline
-                                        text: modelData.sub
+                                        id: defaultText
+                                        anchors.centerIn: parent
+                                        text: qsTr("Default")
                                         color: Theme.textDim
                                         font.family: Theme.font
-                                        font.pixelSize: Theme.fontSmall
-                                        elide: Text.ElideRight
+                                        font.pixelSize: Theme.fontCaption
+                                        font.weight: Font.DemiBold
                                     }
                                 }
-                                Row {
-                                    id: detailRow
-                                    anchors { right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
-                                    spacing: Theme.px(10)
-                                    Rectangle {
-                                        visible: modelData.isDefault
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: defaultText.implicitWidth + Theme.px(14)
-                                        height: Theme.px(20)
-                                        radius: height / 2
-                                        color: Theme.fillSelected
-                                        Text {
-                                            id: defaultText
-                                            anchors.centerIn: parent
-                                            text: qsTr("Default")
-                                            color: Theme.textDim
-                                            font.family: Theme.font
-                                            font.pixelSize: Theme.fontCaption
-                                            font.weight: Font.DemiBold
-                                        }
-                                    }
-                                    Text {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.detail
-                                        color: Theme.textDim
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontSmall
-                                        font.features: { "tnum": 1 }
-                                    }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.detail
+                                    color: Theme.textDim
+                                    font.family: Theme.font
+                                    font.pixelSize: Theme.fontSmall
+                                    font.features: { "tnum": 1 }
                                 }
                             }
                         }
@@ -280,29 +261,29 @@ FocusScope {
                 }
             }
         }
+    }
 
-        Item {
-            id: footer
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: closeBtn.height + Theme.px(48)
-            // A hint that more is below, when the list is longer than the box.
-            Scrim {
-                anchors { left: parent.left; right: parent.right; bottom: parent.top }
-                height: Theme.px(28)
-                visible: !flick.atYEnd
-                tone: Theme.surface
-                from: 0
-                to: 1
-            }
-            Button {
-                id: closeBtn
-                anchors.centerIn: parent
-                primary: true   // as wide as its label
-                text: qsTr("Close")
-                onActivated: root.close()
-                Keys.onUpPressed: flick.contentY = Math.max(0, flick.contentY - Theme.px(120))
-                Keys.onDownPressed: flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height), flick.contentY + Theme.px(120))
-            }
+    Item {
+        id: footer
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: closeBtn.height + Theme.px(48)
+        // A hint that more is below, when the list is longer than the box.
+        Scrim {
+            anchors { left: parent.left; right: parent.right; bottom: parent.top }
+            height: Theme.px(28)
+            visible: !flick.atYEnd
+            tone: Theme.surface
+            from: 0
+            to: 1
+        }
+        Button {
+            id: closeBtn
+            anchors.centerIn: parent
+            primary: true   // as wide as its label
+            text: qsTr("Close")
+            onActivated: root.close()
+            Keys.onUpPressed: flick.contentY = Math.max(0, flick.contentY - Theme.px(120))
+            Keys.onDownPressed: flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height), flick.contentY + Theme.px(120))
         }
     }
 

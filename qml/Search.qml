@@ -87,7 +87,7 @@ FocusScope {
                 interactive: false
                 // ListView only handles arrow keys while interactive unless asked.
                 keyNavigationEnabled: true
-                model: [{ k: "all", t: qsTr("All") }, { k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") }, { k: "other", t: qsTr("Other") }]
+                model: Theme.allCategories
                 delegate: Button {
                     text: modelData.t
                     checked: page.filter === modelData.k
@@ -180,19 +180,14 @@ FocusScope {
                 card: page.results[index] || ({})
                 focused: cell.isCurrent && grid.activeFocus
                 holding: focused && gridHold.down
-                pressed: gridMouse.pressed && !gridMouse.menuOpened
+                pressed: gridMouse.pressedLook
                 hovered: gridMouse.containsMouse
             }
-            MouseArea {
+            HoldMouseArea {
                 id: gridMouse
-                pressAndHoldInterval: Theme.holdTime
-                property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
-                onPressed: menuOpened = false
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
                 onClicked: { grid.currentIndex = index; grid.forceActiveFocus(); page.remember(); app.openCard(page.results[index]) }
-                onPressAndHold: { gridMouse.menuOpened = true;  grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
+                onHeld: { grid.currentIndex = index; grid.forceActiveFocus(); app.titleMenu(page.results[index]) }
             }
         }
         flickableDirection: Flickable.VerticalFlick

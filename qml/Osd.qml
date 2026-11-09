@@ -390,7 +390,7 @@ FocusScope {
                     width: bubbleRow.implicitWidth + Theme.px(20)
                     height: Theme.px(30)
                     radius: height / 2
-                    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.9)
+                    color: Theme.panel(0.9)
                     border.width: 1
                     border.color: Theme.hairline
                     Row {

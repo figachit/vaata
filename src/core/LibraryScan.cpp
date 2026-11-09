@@ -113,14 +113,12 @@ struct ScanState {
         if (it == gone.end())
             return {};
         const QString name = QFileInfo(e.path).fileName();
-        for (const QString &old : std::as_const(*it)) {
+        for (qsizetype i = 0; i < it->size(); ++i) {
+            const QString &old = it->at(i);
             const QString &h = known[old].hash;
             const bool bothHashed = !e.hash.isEmpty() && !h.isEmpty() && h != QLatin1String("-");
-            if (bothHashed ? h == e.hash : QFileInfo(old).fileName() == name) {
-                const QString match = old; // a copy: removing it frees old
-                it->removeOne(match);
-                return match;
-            }
+            if (bothHashed ? h == e.hash : QFileInfo(old).fileName() == name)
+                return it->takeAt(i);
         }
         return {};
     }

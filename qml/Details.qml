@@ -43,16 +43,9 @@ FocusScope {
     // in place while it fits, else at the strip's resting spot. Either way
     // the strip can't scroll past its last episode.
     function placeInStrip(j) {
-        var list = episodeList
-        var duration = list.highlightMoveDuration
-        list.highlightMoveDuration = 0
-        list.currentIndex = j
-        var step = page.stripTileW + list.spacing
-        var span = page.episodes.length * step - list.spacing
-        var at = page.isShow ? list.preferredHighlightBegin                   // first, at the left margin
-                             : list.preferredHighlightEnd - page.stripTileW // furthest a tile's start may sit
-        list.contentX = Math.max(-list.leftMargin, Math.min(j * step - at, span + list.rightMargin - list.width))
-        list.highlightMoveDuration = duration
+        var at = page.isShow ? episodeList.preferredHighlightBegin                   // first, at the left margin
+                             : episodeList.preferredHighlightEnd - page.stripTileW // furthest a tile's start may sit
+        Theme.placeAt(episodeList, j, page.stripTileW, page.episodes.length, at)
     }
     readonly property real stripTileW: Theme.px(240)
 
@@ -441,53 +434,14 @@ FocusScope {
             model: page.d.seasons || []
             currentIndex: page.tabIndex
             keyNavigationEnabled: false
-            delegate: Rectangle {
-                readonly property bool sel: index === page.tabIndex
+            delegate: TabPill {
+                label: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
+                count: modelData.episodes && modelData.episodes.length > 0 ? modelData.episodes.length : ""
+                chip: true
+                sel: index === page.tabIndex
+                lit: sel && seasonTabs.activeFocus
                 height: seasonTabs.height
-                id: seasonTab
-                readonly property bool lit: sel && seasonTabs.activeFocus
-                width: tabRow.implicitWidth + Theme.px(28)
-                radius: height / 2
-                color: lit ? Theme.text : sel ? Theme.fillSelected : "transparent"
-                // Name, then the number of episodes in a small chip of its
-                // own, so "Season 1" and "22" don't read as one name.
-                Row {
-                    id: tabRow
-                    anchors.centerIn: parent
-                    spacing: Theme.px(8)
-                    Text {
-                        id: tabText
-                        text: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
-                        color: seasonTab.lit ? Theme.bg : seasonTab.sel ? Theme.text : Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                        font.weight: Font.DemiBold
-                    }
-                    Rectangle {
-                        readonly property int count: modelData.episodes ? modelData.episodes.length : 0
-                        visible: count > 0
-                        anchors.verticalCenter: tabText.verticalCenter
-                        height: Theme.px(22)
-                        width: Math.max(height, countText.implicitWidth + Theme.px(14))
-                        radius: height / 2
-                        // Solid, so the number reads over any backdrop (a
-                        // translucent chip on a translucent tab vanished on
-                        // light ones); on the lit (white) tab, a shade of it.
-                        color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
-                        Text {
-                            id: countText
-                            anchors.centerIn: parent
-                            text: parent.count
-                            color: seasonTab.lit ? Qt.rgba(0, 0, 0, 0.7) : seasonTab.sel ? Theme.text : Theme.textDim
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontCaption
-                            font.weight: Font.DemiBold
-                            font.features: { "tnum": 1 }
-                        }
-                    }
-                }
-                scale: seasonMouse.pressed ? 0.96 : 1
-                Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
+                pressedLook: seasonMouse.pressed
                 MouseArea { id: seasonMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.goSeason(index) }
             }
             Keys.onLeftPressed: page.goSeason(page.tabIndex - 1)
@@ -536,19 +490,14 @@ FocusScope {
                 card: page.episodes[index] || ({})
                 focused: ListView.isCurrentItem && episodeList.activeFocus
                 holding: focused && episodeHold.down
-                pressed: epMouse.pressed && !epMouse.menuOpened
+                pressed: epMouse.pressedLook
                 hovered: epMouse.containsMouse
-                MouseArea {
+                HoldMouseArea {
                     id: epMouse
-                    pressAndHoldInterval: Theme.holdTime
-                    property bool menuOpened: false   // the hold opened the menu: the card stops looking pressed
-                    onPressed: menuOpened = false
                     anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     // Selects it too, so focus comes back to it after playback.
                     onClicked: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.playItem(page.episodes[index].id) }
-                    onPressAndHold: { epMouse.menuOpened = true;  episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
+                    onHeld: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
                 }
             }
             // Tap A plays, hold A (or ☰) opens the episode menu.

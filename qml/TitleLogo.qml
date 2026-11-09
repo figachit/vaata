@@ -47,6 +47,6 @@ Item {
         maximumLineCount: 2
         elide: Text.ElideRight
         style: root.raised ? Text.Raised : Text.Normal
-        styleColor: "#60000000"
+        styleColor: Theme.textShadow
     }
 }

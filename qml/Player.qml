@@ -415,7 +415,7 @@ FocusScope {
         anchors.centerIn: parent
         visible: mpv.paused && player.panel === "" && !loadingLogo.visible && !player.finished
         width: Theme.px(88); height: width; radius: width / 2
-        color: "#99000000"
+        color: Theme.dimVideo
         Text {
             anchors.centerIn: parent
             text: "❚❚"
@@ -620,7 +620,7 @@ FocusScope {
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
-                style: Text.Raised; styleColor: "#60000000"
+                style: Text.Raised; styleColor: Theme.textShadow
             }
             Item { width: 1; height: Theme.px(14) }
             Row {
