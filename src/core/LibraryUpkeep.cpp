@@ -159,14 +159,10 @@ void Library::cleanCache()
 
     // The sweep (a stat per cached file) runs in a worker thread.
     const QString images = m_imagesDir, frames = m_framesDir;
-    // Parented to this and deleted in its finished handler (an analyzer false alarm).
-    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
-    auto *watcher = new QFutureWatcher<void>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher]() {
-        watcher->deleteLater();
-        measureCache();
-    });
-    watcher->setFuture(QtConcurrent::run([used, images, frames, t = now()]() {
+    // Measured again on this thread once the sweep is done (then() with a
+    // context: no watcher object to own, and nothing runs if the library is
+    // gone).
+    (void)QtConcurrent::run([used, images, frames, t = now()]() {
         int removed = 0;
         qint64 bytes = 0;
         auto sweep = [&](const QString &dir, qint64 keepFor, bool onlyUnused) {
@@ -186,7 +182,7 @@ void Library::cleanCache()
         sweep(frames + "/chapters", kChapterThumbDays * kDay, false);
         if (removed > 0)
             qInfo() << "Cache cleanup:" << removed << "files," << bytes / 1024 << "KiB";
-    }));
+    }).then(this, [this]() { measureCache(); });
 }
 
 void Library::measureCache()

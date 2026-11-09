@@ -568,7 +568,18 @@ private slots:
         QSqlDatabase::removeDatabase("old");
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 9);
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 10);
+        // v10's indexes, and SQLite uses them for the queries they're for.
+        QCOMPARE(db.scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN "
+                           "('items_unhashed', 'items_no_still', 'items_resume', 'items_missing')")
+                     .toInt(),
+                 4);
+        QVERIFY(db.rows("EXPLAIN QUERY PLAN SELECT path FROM items WHERE missing=1")
+                    .value(0)
+                    .toMap()
+                    .value("detail")
+                    .toString()
+                    .contains("items_missing"));
         // Watched before stats existed, never played in Kinazala: marked.
         QCOMPARE(db.scalar("SELECT watched_via FROM items WHERE guess_title='Alien'").toString(), QStringLiteral("mark"));
         QCOMPARE(db.scalar("SELECT new_since FROM items WHERE guess_title='Alien'").toInt(), 0);

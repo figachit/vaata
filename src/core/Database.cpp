@@ -46,12 +46,22 @@ void bindAll(QSqlQuery &q, const QVariantList &binds)
         q.bindValue(i, binds[i]);
 }
 
-QVariantMap toMap(const QSqlQuery &q)
+QStringList fieldNames(const QSqlQuery &q)
 {
-    QVariantMap m;
+    QStringList names;
     const QSqlRecord r = q.record();
     for (int i = 0; i < r.count(); ++i)
-        m.insert(r.fieldName(i), q.value(i));
+        names.append(r.fieldName(i));
+    return names;
+}
+
+// names: the query's field names, read once per query (building the record
+// for every row cost more than reading the row).
+QVariantMap toMap(const QSqlQuery &q, const QStringList &names)
+{
+    QVariantMap m;
+    for (int i = 0; i < names.size(); ++i)
+        m.insert(names[i], q.value(i));
     return m;
 }
 
@@ -173,6 +183,17 @@ bool Database::migrate()
                                    "ALTER TABLE shows ADD COLUMN ongoing INT DEFAULT 0",
                                    "ALTER TABLE seasons ADD COLUMN poster_path TEXT"}))
         return false;
+    // v10: small partial indexes for background queries that run over and over
+    // (each WHERE matches its query's, so SQLite can use it instead of reading
+    // every row): files to hash, videos needing a still, the resume row,
+    // unplugged files.
+    if (version < 10
+        && !step(10,
+                 {"CREATE INDEX IF NOT EXISTS items_unhashed ON items(id) WHERE fhash IS NULL",
+                  "CREATE INDEX IF NOT EXISTS items_no_still ON items(id) WHERE COALESCE(still,'')='' AND COALESCE(frame,'')=''",
+                  "CREATE INDEX IF NOT EXISTS items_resume ON items(last_played) WHERE position>30",
+                  "CREATE INDEX IF NOT EXISTS items_missing ON items(path) WHERE missing=1"}))
+        return false;
     return true;
 }
 
@@ -241,8 +262,9 @@ QVariantList Database::rows(const QString &sql, const QVariantList &binds)
 {
     QVariantList out;
     if (QSqlQuery *q = cached(sql, binds)) {
+        const QStringList names = fieldNames(*q);
         while (q->next())
-            out.append(toMap(*q));
+            out.append(toMap(*q, names));
         q->finish();
     }
     return out;
@@ -253,7 +275,7 @@ QVariantMap Database::row(const QString &sql, const QVariantList &binds)
     QVariantMap out;
     if (QSqlQuery *q = cached(sql, binds)) {
         if (q->next())
-            out = toMap(*q);
+            out = toMap(*q, fieldNames(*q));
         q->finish();
     }
     return out;
