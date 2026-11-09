@@ -191,7 +191,9 @@ qt_add_resources(kinazala "fonts"
     FILES fonts/Inter-Regular.ttf fonts/Inter-Medium.ttf fonts/Inter-SemiBold.ttf fonts/Inter-Bold.ttf
 )
 
-target_link_libraries(kinazala PRIVATE kinazala_app Qt6::QuickShapes Qt6::OpenGL)
+# Qt Quick named here too: the QML type registration of MpvItem looks for
+# the modules this target links itself.
+target_link_libraries(kinazala PRIVATE kinazala_app Qt6::Quick Qt6::QuickShapes Qt6::OpenGL)
 kinazala_dev_options(kinazala)
 
 install(TARGETS kinazala RUNTIME DESTINATION bin)

@@ -197,7 +197,8 @@ Modal {
                             width: section.width
                             height: Theme.px(36)
                             Rectangle {
-                                                            radius: Theme.radius
+                                anchors.fill: parent
+                                radius: Theme.radius
                                 color: Theme.fillSubtle
                                 visible: index % 2 === 0   // banded, so long lists stay easy to follow
                             }

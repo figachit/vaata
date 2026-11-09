@@ -5,7 +5,7 @@ import QtQuick
 Rectangle {
     id: volumePop
     property var overlay        // the Osd: volume, muted, volumeStep(), volumeSet()
-    property Item button         // the volume button it belongs to
+    property var button          // the volume button it belongs to
     readonly property bool shown: volumePop.button.activeFocus || (volumePop.button.hovered && volMouse.containsMouse) || volMouse.containsMouse
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.px(10) }
     width: Theme.px(44)

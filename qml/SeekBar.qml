@@ -5,7 +5,7 @@ import QtQuick
 FocusScope {
     id: barZone
     property var overlay        // the Osd: mpv, seekPreview, endPreview(), activity()
-    property Item bar            // its bottom block: dur, pos
+    property var bar             // its bottom block: dur, pos
     property Item timesRow       // the times above it
     x: Theme.gutter
     y: barZone.timesRow.height + Theme.px(8)

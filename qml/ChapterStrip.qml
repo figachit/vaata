@@ -7,7 +7,7 @@ import QtQuick.Window
 ListView {
     id: chapterList
     property var overlay        // the Osd
-    property Item bar            // its bottom block: stripH
+    property var bar             // its bottom block: stripH
     property Item buttonsRow     // the row above: the strip sits under it
     y: chapterList.buttonsRow.y + chapterList.buttonsRow.height + Theme.px(28)
     width: parent.width
