@@ -1,9 +1,6 @@
 import QtQuick
 
-// Home's poster grid for the chosen category, under the category bar, or
-// what to do when it has nothing to show (empty, or filtered to nothing).
-// A category change slides the grid out and the new one in (Home's
-// switchAnim moves the holder).
+// Home's poster grid for the chosen category, under the category bar, or what to show when it has nothing (empty, or filtered to nothing). A category change slides the grid out and the new one in.
 Item {
     id: gridSection
     property var page             // Home
@@ -14,19 +11,14 @@ Item {
     readonly property CoverGrid gridView: grid
     readonly property Item holder: gridHolder
     readonly property EmptyState emptyNotice: gridEmpty
-    // From the category bar's top to the bottom of the screen: the
-    // grid scrolls under the bar (and under the hint bar), its
-    // margins keep the first and last rows clear of them.
+    // From the category bar's top to the screen's bottom: the grid scrolls under the bars. Margins keep the first and last rows clear of them.
     y: gridSection.bar.y
     width: parent.width
     height: gridSection.page.height
     clip: true
     visible: gridSection.featuredRow.count > 0 && gridSection.page.gridShown
 
-    // Away from the grid the bar is clear over the backdrop, and a
-    // grid left scrolled would show its rows through it: the grid
-    // is cut off below the bar then, and runs under it (for the
-    // frosted copy) only while browsing.
+    // Away from the grid the bar is clear over the backdrop. A grid left scrolled would show through it, so it is cut off below the bar, and runs under it only while browsing (for the frosted copy).
     Item {
         id: gridClip
         y: gridSection.page.browsing ? 0 : gridSection.bar.height
@@ -46,10 +38,9 @@ Item {
                 span: gridHolder.width - Theme.gutter * 2
                 anchors { top: parent.top; bottom: parent.bottom }
                 topMargin: gridSection.bar.height + Theme.px(12) - layout.cardY + Theme.px(10)
-                // A Flickable keeps its position when the margin grows (the TV
-                // safe area turning on): on the first row, keep it in view.
+                // The margin grows when the TV safe area turns on: a Flickable keeps its position, so the first row is kept in view.
                 onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
-                bottomMargin: gridSection.bottomStrip.height + Theme.px(8)   // the last row clears the bottom strip
+                bottomMargin: gridSection.bottomStrip.height + Theme.px(8)
                 preferredHighlightBegin: topMargin + Theme.px(10)
                 preferredHighlightEnd: height - Theme.px(80)
                 model: gridSection.keys
@@ -59,8 +50,8 @@ Item {
                 onOpened: (card) => app.openCard(card)
                 onUpFromTop: gridSection.page.tabsFocus.forceActiveFocus()
                 Keys.onPressed: (e) => {
-                    if (e.key === Qt.Key_F2) { gridSection.page.openOptions(2); e.accepted = true }        // X: filter (as in Steam)
-                    else if (e.key === Qt.Key_F1) { gridSection.page.openOptions(0); e.accepted = true }   // Y: sort
+                    if (e.key === Qt.Key_F2) { gridSection.page.openOptions(2); e.accepted = true }
+                    else if (e.key === Qt.Key_F1) { gridSection.page.openOptions(0); e.accepted = true }
                 }
             }
             // Wheel up at the top of the grid goes back to the gridSection.featuredRow.
@@ -106,8 +97,7 @@ Item {
             if (!o.sort) delete o.sort
             if (!o.reverse) delete o.reverse
             settings.setGridOptions(gridSection.page.category, o)
-            // Reload now (one press, nothing to wait for), not again
-            // when the options' timer fires.
+                // Reloads now, not when the options' timer fires.
             gridSection.page.reloadNow()
             gridSection.page.tabsFocus.forceActiveFocus()
         }

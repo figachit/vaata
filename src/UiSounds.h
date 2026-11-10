@@ -9,16 +9,9 @@
 class QSoundEffect;
 class AppSettings;
 
-// Short interface sounds (the `sounds` context property). QML names a cue
-// ("move", "open", "toggle-on", …); each is a WAV in share/kinazala/sounds,
-// so a sound set is swapped by replacing files. A cue without a file is
-// silent.
+// Short interface sounds (the `sounds` context property). QML names a cue ("move", "open", "toggle-on"); each is a WAV in share/kinazala/sounds. A cue without a file is silent.
 //
-// One press can raise several cues (A on a toggle: "activate", then
-// "toggle-on"); they are gathered for a moment and only the most telling
-// one plays. Cues that follow the user's input are dropped unless a key,
-// button or click came just before, so a page refreshing itself stays
-// quiet. The player suppresses them unless paused.
+// Cues from one press are gathered and the most telling one plays. Cues that follow input are dropped unless input came just before, so a self-refreshing page stays quiet. The player suppresses them unless paused.
 class UiSounds : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool suppressed READ suppressed WRITE setSuppressed NOTIFY suppressedChanged)

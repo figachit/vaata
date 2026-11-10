@@ -7,10 +7,7 @@ import QtQuick.Shapes
 Item {
     id: root
     property color base: "#2a6a5a"
-    // The glows drift while it's shown, unless motion is reduced. After a
-    // while they stop where they are: nothing else on the screen moves, and
-    // an animation that never stops keeps the render loop (and the GPU)
-    // busy on every frame, which is the normal state without artwork.
+    // The glows drift while shown, unless motion is reduced. They stop after a while: an endless animation keeps the render loop busy on every frame, the normal state without artwork.
     property bool running: visible && !Theme.reduceMotion && !settled
     property bool settled: false
     onVisibleChanged: if (visible) settled = false

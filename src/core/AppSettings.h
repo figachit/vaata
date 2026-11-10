@@ -38,8 +38,7 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, nightMode, NightMode, "playback/nightMode", false)
     KZ_SETTING(bool, skipIntro, SkipIntro, "playback/skipIntro", false)
     KZ_SETTING(double, subScale, SubScale, "subs/scale", 1.0)
-    // Plain-text subtitles: the font ("noto", "inter", "dejavu", "serif") and
-    // the line height as a multiple of the letter size (em).
+    // Plain-text subtitles: font ("noto", "inter", "dejavu", "serif") and line height, a multiple of the letter size.
     KZ_SETTING(QString, subFont, SubFont, "subs/font", QStringLiteral("noto"))
     KZ_SETTING(double, subLeading, SubLeading, "subs/leading", 1.4)
     KZ_SETTING(int, subPos, SubPos, "subs/pos", 100)
@@ -54,16 +53,13 @@ class AppSettings : public QObject {
     // Title and year under each cover in the grids; off shows covers only.
     KZ_SETTING(bool, coverTitles, CoverTitles, "ui/coverTitles", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
-    // Text size: "auto" (larger on a TV, as read from across a room; the
-    // default on the Deck's own screen), "default", "large", "larger".
+    // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
     // Home's category tab, kept between launches.
     KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
-    // Pause the video while Kinazala isn't the active app (the Steam menu,
-    // another app), and play on when it comes back.
+    // Pause while Kinazala is not the active app (Steam menu, another app). Play on when it returns.
     KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
-    // Drives whose "isn't connected" notice was dismissed (it comes back the
-    // next time the drive goes after being back).
+    // Drives whose "not connected" notice was dismissed. It returns when the drive goes away again.
     KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())
     // Searches that led to a title, newest first (at most 6).
     KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
@@ -71,8 +67,7 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     // Short sounds for moving around, pressing, toggles and notices.
     KZ_SETTING(bool, uiSounds, UiSounds, "ui/sounds", true)
-    // The player's volume button: "auto" (hidden on a TV, whose remote sets
-    // the volume), "on", "off".
+    // Player volume button: "auto" (hidden on a TV, whose remote sets the volume), "on", "off".
     KZ_SETTING(QString, volumeButton, VolumeButton, "player/volumeButton", QStringLiteral("auto"))
     // Open Steam's on-screen keyboard automatically for text fields.
     KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)

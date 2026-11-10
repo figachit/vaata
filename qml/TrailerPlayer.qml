@@ -12,7 +12,8 @@ PlaybackOverlay {
     osdAllowed: started
     awake: !mpv.paused && error === ""
     onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
-    Binding { target: sounds; property: "suppressed"; value: true }   // nothing over a trailer
+    // Nothing over a trailer.
+    Binding { target: sounds; property: "suppressed"; value: true }
     property string youtubeKey
     property string title
     property string logo
@@ -60,7 +61,8 @@ PlaybackOverlay {
         id: loadTimeout
         interval: 20000
         onTriggered: if (!page.started) {
-            mpv.stop()   // a late load must not play under the message
+            // A late load must not play under the message.
+            mpv.stop()
             page.error = qsTr("Trailer couldn't load")
         }
     }

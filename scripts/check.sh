@@ -71,11 +71,7 @@ tidy() {
     fi
 }
 
-# A Qt module or library added to CMakeLists.txt but not to CI fails every
-# CI job at configure time, after the push. This catches it before: each
-# Qt component outside qtbase/qtdeclarative must be in the `modules:` of the
-# Qt install in the setup action every job uses, and each REQUIRED
-# pkg-config library in its apt-get install. No build needed.
+# A module or library missing from CI's setup fails every job after the push. Checked here without a build: each Qt module must be in the setup action's `modules:`, each pkg-config library in its apt-get line.
 SETUP=.github/actions/setup/action.yml
 deps() {
     echo "== dependencies (CMakeLists.txt vs $SETUP)"

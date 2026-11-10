@@ -1,4 +1,4 @@
-// Watching: what to play, progress and watch state, play history, and a title's own flags (favourite, hidden, category).
+// Watching: what to play next, progress, watch state, play history, and a title's own flags.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -31,7 +31,8 @@ using namespace LibraryInternal;
 
 void Library::setTitleColumn(const QString &type, int id, const QString &column, const QVariant &value)
 {
-    if (type == "movie") // a film in parts: all of them
+    // A film in parts: all of its parts.
+    if (type == "movie")
         m_db.write("UPDATE items SET " + column + "=? WHERE id IN (" + partList(id) + ")", {value});
     else
         m_db.write("UPDATE shows SET " + column + "=? WHERE id=?", {value, showIdOf(type, id)});
@@ -48,9 +49,7 @@ void Library::setCategory(const QString &type, int id, const QString &category)
     setTitleColumn(type, id, QStringLiteral("category"), category);
 }
 
-// ---------------------------------------------------------------------------
-// Playback state
-// ---------------------------------------------------------------------------
+// --- Playback state ---
 QVariantMap Library::playInfo(int itemId)
 {
     const QVariantMap r = m_db.row("SELECT * FROM items WHERE id=?", {itemId});
@@ -80,7 +79,7 @@ QVariantMap Library::playInfo(int itemId)
         out["still"] = c.value("still");
         out["code"] = c.value("code");
         out["episodeTitle"] = c.value("episodeTitle");
-        out["logo"] = c.value("logo"); // the show's
+        out["logo"] = c.value("logo");
     } else {
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();
@@ -123,7 +122,7 @@ int Library::prevEpisode(int itemId)
     }
     if (r.value("kind") != "episode")
         return -1;
-    // Specials (season 0) are left out, as nextEpisode() does, so the two walk the same list.
+    // Specials (season 0) are skipped, as in nextEpisode(), so both walk the same list.
     if (r.value("season").toInt() <= 0)
         return -1;
     const QVariant prev
@@ -183,7 +182,7 @@ QVariantMap Library::stats(qint64 since)
                                        "GROUP BY show_id HAVING MIN(watched)=1 AND SUM(watched_via='play')>0)")
                                .toInt();
 
-    // Time actually spent watching, and what it was spent on.
+    // Time actually spent watching, and on what.
     const QVariantList sessions
         = m_db.rows("SELECT p.seconds, p.item_id, i.kind, i.genres, i.year, i.directors, s.genres AS sgenres, s.year AS syear, "
                     "s.creators FROM plays p JOIN items i ON i.id=p.item_id LEFT JOIN shows s ON s.id=i.show_id "
@@ -191,7 +190,8 @@ QVariantMap Library::stats(qint64 since)
                     {since, since});
     double total = 0;
     QHash<QString, double> genres, decades;
-    QHash<QString, QSet<int>> directors; // director -> movies of theirs played
+    // director -> movies of theirs played.
+    QHash<QString, QSet<int>> directors;
     for (const QVariant &v : sessions) {
         const QVariantMap r = v.toMap();
         const double secs = r.value("seconds").toDouble();
@@ -221,7 +221,7 @@ QVariantMap Library::stats(qint64 since)
     out["sessions"] = sessions.size();
     out["topGenre"] = top(genres);
     out["topDecade"] = top(decades).isEmpty() ? 0 : top(decades).toInt();
-    // A favourite director only when more than one of their films was played.
+    // The top director needs two or more films played.
     QString director;
     qsizetype most = 1;
     for (auto it = directors.cbegin(); it != directors.cend(); ++it)
@@ -243,8 +243,7 @@ void Library::saveTrackPrefs(int itemId, const QString &sid, const QString &aid,
 void Library::setWatched(const QString &type, int id, bool watched)
 {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
-    // Marked by hand: "mark" for what wasn't watched yet (a title already
-    // watched by playing keeps that); unmarking clears it.
+    // Marked by hand. A title already watched by playing keeps that. Unmarking clears it.
     const QString via = QStringLiteral("watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
                                        "ELSE '' END");
     if (type == "show")
@@ -262,7 +261,7 @@ void Library::setWatched(const QString &type, int id, bool watched)
 
 void Library::setSeasonWatched(int showId, int season, bool watched)
 {
-    // last_played as setWatched does, so the show moves up in Continue watching.
+    // Set last_played as setWatched() does, so the show moves up in Continue watching.
     m_db.write("UPDATE items SET watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
                "ELSE '' END, watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
                "WHERE show_id=? AND season=?",

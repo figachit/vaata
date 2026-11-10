@@ -23,7 +23,8 @@ Timer {
         e.accepted = true
         if (e.isAutoRepeat || down) return
         down = true
-        app.holdKeyAt = Date.now()   // A's click waits: a tap or a hold decides it
+        // A's click waits: a tap or a hold decides it.
+        app.holdKeyAt = Date.now()
         restart()
     }
     function released(e) {

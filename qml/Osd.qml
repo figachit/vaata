@@ -1,16 +1,6 @@
 import QtQuick
 
-// Player overlay. Focus zones, top to bottom:
-//   top:      Back (exit) button, title, clock
-//   times:    current time (A: go to time) and total/remaining (A: switch)
-//   bar:      seek bar - ◀▶ seek, A play/pause
-//   controls: playback buttons on the left; after-episode, Volume, Subtitles,
-//             Audio on the right - ◀▶ move between them, A presses
-//   chapters: (files with chapters) ▼ from the buttons slides the bottom up
-//             to a row of chapter tiles - ◀▶ choose, A jumps there
-// ▲▼ move between zones (on the volume button ▲▼ change the volume).
-// B hides the overlay. Keys the overlay doesn't use (Y, X, LB/RB, triggers,
-// Space) fall through to the player.
+// Player overlay. Focus zones, top to bottom: top (Back, title, clock), times (A on the current time goes to a time, on the total switches), bar (◀▶ seek, A play or pause), controls (◀▶ move, A presses), chapters (▼ from the buttons slides up a row of chapter tiles). ▲▼ move between zones; on the volume button they change the volume. B hides the overlay; keys it does not use fall through to the player.
 FocusScope {
     id: osd
     property var mpv
@@ -21,9 +11,7 @@ FocusScope {
     property real volume: 100
     property bool muted: false
     property real seekPreview: -1      // target while scrubbing (held ◀▶ or mouse drag); -1 = none
-    // A seek just committed: mpv reports the old position for a moment
-    // while it seeks, so the bar keeps showing the target until mpv is
-    // near it (or 800 ms pass), instead of jumping back and forth.
+    // A seek just committed: mpv reports the old position while it seeks, so the bar keeps the target until mpv is near it (or 800 ms pass).
     property real seekHeld: -1
     function endPreview(committed) {
         seekHeld = committed ? seekPreview : -1
@@ -162,9 +150,7 @@ FocusScope {
         }
     }
 
-    // --- Top -----------------------------------------------------------------
-    // Dark enough behind both lines (title and file name) on bright video:
-    // nearly solid down to their baseline, then a long fade.
+    // Dark enough behind the title and file name on bright video: nearly solid to their baseline, then a long fade.
     Scrim {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: Theme.px(200)
@@ -233,8 +219,7 @@ FocusScope {
         }
     }
 
-    // --- Bottom: times, seek bar, buttons, chapters -------------------------
-    // One block that slides up to reveal the chapter row.
+    // Times, seek bar, buttons and chapters: one block that slides up to reveal the chapter row.
     Scrim {
         y: bottomBar.y - Theme.px(110)
         width: parent.width
@@ -268,19 +253,16 @@ FocusScope {
         }
 
         readonly property real dur: osd.mpv ? osd.mpv.duration : 0
-        // Follows playback only while the overlay shows: the times and the
-        // bar under it needn't update four times a second when hidden.
+        // Follows playback only while the overlay shows: nothing updates four times a second when hidden.
         readonly property real pos: osd.seekPreview >= 0 ? osd.seekPreview
                                   : osd.seekHeld >= 0 ? osd.seekHeld
                                   : (osd.mpv && osd.visible ? osd.mpv.position : 0)
 
-        // Times above the bar. A / click on the current time: go to a time;
-        // on the right-hand time: switch between total and remaining.
+        // Times above the bar: A on the current time goes to a time; on the total it switches total and remaining.
         FocusScope {
             id: timesZone
             x: Theme.gutter
-            // Lowered so the times share a line with the seek pop-up's time
-            // (both centred 30 px above the bar's middle).
+            // Lowered to share a line with the seek pop-up's time (both 30 px above the bar's middle).
             y: Theme.px(6)
             width: parent.width - Theme.gutter * 2
             height: Theme.px(26)
@@ -352,8 +334,7 @@ FocusScope {
 
             readonly property bool paused: osd.mpv && osd.mpv.paused
 
-            // After this episode: play the next one or stop (at the left edge,
-            // out of the transport cluster so that stays symmetric).
+            // After this episode: play the next one or stop. At the left edge, outside the transport so it stays symmetric.
             Button {
                 id: autoplayBtn
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -365,11 +346,7 @@ FocusScope {
                 onActivated: osd.action("autoplay")
             }
 
-            // Transport, centered on Play: the small jumps (30 s) beside it,
-            // chapters outside them, episodes outermost. Both chapter slots
-            // go together (no chapters: no gap beside the 30 s buttons); an
-            // episode button that doesn't apply (first or last episode) keeps
-            // its slot, which is at the outer edge, so Play never moves.
+            // Transport, centred on Play: 30 s jumps beside it, chapters outside them, episodes outermost. Both chapter slots go together. An episode button that does not apply keeps its slot at the outer edge, so Play never moves.
             Row {
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 spacing: Theme.px(8)

@@ -173,7 +173,7 @@ SidePanel {
         switch (key) {
         case "delay": var d = panel.mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s"
         case "size": return Math.round(settings.subScale * 100) + "%"
-        case "leading": return settings.subLeading.toFixed(2)   // × the letter size
+        case "leading": return settings.subLeading.toFixed(2)
         case "pos": return settings.subPos >= 100 ? qsTr("Bottom") : settings.subPos + "%"
         case "color": return colors[colorIndex()].name
         case "bg": return backgrounds[settings.subBackground] || backgrounds[0]

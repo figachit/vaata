@@ -17,7 +17,8 @@ PlaybackOverlay {
     }
     onVideoDoubleClicked: {
         if (player.panel !== "") return
-        mpv.togglePause()   // undo the first click's pause toggle
+        // Undoes the pause toggle from the first click.
+        mpv.togglePause()
         app.toggleFullScreen()
     }
     property int itemId: 0
@@ -46,9 +47,7 @@ PlaybackOverlay {
     readonly property bool inIntro: chapterNow !== null && /^(intro|opening|op|recap|previously)/i.test(chapterNow.title || "")
                                     && mpv.chapter + 1 < chapters.length
 
-    // Watching stats: the seconds actually played in this viewing (not the
-    // position: seeks and pauses don't count), and whether it got to the
-    // end. Reported when the viewing ends (another file, Back, closing).
+    // Watching stats: seconds actually played in this viewing (seeks and pauses do not count), and whether it reached the end. Reported when the viewing ends.
     property real sessionSeconds: 0
     property bool sessionCompleted: false
     Timer {
@@ -87,15 +86,9 @@ PlaybackOverlay {
         library.saveTrackPrefs(itemId, mpv.sid, mpv.aid, mpv.subDelay, subFile)
     }
 
-    // Plain-text subtitles (SRT and the like): the chosen font (all cover
-    // Latin, Cyrillic and Greek), a thin soft outline with a light shadow
-    // instead of a heavy border, and the chosen line height. Styled (ASS)
-    // subtitles keep their own look.
+    // Plain-text subtitles (SRT): the chosen font, a thin soft outline with a light shadow, and the chosen line height. Styled (ASS) subtitles keep their look.
     //
-    // libass sizes a font by its whole line box (usWinAscent + usWinDescent),
-    // which differs per font, so the box is worked out from the letter size
-    // wanted: every font then shows at the same size, and the line height
-    // means the same (a multiple of the letter size) whatever the font.
+    // libass sizes lines by the font's own line box, which differs per font. The box is worked out from the wanted letter size, so every font shows at the same size and line height.
     readonly property var subFonts: ({
         noto: { family: "Noto Sans Medium", box: 1.519 },
         inter: { family: "Inter Medium", box: 1.210 },
@@ -110,10 +103,11 @@ PlaybackOverlay {
         // libass adds this between line boxes, in the same 720-line units,
         // and doesn't scale it with sub-scale, so it's scaled here.
         mpv.setProp("sub-line-spacing", (settings.subLeading - f.box) * subEm * settings.subScale)
-        mpv.setProp("sub-blur", 0.25)             // just softens the outline's edge
+        mpv.setProp("sub-blur", 0.25)
         mpv.setProp("sub-border-color", "#E6000000")
         mpv.setProp("sub-shadow-color", "#80000000")
-        mpv.setProp("sub-margin-y", 48)        // clear of the bottom edge (TVs crop it)
+        // Clear of the bottom edge, which TVs crop.
+        mpv.setProp("sub-margin-y", 48)
         mpv.setProp("sub-scale", settings.subScale)
         mpv.setProp("sub-pos", settings.subPos)
         mpv.setProp("sub-color", settings.subColor)
@@ -150,20 +144,19 @@ PlaybackOverlay {
     }
     function playPrev() {
         if (!hasPrev) return
-        load(info.prevId, 0)   // load() saves where this one was left
+        load(info.prevId, 0)
     }
     function playNext() {
         if (!hasNext) return
         nextCard.countdown = 15   // the old file's time is still shown until the next one loads
-        save()                    // track choices for this episode
-        library.saveProgress(itemId, mpv.duration, mpv.duration)   // counts as watched, from the start
+        save()
+        library.saveProgress(itemId, mpv.duration, mpv.duration)
         endSession(true)
         itemId = 0                // saved: load() must not save the credits position over it
         load(info.nextId, 0)
     }
 
-    // Where the end credits start: a chapter called "Credits"/"Ending"/…,
-    // else the last few percent of the running time (30 s to 2 min).
+    // End credits start: a chapter called "Credits", "Ending" or similar, else the last few percent of the running time (30 s to 2 min).
     readonly property real creditsStart: {
         var d = mpv.duration
         if (!(d > 0)) return 1e12
@@ -176,10 +169,7 @@ PlaybackOverlay {
     }
     readonly property var nextInfo: hasNext ? library.playInfo(info.nextId) : ({})
 
-    // A jump of `sec` seconds that lands exactly there: a relative seek in
-    // mpv snaps to a keyframe, which can be several seconds off, so this
-    // seeks to an absolute time. Taps in quick succession add up from the
-    // last target, as mpv's position hasn't caught up yet.
+    // Seeks exactly `sec` seconds. A relative seek snaps to a keyframe, several seconds off, so this seeks to an absolute time. Quick taps add up from the last target, as mpv's position lags.
     property real jumpTarget: 0
     property real jumpAt: 0
     function jump(sec) {
@@ -189,22 +179,13 @@ PlaybackOverlay {
         jumpAt = now
         mpv.seek(jumpTarget, true)
     }
-    // The bar comes up for a seek by key; from a control button the
-    // focus stays on that button.
+    // The bar comes up for a key seek; from a control button, focus stays on that button.
     function showBar() { showOsd(osd.activeFocus ? undefined : "bar") }
     function seekBy(sec) {
         jump(sec)
         showBar()
     }
-    // ◀▶ seeking, as on TV apps:
-    //  • a tap jumps exactly `step` seconds (10 on the bar, 30 on the 30 s
-    //    buttons), on release, so a press that turns out to be a hold never
-    //    jumps first;
-    //  • holding past Theme.scrubDelay scrubs a preview marker (the video
-    //    keeps playing) that speeds up the longer the button is held, capped
-    //    relative to the film's length; releasing jumps there, B cancels.
-    // Key repeats before the delay are ignored: a gamepad starts repeating
-    // after 380 ms, and one early repeat must not turn a tap into a scrub.
+    // ◀▶ seeking, as on TV apps: a tap jumps exactly `step` seconds on release, so a press that turns into a hold never jumps first. Holding past Theme.scrubDelay scrubs a preview marker, faster the longer it is held, capped relative to the film's length. B cancels. Repeats before the delay are ignored: a gamepad repeats after 380 ms, and one early repeat must not turn a tap into a scrub.
     property real scrubPos: 0
     property real holdStart: 0
     property real scrubStart: 0
@@ -234,7 +215,7 @@ PlaybackOverlay {
         var held = (now - scrubStart) / 1000
         var dt = Math.min(0.25, (now - lastTick) / 1000)
         lastTick = now
-        var speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))   // video seconds per second held
+        var speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))
         scrubPos = Math.max(0, Math.min(mpv.duration - 1, scrubPos + dir * speed * dt))
         osd.seekPreview = scrubPos
         showBar()
@@ -243,8 +224,7 @@ PlaybackOverlay {
         if (scrubbing) commitScrub()
         else flushTap()
     }
-    // A tap waits for its release; a release that never came (focus moved
-    // away) must not jump much later, so a tap older than a second is dropped.
+    // A tap waits for its release. A release that never came (focus moved away) must not jump later, so taps older than a second are dropped.
     function flushTap() {
         if (!tapPending) return
         tapPending = false
@@ -298,7 +278,8 @@ PlaybackOverlay {
         load(itemId, startPosition)
     }
     Component.onDestruction: {
-        if (!exiting) {   // exit() saved already; after mpv.stop() the position reads 0
+        // exit() has saved already: after mpv.stop() the position reads 0.
+        if (!exiting) {
             save()
             endSession(false)
         }
@@ -316,8 +297,7 @@ PlaybackOverlay {
     }
     Connections {
         target: Application
-        // Away (the Steam menu, another app): save the place and, with the
-        // setting on, pause; back, play on if it was this that paused it.
+        // Away (Steam menu, another app): save the place and, with the setting on, pause. Back: play on if this is what paused it.
         function onStateChanged() {
             if (Application.state !== Qt.ApplicationActive) {
                 player.save()
@@ -383,9 +363,7 @@ PlaybackOverlay {
     Timer { interval: 10000; repeat: true; running: !mpv.paused; onTriggered: player.save() }
     Timer { id: exitTimer; interval: 1200; onTriggered: player.exit() }
 
-    // The last episode of a show has ended: a quiet end card over the final
-    // frame (the show's logo, "That's the last episode."), then back to the
-    // show by itself. A or B leaves at once.
+    // The last episode of a show has ended: a quiet end card over the final frame (the logo and "That's the last episode."), then back to the show by itself. A or B leaves at once.
     function finish() {
         finished = true
         hideOsd()
@@ -396,9 +374,7 @@ PlaybackOverlay {
     // Opening / buffering: the title logo breathes (as for trailers).
     LoadingLogo {
         id: loadingLogo
-        // Opening, waiting for the cache, or a jump that hasn't landed yet.
-        // It shows only past LoadingLogo's delay (1 s over video), so the
-        // usual quick seek never flashes it.
+        // Opening, waiting for the cache, or a jump not landed yet. Shows only past LoadingLogo's delay, so a quick seek never flashes it.
         active: player.failure === "" && (!player.started || mpv.buffering || mpv.seeking)
         overVideo: player.started
         title: player.info.title || ""
@@ -490,9 +466,7 @@ PlaybackOverlay {
         onActivated: player.nextChapter()
     }
 
-    // Up next: appears when the credits start. A plays the next episode now
-    // (this one counts as watched), B keeps watching the credits. With
-    // autoplay on, the next episode starts by itself after a countdown.
+    // Up next: appears when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next episode starts by itself after a countdown.
 UpNextCard {
         id: nextCard
         playback: player
@@ -512,8 +486,7 @@ ShowEndCard {
         playback: player
     }
 
-    // The panels are made the first time they open, not with every video,
-    // and then kept (an online subtitle search goes on after closing).
+    // Panels are made on first open and kept (an online subtitle search goes on after closing).
     property SubtitlePanel subPanel: null
     property AudioPanel audioPanel: null
     property TimeDialog timeDialog: null
@@ -548,8 +521,7 @@ ShowEndCard {
         }
     }
 
-    // What each key does while playing, when no card, panel or dialog has
-    // taken it: key → function(event).
+    // What each key does while playing, when no card, panel or dialog takes it: key → function(event).
     readonly property var keyActions: {
         var t = {}
         function on(keys, f) { keys.forEach(function(k) { t[k] = f }) }
@@ -584,8 +556,7 @@ ShowEndCard {
         on([Qt.Key_MediaNext], function() { player.playNext() })
         on([Qt.Key_MediaPrevious], function() { mpv.seek(0, true); player.showOsd("bar") })
         on([Qt.Key_MediaStop], function() { player.exit() })
-        // B: the first press hides the controls, the next one leaves. The
-        // position is saved, so leaving is safe; the title page offers Resume.
+        // B: the first press hides the controls, the next leaves. The position is saved, so leaving is safe.
         on([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace], function() {
             if (osd.shown) player.hideOsd()
             else player.exit()

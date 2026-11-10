@@ -45,7 +45,8 @@ Rectangle {
         case "xbox": case "generic":
             return ({ "A": "#5DBB4A", "B": "#E0473F", "X": "#3F7FE0", "Y": "#E8B730" })[btn] || Theme.surfaceHi
         }
-        return Qt.rgba(1, 1, 1, 0.85)   // Steam Deck / Nintendo: plain light buttons
+        // Steam Deck and Nintendo: plain light buttons.
+        return Qt.rgba(1, 1, 1, 0.85)
     }
     readonly property color ink: Qt.colorEqual(fill, Qt.rgba(1, 1, 1, 0.85)) ? "#14161A" : "white"
 

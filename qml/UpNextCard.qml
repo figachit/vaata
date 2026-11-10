@@ -1,10 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 
-// Up next, over the end of an episode: when the credits start. A plays the
-// next episode now (this one counts as watched), B keeps watching the
-// credits. With autoplay on, the next episode starts by itself after a
-// countdown.
+// Up next, over the end of an episode when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next one starts after a countdown.
 Rectangle {
     id: nextCard
     property var playback      // the Player
@@ -25,7 +22,8 @@ Rectangle {
     readonly property bool hasFocus: cardNext.activeFocus || cardCredits.activeFocus
     onVisibleChanged: {
         countdown = 15
-        if (!visible && hasFocus) nextCard.playback.showOsd("controls")   // don't leave focus on a hidden card
+        // Do not leave focus on a hidden card.
+        if (!visible && hasFocus) nextCard.playback.showOsd("controls")
     }
     // Back to the player's buttons (the card is above their right end).
     function leave() { nextCard.playback.showOsd("controls"); nextCard.controls.focusLastButton() }
@@ -33,9 +31,11 @@ Rectangle {
         running: nextCard.visible && settings.autoplayNext && !nextCard.video.paused
         interval: 1000
         repeat: true
-        onTriggered: if (--nextCard.countdown == 0) nextCard.playback.playNext()   // once, not on every later tick
+        // Once, not on every later tick.
+        onTriggered: if (--nextCard.countdown == 0) nextCard.playback.playNext()
     }
-    MouseArea { anchors.fill: parent }   // clicks on the card don't pause the video
+    // Clicks on the card do not pause the video.
+    MouseArea { anchors.fill: parent }
 
     // The next episode's still fills the card, darkening towards the
     // bottom where the text and buttons sit (no still: the plain card).
@@ -109,9 +109,7 @@ Rectangle {
             spacing: Theme.px(10)
             Button {
                 id: cardNext
-                // A plays it: drawn as the chosen button (the light pill
-                // focus uses), not amber, which would shout over the video.
-                // With focus in the card, only the focused button is lit.
+                // A plays it: the chosen-button look (the light pill), not amber, which would shout over the video. With focus in the card, only the focused button is lit.
                 selected: !nextCard.hasFocus
                 Keys.onRightPressed: cardCredits.forceActiveFocus()
                 Keys.onLeftPressed: nextCard.leave()
@@ -137,10 +135,7 @@ Rectangle {
             }
         }
     }
-    // Autoplay: a thin accent line right along the card's bottom edge
-    // drains over the countdown (and stops while paused), instead of a
-    // number ticking in the button's label. Masked to the card's shape,
-    // so it follows the rounded corners.
+    // Autoplay: a thin accent line along the card's bottom edge drains over the countdown (stopping while paused), masked to the rounded corners. Not a number in the button's label.
     Item {
         id: drain
         anchors.fill: parent

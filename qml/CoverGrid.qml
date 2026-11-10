@@ -1,10 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// A grid of covers between the gutters (see CoverGridLayout), as Home, Search
-// and Hidden titles show them. A (or a click) opens a title: opened(card).
-// Holding it (or ☰, or a long press) shows its menu. With menuOnTap (Hidden
-// titles) A shows the menu too. ▲ on the first row: upFromTop().
+// A grid of covers between the gutters, as Home, Search and Hidden titles show them. A or a click opens a title (opened(card)); holding it, ☰ or a long press shows its menu. With menuOnTap (Hidden titles) A shows the menu too. ▲ on the first row: upFromTop().
 GridView {
     id: grid
     property var items: []          // the cards; the model only keys them (Theme.syncKeys)
@@ -18,8 +15,7 @@ GridView {
     signal opened(var card)
     signal upFromTop()
 
-    // Placed with x and an exact width, not left/right margins: margins kept
-    // a stale offset when the window was resized after start-up.
+    // Placed with x and an exact width: margins kept a stale offset after a resize.
     x: layout.x
     width: layout.width
     cellWidth: layout.cellWidth

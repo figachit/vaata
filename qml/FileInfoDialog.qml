@@ -98,7 +98,7 @@ Modal {
             width: flick.width
             spacing: Theme.px(18)
 
-            // --- The file ---------------------------------------------
+            // --- The file ---
             Column {
                 width: parent.width
                 spacing: Theme.px(4)
@@ -143,7 +143,7 @@ Modal {
                 wrapMode: Text.Wrap
             }
 
-            // --- Key facts: figures side by side, a fixed gap apart ------
+            // --- Key facts ---
             Row {
                 visible: root.readable
                 spacing: root.factGap
@@ -169,7 +169,7 @@ Modal {
                 }
             }
 
-            // --- Tracks, by kind ----------------------------------------
+            // --- Tracks ---
             Repeater {
                 model: root.sections
                 Column {

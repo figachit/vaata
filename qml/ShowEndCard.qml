@@ -10,7 +10,8 @@ Item {
     visible: opacity > 0
     opacity: endCard.playback.finished ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 400 } }
-    Rectangle { anchors.fill: parent; color: "#B3000000" }   // dims the final frame
+    // Dims the final frame.
+    Rectangle { anchors.fill: parent; color: "#B3000000" }
     MouseArea { anchors.fill: parent; enabled: endCard.playback.finished; onClicked: endCard.playback.exit() }
     Column {
         anchors.centerIn: parent

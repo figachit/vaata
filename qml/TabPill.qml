@@ -35,7 +35,7 @@ Rectangle {
             id: name
             text: pill.label
             color: pill.lit ? Theme.bg : pill.sel || pill.hovered ? Theme.text : Theme.textDim
-            Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
+            Behavior on color { ColorAnimation { duration: Theme.anim } }
             font.family: Theme.font
             font.pixelSize: pill.fontSize
             font.weight: pill.caps ? Font.Bold : Font.DemiBold
@@ -47,7 +47,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: pill.count
             color: pill.lit ? Theme.inkOnLight : Theme.textFaint   // 5.5:1 on the lit pill
-            Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
+            Behavior on color { ColorAnimation { duration: Theme.anim } }
             font.family: Theme.font
             font.pixelSize: pill.fontSize
             font.weight: Font.DemiBold
@@ -70,13 +70,13 @@ Rectangle {
             // chip on a translucent tab vanished on light ones); on the lit
             // (white) tab, a shade of it.
             color: pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
-            Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
+            Behavior on color { ColorAnimation { duration: Theme.anim } }
             Text {
                 id: chipText
                 anchors.centerIn: parent
                 text: pill.count
                 color: pill.lit ? Qt.rgba(0, 0, 0, 0.7) : pill.sel ? Theme.text : Theme.textDim
-                Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
+                Behavior on color { ColorAnimation { duration: Theme.anim } }
                 font.family: Theme.font
                 font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold

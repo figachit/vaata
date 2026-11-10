@@ -55,8 +55,7 @@ QStringList fieldNames(const QSqlQuery &q)
     return names;
 }
 
-// names: the query's field names, read once per query (building the record
-// for every row cost more than reading the row).
+// Names are read once per query: building a record per row cost more than reading the row.
 QVariantMap toMap(const QSqlQuery &q, const QStringList &names)
 {
     QVariantMap m;
@@ -102,9 +101,7 @@ bool Database::run(const QString &sql)
     return !q.lastError().isValid();
 }
 
-// One schema step in a transaction: user_version moves to `version` only
-// when every statement worked. A column already there (added by a step that
-// was cut short before) counts as done.
+// A schema step runs in a transaction. user_version moves to `version` only if every statement worked. A column already there (from a step cut short) counts as done.
 bool Database::step(int version, const QStringList &statements)
 {
     m_db.transaction();
@@ -133,29 +130,25 @@ bool Database::migrate()
         return QStringList{QStringLiteral("ALTER TABLE items ADD COLUMN ") + column,
                            QStringLiteral("ALTER TABLE shows ADD COLUMN ") + column};
     };
-    // v2: per-title category override ("", "movies", "shows", "other") and hiding.
+    // v2: category override and hiding.
     if (version < 2 && !step(2, both("category TEXT DEFAULT ''") + both("hidden INT DEFAULT 0")))
         return false;
-    // v3: artwork picked by hand survives re-identifying (bit 1 poster, 2 backdrop).
+    // v3: hand-picked artwork survives re-identifying (bit 1 poster, bit 2 backdrop).
     if (version < 3 && !step(3, both("art_locked INT DEFAULT 0")))
         return false;
-    // v4: still picked from the video for episodes without one ("-" = failed).
+    // v4: stills taken from the video for episodes ("-" = failed).
     if (version < 4 && !step(4, {"ALTER TABLE items ADD COLUMN frame TEXT"}))
         return false;
-    // v5: TMDB extras (logo, trailer, the backdrop's TMDB path so it can be
-    // fetched at another size) and a content hash that follows moved files.
+    // v5: TMDB extras (logo, trailer, backdrop path) and a content hash that follows moved files.
     if (version < 5
         && !step(5,
                  both("fanart_path TEXT") + both("logo TEXT") + both("trailer TEXT") + both("extras INT DEFAULT 0")
                      + QStringList{"ALTER TABLE items ADD COLUMN fhash TEXT"}))
         return false;
-    // v6: when a title (or a show's new episodes) arrived in a later scan,
-    // until it is first focused in the grid (0 = not new).
+    // v6: new titles and episodes, until first focused (0 = not new).
     if (version < 6 && !step(6, both("new_since INT DEFAULT 0")))
         return false;
-    // v7: watching stats. How a title became watched ("play": played to the
-    // end; "mark": marked by hand; titles watched before this guess from
-    // their play count), every viewing session, and who made it.
+    // v7: watch stats: how a title became watched ("play" or "mark"), viewing sessions, who made it.
     const QString plays = QStringLiteral("CREATE TABLE IF NOT EXISTS plays(id INTEGER PRIMARY KEY, item_id INT NOT NULL, "
                                          "at INT NOT NULL, seconds REAL DEFAULT 0, completed INT DEFAULT 0)");
     if (version < 7
@@ -164,18 +157,13 @@ bool Database::migrate()
                   "ALTER TABLE shows ADD COLUMN creators TEXT", plays, "CREATE INDEX IF NOT EXISTS plays_item ON plays(item_id)",
                   "UPDATE items SET watched_via=CASE WHEN watched=0 THEN '' WHEN play_count>0 THEN 'play' ELSE 'mark' END"}))
         return false;
-    // v8: what the user said a file is ("movie": a show's file made a movie
-    // from Identify or Move to category), so a rescan doesn't make it an
-    // episode again ('' = as the scan finds it).
-    // v8 also: a movie split over files, its part number (0 = whole film).
+    // v8: what the user said a file is, so a rescan keeps it. "" = as the scan finds it.
+    // v8 also: part number of a film split over files (0 = whole film).
     if (version < 8
         && !step(8,
                  {"ALTER TABLE items ADD COLUMN kind_lock TEXT DEFAULT ''", "ALTER TABLE items ADD COLUMN part INT DEFAULT 0"}))
         return false;
-    // v9: keeping downloaded data fresh and whole. Each image's TMDB path, so a
-    // file missing from the cache can be fetched again and a changed one
-    // noticed; when a title's details were last fetched; whether a show is
-    // still airing (refreshed more often).
+    // v9: freshness data: each image's TMDB path, when details were fetched, whether a show is still airing.
     if (version < 9
         && !step(9,
                  both("poster_path TEXT") + both("logo_path TEXT") + both("refreshed_at INT DEFAULT 0")
@@ -183,10 +171,7 @@ bool Database::migrate()
                                    "ALTER TABLE shows ADD COLUMN ongoing INT DEFAULT 0",
                                    "ALTER TABLE seasons ADD COLUMN poster_path TEXT"}))
         return false;
-    // v10: small partial indexes for background queries that run over and over
-    // (each WHERE matches its query's, so SQLite can use it instead of reading
-    // every row): files to hash, videos needing a still, the resume row,
-    // unplugged files.
+    // v10: partial indexes for background queries (files to hash, videos needing a still, the resume row, unplugged files).
     if (version < 10
         && !step(10,
                  {"CREATE INDEX IF NOT EXISTS items_unhashed ON items(id) WHERE fhash IS NULL",
@@ -249,8 +234,7 @@ QVariant Database::change(const QString &sql, const QVariantList &binds, bool co
     QSqlQuery *q = cached(sql, binds);
     if (!q)
         return {};
-    // Only a statement that changed something makes caches stale: a scan runs
-    // many updates that find nothing to change.
+    // Only a statement that changed something makes caches stale. Scans run many updates that change nothing.
     if (counted && q->numRowsAffected() > 0)
         ++m_writes;
     const QVariant id = q->lastInsertId();

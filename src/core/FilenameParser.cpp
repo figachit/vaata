@@ -19,8 +19,7 @@ QString stripExtension(const QString &name)
     const int dot = name.lastIndexOf('.');
     if (dot > 0 && videoExtensions().contains(name.mid(dot + 1).toLower()))
         return name.left(dot);
-    // Subtitle/nfo extensions are never passed here, so anything else is
-    // part of the name (e.g. "Mr. Robot").
+    // Subtitle and .nfo extensions never get here, so any other dot is part of the name ("Mr. Robot").
     return name;
 }
 
@@ -45,7 +44,8 @@ const QRegularExpression &junkRe()
 
 QString cleanTitle(QString t)
 {
-    static const QRegularExpression openBracket(R"([\[\(\{][^\]\)\}]*$)"); // unterminated bracket at end
+    // Unterminated bracket at the end.
+    static const QRegularExpression openBracket(R"([\[\(\{][^\]\)\}]*$)");
     static const QRegularExpression spaces(R"(\s+)");
     t.replace(openBracket, " ");
     t.replace(spaces, " ");
@@ -167,8 +167,7 @@ QString normalized(const QString &title)
 
 namespace {
 
-// The name without extension, leading [Group] tags and "_by.Releaser"
-// credits, with dots and underscores as spaces.
+// The name without extension, [Group] tags and "_by.Releaser" credits. Dots and underscores become spaces.
 QString separated(const QString &rawName)
 {
     QString s = stripExtension(rawName);
@@ -192,8 +191,7 @@ QString separated(const QString &rawName)
     return s;
 }
 
-// A film's part number, or else the season and episode markers, into out;
-// returns where the title ends because of them (s.size() if it doesn't).
+// Part number or season and episode markers go to out. Returns where the title ends (s.size() if none).
 int findParts(const QString &s, ParsedName &out)
 {
     int cut = int(s.size());
@@ -207,9 +205,7 @@ int findParts(const QString &s, ParsedName &out)
                                            QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression animeDash(R"(\s-\s(\d{1,4})(?:v\d)?(?=$|[\s\[\(]))");
 
-    // A part of a movie split over files is never an episode marker. "CD2",
-    // "Disc 2", "Pt.2" end the title; "Part 2" stays in it, since real titles
-    // have it ("Deathly Hallows Part 1"; the folder name is tried too).
+    // A movie part is never an episode marker. "CD2", "Disc 2", "Pt.2" end the title. "Part 2" stays, since real titles have it ("Deathly Hallows Part 1").
     static const QRegularExpression partRe(R"((?:^|[\s\-\[\(])(?:cd|dis[ck]|part|pt|часть)[\s.\-]?(\d{1,2})(?=$|[^\d]))",
                                            QRegularExpression::CaseInsensitiveOption);
     QRegularExpressionMatch m;
@@ -218,7 +214,7 @@ int findParts(const QString &s, ParsedName &out)
         static const QRegularExpression partWord(R"(^[\s\-\[\(]?(?:part|часть))", QRegularExpression::CaseInsensitiveOption);
         if (!partWord.match(m.captured(0)).hasMatch())
             cut = qMin(cut, int(m.capturedStart(0)));
-        return cut; // no episode markers on a movie part
+        return cut;
     }
     if ((m = sxe.match(s)).hasMatch()) {
         out.season = m.captured(1).toInt();
@@ -244,8 +240,7 @@ int findParts(const QString &s, ParsedName &out)
 // The release year into out; returns where it starts (-1: none).
 int findYear(const QString &s, ParsedName &out)
 {
-    // Take the last plausible year that is not the very start of the name
-    // (so "2001 A Space Odyssey 1968" → title "2001 A Space Odyssey", 1968).
+    // The last plausible year that is not the start of the name ("2001 A Space Odyssey 1968" → title "2001 A Space Odyssey", 1968).
     static const QRegularExpression yearRe(R"([\(\[\s\-]((?:19|20)\d{2})(?=$|[\)\]\s\-]))");
     // A range ("Collection 1964-1980") is a span, not a release year: the
     // title ends where it starts.
@@ -261,8 +256,7 @@ int findYear(const QString &s, ParsedName &out)
         const auto ym = it.next();
         if (ym.capturedStart(1) == 0)
             continue;
-        // A year after an episode marker is usually an air date; keep it but
-        // don't let it move the cut point beyond the marker (see parse()).
+        // A year after an episode marker is usually an air date. Keep it, but do not let it move the cut past the marker.
         out.year = ym.captured(1).toInt();
         yearPos = int(ym.capturedStart(0));
     }

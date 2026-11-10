@@ -56,15 +56,15 @@ private slots:
     void cecKeys()
     {
         using namespace InputMapping;
-        QCOMPARE(cecKey(0x00), int(Qt::Key_Return)); // Select
-        QCOMPARE(cecKey(0x2B), int(Qt::Key_Return)); // Enter
+        QCOMPARE(cecKey(0x00), int(Qt::Key_Return));
+        QCOMPARE(cecKey(0x2B), int(Qt::Key_Return));
         QCOMPARE(cecKey(0x01), int(Qt::Key_Up));
-        QCOMPARE(cecKey(0x0D), int(Qt::Key_Escape)); // Back
-        QCOMPARE(cecKey(0x71), int(Qt::Key_Menu)); // Blue
-        QCOMPARE(cecKey(0x72), int(Qt::Key_F1)); // Red
-        QCOMPARE(cecKey(0x25), int(Qt::Key_5)); // digits
+        QCOMPARE(cecKey(0x0D), int(Qt::Key_Escape));
+        QCOMPARE(cecKey(0x71), int(Qt::Key_Menu));
+        QCOMPARE(cecKey(0x72), int(Qt::Key_F1));
+        QCOMPARE(cecKey(0x25), int(Qt::Key_5));
         QCOMPARE(cecKey(0x48), int(Qt::Key_AudioRewind));
-        QCOMPARE(cecKey(0x7F), 0); // unused
+        QCOMPARE(cecKey(0x7F), 0);
     }
 
     void stickAndTriggers()

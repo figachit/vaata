@@ -1,15 +1,10 @@
 import QtQuick
 import QtQuick.Effects
 
-// Fades the content of a clipped, scrolling list or text out to nothing at
-// the side (or sides) where more is hidden: the cue that there is more, and
-// it works over any backdrop, because the content itself turns transparent
-// (a dark overlay looked wrong over busy art). Use it as the list's layer
-// mask:
+// Fades a clipped, scrolling list or text out at the side(s) where more is hidden. The content turns transparent, so it works over any backdrop. Use it as the view's layer mask:
 //     ListView { id: list; layer.enabled: edges.active; layer.effect: edges.effect }
 //     EdgeMask { id: edges; view: list }
-// `vertical` for text that scrolls up and down. The layer is only on while
-// something is hidden, so a list that fits costs nothing.
+// `vertical` for up-and-down text. The layer is on only while something is hidden.
 Item {
     id: root
     property Flickable view
@@ -22,10 +17,7 @@ Item {
     readonly property bool hiddenEnd: pos + span < total - 1
     readonly property bool active: hiddenStart || hiddenEnd || startAlpha < 1 || endAlpha < 1
     readonly property Item mask: maskItem
-    // The effect for the view's `layer.effect`. The effect maps the mask's
-    // alpha through a smoothstep centred on the threshold: centred at 0.5 and
-    // 1 wide it passes the mask's own 0..1 alpha as a smooth fade (its
-    // defaults pass everything, and 0 centres it so nothing ever hides).
+    // Maps the mask's alpha through a smoothstep: centred at 0.5 and 1 wide, it passes the mask's 0..1 alpha as a smooth fade. The defaults pass everything.
     readonly property Component effect: maskEffect
     Component {
         id: maskEffect

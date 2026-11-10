@@ -2,8 +2,7 @@
 
 #include <QString>
 
-// Turns release-style file and folder names into a clean title, year and
-// season/episode numbers. Rules are a small subset of guessit/PTN.
+// Release-style file and folder names to a clean title, year and season and episode numbers. A subset of guessit/PTN.
 struct ParsedName {
     QString title;
     int year = 0;

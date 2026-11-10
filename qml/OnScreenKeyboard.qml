@@ -1,11 +1,6 @@
 import QtQuick
 
-// D-pad friendly keyboard. Physical keyboards type directly as well, and
-// so does Steam's own keyboard (STEAM + X, or the ⌨ key). Ctrl+V or the
-// Paste key inserts the clipboard. Editing happens at `cursor`, which the
-// ◀ ▶ keys move; show `displayText` to draw the caret.
-// Moving off an edge emits exitUp/exitDown/exitLeft/exitRight so the parent
-// can move focus elsewhere.
+// D-pad keyboard. Physical and Steam keyboards type directly too. Ctrl+V or Paste inserts the clipboard. Editing happens at `cursor` (moved by ◀ ▶); show `displayText` to draw the caret. Moving off an edge emits exitUp, exitDown, exitLeft or exitRight so the parent can move focus.
 FocusScope {
     id: kb
     property string text: ""
@@ -43,9 +38,7 @@ FocusScope {
     // Set while the user types on a physical keyboard; Enter then submits.
     property bool typing: false
 
-    // Steam's keyboard (asked for through a steam:// link; works from the
-    // Flatpak in Desktop and Gaming Mode). With the setting on it opens
-    // whenever this keyboard gets focus and closes when focus leaves.
+    // Steam's keyboard, opened through a steam:// link. With the setting on it opens whenever this keyboard gets focus and closes when focus leaves.
     property bool steamOpen: false
     function openSteamKeyboard() {
         app.steamKeyboardShown(true)
@@ -144,10 +137,7 @@ FocusScope {
                         // Dips under the finger, so a tap registers before the key types.
                         scale: keyMouse.pressed ? 0.94 : 1
                         Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
-                        // Controller shortcut for this key (X deletes, Y types a
-                        // space, ☰ finishes), in the corner like Steam's keyboard.
-                        // Loaded only on the three keys that have one (and the
-                        // icon only on its key): not on every key.
+                        // Controller shortcut (X deletes, Y types a space, ☰ finishes), in the corner like Steam's keyboard. Loaded only on the keys that have one.
                         Loader {
                             id: keyGlyph
                             readonly property string shortcut: ({ "⌫": "X", "space": "Y", "done": "☰" })[modelData] || ""

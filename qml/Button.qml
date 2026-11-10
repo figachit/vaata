@@ -14,9 +14,7 @@ FocusScope {
     property color restFill: Theme.fillControl   // the resting background (a button over artwork can be darker)
     property bool flat: false          // no background until focused/hovered
     property string tip                // label shown above an icon button after resting on it
-    // How long focus or the pointer must rest before the tip shows: long
-    // enough for a remote, so moving across controls (or opening them, which
-    // focuses one) shows no labels. 0 for tips that carry a live value.
+    // How long focus or the pointer rests before the tip shows: long enough that moving across controls shows no labels. 0 for tips that carry a live value.
     property int tipDelay: 1200
     // A checked toggle that says its state with its icon's colour (Watched:
     // green ✓, Favorite: red ♥) instead of the accent ring.
@@ -33,7 +31,7 @@ FocusScope {
     // keeps focus itself).
     property bool selected: false
     readonly property bool lit: activeFocus || selected
-    readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
+    readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)
     readonly property bool iconOnly: text === ""
     // For secondary buttons that shouldn't compete with the content (Home's
     // Search and Settings): a dim icon at rest, brighter on hover, and the
@@ -43,16 +41,13 @@ FocusScope {
     // (Its glyph hint, when shown, brings the label out too: "Y Search".)
     readonly property bool collapsed: subtle && !activeFocus && !hintShown
     signal activated()
-    // A toggle button (Watched, Favorite, Search as…) answers in its own
-    // sound when the user flips it: only soon after it was pressed, so a page
-    // loading or refreshing its state stays quiet.
+    // A toggle answers with its own sound when flipped, only soon after a press, so a page refreshing its state stays quiet.
     property real pressedAt: 0
-    onActivated: { pressedAt = Date.now(); sounds.play("activate") }   // a click too, not only A
+    // A click counts too, not only A.
+    onActivated: { pressedAt = Date.now(); sounds.play("activate") }
     onCheckedChanged: if (Date.now() - pressedAt < 1500) sounds.play(checked ? "toggle-on" : "toggle-off")
 
-    // One quick pop of the icon to confirm a toggle took effect (Details
-    // calls it on Watched / Favorite). Skipped with Reduce motion: the
-    // label and outline change still say it.
+    // One quick pop of the icon confirms a toggle. Skipped with Reduce motion; the label and outline still say it.
     function pulse() { if (!Theme.reduceMotion) pulseAnim.restart() }
     SequentialAnimation {
         id: pulseAnim
@@ -90,8 +85,7 @@ FocusScope {
     readonly property color fg: root.lit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
                                          : root.danger ? Theme.danger
                                          : root.subtle && root.dimResting && !root.hovered ? Theme.textDim : Theme.text
-    // The label, glyph and icon follow the pill's colour change with the
-    // same animation, so they never show another state than the pill mid-way.
+    // The label and glyph follow the pill's colour with the same animation, so they never show another state mid-way.
     property color fgNow: fg
     Behavior on fgNow { ColorAnimation { duration: Theme.anim } }
     // On the light focused pill the green is darkened to keep 3:1.
@@ -171,11 +165,7 @@ FocusScope {
         }
     }
 
-    // Auto-repeat is ignored: a held A that just opened a menu must not
-    // press the menu's first button.
-    // With `holdKeys` the keys don't activate: they report the press (with
-    // its repeats) and the release instead, for a button that does
-    // something while held (a click with the pointer still activates).
+    // Auto-repeat is ignored: a held A that opened a menu must not press its first button. With `holdKeys`, the keys report the press (with repeats) and the release instead, for buttons that act while held. A click still activates.
     property bool holdKeys: false
     signal keyHeld(bool autoRepeat)
     signal keyReleased()

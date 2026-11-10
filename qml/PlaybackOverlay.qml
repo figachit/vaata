@@ -1,11 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC
 
-// The base of the two players (films and episodes, trailers): the controls
-// overlay (video, controls) shown and hidden, volume and mute, the mouse
-// (move: the controls; click, double-click: videoClicked(),
-// videoDoubleClicked(); wheel: volume), and the app's state while playing
-// (no screen saver, background work paused, no interface sounds after).
+// Base of the two players (films and episodes, trailers): the controls overlay, volume and mute, mouse handling (move shows the controls; click, double-click and wheel signal videoClicked, videoDoubleClicked and volume), and the app's playing state: no screen saver, background work paused, no interface sounds.
 FocusScope {
     id: overlay
     property var video                 // the page's MpvItem
@@ -24,11 +20,10 @@ FocusScope {
     readonly property bool volumeShown: volumeFlash.running   // show the level for a moment
     signal videoClicked()
     signal videoDoubleClicked()
-    signal scrubCancelled()            // B while scrubbing: put the position back
+    // B while scrubbing: puts the position back.
+    signal scrubCancelled()
 
-    // Keys that do one thing per press (B, A, pause, go to...): a real
-    // keyboard repeats a held key, and these must not run again. ◀▶, volume
-    // and the like do repeat.
+    // One-shot keys (B, A, pause, go to) must not run again on a real keyboard's repeats. ◀▶ and volume do repeat.
     readonly property var oneShotKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace,
         Qt.Key_MediaStop, Qt.Key_MediaPlay, Qt.Key_MediaPause, Qt.Key_MediaTogglePlayPause, Qt.Key_MediaNext,
         Qt.Key_MediaPrevious, Qt.Key_G, Qt.Key_T, Qt.Key_S, Qt.Key_A, Qt.Key_M, Qt.Key_F1, Qt.Key_F2]

@@ -8,7 +8,8 @@ Item {   // (an Item only to hold the Connections below)
     // Everything you can do with a title, from anywhere a poster is shown
     // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page).
     function titleMenu(card, fromDetails) {
-        sounds.input()   // often after a long press: its menu still answers it
+        // Often after a long press: its menu still answers it.
+        sounds.input()
         if (!card || card.type === "more") return
         var type = card.type === "movie" ? "movie" : "show"
         var id = card.type === "episode" ? card.showId : card.id
@@ -52,7 +53,8 @@ Item {   // (an Item only to hold the Connections below)
     // One episode: play/resume, watched, favorite (its own, shown in the
     // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
     function episodeMenu(ep) {
-        sounds.input()   // often after a long press: its menu still answers it
+        // Often after a long press: its menu still answers it.
+        sounds.input()
         if (!ep || ep.id === undefined) return
         var pos = library.playInfo(ep.id).position || 0
         var list = []

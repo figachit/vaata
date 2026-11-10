@@ -1,9 +1,6 @@
 import QtQuick
 
-// The player's Audio and Subtitles card: it floats at the right, inset from
-// the edges, as tall as its content (at most about 70% of the screen), and
-// grows out from the buttons at the bottom right. The video isn't dimmed, so
-// subtitle size, position and colour changes show as they're made.
+// The player's Audio and Subtitles card: floats at the right, inset from the edges, as tall as its content (at most about 70% of the screen), growing from the buttons at the bottom right. The video is not dimmed, so changes show as they are made.
 FocusScope {
     id: root
     property bool open: false

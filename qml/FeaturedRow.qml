@@ -14,7 +14,7 @@ ListView {
     }
     readonly property real tileH: Theme.px(225)
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.px(8) }
-    height: tileH + Theme.px(28)   // room for the focus zoom
+    height: tileH + Theme.px(28)
     orientation: ListView.Horizontal
     spacing: Theme.px(18)
     focus: true

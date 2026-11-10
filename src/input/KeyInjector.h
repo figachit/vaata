@@ -6,19 +6,11 @@
 #include <QSet>
 #include <QTimer>
 
-// Every input source (gamepad, CEC remote) is translated into ordinary Qt key
-// events, so the QML UI only ever handles keys. Navigation keys get their own
-// auto-repeat while held.
+// Input sources (gamepad, CEC remote) become ordinary Qt key events, so the UI only handles keys. Navigation keys auto-repeat while held.
 //
-// It also filters duplicates: in Desktop Mode Steam's controller layout sends
-// keyboard keys (B -> Esc, D-pad -> arrows) for the same button press we read
-// through SDL. A key from one source is dropped if the other source produced
-// the same key moments earlier.
+// Duplicates are filtered: in Desktop Mode Steam sends keyboard keys for the same press read through SDL. A key is dropped if the other source sent it moments before.
 //
-// Each press names its holder (a device, or one part of it: the gamepad's
-// buttons and its stick are separate holders). A key two holders press (the
-// D-pad and the stick both on Up) is released when the last one lets go, and
-// one device going away releases only what it held.
+// Each press names its holder (a device, or a part of it: the gamepad's buttons and stick are separate). A key held by two holders is released when the last one lets go. A device going away releases only what it held.
 class KeyInjector : public QObject {
     Q_OBJECT
     // "gamepad", "remote" (HDMI-CEC) or "keyboard": whichever was used last.

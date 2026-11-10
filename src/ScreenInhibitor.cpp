@@ -32,8 +32,7 @@ void ScreenInhibitor::setActive(bool on)
     sync();
 }
 
-// Brings the held cookie in line with what is wanted, one call at a time, so
-// a quick pause / play / pause never leaks a cookie.
+// One call at a time, so a quick pause / play / pause never leaks a cookie.
 void ScreenInhibitor::sync()
 {
     if (m_pending)

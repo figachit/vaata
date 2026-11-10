@@ -11,8 +11,7 @@ QtObject {
     readonly property color surfaceHi: "#222833"
     readonly property color text: "#F2F4F7"
     readonly property color textDim: "#A3ACB9"
-    // A notch brighter than textDim, for body text read over artwork (a
-    // title's description), where the dim grey got lost.
+    // A notch brighter than textDim, for body text read over artwork (descriptions).
     readonly property color textSoft: "#BEC5CF"
     // 5.4:1 on bg, 4.8:1 on surface: small metadata and captions use it.
     readonly property color textFaint: "#7E8796"
@@ -96,9 +95,7 @@ QtObject {
     }
 
     readonly property string font: "Inter"
-    // Text size on top of the layout's scale: 1 on the Deck, larger on a TV
-    // read from across a room (Main sets it from Settings → Text size). On
-    // a 1080p TV, Larger puts body text at ~28 px, near tvOS's 29 pt minimum.
+    // Scale on top of the layout's: 1 on the Deck, larger on a TV (Main sets it from Settings → Text size). Larger puts body text near tvOS's 29 pt minimum at 1080p.
     property real textScale: 1.0
     function fs(v) { return Math.round(px(v) * textScale) }
     readonly property int fontCaption: fs(12)   // badges, metadata under covers, timecodes
@@ -116,41 +113,28 @@ QtObject {
     // from 22 px up). Body and smaller text stay at 0.
     function displaySpacing(size) { return -0.02 * size }
 
-    // TV safe area (Apple's tvOS guide: content 60 pt from the top and
-    // bottom, 80 pt from the sides of a 1920×1080 picture), for TVs that
-    // crop the edges. Main sets it from Settings → Appearance → TV safe area
-    // (Auto: on when the picture isn't on the Deck's own screen).
-    // Backdrops and video still fill the screen; text and controls keep in.
+    // TV safe area (tvOS guide: 60 pt top and bottom, 80 pt sides of a 1920×1080 picture). Backdrops and video still fill the screen; text and controls stay in. Main sets it from Settings → Appearance.
     property real safeX: 0
     property real safeY: 0
     readonly property int gutter: Math.round(Math.max(px(48), safeX))
-    // Where content starts below the top edge. (The button hints along the
-    // bottom stay at the edge: they're on-demand help, not content.)
+    // Where content starts below the top edge. Button hints stay at the edge: on-demand help, not content.
     readonly property int edgeTop: Math.round(Math.max(px(32), safeY))
     readonly property int radius: px(8)
-    // Covers, stills and artwork: just a hint of rounding (their rings and
-    // hold outlines sit 3 px outside, at this + 3).
+    // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
     readonly property int coverRadius: px(4)
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550
-    // How long ◀▶ is held on the seek bar before it scrubs instead of jumping
-    // 10 s. More than a gamepad's repeat delay (380 ms), so one repeat can't start it.
+    // How long ◀▶ is held on the seek bar before it scrubs. Longer than a gamepad's repeat delay (380 ms), so one repeat cannot start it.
     readonly property int scrubDelay: 450
-    // Player volume goes past 100% (mpv boosts quiet files); every volume
-    // bar and the ▲▼ steps use this as their top.
+    // Player volume goes past 100% (mpv boosts quiet files). Every volume bar and ▲▼ step uses this as the top.
     readonly property int maxVolume: 130
-    // Settings → Reduce motion: things that slide, pop or grow change in
-    // place instead; fades and feedback stay. move(ms) is the duration for
-    // motion that travels, 0 when reduced.
+    // Settings → Reduce motion: things that travel change in place. move(ms) is the duration for motion that travels, 0 when reduced.
     property bool reduceMotion: false
     function move(ms) { return reduceMotion ? 0 : ms }
     // Confident arrival for entrances (close to cubic-bezier(0.16, 1, 0.3, 1)).
     readonly property int enterEasing: Easing.OutQuint
-    // One timeline for content that changes together (Home's backdrop and
-    // its title text): out quickly, in at the standard pace, the backdrop
-    // settling over the longer one. Focus feedback (zoom, ring) stays
-    // separate and immediate (anim).
+    // One timeline for content that changes together (Home's backdrop and its title text). Focus feedback stays separate and immediate (anim).
     readonly property int beatOut: 120
     readonly property int beatIn: 300
     readonly property int beatSettle: 650
@@ -163,10 +147,7 @@ QtObject {
         return Qt.hsla(h / 360, 0.45, 0.28, 1)
     }
 
-    // Keep a ListModel of {uid} in step with a JS array. Delegates read their
-    // data from the array by index, so when only values change (metadata
-    // streaming in) the view keeps its delegates, focus and scroll position.
-    // Returns true when the model had to be rebuilt.
+    // Keeps a ListModel of {uid} in step with a JS array. Delegates read their data by index, so when only values change the view keeps its delegates, focus and scroll. Returns true when the model was rebuilt.
     function syncKeys(model, arr, keyFn) {
         var same = model.count === arr.length
         for (var i = 0; same && i < arr.length; ++i)
@@ -178,9 +159,7 @@ QtObject {
         model.append(arr.map(function(c) { return { uid: keyFn(c) } }))
         return true
     }
-    // syncKeys for a view: when the model had to be rebuilt (the view then
-    // goes back to its first item), the view keeps its place: on the same
-    // title (by key), or at the same position when that title is gone.
+    // syncKeys for a view: after a rebuild the view keeps its place, by key, or by position when that key is gone.
     function syncView(view, model, arr, keyFn) {
         var was = view.currentIndex
         var keep = was >= 0 && was < model.count ? model.get(was).uid : ""
@@ -191,9 +170,7 @@ QtObject {
         view.currentIndex = arr.length === 0 ? -1 : at >= 0 ? at : Math.max(0, Math.min(was, arr.length - 1))
         return true
     }
-    // Shows tile `index` of a horizontal list `at` pixels from its left, as
-    // far as the list's ends allow, at once (positionViewAtIndex ignores the
-    // list's margins: the tile sat half off screen, then jumped on a move).
+    // Shows tile `index` `at` pixels from the list's left, clamped to its ends, at once. positionViewAtIndex ignores the list's margins, so it cannot be used.
     function placeAt(list, index, tileW, count, at) {
         var duration = list.highlightMoveDuration
         list.highlightMoveDuration = 0
