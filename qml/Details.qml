@@ -14,6 +14,14 @@ LibraryPage {
     // A film split over files: its parts in the strip (no season tabs).
     readonly property bool hasParts: !isShow && !!d.parts && d.parts.length > 1
     readonly property bool hasStrip: isShow || hasParts
+    // Episodes that arrived since the page was last looked at and have not
+    // been focused yet (the library remembers focused ones; this keeps the
+    // page itself in step without reloading it).
+    property var seenNew: ({})
+    function newIn(season) {
+        var eps = season && season.episodes ? season.episodes : []
+        return eps.filter(function(e) { return e.isNew && !seenNew[e.id] }).length
+    }
     property int seasonIndex: 0
     readonly property var season: isShow && d.seasons && d.seasons.length > 0 ? d.seasons[Math.min(seasonIndex, d.seasons.length - 1)] : null
     readonly property var episodes: season ? season.episodes : hasParts ? d.parts : []
@@ -33,17 +41,34 @@ LibraryPage {
             var at = d.seasons.findIndex(function(s) { return s.season === shown })
             seasonIndex = at >= 0 ? at : Math.min(seasonIndex, d.seasons.length - 1)
         }
-        if (first && hasStrip) {
-            // Open on the season of the episode we'd play next (a film's
-            // parts have none), on that episode or part.
-            if (isShow && d.seasons)
-                for (var i = 0; i < d.seasons.length; ++i)
-                    if (d.seasons[i].season === d.playSeason) seasonIndex = i
-            Qt.callLater(function() {
-                for (var j = 0; j < page.episodes.length; ++j)
-                    if (page.episodes[j].id === d.playId) page.placeInStrip(j)
-            })
-        }
+        if (first && hasStrip) placeToPlay()
+        // Back from playing: the episode to watch next may have changed (the
+        // player went on to the next one), so the strip follows it. A short
+        // window after returning only, so a later scroll of the strip stays.
+        else if (hasStrip && returning && onTop && d.playId !== placedPlayId) placeToPlay()
+    }
+    // Opens the season of the episode we'd play next (a film's parts have
+    // none), on that episode or part.
+    property int placedPlayId: -1
+    property bool returning: false
+    onOnTopChanged: { if (!onTop) returning = true; else if (returning) returnTimer.restart() }
+    Timer { id: returnTimer; interval: 2500; onTriggered: page.returning = false }
+    function placeToPlay() {
+        placedPlayId = d.playId
+        if (isShow && d.seasons)
+            for (var i = 0; i < d.seasons.length; ++i)
+                if (d.seasons[i].season === d.playSeason) seasonIndex = i
+        Qt.callLater(function() {
+            for (var j = 0; j < page.episodes.length; ++j)
+                if (page.episodes[j].id === d.playId) page.placeInStrip(j)
+        })
+    }
+    // Where a season's strip starts: on the first episode not watched yet
+    // (the watched ones are behind it, a ◀ away), or its first when all are.
+    function firstUnwatched(eps) {
+        for (var i = 0; i < eps.length; ++i)
+            if (!eps[i].watched) return i
+        return 0
     }
     // Selects a tile in the strip and scrolls it into place before the page
     // shows (nothing slides in). A series opens on the episode to watch next
@@ -59,40 +84,11 @@ LibraryPage {
     readonly property real stripTileW: Theme.px(240)
 
     // --- Reading a long description -----------------------------------------
-    // A cut description can be focused (▲ from the buttons) and expanded in
-    // place: only the text grows, downwards. The cover keeps its size and the
-    // logo, meta line and cover keep their place; the buttons and the episode
-    // strip below are pushed down.
+    // A description that is cut ("…") can be focused (▲ from the buttons) and
+    // read by scrolling inside its own block (▲▼). The block never changes
+    // size, so nothing around it moves.
     readonly property bool descCut: !textEpisode && overview.truncated
-    property bool descExpanded: false
-    // The layout stays frozen (cover size, info block's place) from expanding
-    // until the collapse has finished animating: handing back to the live
-    // layout mid-animation rescaled the cover and jumped the block.
-    property bool descHeld: false
-    property real frozenInfoH: 0
-    property real frozenDescH: 0   // the text's collapsed height
-    property real descRoom: 0      // the expanded text's most height (measured when it expands)
-    readonly property real descGrow: descHeld ? Math.max(0, infoCol.height - frozenInfoH) : 0
-    function expandDesc() {
-        if (descExpanded) return
-        frozenInfoH = infoCol.height
-        frozenDescH = descBox.height
-        // From the text's top to just above the hint bar; the buttons are
-        // pushed down below it.
-        // Whole lines only, so the last one isn't cut in half (more scrolls).
-        descRoom = Math.floor((hints.y - Theme.px(12) - descBox.mapToItem(page, 0, 0).y) / descBox.lineH) * descBox.lineH
-        descHeld = true
-        descExpanded = true   // releases the info row's bottom anchor: it keeps its y and grows down
-        sounds.play("menu-open")
-    }
-    function collapseDesc() {
-        if (!descExpanded) return
-        descFlick.contentY = 0
-        descExpanded = false
-        sounds.play("menu-close")
-        // No animation to wait for (Reduce motion, or no change in height).
-        Qt.callLater(function() { if (!page.descExpanded && Math.abs(descBox.height - page.frozenDescH) < 0.5) page.descHeld = false })
-    }
+    readonly property int descLines: 5   // how much shows before it is cut
     Component.onCompleted: { refresh(); enterAnim.start() }
 
     // Entrance: the backdrop is already up (it matches home's), so only the
@@ -146,7 +142,7 @@ LibraryPage {
         case "restart": return qsTr("Start over")
         case "trailer": return qsTr("Trailer")
         case "watched": return d.watched ? qsTr("Watched") : qsTr("Mark watched")
-        case "favorite": return d.favorite ? qsTr("Favorite") : qsTr("Add to favorites")
+        case "favorite": return qsTr("Favorite")
         case "identify": return qsTr("Identify…")
         }
         return ""
@@ -175,10 +171,15 @@ LibraryPage {
         ScriptAction {
             script: {
                 page.seasonIndex = page.pendingSeason
-                episodeList.currentIndex = 0
-                // Start of the list with its gutter showing (positionViewAt-
-                // Beginning would scroll the gutter away).
-                episodeList.contentX = episodeList.originX - episodeList.leftMargin
+                var at = page.firstUnwatched(page.episodes)
+                if (at > 0) {
+                    page.placeInStrip(at)
+                } else {
+                    episodeList.currentIndex = 0
+                    // Start of the list with its gutter showing (positionViewAt-
+                    // Beginning would scroll the gutter away).
+                    episodeList.contentX = episodeList.originX - episodeList.leftMargin
+                }
                 episodeList.x = Theme.reduceMotion ? 0 : page.slideDir * page.width * 0.08
             }
         }
@@ -218,7 +219,7 @@ LibraryPage {
         // Bottom of the screen, over the dark fade: above the hints for a
         // movie, above the season tabs and episodes for a show.
         anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
-                  bottom: page.descHeld ? undefined : page.hasStrip ? seasonsCol.top : hints.top
+                  bottom: page.hasStrip ? seasonsCol.top : hints.top
                   bottomMargin: page.hasStrip ? Theme.px(24) : Theme.px(20) }
         spacing: Theme.px(32)
         opacity: page.infoIn
@@ -240,12 +241,10 @@ LibraryPage {
             loadAsync: false
             showFavorite: false      // so does the Favorite button's red heart
             visible: !page.hasStrip || page.height > Theme.px(700)
-            // While a description is expanded the cover keeps its size and
-            // place (its top stays where it was; the info grows below).
-            readonly property real fitH: page.descHeld ? page.frozenInfoH : infoCol.height
+            readonly property real fitH: infoCol.height
             artHeight: fitH
             artWidth: Math.round(fitH * 2 / 3)
-            anchors.bottom: page.descHeld ? undefined : parent.bottom
+            anchors.bottom: parent.bottom
         }
 
         Column {
@@ -284,36 +283,39 @@ LibraryPage {
                 id: descBox
                 // A readable measure (about 65 characters per line), not the full width.
                 width: Math.min(parent.width, Theme.fontBody * 34)
-                readonly property real lineH: Math.ceil(overviewMetrics.lineSpacing * overview.lineHeight)
-                // As tall as its text, so the buttons follow its last line (a
-                // show's description, or an episode's, is cut at three lines,
-                // a film's at four).
-                readonly property real collapsedH: page.descHeld ? page.frozenDescH : overview.height
-                // Expanded: the whole text, as far as the screen allows with the
-                // buttons still showing below it; longer still scrolls (▲▼).
-                height: page.descExpanded ? Math.max(collapsedH, Math.min(overview.height, page.descRoom)) : collapsedH
-                // Only expanding and collapsing animate: text arriving or
-                // changing (the page opening, details downloading) sizes at
-                // once, so the cover beside it never grows on screen.
-                Behavior on height { enabled: page.descHeld && !Theme.reduceMotion; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
-                // Collapsed all the way back: the live layout takes over again.
-                onHeightChanged: if (!page.descExpanded && page.descHeld && Math.abs(height - page.frozenDescH) < 0.5) page.descHeld = false
+                // The text's real line pitch (a rounded-up guess drifts, and the
+                // expanded box then ends half way through its last line).
+                readonly property real lineH: overview.lineCount > 0 ? overview.contentHeight / overview.lineCount
+                                                                     : overviewMetrics.lineSpacing * overview.lineHeight
+                // A show's is always five lines, whatever the text (most
+                // descriptions fit in five): moving through the episodes swaps
+                // the text, and the cover and buttons must not follow its
+                // length. A film's is as tall as its text, up to five lines.
+                // Longer scrolls inside (▲▼).
+                height: page.isShow ? lineH * page.descLines : Math.min(overview.height, lineH * page.descLines)
                 activeFocusOnTab: false
-                onActiveFocusChanged: if (!activeFocus) page.collapseDesc()
+                onActiveFocusChanged: if (!activeFocus) descFlick.contentY = 0
 
-                // Focus: a soft backdrop around the text (no layout change).
+                // Focus: a thin accent bar in the gutter beside the text, and
+                // the text itself brightens (below). Quiet over busy artwork;
+                // nothing moves.
                 Rectangle {
-                    anchors { fill: parent; margins: -Theme.px(10) }
-                    radius: Theme.radius
-                    color: Theme.fillSelected
+                    x: -Theme.px(12)
+                    y: Theme.px(1)
+                    width: Theme.px(2)
+                    height: parent.height - Theme.px(2)
+                    radius: width / 2
+                    color: Theme.accent
                     opacity: descBox.activeFocus ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: Theme.anim } }
                 }
                 Flickable {
                     id: descFlick
                     anchors.fill: parent
-                    clip: page.descExpanded
-                    interactive: page.descExpanded && contentHeight > height
+                    clip: true
+                    layer.enabled: descEdges.active
+                    layer.effect: descEdges.effect
+                    interactive: descBox.activeFocus && contentHeight > height
                     contentHeight: overview.height
                     boundsBehavior: Flickable.StopAtBounds
                     Behavior on contentY { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.move(150) } }
@@ -325,22 +327,19 @@ LibraryPage {
                         readonly property bool missing: !!ep && !ep.episodeOverview
                         text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
                                  : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
-                        color: missing ? Theme.textFaint : descBox.activeFocus ? Theme.text : Theme.textDim
+                        color: missing ? Theme.textFaint : descBox.activeFocus ? Theme.text : Theme.textSoft
                         font.family: Theme.font
                         font.pixelSize: Theme.fontBody
                         lineHeight: 1.15
                         wrapMode: Text.Wrap
-                        maximumLineCount: page.descExpanded ? 1000 : page.isShow ? 3 : 4
+                        maximumLineCount: descBox.activeFocus ? 1000 : page.descLines
                         elide: Text.ElideRight
                     }
                 }
                 FontMetrics { id: overviewMetrics; font: overview.font }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: page.descCut || page.descExpanded
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { descBox.forceActiveFocus(); page.descExpanded ? page.collapseDesc() : page.expandDesc() }
-                }
+                // The text fades out where more is hidden, above or below.
+                EdgeMask { id: descEdges; view: descFlick; vertical: true; fade: descBox.lineH }
+                TapHandler { enabled: page.descCut; onTapped: descBox.forceActiveFocus() }
                 function scroll(dir) {
                     var max = Math.max(0, descFlick.contentHeight - descFlick.height)
                     var to = Math.max(0, Math.min(max, descFlick.contentY + dir * lineH * 2))
@@ -348,43 +347,49 @@ LibraryPage {
                     descFlick.contentY = to
                     return true
                 }
-                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) (page.descExpanded ? page.collapseDesc() : page.expandDesc()) }
-                Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) (page.descExpanded ? page.collapseDesc() : page.expandDesc()) }
-                Keys.onUpPressed: { if (page.descExpanded) scroll(-1) }
-                Keys.onDownPressed: { if (!(page.descExpanded && scroll(1))) actions.forceActiveFocus() }
+                Keys.onUpPressed: scroll(-1)
+                Keys.onDownPressed: { if (!scroll(1)) actions.forceActiveFocus() }
                 Keys.onEscapePressed: actions.forceActiveFocus()   // collapses on the way (focus leaves)
                 Keys.onBackPressed: actions.forceActiveFocus()
             }
 
             Item { width: 1; height: Theme.px(6) }
 
-            // Actions
-            ListView {
-                id: actions
+            // Actions. If they ever don't fit beside the cover, the row scrolls
+            // inside its own box and the buttons fade out at the side that hides some.
+            Item {
                 width: parent.width
                 height: Theme.px(44)   // exactly the buttons' height (see the cover alignment)
-                orientation: ListView.Horizontal
-                spacing: Theme.px(12)
-                focus: true
-                interactive: false
-                keyNavigationEnabled: true
-                model: page.actionList
-                delegate: Button {
-                    id: actionBtn
-                    required property string modelData
-                    text: page.actionText(modelData)
-                    icon: page.actionIcons[modelData]
-                    primary: modelData === "play" || modelData === "resume"
-                    checked: modelData === "watched" ? page.d.watched === true : modelData === "favorite" ? page.d.favorite === true : false
-                    checkedTint: modelData === "watched" ? Theme.good : modelData === "favorite" ? Theme.danger : "transparent"
-                    focus: ListView.isCurrentItem
-                    onActivated: page.action(modelData, actionBtn)
+                clip: true
+                ListView {
+                    id: actions
+                    anchors.fill: parent
+                    layer.enabled: actionEdges.active
+                    layer.effect: actionEdges.effect
+                    orientation: ListView.Horizontal
+                    spacing: Theme.px(12)
+                    focus: true
+                    interactive: false
+                    keyNavigationEnabled: true
+                    model: page.actionList
+                    delegate: Button {
+                        id: actionBtn
+                        required property string modelData
+                        text: page.actionText(modelData)
+                        icon: page.actionIcons[modelData]
+                        primary: modelData === "play" || modelData === "resume"
+                        checked: modelData === "watched" ? page.d.watched === true : modelData === "favorite" ? page.d.favorite === true : false
+                        checkedTint: modelData === "watched" ? Theme.good : modelData === "favorite" ? Theme.danger : "transparent"
+                        focus: ListView.isCurrentItem
+                        onActivated: page.action(modelData, actionBtn)
+                    }
+                    Keys.onDownPressed: {
+                        if (page.isShow) seasonTabs.forceActiveFocus()
+                        else if (page.hasParts) episodeList.forceActiveFocus()
+                    }
+                    Keys.onUpPressed: if (page.descCut) descBox.forceActiveFocus()
                 }
-                Keys.onDownPressed: {
-                    if (page.isShow) seasonTabs.forceActiveFocus()
-                    else if (page.hasParts) episodeList.forceActiveFocus()
-                }
-                Keys.onUpPressed: if (page.descCut) descBox.forceActiveFocus()
+                EdgeMask { id: actionEdges; view: actions }
             }
         }
     }
@@ -421,8 +426,7 @@ LibraryPage {
         anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(16) }
         spacing: Theme.px(14)
         opacity: page.listIn
-        transform: [Translate { y: Theme.reduceMotion ? 0 : (1 - page.listIn) * Theme.px(16) },
-                    Translate { y: page.descGrow }]   // pushed down by an expanded description
+        transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.listIn) * Theme.px(16) }
 
         ListView {
             id: seasonTabs
@@ -442,7 +446,11 @@ LibraryPage {
                 required property var modelData
                 required property int index
                 label: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
-                count: modelData.episodes && modelData.episodes.length > 0 ? modelData.episodes.length : ""
+                // Watched of all, like the cover's badge (the Favorites tab just counts).
+                count: !modelData.episodes || modelData.episodes.length === 0 ? ""
+                     : modelData.favorites ? modelData.episodes.length
+                     : modelData.episodes.filter(function(e) { return e.watched }).length + "/" + modelData.episodes.length
+                news: page.newIn(modelData)
                 chip: true
                 sel: index === page.tabIndex
                 lit: sel && seasonTabs.activeFocus
@@ -495,6 +503,8 @@ LibraryPage {
                 showFavorite: !(page.season && page.season.favorites)
                 artWidth: page.stripTileW   // placeInStrip counts on it
                 card: page.episodes[index] || ({})
+                showNew: !page.seenNew[card.id]
+                onNewSeen: { var s = Object.assign({}, page.seenNew); s[card.id] = true; page.seenNew = s }
                 focused: ListView.isCurrentItem && episodeList.activeFocus
                 holding: focused && episodeHold.down
                 pressed: epMouse.pressedLook
@@ -539,7 +549,7 @@ LibraryPage {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
         hints: descBox.activeFocus
-               ? [{ btn: "A", text: page.descExpanded ? qsTr("Show less") : qsTr("Read more") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "▲▼", text: qsTr("Scroll") }, { btn: "B", text: qsTr("Back") }]
                : episodeList.activeFocus
                ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
                  .concat(page.isShow ? [{ btn: "LB/RB", text: qsTr("Season") }] : [])   // a film's parts have no seasons

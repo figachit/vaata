@@ -1,6 +1,6 @@
 import QtQuick
 
-// Home's notices, top left, each a pill of its own (there is no bar or shade
+// Home's notices, top left under the Search button, each a pill of its own (there is no bar or shade
 // up there to read it on): background work (scanning, fetching artwork;
 // offline says why nothing arrives), and a drive that isn't connected while
 // other titles still show (its toast is easy to miss on a TV). The drive
@@ -12,7 +12,7 @@ Column {
     property ListView featuredRow   // where focus goes back to
     readonly property Item drive: drivePill   // for focus from the row
     x: Theme.gutter
-    y: Math.max(Theme.px(20), Theme.safeY)
+    y: notices.page.cornerY + Theme.px(44) + Theme.px(8)   // below Search
     spacing: Theme.px(8)
     Rectangle {
         id: statusPill
@@ -115,6 +115,7 @@ Column {
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
         Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
+        Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
 }

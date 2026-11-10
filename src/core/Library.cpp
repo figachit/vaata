@@ -34,7 +34,9 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     , m_settings(settings)
     , m_tmdb(&m_nam)
     , m_images(&m_nam, cacheDir + "/images")
+    , m_previews(&m_nam, cacheDir + "/previews")
     , m_imagesDir(cacheDir + "/images")
+    , m_previewsDir(cacheDir + "/previews")
 {
     QDir().mkpath(dataDir);
     if (!m_db.open(dataDir + "/library.sqlite"))

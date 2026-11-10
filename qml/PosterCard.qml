@@ -1,6 +1,6 @@
 import QtQuick
 
-// 2:3 poster with focus ring, progress bar and watched badge. Falls back to a
+// 2:3 poster with focus ring, progress bar and badges. Falls back to a
 // generated title card when there is no artwork.
 Item {
     id: root
@@ -13,7 +13,7 @@ Item {
     property bool landscape: false   // 16:9 episode stills
     property bool showLabel: true
     property bool showFavorite: true
-    property bool showCount: true     // unwatched-episode count on show covers
+    property bool showCount: true     // the new-episode badge on show covers
     // A / Enter held on this card (HoldAction.down): a bar fills toward the
     // title menu, which opens when it is full. A tap releases before the
     // bar shows, so it doesn't flash on every press.
@@ -37,10 +37,12 @@ Item {
     onFocusedChanged: {
         if (focused && isNew) {
             seenHere = true
+            newSeen()
             library.markSeen(card.type === "show" ? "show" : "movie", card.id)
         }
     }
     onCardChanged: seenHere = false
+    signal newSeen()  // focused while new: whoever lists the card remembers it isn't
     signal shineNow() // to the shine, made only for new titles
     function shine() { if (isNew && !Theme.reduceMotion) shineNow() }
     onShineActiveChanged: if (shineActive) shine()
@@ -133,22 +135,23 @@ Item {
             border.color: Theme.hairline
         }
 
-        // Progress: a dark track with a dark hairline round it, so the bar
-        // reads on light and busy covers as well as dark ones.
+        // Progress, as on YouTube: a thin bar flush with the bottom edge of
+        // the picture: how far you are into this film or episode, and on a
+        // show's cover how many of its episodes you have watched (only
+        // while it is under way).
+        // The dark track keeps it readable on light covers.
+        readonly property bool progressShown: (root.card.progress || 0) > 0
         Rectangle {
-            visible: (root.card.progress || 0) > 0
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(8) }
-            height: Theme.px(5) + 2 * border.width
-            radius: height / 2
+            id: progressTrack
+            visible: frame.progressShown
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: Theme.px(6)
+            radius: Theme.coverRadius
             color: Theme.trackOnArt
-            border.width: Math.max(1, Theme.px(1))
-            border.color: Qt.rgba(0, 0, 0, 0.55)
             Rectangle {
-                x: parent.border.width
-                y: parent.border.width
-                width: Math.max(height, (parent.width - 2 * x) * Math.min(1, root.card.progress || 0))
-                height: parent.height - 2 * y
-                radius: height / 2
+                width: Math.max(height, parent.width * Math.min(1, root.card.progress || 0))
+                height: parent.height
+                radius: parent.radius
                 color: Theme.accent
             }
         }
@@ -163,11 +166,16 @@ Item {
             shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
             anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
         }
+        // What is new, amber, at the top right with the other state: "+2" on
+        // a show that got two episodes since you last looked, "New" on a new
+        // episode or film. It goes as you look at them (see DESIGN.md).
+        readonly property bool isShow: root.card.type === "show"
+        readonly property int fresh: root.card.newEpisodes || 0
         Badge {
-            id: countBadge
-            kind: "neutral"
-            shown: root.showCount && root.card.type === "show" && (root.card.unwatched || 0) > 0 && !root.card.watched
-            text: root.card.unwatched || ""
+            id: newBadge
+            kind: "new"
+            shown: root.showCount && (frame.isShow ? frame.fresh > 0 : root.isNew)
+            text: frame.isShow ? "+" + frame.fresh : qsTr("New")
             anchors { top: parent.top; right: parent.right; topMargin: Theme.px(6)
                       rightMargin: Theme.px(6) + (favBadge.shown ? favBadge.width + Theme.px(4) : 0) }
             Behavior on anchors.rightMargin { NumberAnimation { duration: Theme.move(150); easing.type: Easing.OutCubic } }
@@ -178,7 +186,10 @@ Item {
             anchors.margins: -Theme.px(3)
             radius: Theme.coverRadius + Theme.px(3)
             color: "transparent"
-            border.width: Theme.px(3)
+            // One pixel more than the margin: the ring's inner edge overlaps
+            // the cover's, so no dark seam shows between them (the tile is
+            // scaled, so the two edges rarely meet on whole pixels).
+            border.width: Theme.px(3) + 1
             border.color: Theme.text
             opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }

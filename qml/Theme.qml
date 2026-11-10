@@ -11,6 +11,9 @@ QtObject {
     readonly property color surfaceHi: "#222833"
     readonly property color text: "#F2F4F7"
     readonly property color textDim: "#A3ACB9"
+    // A notch brighter than textDim, for body text read over artwork (a
+    // title's description), where the dim grey got lost.
+    readonly property color textSoft: "#BEC5CF"
     // 5.4:1 on bg, 4.8:1 on surface: small metadata and captions use it.
     readonly property color textFaint: "#7E8796"
     // Accent colour, chosen in Settings (Main.qml binds accentName).
@@ -131,6 +134,9 @@ QtObject {
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550
+    // How long ◀▶ is held on the seek bar before it scrubs instead of jumping
+    // 10 s. More than a gamepad's repeat delay (380 ms), so one repeat can't start it.
+    readonly property int scrubDelay: 450
     // Player volume goes past 100% (mpv boosts quiet files); every volume
     // bar and the ▲▼ steps use this as their top.
     readonly property int maxVolume: 130

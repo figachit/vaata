@@ -18,6 +18,14 @@ LibraryPage {
     property string currentPoster: ""
     property string currentBackdrop: ""
     readonly property bool loaded: status === ""
+    readonly property bool waiting: !loaded && !failed
+    // Drives every placeholder's shimmer (see Shimmer). Runs while the page
+    // has tiles to wait for; frozen at 0 with Reduce motion.
+    property real shimmerPhase: 0
+    NumberAnimation on shimmerPhase {
+        running: page.visible && !Theme.reduceMotion
+        from: 0.001; to: 1; duration: 1400; loops: Animation.Infinite
+    }
 
     // A row's tiles: a "None" tile first, then TMDB's images.
     function itemsFor(kind) {
@@ -142,13 +150,22 @@ LibraryPage {
             highlightMoveDuration: 200
                         flickableDirection: Flickable.HorizontalFlick
             cacheBuffer: Theme.px(800)
-            model: rowRoot.items.length
+            // Placeholders fill the row until TMDB's list arrives.
+            model: page.waiting ? Math.ceil(width / (rowRoot.thumbW + spacing)) : rowRoot.items.length
 
             delegate: Item {
                 id: cell
                 required property int index
                 readonly property var item: rowRoot.items[index]
-                readonly property bool focused: ListView.isCurrentItem && list.activeFocus
+                // The thumbnail kept on disk (library.previewFor); empty until
+                // it has been saved, which is when the shimmer shows.
+                property string local: cell.item && !cell.item.none ? library.previewFor(cell.item.thumb) : ""
+                onItemChanged: local = cell.item && !cell.item.none ? library.previewFor(cell.item.thumb) : ""
+                Connections {
+                    target: library
+                    function onArtworkPreviewReady(thumb, source) { if (cell.item && cell.item.thumb === thumb) cell.local = source }
+                }
+                readonly property bool focused: ListView.isCurrentItem && list.activeFocus && page.loaded
                 width: rowRoot.thumbW
                 height: list.height
 
@@ -167,14 +184,25 @@ LibraryPage {
                         id: thumbImage
                         anchors.fill: parent
                         visible: !!cell.item && !cell.item.none
-                        source: cell.item && !cell.item.none ? cell.item.thumb : ""
+                        source: cell.local
                         sourceWidth: rowRoot.thumbW * 1.15
                         asynchronous: true
+                    }
+                    // Until the list, then the picture, has arrived. It fades out
+                    // over the image rather than snapping off.
+                    Shimmer {
+                        anchors.fill: parent
+                        phase: page.shimmerPhase
+                        readonly property bool pending: page.waiting
+                            || (thumbImage.visible && (cell.local === "" || (thumbImage.status !== Image.Ready && thumbImage.status !== Image.Error)))
+                        opacity: pending ? 1 : 0
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
                     }
                     // Couldn't load (offline, removed on TMDB): say so instead of a blank tile.
                     Icon {
                         anchors.centerIn: parent
-                        visible: thumbImage.visible && thumbImage.status === Image.Error
+                        visible: thumbImage.visible && cell.local !== "" && thumbImage.status === Image.Error
                         name: "image"
                         size: Theme.px(32)
                         color: Theme.textDim
@@ -292,16 +320,7 @@ LibraryPage {
         }
     }
 
-    // Loading / error: over the rows, which are empty meanwhile.
-    Text {
-        anchors.centerIn: rows
-        visible: !page.loaded && !page.failed
-        text: page.status
-        color: Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
-    }
-
+    // Loading: the rows show placeholder tiles. Errors: below.
     EmptyState {
         anchors.centerIn: rows
         visible: !page.loaded && page.failed

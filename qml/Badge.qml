@@ -1,11 +1,13 @@
 import QtQuick
 
 // A badge on a tile. One size and shape everywhere (22 px pill, 12 px
-// semi-bold, even-width digits), three kinds:
+// semi-bold, even-width digits), four kinds:
 //   "current"   amber, dark text: this is the one in use (Now, In use)
+//   "new"       the same amber, for what arrived since you last looked (New);
+//               the word says which of the two it is
 //   "favorite"  red circle with a white heart
 //   "neutral"   dark with a hairline edge, white text: information (an
-//               unwatched count, an image's size)
+//               watched of all episodes, an image's size)
 // Placement is the tile's: state at the top right (the heart always in the
 // very corner, others to its left), facts at the bottom right, never the top
 // left. `shown` pops it in and fades it out.
@@ -19,7 +21,7 @@ Rectangle {
     height: Theme.px(22)
     width: isFavorite ? height : Math.max(height, label.implicitWidth + Theme.px(16))
     radius: height / 2
-    color: kind === "current" ? Theme.accent
+    color: kind === "current" || kind === "new" ? Theme.accent
          : isFavorite ? Theme.danger
          : Theme.panel(0.8)
     border.width: kind === "neutral" ? 1 : 0
@@ -36,7 +38,7 @@ Rectangle {
         visible: !root.isFavorite
         anchors.centerIn: parent
         text: root.text
-        color: root.kind === "current" ? Theme.accentText : Theme.text
+        color: root.kind === "current" || root.kind === "new" ? Theme.accentText : Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold

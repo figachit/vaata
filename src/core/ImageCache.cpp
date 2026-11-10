@@ -6,6 +6,7 @@
 #include <QNetworkReply>
 #include <QSaveFile>
 #include <QUrl>
+#include <utility>
 
 namespace {
 constexpr int kMaxInFlight = 4;
@@ -48,6 +49,16 @@ void ImageCache::fetch(const QString &url, Callback cb)
     if (waiters.size() == 1) {
         m_queue.enqueue(url);
         pump();
+    }
+}
+
+void ImageCache::dropQueued()
+{
+    const QList<QString> urls = std::exchange(m_queue, {});
+    for (const QString &url : urls) {
+        const auto callbacks = m_waiting.take(url);
+        for (const auto &cb : callbacks)
+            cb({});
     }
 }
 

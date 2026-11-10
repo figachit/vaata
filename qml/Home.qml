@@ -63,7 +63,10 @@ FocusScope {
     property var absentDrives: []
     function refresh() {
         stale = false
-        absentDrives = library.absentDrives()
+        // (Not during a scan: it changes the library every 400 ms, and the
+        // pill is hidden then anyway, see `away`. The scan's last change
+        // refreshes it.)
+        if (!library.scanning) absentDrives = library.absentDrives()
         // The row is ordered by recency, so titles move: keep focus on the
         // same title, not the same place. Coming back from playback, focus
         // the title just played (it moved to the front).
@@ -85,14 +88,19 @@ FocusScope {
         // goes back to the gutter by hand.)
         if (at === 0) row.contentX = row.originX - row.leftMargin
         else if (at > 0) row.positionViewAtIndex(at, ListView.Contain)
-        loadGrid()
+        // The grid is below the fold until browsing starts: copying every
+        // card into QML on each change (a scan makes one every 400 ms)
+        // would stall the page for nothing. enterBrowse() catches up.
+        if (browsing) loadGrid(); else gridStale = true
         refreshCounts()
         Qt.callLater(focusContent)
     }
     // Switching category only reloads that grid; the counts on the tabs
     // change with the library or the options, not with the tab.
     property var gridOptionsNow: ({})   // the shown category's sort & filter (for its empty state)
+    property bool gridStale: true   // the library changed since gridItems was read
     function loadGrid() {
+        gridStale = false
         gridOptionsNow = settings.gridOptions(category)
         gridItems = library.browseGrid(category, gridOptionsNow)
         Theme.syncView(grid, gridKeys, gridItems, Theme.cardKey)
@@ -142,7 +150,7 @@ FocusScope {
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || drivePill.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || drivePill.activeFocus || settingsBtn.activeFocus || searchBtn.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
@@ -151,6 +159,7 @@ FocusScope {
     function enterBrowse(cat) {
         if (cat !== undefined && cat !== category) { category = cat; loadGrid(); grid.currentIndex = 0 }
         browsing = true
+        if (gridStale) loadGrid()
         tabsFocus.forceActiveFocus()
     }
     function leaveBrowse() {
@@ -186,7 +195,12 @@ FocusScope {
     // Ids of the parts in their own files, for the code here.
     readonly property Item drivePill: notices.drive
     readonly property Item tabsFocus: catBar.tabsItem
-    readonly property Item searchBtn: catBar.searchItem
+    // Where the corner buttons sit, on the hero screen and in the category
+    // bar alike: centred in the bar's height (the bar is fixed, so the hero
+    // screen follows it), clear of the TV safe area.
+    readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.px(44)) / 2
+    readonly property Item settingsBtn: gear   // Settings, top right (see gearBox)
+    readonly property Item searchBtn: search   // Search, top left
     readonly property CoverGrid grid: gridSection.gridView
     readonly property Item gridHolder: gridSection.holder
     readonly property EmptyState gridEmpty: gridSection.emptyNotice
@@ -302,8 +316,8 @@ FocusScope {
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()
-                // Search and Settings are in the bar below.
-                Keys.onDownPressed: searchBtn.forceActiveFocus()
+                // Settings and Search are the corner buttons above.
+                Keys.onUpPressed: searchBtn.forceActiveFocus()
             }
         }
 
@@ -356,6 +370,82 @@ FocusScope {
         z: 50
     }
 
+    // --- Corner buttons: Search top left, Settings top right -----------------
+    // Quiet icons (the label slides out when focused), in the same corners on
+    // the hero screen and while browsing, where they ride in the category bar
+    // (◀ past the first category reaches Search, ▶ past the last Settings). On
+    // the hero screen they have a translucent dark fill, so they read over any
+    // art; in the bar they are flat and dim. Y and View stay their shortcuts.
+    Item {
+        id: searchBox
+        z: 3
+        x: Theme.gutter
+        y: home.cornerY
+        width: search.width
+        height: search.height
+        Button {
+            id: search
+            text: qsTr("Search")
+            icon: "search"
+            iconStroke: 2.4
+            // Y opens Search on the hero screen; while browsing it sorts.
+            hint: home.browsing ? "" : "Y"
+            hintOnDemand: true
+            flat: home.browsing
+            restFill: Theme.panel(0.45)   // over the art: see through, but dark enough for a white backdrop
+            dimResting: home.browsing     // full white over the art
+            subtle: true
+            onActivated: app.openSearch()
+            Keys.onRightPressed: (home.browsing ? tabsFocus : settingsBtn).forceActiveFocus()
+            Keys.onDownPressed: {
+                if (home.browsing) tabsFocus.forceActiveFocus()
+                else if (drivePill.visible) drivePill.forceActiveFocus()
+                else if (row.count > 0) row.forceActiveFocus()
+                else emptyState.forceActiveFocus()
+            }
+        }
+    }
+    Item {
+        id: gearBox
+        z: 3
+        x: home.width - Theme.gutter - width   // the button grows to the left when focused
+        y: searchBox.y
+        width: gear.width
+        height: gear.height
+        Button {
+            id: gear
+            text: qsTr("Settings")
+            icon: "settings"
+            hint: "VIEW"
+            hintOnDemand: true
+            flat: home.browsing
+            restFill: Theme.panel(0.45)   // over the art: see through, but dark enough for a white backdrop
+            dimResting: home.browsing     // full white over the art
+            subtle: true
+            onActivated: app.openSettings()
+            Keys.onLeftPressed: (home.browsing ? tabsFocus : searchBtn).forceActiveFocus()
+            Keys.onDownPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (row.count > 0) row.forceActiveFocus() }
+            Rectangle {
+                id: keyBadge
+                readonly property bool shown: library.tmdbKeyStatus === "none" || library.tmdbKeyStatus === "invalid"
+                // On the gear's top-right corner (inside the button, which clips).
+                x: Theme.px(28)
+                y: Theme.px(8)
+                width: Theme.px(10)
+                height: width
+                radius: width / 2
+                color: Theme.danger
+                border.width: Theme.px(2)
+                border.color: Theme.bg   // keeps it apart from the gear and the art behind
+                visible: opacity > 0
+                opacity: shown ? 1 : 0
+                scale: shown || Theme.reduceMotion ? 1 : 0.6
+                Behavior on opacity { NumberAnimation { duration: keyBadge.shown ? 150 : 100 } }
+                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            }
+        }
+    }
+
     // While browsing, the hints sit on a strip across the bottom that the
     // grid scrolls under (only while they show). Not on the hero screen,
     // where the category bar takes the bottom edge. Sort & filter is a hold
@@ -374,10 +464,11 @@ FocusScope {
     HintBar {
         id: hints
         // Browsing: at the left of the bottom strip. Hero screen: top
-        // right, where the old top bar was (the category bar has the
+        // centre, between Search and Settings (which grow wide when their
+        // key hints show; the category bar has the
         // bottom edge).
-        x: home.browsing ? Theme.gutter : parent.width - Theme.gutter - width
-        y: home.browsing ? bottomBar.y + (Theme.px(60) - height) / 2 : Math.max(Theme.px(24), Theme.safeY)
+        x: home.browsing ? Theme.gutter : (parent.width - width) / 2   // between Search and Settings, which widen with their hints
+        y: home.browsing ? bottomBar.y + (Theme.px(60) - height) / 2 : searchBox.y + (Theme.px(44) - height) / 2
         visible: home.browsing || row.activeFocus || drivePill.activeFocus
         // Search (Y), Sort (Y) and the category keys (L1/R1) are on the
         // buttons themselves.

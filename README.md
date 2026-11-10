@@ -103,15 +103,17 @@ The artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×4
 | — | Volume keys | + / −, M | — | Volume, mute |
 | — | — | G | — | Go to time |
 
-**Seeking.** A tap on ◀▶ jumps exactly 10 s. Holding ◀▶ moves a preview marker instead of the video:
-a bubble shows the target time and how far it is (+3:20); the longer you hold, the faster it moves.
-Let go to jump there, or press B to cancel. For an exact time use **Go to time**: press A on (or click) the current time above the seek bar, or G on a
+**Seeking.** A tap on ◀▶ jumps exactly 10 s (the jump happens when you let go). Holding ◀▶ for about half a
+second moves a preview marker instead of the video: a bubble shows the target time and how far it is (+3:20);
+the longer you hold, the faster it moves. Let go to jump there, or press B to cancel. For an exact time use **Go to time**: press A on (or click) the current time above the seek bar, or G on a
 keyboard. ▲▼ change hours/minutes/seconds, ◀▶ pick the field, A jumps; on a keyboard just type the digits
 (1-3-0-0 → 13:00). A on (or a click on) the time at the right switches between remaining and total.
 
 **Home.** ◀▶ move along the row, ▼ goes to the categories and the grid (◀▶ or LB/RB switch category),
 B or ▲ at the top returns to the row. The last tile of the row, *Browse all*, opens the grid too.
-Search sits at the left end of the category bar and Settings at the right (◀ past the first tab, ▶ past the last).
+Search is at the top left and Settings at the top right, on the home screen and in the grid (◀ past the first
+category reaches Search, ▶ past the last reaches Settings; ▲ from the row reaches Search). Y or typing opens
+Search, View opens Settings.
 *Other* lists titles from library folders whose type is set to **Other** in Settings (home videos, clips…).
 Titles without artwork get an aurora backdrop in the colour of their title card.
 
@@ -167,9 +169,11 @@ that led to a title (up to six); one press searches again.
 to put it in the search box and search, then trim it with LB (delete word) if needed.
 
 **Player controls.** The overlay's rows, moved between with ▲▼: the Back button and title at the top,
-the current and remaining time, the seek bar (◀▶ seeks, A pauses), and the buttons. Playback buttons are on
-the left (play/pause, back 10 s, forward 10 s, chapters, next episode); on the right are *after this episode*
-(play the next one or stop; episodes only), Volume, Subtitles and Audio.
+the current and remaining time, the seek bar (◀▶ seeks, A pauses), and the buttons. The playback buttons sit
+in the middle around Play, small steps inside and big ones outside: back 30 s and forward 30 s (tap to jump,
+hold A to scrub like on the seek bar), then the previous and next chapter, then the previous and next episode.
+A button that doesn't apply leaves its place empty, so Play stays in the middle. At the left edge is *after this
+episode* (play the next one or stop; episodes only); on the right are Volume, Subtitles and Audio.
 For files with chapters, ▼ from the buttons (or the mouse wheel) slides the controls up to a row of chapter
 tiles, each with a frame from the start of the chapter; A jumps there, ▲ goes back.
 

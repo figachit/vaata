@@ -101,7 +101,7 @@ ListView {
     Keys.onEnterPressed: (e) => rowHold.pressed(e)
     Keys.onReleased: (e) => rowHold.keyReleased(e)
     Keys.onDownPressed: row.page.enterBrowse()
-    Keys.onUpPressed: if (row.page.drivePill.visible) row.page.drivePill.forceActiveFocus()
+    Keys.onUpPressed: (row.page.drivePill.visible ? row.page.drivePill : row.page.searchBtn).forceActiveFocus()
     Keys.onPressed: (e) => {
         var c = row.page.featured[currentIndex]
         // ☰ on Browse all does nothing (it has no menu) rather

@@ -23,7 +23,8 @@ inline constexpr int kExtrasVersion = 1;
 // Episode totals for show cards; add " WHERE ..." or " WHERE ... GROUP BY show_id".
 inline constexpr char kShowCountsSql[]
     = "SELECT show_id, COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons, "
-      "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes "
+      "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes, "
+      "SUM(CASE WHEN watched=0 AND new_since > CAST(strftime('%s','now') AS INT) - 2592000 THEN 1 ELSE 0 END) AS fresh "
       "FROM items";
 
 QString displayTitle(const QVariantMap &r);

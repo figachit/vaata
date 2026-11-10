@@ -17,6 +17,7 @@ FocusScope {
     property string title
     property bool shown: false
     property bool hasNext: false
+    property bool hasPrev: false
     property real volume: 100
     property bool muted: false
     property real seekPreview: -1      // target while scrubbing (held ◀▶ or mouse drag); -1 = none
@@ -54,9 +55,9 @@ FocusScope {
                                  : chapterList.activeFocus ? "chapters" : ""
     readonly property bool volumeFocused: volumeBtn.activeFocus
     readonly property bool volumePopupShown: volumePop.shown   // the level bar over the volume button
-    signal action(string key)          // pause, back10, fwd10, chapterPrev, chapterNext, next, goto, autoplay, volume, subs, audio, exit
+    signal action(string key)          // pause, back30, fwd30, chapterPrev, chapterNext, prev, next, goto, autoplay, volume, subs, audio, exit
     signal chapterSeek(real time)
-    signal seekKey(int dir, bool autoRepeat)
+    signal seekKey(int dir, bool autoRepeat, int step)   // step: 10 on the bar, 30 on the 30 s buttons
     signal seekRelease()
     signal toggleRemaining()
     signal volumeStep(int dir)
@@ -72,10 +73,13 @@ FocusScope {
     readonly property bool hasChapters: mpv && mpv.chapters.length > 1
     // Visible buttons in on-screen order, for ◀▶ navigation.
     readonly property var buttons: {
-        var b = [playBtn, back10Btn, fwd10Btn]
-        if (hasChapters) b.push(chapterPrevBtn, chapterNextBtn)
-        if (hasNext) b.push(nextBtn)
+        var b = []
         if (isEpisode) b.push(autoplayBtn)
+        if (hasPrev) b.push(prevBtn)
+        if (hasChapters) b.push(chapterPrevBtn)
+        b.push(back30Btn, playBtn, fwd30Btn)
+        if (hasChapters) b.push(chapterNextBtn)
+        if (hasNext) b.push(nextBtn)
         if (volumeBtn.visible) b.push(volumeBtn)
         if (showTrackButtons) b.push(subsBtn, audioBtn)
         return b
@@ -119,7 +123,7 @@ FocusScope {
             break
         case Qt.Key_Left: case Qt.Key_Right:
             var dir = e.key === Qt.Key_Left ? -1 : 1
-            if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat)
+            if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat, 10)
             else if (zone === "controls") moveButton(dir)
             else if (zone === "times") (dir < 0 ? firstTime : durItem).forceActiveFocus()
             break   // in "chapters" the list moves itself
@@ -348,26 +352,54 @@ FocusScope {
 
             readonly property bool paused: osd.mpv && osd.mpv.paused
 
-            // Playback
-            Row {
+            // After this episode: play the next one or stop (at the left edge,
+            // out of the transport cluster so that stays symmetric).
+            Button {
+                id: autoplayBtn
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                visible: osd.isEpisode
+                flat: true
+                icon: osd.autoplay ? "autoplay" : "stopAfter"
+                tip: osd.autoplay ? qsTr("After this episode: play the next") : qsTr("After this episode: stop")
+                tipDelay: 0   // a live value: shown as soon as you move here
+                onActivated: osd.action("autoplay")
+            }
+
+            // Transport, centered on Play: the small jumps (30 s) beside it,
+            // chapters outside them, episodes outermost. Both chapter slots
+            // go together (no chapters: no gap beside the 30 s buttons); an
+            // episode button that doesn't apply (first or last episode) keeps
+            // its slot, which is at the outer edge, so Play never moves.
+            Row {
+                anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 spacing: Theme.px(8)
-                Button { id: playBtn; focus: true; icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); flat: true; onActivated: osd.action("pause") }
-                Button { id: back10Btn; icon: "replay"; tip: qsTr("Back 10 s"); flat: true; onActivated: osd.action("back10") }
-                Button { id: fwd10Btn; icon: "forward"; tip: qsTr("Forward 10 s"); flat: true; onActivated: osd.action("fwd10") }
-                Button { id: chapterPrevBtn; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); flat: true; onActivated: osd.action("chapterPrev") }
-                Button { id: chapterNextBtn; visible: osd.hasChapters; icon: "chapterNext"; tip: qsTr("Next chapter"); flat: true; onActivated: osd.action("chapterNext") }
-                Button { id: nextBtn; visible: osd.hasNext; icon: "nextEpisode"; tip: qsTr("Next episode"); flat: true; onActivated: osd.action("next") }
-                // What happens when the episode ends: play the next one or stop.
-                Button {
-                    id: autoplayBtn
-                    visible: osd.isEpisode
-                    flat: true
-                    icon: osd.autoplay ? "autoplay" : "stopAfter"
-                    tip: osd.autoplay ? qsTr("After this episode: play the next") : qsTr("After this episode: stop")
-                    tipDelay: 0   // a live value: shown as soon as you move here
-                    onActivated: osd.action("autoplay")
+                component Slot: Item { width: Theme.px(44); height: Theme.px(44) }
+                Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); flat: true; onActivated: osd.action("prev") } }
+                Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); flat: true; onActivated: osd.action("chapterPrev") } }
+                // Hold the 30 s buttons to scrub like ◀▶ on the bar.
+                Slot {
+                    Button {
+                        id: back30Btn
+                        anchors.centerIn: parent
+                        icon: "back30"; tip: qsTr("Back 30 s"); flat: true; holdKeys: true
+                        onActivated: osd.action("back30")
+                        onKeyHeld: (rep) => { osd.activity(); osd.seekKey(-1, rep, 30) }
+                        onKeyReleased: osd.seekRelease()
+                    }
                 }
+                Slot { Button { id: playBtn; anchors.centerIn: parent; focus: true; icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); flat: true; onActivated: osd.action("pause") } }
+                Slot {
+                    Button {
+                        id: fwd30Btn
+                        anchors.centerIn: parent
+                        icon: "fwd30"; tip: qsTr("Forward 30 s"); flat: true; holdKeys: true
+                        onActivated: osd.action("fwd30")
+                        onKeyHeld: (rep) => { osd.activity(); osd.seekKey(1, rep, 30) }
+                        onKeyReleased: osd.seekRelease()
+                    }
+                }
+                Slot { visible: osd.hasChapters; Button { id: chapterNextBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterNext"; tip: qsTr("Next chapter"); flat: true; onActivated: osd.action("chapterNext") } }
+                Slot { Button { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon: "nextEpisode"; tip: qsTr("Next episode"); flat: true; onActivated: osd.action("next") } }
             }
 
             // Picture & sound

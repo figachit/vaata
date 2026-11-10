@@ -8,6 +8,7 @@ Rectangle {
     id: pill
     property string label
     property string count: ""
+    property int news: 0              // new episodes in this tab: an amber "+2" chip before the count
     property bool sel: false
     property bool lit: false
     property bool selFill: true       // the selected tab fills in (Home's: only while browsing)
@@ -34,6 +35,7 @@ Rectangle {
             id: name
             text: pill.label
             color: pill.lit ? Theme.bg : pill.sel || pill.hovered ? Theme.text : Theme.textDim
+            Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
             font.family: Theme.font
             font.pixelSize: pill.fontSize
             font.weight: pill.caps ? Font.Bold : Font.DemiBold
@@ -45,10 +47,18 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: pill.count
             color: pill.lit ? Theme.inkOnLight : Theme.textFaint   // 5.5:1 on the lit pill
+            Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
             font.family: Theme.font
             font.pixelSize: pill.fontSize
             font.weight: Font.DemiBold
             font.features: { "tnum": 1 }
+        }
+        Badge {
+            kind: "new"
+            text: "+" + pill.news
+            shown: pill.news > 0
+            visible: opacity > 0 && pill.news > 0   // takes no room otherwise
+            anchors.verticalCenter: name.verticalCenter
         }
         Rectangle {
             visible: pill.chip && pill.count !== ""
@@ -60,11 +70,13 @@ Rectangle {
             // chip on a translucent tab vanished on light ones); on the lit
             // (white) tab, a shade of it.
             color: pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
+            Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
             Text {
                 id: chipText
                 anchors.centerIn: parent
                 text: pill.count
                 color: pill.lit ? Qt.rgba(0, 0, 0, 0.7) : pill.sel ? Theme.text : Theme.textDim
+                Behavior on color { ColorAnimation { duration: Theme.anim } }   // with the pill
                 font.family: Theme.font
                 font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold
