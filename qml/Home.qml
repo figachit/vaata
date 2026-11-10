@@ -63,7 +63,10 @@ FocusScope {
     property var absentDrives: []
     function refresh() {
         stale = false
-        absentDrives = library.absentDrives()
+        // (Not during a scan: it changes the library every 400 ms, and the
+        // pill is hidden then anyway, see `away`. The scan's last change
+        // refreshes it.)
+        if (!library.scanning) absentDrives = library.absentDrives()
         // The row is ordered by recency, so titles move: keep focus on the
         // same title, not the same place. Coming back from playback, focus
         // the title just played (it moved to the front).
@@ -85,14 +88,19 @@ FocusScope {
         // goes back to the gutter by hand.)
         if (at === 0) row.contentX = row.originX - row.leftMargin
         else if (at > 0) row.positionViewAtIndex(at, ListView.Contain)
-        loadGrid()
+        // The grid is below the fold until browsing starts: copying every
+        // card into QML on each change (a scan makes one every 400 ms)
+        // would stall the page for nothing. enterBrowse() catches up.
+        if (browsing) loadGrid(); else gridStale = true
         refreshCounts()
         Qt.callLater(focusContent)
     }
     // Switching category only reloads that grid; the counts on the tabs
     // change with the library or the options, not with the tab.
     property var gridOptionsNow: ({})   // the shown category's sort & filter (for its empty state)
+    property bool gridStale: true   // the library changed since gridItems was read
     function loadGrid() {
+        gridStale = false
         gridOptionsNow = settings.gridOptions(category)
         gridItems = library.browseGrid(category, gridOptionsNow)
         Theme.syncView(grid, gridKeys, gridItems, Theme.cardKey)
@@ -151,6 +159,7 @@ FocusScope {
     function enterBrowse(cat) {
         if (cat !== undefined && cat !== category) { category = cat; loadGrid(); grid.currentIndex = 0 }
         browsing = true
+        if (gridStale) loadGrid()
         tabsFocus.forceActiveFocus()
     }
     function leaveBrowse() {

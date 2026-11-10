@@ -239,14 +239,96 @@ files. A new interaction reuses an existing cue; a new cue needs a rank in `UiSo
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
 - **Badges** (`Badge`): one size and shape (22 px pill, 12 px semi-bold, even-width digits, 6 px from the edge)
-  in three kinds. *Current* (accent, dark text): the one in use, e.g. Now on a chapter, In use on artwork.
-  *Favorite*: a red circle with a white ♥. *Neutral* (bg at 80%, hairline edge, white text): information, e.g. a
-  show's unwatched count, an image's size. Placement by meaning: state at the top right, the heart always in the
+  in four kinds. *Current* (accent, dark text): the one in use, e.g. Now on a chapter, In use on artwork.
+  *New* (the same amber): what arrived since you last looked, see below; the word or the "+" says which of the
+  two. *Favorite*: a red circle with a white ♥. *Neutral* (bg at 80%, hairline edge, white text): information,
+  e.g. a show's watched of all, an image's size. Placement by meaning: state at the top right, the heart always in the
   very corner and other state to its left; facts at the bottom right; the progress bar along the bottom; the top
   left stays empty (posters often put their own title art there).
 - **New titles** (arrived in a later scan, never focused; the Home grid only): a soft light outline (text at 40%,
   2 px, not the accent: a hint, quieter than a favourite) on the focus ring's line until first focused, and a soft band of light that sweeps across the cover once when the grid comes
   into view (staggered 50 ms per tile, capped; none with Reduce motion). Not new after a month either way.
+- **New episodes** (unwatched, arrived in a later scan, not yet focused): an amber *New* badge at the top right,
+  with the other state: "+2" on a show's cover and on a season's tab (two new episodes in it; the tab's chip sits
+  before the count), "New" on an episode tile or a film. A show's cover has no count of watched episodes: a
+  series under way shows the progress bar along the bottom (episodes watched of all), while a season's tab
+  counts them ("3/10"). Each new
+  episode stops counting when it is focused in the strip, watched, or a month old, so "+2" becomes "+1", then
+  goes. Focusing the cover only clears the outline above, not the count, so a scroll past it doesn't spend it.
+- **Toggles** name the action while off and the state while on: Mark watched → Watched, Add to favorites →
+  Favorite. In menus and hints, the action either way: Mark watched / Mark unwatched. Never "Toggle".
+- **Resume** names where: "Resume from 29:33" for a film, "Resume S1:E2" or "Resume Part 2" when there's a
+  strip. Going back to the start is always "Start over".
+- **Dialogs:** the title is the question or what happened ("Remove “Gilda”?", "Couldn't play this file"); the
+  confirming button repeats its verb ("Remove", "Delete permanently"); **Cancel** abandons a pending action,
+  **Back** leaves an error or a page. No "Yes/No".
+- **Toasts** state the result in the past or present, with the title in quotes: "“Gilda” removed from the
+  library", "“Mirror” is now a series". Errors lead with what happened, then the likely cause or fix.
+- **Hints** under the screen are one or two words per button (Open, Options, Back, Adjust for ◀▶, Change for A
+  on a value), and match what the button does right now ("Mark unwatched" on a watched episode).
+
+## Icons
+
+`Icon.qml` draws every icon as a vector path (Qt Quick Shapes), from **Tabler Icons** (MIT,
+`licenses/tabler-icons.txt`): 24×24 grid, 2 px stroke, round caps and joins; Play, Pause, Next episode and the
+heart come from Tabler's filled set. A new icon is taken from Tabler first (paste its path data, drop the empty
+`M0 0h24v24H0z` frame). The only ones of our own are Autoplay and Stop after this (an arrow that carries on, with
+a play or stop mark), drawn on the same grid and stroke. Audio is Tabler's waveform. Text marks (★ rating, ♥ and
+✓ in season tabs, ◀ ▶ on adjustable rows) are still font glyphs.
+
+## Sound
+
+Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings → Appearance → Interface
+sounds). One sound per press, the most telling of what it did (toggle, remove… over a plain move); only in
+answer to the user (a page loading stays quiet). Pages and menus/dialogs have their own open and close sounds,
+which replace the click or B that caused them; in the player only while paused. Sounds are WAV files named by cue in `sounds/` (UI SFX "zen", CC0), so a set is swapped by replacing
+files. A new interaction reuses an existing cue; a new cue needs a rank in `UiSounds.cpp`.
+
+## Layout
+
+- `Theme.px(v)` scales a 1280×800 design value to the screen (`min(width / 1280, height / 800)`, at least 0.6).
+  All sizes go through it.
+- `gutter` 48 px on the sides of every screen; `radius` 8 px for tiles, panels and buttons' corners.
+- **Home grid** fills the width between the gutters: the column count keeps covers nearest 150 px, then
+  whole-pixel cells stretch them slightly (under ±8%) so the columns end exactly at both gutters. Fractional
+  cell widths make the grid drop a column; keep cells whole pixels.
+- **Covers** are 2:3, backdrops and stills 16:9. Images are decoded at their displayed size
+  (`sourceSize.width ≈ shown width × 1.15`); TMDB posters are fetched at w342, so covers stay sharp up to ~340 px.
+- **Title page:** the cover is as tall as the info column beside it, so its top meets the logo and its bottom
+  the buttons.
+- **Artwork picker:** two titled rows that scroll sideways, Covers then Backdrops.
+
+## Surfaces and states
+
+- **Focus:** the focused item grows by about 16 px (whatever its size) and gets a 3 px `text`-coloured ring that
+  sits *outside* the image (radius + 3). Outlines drawn on top of a square image show its corners past their
+  rounded ones; keep rings and the accent "In use" outline outside.
+- **Covers, stills and artwork thumbnails** have slightly rounded corners (`coverRadius`, 4 px, drawn with a
+  mask by `RoundedImage`); their focus ring and hold outline sit 3 px outside at 7 px, so the curves are concentric.
+  Every cover has a 1 px `hairline` (white at 12%) just inside its edge, so dark art doesn't melt into the
+  dark background.
+- **Pills** for tabs and selections: focused = `text` fill with dark text; selected while focus is elsewhere =
+  `fillSelected` with `text`; hover = `fillControl`.
+- **Glass bars** (`GlassPanel`): the Home category bar and the bottom hint strip while browsing. A blurred,
+  tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
+  62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
+- **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
+- **Badges** (`Badge`): one size and shape (22 px pill, 12 px semi-bold, even-width digits, 6 px from the edge)
+  in four kinds. *Current* (accent, dark text): the one in use, e.g. Now on a chapter, In use on artwork.
+  *New* (the same amber): what arrived since you last looked, see below; the word or the "+" says which of the
+  two. *Favorite*: a red circle with a white ♥. *Neutral* (bg at 80%, hairline edge, white text): information,
+  e.g. a show's watched of all, an image's size. Placement by meaning: state at the top right, the heart always in the
+  very corner and other state to its left; facts at the bottom right; the progress bar along the bottom; the top
+  left stays empty (posters often put their own title art there).
+- **New titles** (arrived in a later scan, never focused; the Home grid only): a soft light outline (text at 40%,
+  2 px, not the accent: a hint, quieter than a favourite) on the focus ring's line until first focused, and a soft band of light that sweeps across the cover once when the grid comes
+  into view (staggered 50 ms per tile, capped; none with Reduce motion). Not new after a month either way.
+- **New episodes** (unwatched, arrived in a later scan, not yet focused): the count says it, in the same place on
+  every surface: a show's cover badge and a season tab's chip read "8+2" (8 unwatched you knew, 2 new; "+2" when
+  all are new) in amber instead of the neutral count; an episode tile or a new film says "New" in the badge slot.
+  Each new episode stops counting when it is focused in the strip, watched, or a month old, so "8+2" becomes
+  "9", then "10" as you look at them. Focusing the cover only clears the outline above, not the count, so a
+  scroll past it doesn't spend it.
 - **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour
   (green ✓, red ♥, as on the covers); no accent ring, so amber stays for the main action.
 - **Watched:** a dark layer over the art until focused (no badge; the grid's Show filter lists watched or not).

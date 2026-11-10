@@ -98,15 +98,29 @@ void Library::markSeen(const QString &type, int id)
         m_db.writeQuiet("UPDATE shows SET new_since=0 WHERE id=?", {id});
     else
         m_db.writeQuiet("UPDATE items SET new_since=0 WHERE id=?", {id});
+    // An episode seen: its show's cover counts one new episode fewer.
+    const int showId = type == QLatin1String("show") ? 0 : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
+    const int fresh = showId > 0
+        ? m_db.scalar(QLatin1String("SELECT COUNT(*) FROM items WHERE show_id=? AND missing=0 AND watched=0 AND new_since > ?"),
+                      {showId, QDateTime::currentSecsSinceEpoch() - 30 * 24 * 3600})
+              .toInt()
+        : 0;
     for (CardCache &cache : m_cards) {
         for (QVariant &v : cache.cards) {
             QVariantMap c = v.toMap();
             if (c.value("id").toInt() == id && c.value("type").toString() == type) {
                 c.insert("isNew", false);
                 v = c;
+            } else if (showId > 0 && c.value("id").toInt() == showId && c.value("type").toString() == QLatin1String("show")) {
+                c.insert("newEpisodes", fresh);
+                v = c;
             }
         }
     }
+    // The lists behind the page (a grid's cover reads "+2") catch up when it
+    // is shown again; a focused episode is rare enough to refresh for.
+    if (showId > 0)
+        scheduleChanged();
 }
 
 QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
@@ -179,6 +193,8 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"runtimeText", sub.mid(1).join(" · ")},
         {"runtimeMin", counts.value("minutes").toInt()},
         {"unwatched", total - seen},
+        // Unwatched episodes that arrived in a later scan and haven't been looked at (part of "unwatched").
+        {"newEpisodes", counts.value("fresh").toInt()},
         {"addedAt", r.value("added_at")},
         {"isNew", isNewSince(r.value("new_since").toLongLong())},
         {"sortTitle", sortTitleOf(r)},
@@ -231,6 +247,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"favorite", show.value("favorite").toBool()},
         {"episodeFavorite", r.value("favorite").toBool()},
         {"airDate", r.value("air_date").toString()},
+        {"isNew", !watched && isNewSince(r.value("new_since").toLongLong())},
     };
 }
 

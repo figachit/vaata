@@ -101,15 +101,15 @@ PlaybackOverlay {
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onActivity: page.restartOsdTimer()
         onHideRequested: page.hideOsd()
-        onSeekKey: (dir, autoRepeat) => mpv.seek(dir * 10)
+        onSeekKey: (dir, autoRepeat, step) => { if (!autoRepeat || !step) mpv.seek(dir * (step || 10)) }
         onVolumeStep: (dir) => page.setVolume(app.volume + dir * 5)
         onVolumeSet: (level) => page.setVolume(level)
         onChapterSeek: (t) => mpv.seek(t, true)
         onAction: (key) => {
             switch (key) {
             case "pause": mpv.togglePause(); break
-            case "back10": mpv.seek(-10); break
-            case "fwd10": mpv.seek(10); break
+            case "back30": mpv.seek(-30); break
+            case "fwd30": mpv.seek(30); break
             case "chapterPrev": mpv.command(["add", "chapter", -1]); break
             case "chapterNext": mpv.command(["add", "chapter", 1]); break
             case "volume": page.toggleMute(); break

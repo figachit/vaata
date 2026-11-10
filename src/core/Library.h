@@ -74,6 +74,7 @@ public:
     // --- Playback ---------------------------------------------------------
     Q_INVOKABLE QVariantMap playInfo(int itemId);
     Q_INVOKABLE int nextEpisode(int itemId);
+    Q_INVOKABLE int prevEpisode(int itemId);
     // Returns true when this call marked the item as watched.
     Q_INVOKABLE bool saveProgress(int itemId, double position, double duration);
     // One viewing ended: `seconds` actually played (not position), and
@@ -154,6 +155,10 @@ public:
     // Likewise only the newest request is answered; cancelArtworkOptions() drops the one in flight.
     Q_INVOKABLE void artworkOptions(const QString &type, int id);
     Q_INVOKABLE void cancelArtworkOptions();
+    // The picker's thumbnails are kept on disk for a couple of days, so
+    // opening it again is instant. previewFor() is the file's URL when it is
+    // already kept, else empty (artworkPreviewReady follows when it is).
+    Q_INVOKABLE QString previewFor(const QString &thumbUrl) const;
     // kind "poster" or "fanart"; path is TMDB's image path.
     Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path);
     // Back to TMDB's default artwork.
@@ -191,6 +196,8 @@ signals:
     void playingChanged();
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
+    // `source` is the kept file's URL, or the original one when saving failed.
+    void artworkPreviewReady(const QString &thumbUrl, const QString &source);
     void identifyResults(const QVariantList &results);
     // Titles found again after their drive was away; `drive` is its name, or empty.
     void titlesReturned(int titles, const QString &drive);
@@ -293,6 +300,7 @@ private:
     int m_identifyGeneration = 0;
     int m_artworkGeneration = 0;
     ImageCache m_images;
+    ImageCache m_previews; // artwork picker thumbnails, swept after kPreviewDays
     QFutureWatcher<QList<ScanEntry>> m_scanWatcher;
     QFileSystemWatcher m_fsWatcher;
     QTimer m_rescanTimer;
@@ -349,6 +357,7 @@ private:
     // Episode stills taken from the video, one file at a time.
     QString m_framesDir;
     QString m_imagesDir;
+    QString m_previewsDir;
     QTimer m_upkeepTimer;
     QThreadPool m_framePool;
     QFutureWatcher<bool> m_frameWatcher;

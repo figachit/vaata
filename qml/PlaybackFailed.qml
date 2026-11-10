@@ -10,7 +10,10 @@ Item {
     anchors.fill: parent
     z: 6
     visible: failView.playback.failure !== ""
-    Rectangle { anchors.fill: parent; color: "#CC000000" }
+    // "No signal": the test card, dimmed enough that the card's text and
+    // buttons stay clear on it.
+    TestCard { anchors.fill: parent }
+    Rectangle { anchors.fill: parent; color: "#B3000000" }
     MouseArea { anchors.fill: parent }
     EmptyState {
         id: failCard

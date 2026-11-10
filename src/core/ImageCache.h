@@ -17,6 +17,9 @@ public:
     // Calls back with the local path (empty on failure). Immediate if cached.
     void fetch(const QString &url, Callback cb);
     QString localPathFor(const QString &url) const;
+    // Forgets downloads that haven't started (their callbacks get an empty
+    // path); those already running finish and stay cached.
+    void dropQueued();
 
 private:
     void pump();

@@ -727,6 +727,13 @@ QPair<QString, int> Library::artTarget(const QString &type, int id)
 void Library::cancelArtworkOptions()
 {
     ++m_artworkGeneration;
+    m_previews.dropQueued(); // the picker is gone: don't download the rest
+}
+
+QString Library::previewFor(const QString &thumbUrl) const
+{
+    const QString local = m_previews.localPathFor(thumbUrl);
+    return !thumbUrl.isEmpty() && QFileInfo(local).size() > 0 ? QUrl::fromLocalFile(local).toString() : QString();
 }
 
 void Library::artworkOptions(const QString &type, int id)
@@ -793,6 +800,18 @@ void Library::artworkOptions(const QString &type, int id)
              {"currentBackdrop",
               current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280", "original"},
                       cur.value("fanart_path").toString())}});
+        // Keep the thumbnails, in the order they're shown (four at a time);
+        // the picker swaps each in as it lands.
+        for (const QVariantList &list : {posters, backdrops}) {
+            for (const QVariant &v : list) {
+                const QString thumb = v.toMap().value("thumb").toString();
+                m_previews.fetch(thumb, [this, thumb, generation](const QString &local) {
+                    if (generation != m_artworkGeneration)
+                        return;
+                    emit artworkPreviewReady(thumb, local.isEmpty() ? thumb : QUrl::fromLocalFile(local).toString());
+                });
+            }
+        }
     });
 }
 

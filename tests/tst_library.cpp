@@ -350,6 +350,8 @@ private slots:
         const int second = parts.value(1).toMap().value("id").toInt();
         QCOMPARE(lib.playInfo(first).value("nextId").toInt(), second);
         QCOMPARE(lib.playInfo(second).value("nextId").toInt(), -1);
+        QCOMPARE(lib.playInfo(first).value("prevId").toInt(), -1);
+        QCOMPARE(lib.playInfo(second).value("prevId").toInt(), first);
 
         // Part 1 done, part 2 half way: three quarters, resume in part 2.
         lib.saveProgress(first, 7000, 7000);
@@ -358,6 +360,37 @@ private slots:
         QCOMPARE(lib.details("movie", first).value("playId").toInt(), second);
         lib.setWatched("movie", first, true);
         QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
+    }
+
+    // Previous and next walk the same list: across seasons, past a missing
+    // file, and a special (season 0) has neither.
+    void episodesNeighbours()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Show/Season 1/Show.S01E01.mkv", 'a');
+        write(r, "Show/Season 1/Show.S01E02.mkv", 'b');
+        write(r, "Show/Season 2/Show.S02E01.mkv", 'c');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        // Episode ids in order, found through next from the first one.
+        const QVariantMap show = card(lib, "Show");
+        QVERIFY(!show.isEmpty());
+        const int first = lib.details("show", show.value("id").toInt()).value("playId").toInt();
+        QVERIFY(first > 0);
+        QCOMPARE(lib.prevEpisode(first), -1);
+        const int second = lib.nextEpisode(first);
+        const int third = lib.nextEpisode(second);
+        QVERIFY(second > 0 && third > 0);
+        QCOMPARE(lib.nextEpisode(third), -1);
+        QCOMPARE(lib.prevEpisode(third), second);
+        QCOMPARE(lib.prevEpisode(second), first);
+        QCOMPARE(lib.playInfo(third).value("prevId").toInt(), second);
     }
 
     // Cached files: one a title uses stays, one nobody uses goes; a missing

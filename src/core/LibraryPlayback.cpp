@@ -67,6 +67,7 @@ QVariantMap Library::playInfo(int itemId)
         {"subFile", r.value("sub_file").toString()},
         {"kind", r.value("kind")},
         {"nextId", nextEpisode(itemId)},
+        {"prevId", prevEpisode(itemId)},
         {"season", r.value("kind") == "episode" ? r.value("season").toInt() : 0},
         {"episode", r.value("kind") == "episode" ? r.value("episode").toInt() : 0},
         {"showId", r.value("show_id").toInt()},
@@ -110,6 +111,26 @@ int Library::nextEpisode(int itemId)
                       "ORDER BY season, episode LIMIT 1",
                       {r.value("show_id"), r.value("season").toInt() * 10000 + r.value("episode").toInt()});
     return next.isValid() ? next.toInt() : -1;
+}
+
+int Library::prevEpisode(int itemId)
+{
+    const QVariantMap r = m_db.row("SELECT show_id, season, episode, kind FROM items WHERE id=?", {itemId});
+    if (r.value("kind") == "movie") {
+        const QList<int> parts = filmParts(itemId);
+        const qsizetype i = parts.indexOf(itemId);
+        return i > 0 ? parts.at(i - 1) : -1;
+    }
+    if (r.value("kind") != "episode")
+        return -1;
+    // Specials (season 0) are left out, as nextEpisode() does, so the two walk the same list.
+    if (r.value("season").toInt() <= 0)
+        return -1;
+    const QVariant prev
+        = m_db.scalar("SELECT id FROM items WHERE show_id=? AND missing=0 AND season>0 AND (season*10000+episode) < ? "
+                      "ORDER BY season DESC, episode DESC LIMIT 1",
+                      {r.value("show_id"), r.value("season").toInt() * 10000 + r.value("episode").toInt()});
+    return prev.isValid() ? prev.toInt() : -1;
 }
 
 bool Library::saveProgress(int itemId, double position, double duration)

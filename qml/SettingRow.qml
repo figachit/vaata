@@ -9,7 +9,7 @@ Rectangle {
     property string value
     property string detail
     property bool current: false
-    property bool selected: false     // radio-style tick
+    property bool selected: false     // radio-style pick: a check at the right edge, so every label starts at the same left edge
     property bool adjustable: false
     property bool header: false
     readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)   // see app.hoverAt
@@ -43,7 +43,7 @@ Rectangle {
                   bottom: root.detail !== "" ? undefined : parent.bottom; bottomMargin: root.header ? Theme.px(8) : 0 }
         verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
         height: root.detail !== "" ? implicitHeight : undefined
-        text: (root.selected ? "●  " : "") + root.label
+        text: root.label
         color: root.header ? Theme.textFaint : root.current ? Theme.bg : Theme.text
         font.family: Theme.font
         font.pixelSize: root.header ? Theme.fontSmall : Theme.fontBody
@@ -55,7 +55,7 @@ Rectangle {
     Text {
         id: detailText
         visible: root.detail !== ""
-        anchors { left: parent.left; leftMargin: Theme.px(14) + (root.selected ? Theme.px(22) : 0); right: valueText.left; rightMargin: Theme.px(10)
+        anchors { left: parent.left; leftMargin: Theme.px(14); right: valueText.left; rightMargin: Theme.px(10)
                   bottom: parent.bottom; bottomMargin: Theme.px(9) }
         text: root.detail
         color: root.current ? Theme.inkOnLight : Theme.textFaint
@@ -67,12 +67,21 @@ Rectangle {
     }
     Text {
         id: valueText
-        anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Theme.px(14) + (root.selected ? tick.width + Theme.px(8) : 0); verticalCenter: parent.verticalCenter }
         text: root.adjustable && (root.current || root.hovered) ? "◀  " + root.value + "  ▶" : root.value
         color: root.current ? Theme.bg : Theme.text   // values read as content, not as actions
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
         font.weight: Font.DemiBold
+    }
+
+    // The picked row's mark: a shape, not only a colour, dark on the lit row.
+    Icon {
+        id: tick
+        visible: root.selected
+        anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+        name: "check"
+        color: root.current ? Theme.bg : Theme.accent
     }
 
     // Click targets over the ◀ / ▶ arrows.

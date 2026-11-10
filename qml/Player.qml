@@ -39,6 +39,7 @@ PlaybackOverlay {
     property string failedDrive: ""
 
     readonly property bool hasNext: (info.nextId || -1) > 0
+    readonly property bool hasPrev: (info.prevId || -1) > 0
     // Read once: each read of mpv.chapters builds a new JavaScript array.
     readonly property var chapters: mpv.chapters
     readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < chapters.length ? chapters[mpv.chapter] : null
@@ -147,6 +148,10 @@ PlaybackOverlay {
         mpv.stop()
         app.back()
     }
+    function playPrev() {
+        if (!hasPrev) return
+        load(info.prevId, 0)   // load() saves where this one was left
+    }
     function playNext() {
         if (!hasNext) return
         nextCard.countdown = 15   // the old file's time is still shown until the next one loads
@@ -171,50 +176,90 @@ PlaybackOverlay {
     }
     readonly property var nextInfo: hasNext ? library.playInfo(info.nextId) : ({})
 
+    // A jump of `sec` seconds that lands exactly there: a relative seek in
+    // mpv snaps to a keyframe, which can be several seconds off, so this
+    // seeks to an absolute time. Taps in quick succession add up from the
+    // last target, as mpv's position hasn't caught up yet.
+    property real jumpTarget: 0
+    property real jumpAt: 0
+    function jump(sec) {
+        var now = Date.now()
+        var base = now - jumpAt < 700 ? jumpTarget : mpv.position
+        jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, base + sec))
+        jumpAt = now
+        mpv.seek(jumpTarget, true)
+    }
+    // The bar comes up for a seek by key; from a control button the
+    // focus stays on that button.
+    function showBar() { showOsd(osd.activeFocus ? undefined : "bar") }
     function seekBy(sec) {
-        mpv.seek(sec, false)
-        showOsd("bar")
+        jump(sec)
+        showBar()
     }
     // ◀▶ seeking, as on TV apps:
-    //  • a tap jumps exactly 10 s;
-    //  • holding scrubs a preview marker (the video keeps playing) that
-    //    speeds up the longer the button is held, capped relative to the
-    //    film's length; releasing jumps there, B cancels.
+    //  • a tap jumps exactly `step` seconds (10 on the bar, 30 on the 30 s
+    //    buttons), on release, so a press that turns out to be a hold never
+    //    jumps first;
+    //  • holding past Theme.scrubDelay scrubs a preview marker (the video
+    //    keeps playing) that speeds up the longer the button is held, capped
+    //    relative to the film's length; releasing jumps there, B cancels.
+    // Key repeats before the delay are ignored: a gamepad starts repeating
+    // after 380 ms, and one early repeat must not turn a tap into a scrub.
     property real scrubPos: 0
     property real holdStart: 0
+    property real scrubStart: 0
     property real lastTick: 0
-    function seekKey(dir, autoRepeat) {
+    property bool tapPending: false
+    property int tapDir: 0
+    property int tapStep: 10
+    function seekKey(dir, autoRepeat, step) {
         var now = Date.now()
         if (!autoRepeat) {
             if (scrubbing) commitScrub()
+            else flushTap()
             holdStart = now
-            lastTick = now
-            seekBy(dir * 10)
+            tapDir = dir
+            tapStep = step || 10
+            tapPending = true
             return
         }
         if (!scrubbing) {
+            if (!tapPending || now - holdStart < Theme.scrubDelay) return
+            tapPending = false
             scrubbing = true
-            scrubPos = mpv.position
+            scrubPos = mpv.position   // nothing was seeked yet, so this is where the press began
+            scrubStart = now
+            lastTick = now
         }
-        var held = (now - holdStart) / 1000
+        var held = (now - scrubStart) / 1000
         var dt = Math.min(0.25, (now - lastTick) / 1000)
         lastTick = now
         var speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))   // video seconds per second held
         scrubPos = Math.max(0, Math.min(mpv.duration - 1, scrubPos + dir * speed * dt))
         osd.seekPreview = scrubPos
-        showOsd("bar")
+        showBar()
     }
     function seekRelease() {
         if (scrubbing) commitScrub()
+        else flushTap()
+    }
+    // A tap waits for its release; a release that never came (focus moved
+    // away) must not jump much later, so a tap older than a second is dropped.
+    function flushTap() {
+        if (!tapPending) return
+        tapPending = false
+        if (Date.now() - holdStart < 1000) seekBy(tapDir * tapStep)
     }
     function commitScrub() {
         scrubbing = false
+        jumpAt = 0
         mpv.seek(scrubPos, true)
         osd.endPreview(true)
         player.restartOsdTimer()
     }
     function cancelScrub() {
         scrubbing = false
+        tapPending = false
         osd.endPreview(false)
     }
     function nextChapter() {
@@ -385,13 +430,14 @@ PlaybackOverlay {
         title: player.info.kind === "episode" ? (player.info.code || "") + " · " + (player.info.episodeTitle || "")
              : (player.info.title || "") + (player.info.part > 0 ? " · " + player.info.code : "")
         hasNext: player.hasNext
+        hasPrev: player.hasPrev
         volume: app.volume
         muted: app.muted
         onActivity: player.restartOsdTimer()
         onHideRequested: player.hideOsd()
         // The Up next card sits to the right, above the buttons: ▶ goes on into it.
         onEdgeRight: if (nextCard.visible) nextCard.focusIn()
-        onSeekKey: (dir, autoRepeat) => player.seekKey(dir, autoRepeat)
+        onSeekKey: (dir, autoRepeat, step) => player.seekKey(dir, autoRepeat, step)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
         // A film's parts follow each other like episodes (and the after-this
@@ -406,11 +452,12 @@ PlaybackOverlay {
         onAction: (key) => {
             switch (key) {
             case "pause": mpv.togglePause(); break
-            case "back10": mpv.seek(-10, false); break
-            case "fwd10": mpv.seek(10, false); break
+            case "back30": player.jump(-30); break
+            case "fwd30": player.jump(30); break
             case "chapterPrev": mpv.command(["add", "chapter", -1]); break
             case "chapterNext": player.nextChapter(); break
             case "next": player.playNext(); break
+            case "prev": player.playPrev(); break
             case "autoplay":
                 settings.autoplayNext = !settings.autoplayNext
                 app.toast(settings.autoplayNext ? qsTr("After this episode: play the next") : qsTr("After this episode: stop"))

@@ -16,11 +16,12 @@ QtObject {
         "close":       { s: "M18 6l-12 12 M6 6l12 12" },  // x
         "play":        { f: "M6 4v16a1 1 0 0 0 1.524 .852l13 -8a1 1 0 0 0 0 -1.704l-13 -8a1 1 0 0 0 -1.524 .852z" },  // player-play
         "pause":       { f: "M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z" },  // player-pause
-        "replay":      { s: "M7 9l-3 -3l3 -3 M15.997 17.918a6.002 6.002 0 0 0 -.997 -11.918h-11 M6 14v6 M9 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-backward-10
-        "forward":     { s: "M17 9l3 -3l-3 -3 M8 17.918a5.997 5.997 0 0 1 -5 -5.918a6 6 0 0 1 6 -6h11 M12 14v6 M15 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-forward-10
+        "back30":      { s: "M7 9l-3 -3l3 -3 M15.997 17.918a6.002 6.002 0 0 0 -.997 -11.918h-11 M6 14h2a1.5 1.5 0 0 1 0 3h-1h1a1.5 1.5 0 0 1 0 3h-2 M11 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-backward-30
+        "fwd30":       { s: "M17 9l3 -3l-3 -3 M8 17.918a5.997 5.997 0 0 1 -5 -5.918a6 6 0 0 1 6 -6h11 M10 14h2a1.5 1.5 0 0 1 0 3h-1h1a1.5 1.5 0 0 1 0 3h-2 M15 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-forward-30
         "restart":     { s: "M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5" },  // rotate-clockwise
-        "chapterPrev": { s: "M11 7l-5 5l5 5 M17 7l-5 5l5 5" },  // chevrons-left
-        "chapterNext": { s: "M7 7l5 5l-5 5 M13 7l5 5l-5 5" },  // chevrons-right
+        "chapterPrev": { s: "M18 6l-6 6l6 6 M6 5v14" },  // chevron-left-pipe
+        "chapterNext": { s: "M6 6l6 6l-6 6 M18 5v14" },  // chevron-right-pipe
+        "prevEpisode": { f: "M21 5v14a1 1 0 0 1 -1.504 .864l-12 -7a1 1 0 0 1 0 -1.728l12 -7a1 1 0 0 1 1.504 .864z M4 4a1 1 0 0 0 -.993 .883l-.007 .117v14a1 1 0 0 0 1.993 .117l.007 -.117v-14a1 1 0 0 0 -1 -1z" },  // player-skip-back
         "nextEpisode": { f: "M3 5v14a1 1 0 0 0 1.504 .864l12 -7a1 1 0 0 0 0 -1.728l-12 -7a1 1 0 0 0 -1.504 .864z M20 4a1 1 0 0 1 .993 .883l.007 .117v14a1 1 0 0 1 -1.993 .117l-.007 -.117v-14a1 1 0 0 1 1 -1z" },  // player-skip-forward
         "subtitles":   { s: "M18 5a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3l12 0 M7 15h5 M15 15h2 M17 12h-3 M11 12h-1" },  // subtitles
         "audio":       { s: "M4 10.5v3 M8 7v10 M12 8v8 M16 4v16 M20 10v4" },  // waveform

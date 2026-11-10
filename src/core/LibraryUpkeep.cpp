@@ -27,6 +27,7 @@ constexpr qint64 kRefreshAfter = 30 * kDay; // details and artwork of a title
 constexpr qint64 kRefreshOngoing = 7 * kDay; // a show still airing: new episodes, stills
 constexpr int kRefreshBatch = 5; // titles per round (every 10 minutes while idle)
 constexpr qint64 kKeepYoungFiles = 10 * 60; // an image may be on disk before its row points to it
+constexpr qint64 kPreviewDays = 2; // artwork picker thumbnails: only to open the picker again soon
 constexpr qint64 kChapterThumbDays = 30; // chapter thumbnails are made again when needed
 
 qint64 now()
@@ -156,11 +157,11 @@ void Library::cleanCache()
     collect("SELECT poster FROM seasons");
 
     // The sweep (a stat per cached file) runs in a worker thread.
-    const QString images = m_imagesDir, frames = m_framesDir;
+    const QString images = m_imagesDir, frames = m_framesDir, previews = m_previewsDir;
     // Measured again on this thread once the sweep is done (then() with a
     // context: no watcher object to own, and nothing runs if the library is
     // gone).
-    (void)QtConcurrent::run([used, images, frames, t = now()]() {
+    (void)QtConcurrent::run([used, images, frames, previews, t = now()]() {
         int removed = 0;
         qint64 bytes = 0;
         auto sweep = [&](const QString &dir, qint64 keepFor, bool onlyUnused) {
@@ -178,6 +179,7 @@ void Library::cleanCache()
         sweep(images, kKeepYoungFiles, true);
         sweep(frames, kKeepYoungFiles, true);
         sweep(frames + "/chapters", kChapterThumbDays * kDay, false);
+        sweep(previews, kPreviewDays * kDay, false);
         if (removed > 0)
             qInfo() << "Cache cleanup:" << removed << "files," << bytes / 1024 << "KiB";
     }).then(this, [this]() { measureCache(); });
@@ -195,7 +197,7 @@ void Library::measureCache()
         m_cacheBytes = watcher->result();
         emit cacheBytesChanged();
     });
-    watcher->setFuture(QtConcurrent::run([dirs = QStringList{m_imagesDir, m_framesDir}]() {
+    watcher->setFuture(QtConcurrent::run([dirs = QStringList{m_imagesDir, m_framesDir, m_previewsDir}]() {
         qint64 total = 0;
         for (const QString &dir : dirs)
             total += pathSize(dir);
@@ -205,7 +207,7 @@ void Library::measureCache()
 
 void Library::clearCache()
 {
-    for (const QString &dir : {m_imagesDir, m_framesDir}) {
+    for (const QString &dir : {m_imagesDir, m_framesDir, m_previewsDir}) {
         QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext())
             QFile::remove(it.next());
