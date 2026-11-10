@@ -10,6 +10,8 @@ FocusScope {
     property bool primary: false
     property bool danger: false        // destructive action: red
     property bool checked: false
+    property real iconStroke: 2        // outline width of the icon (on its 24 grid)
+    property color restFill: Theme.fillControl   // the resting background (a button over artwork can be darker)
     property bool flat: false          // no background until focused/hovered
     property string tip                // label shown above an icon button after resting on it
     // How long focus or the pointer must rest before the tip shows: long
@@ -37,6 +39,7 @@ FocusScope {
     // Search and Settings): a dim icon at rest, brighter on hover, and the
     // label slides out beside the icon only while focused.
     property bool subtle: false
+    property bool dimResting: true     // a subtle button's icon is dim at rest (off: full white, over artwork)
     // (Its glyph hint, when shown, brings the label out too: "Y Search".)
     readonly property bool collapsed: subtle && !activeFocus && !hintShown
     signal activated()
@@ -76,7 +79,7 @@ FocusScope {
         color: root.lit ? (root.danger ? Theme.dangerFill : root.primary ? Theme.accent : Theme.text)
                                 : root.hovered ? Theme.fillStrong
                                 : root.flat ? "transparent"
-                                : (root.primary ? Theme.fillSelected : Theme.fillControl)
+                                : (root.primary ? Theme.fillSelected : root.restFill)
         border.width: root.checked && !root.lit && !root.tinted ? Theme.px(2) : 0
         border.color: Theme.accent
         Behavior on color { ColorAnimation { duration: Theme.anim } }
@@ -86,7 +89,7 @@ FocusScope {
     // or the light pill of a focused plain button.
     readonly property color fg: root.lit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
                                          : root.danger ? Theme.danger
-                                         : root.subtle && !root.hovered ? Theme.textDim : Theme.text
+                                         : root.subtle && root.dimResting && !root.hovered ? Theme.textDim : Theme.text
     // The label, glyph and icon follow the pill's colour change with the
     // same animation, so they never show another state than the pill mid-way.
     property color fgNow: fg
@@ -115,6 +118,7 @@ FocusScope {
             name: root.icon
             color: root.iconNow
             size: root.iconOnly ? Theme.px(24) : Theme.px(20)
+            stroke: root.iconStroke
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {

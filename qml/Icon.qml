@@ -9,6 +9,7 @@ Item {
     property string name
     property color color: Theme.text
     property real size: Theme.px(22)
+    property real stroke: 2           // outline width on the 24 grid (thicker for a small icon that must stay bold)
     implicitWidth: size
     implicitHeight: size
 
@@ -24,7 +25,7 @@ Item {
 
         ShapePath {
             strokeColor: root.def.s ? root.color : "transparent"
-            strokeWidth: 2
+            strokeWidth: root.stroke
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

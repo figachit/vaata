@@ -237,6 +237,13 @@ files. A new interaction reuses an existing cue; a new cue needs a rank in `UiSo
 - **Glass bars** (`GlassPanel`): the Home category bar and the bottom hint strip while browsing. A blurred,
   tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
+- **Home's controls:** Search is a magnifier at the top left and Settings a gear at the top right, in the same
+  corners on the hero screen and while browsing (where they ride in the category bar, flat and dim). On the hero
+  screen they have a translucent dark fill (`panel` 45%) and a full-white icon, so they read over any artwork
+  (nothing else up there to read them on, as for the notices under Search); the hint bar is centred between them (both widen
+  when their key hints show). The categories stay a plain centred group. ◀ past the first category reaches Search, ▶ past the last
+  reaches Settings; ▲ from the row reaches Search. Y (or typing) still opens Search on the hero screen, View opens
+  Settings.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
 - **Badges** (`Badge`): one size and shape (22 px pill, 12 px semi-bold, even-width digits, 6 px from the edge)
   in four kinds. *Current* (accent, dark text): the one in use, e.g. Now on a chapter, In use on artwork.
@@ -312,6 +319,13 @@ files. A new interaction reuses an existing cue; a new cue needs a rank in `UiSo
 - **Glass bars** (`GlassPanel`): the Home category bar and the bottom hint strip while browsing. A blurred,
   tinted live copy of the grid scrolling under them (blur at half resolution, on a solid `bg` base, tint `bg` at
   62%). Content scrolls under them; margins keep the focused cover and the first and last rows clear.
+- **Home's controls:** Search is a magnifier at the top left and Settings a gear at the top right, in the same
+  corners on the hero screen and while browsing (where they ride in the category bar, flat and dim). On the hero
+  screen they have a translucent dark fill (`panel` 45%) and a full-white icon, so they read over any artwork
+  (nothing else up there to read them on, as for the notices under Search); the hint bar is centred between them (both widen
+  when their key hints show). The categories stay a plain centred group. ◀ past the first category reaches Search, ▶ past the last
+  reaches Settings; ▲ from the row reaches Search. Y (or typing) still opens Search on the hero screen, View opens
+  Settings.
 - **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
 - **Badges** (`Badge`): one size and shape (22 px pill, 12 px semi-bold, even-width digits, 6 px from the edge)
   in four kinds. *Current* (accent, dark text): the one in use, e.g. Now on a chapter, In use on artwork.

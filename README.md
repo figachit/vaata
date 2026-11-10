@@ -111,7 +111,9 @@ keyboard. ▲▼ change hours/minutes/seconds, ◀▶ pick the field, A jumps; o
 
 **Home.** ◀▶ move along the row, ▼ goes to the categories and the grid (◀▶ or LB/RB switch category),
 B or ▲ at the top returns to the row. The last tile of the row, *Browse all*, opens the grid too.
-Search sits at the left end of the category bar and Settings at the right (◀ past the first tab, ▶ past the last).
+Search is at the top left and Settings at the top right, on the home screen and in the grid (◀ past the first
+category reaches Search, ▶ past the last reaches Settings; ▲ from the row reaches Search). Y or typing opens
+Search, View opens Settings.
 *Other* lists titles from library folders whose type is set to **Other** in Settings (home videos, clips…).
 Titles without artwork get an aurora backdrop in the colour of their title card.
 
