@@ -1,12 +1,6 @@
 import QtQuick
 
-// A fade between two opacities of one colour, for shading art behind text.
-// A plain two-stop gradient changes at a constant rate and then stops
-// changing where it meets solid or clear; the eye sees that kink as a light
-// band. This one eases in and out (smoothstep, flat at both ends), drawn
-// with enough stops that the steps don't show.
-// `start` and `end` (0..1 along the rectangle) bound the fade; before and
-// after it the colour stays at `from` and `to`.
+// Fades between two opacities of one colour, for shading art behind text. Eased in and out (smoothstep) with enough stops that no kink shows: a straight ramp shows a light band where it meets solid or clear. `start` and `end` (0..1 along the rectangle) bound the fade.
 Rectangle {
     id: root
     property color tone: Theme.bg

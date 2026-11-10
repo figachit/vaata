@@ -1,4 +1,4 @@
-// Scanning the library folders into the database, and the background work on files: content hashes and video stills.
+// Scans the library folders into the database, and background work on files: hashes and stills.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -29,9 +29,7 @@
 
 using namespace LibraryInternal;
 
-// ---------------------------------------------------------------------------
-// Scanning
-// ---------------------------------------------------------------------------
+// --- Scanning ---
 void Library::rescan()
 {
     if (m_scanning) {
@@ -42,8 +40,7 @@ void Library::rescan()
     emit scanningChanged();
     setStatus(tr("Scanning library…"));
     const QList<LibraryRoot> roots = m_settings->libraryRoots();
-    // A new file the same size as one already known may be that file, moved
-    // or renamed: hash it so applyScan() can tell.
+    // A new file of a known size may be a moved or renamed file: hash it so applyScan() can tell.
     QSet<QString> knownPaths;
     QSet<qint64> knownSizes;
     {
@@ -62,10 +59,8 @@ void Library::rescan()
     }));
 }
 
-// What a scan works with: the rows already known, and what it found and
-// changed so far (reported when it's done).
+// What a scan works with: known rows, and what it changed so far.
 struct ScanState {
-    // An existing row, keyed by path.
     struct Known {
         int id;
         qint64 size;
@@ -73,22 +68,20 @@ struct ScanState {
         QString hash;
         int showId;
         bool missing;
-        // What the scan sets, to skip rows that wouldn't change.
+        // Skips rows that would not change.
         QString kind;
         int season, episode, episodeEnd;
         QString guessTitle;
         int guessYear;
         bool locked;
-        QString kindLock; // "movie" / "episode": what the user made it (convertToMovies / convertToShow)
+        QString kindLock; // "movie" or "episode": set by convertToMovies / convertToShow
         int part;
     };
     QHash<QString, Known> known;
     QHash<QString, int> showIds; // show key -> id
-    // Known files not found by this scan, by size: a new file may be one of
-    // them moved or renamed, and then keeps its watch state and metadata.
+    // Known files this scan did not find, by size: a new file may be one moved or renamed, and keeps its watch state and metadata.
     QHash<qint64, QList<QString>> gone;
-    // Titles that arrive after the first scan are new until first focused;
-    // on the first scan everything arrives at once, so nothing is.
+    // Titles arriving after the first scan are new until focused. The first scan's titles are not.
     qint64 newSince = 0;
 
     QSet<QString> seen;
@@ -105,8 +98,7 @@ struct ScanState {
     QSet<int> goneShows;
     QString goneFrom;
 
-    // The known path a new file was moved from (same size, and the same
-    // content hash, or the same name when either has no hash yet), if any.
+    // The known path a new file was moved from: same size and same content hash, or name when there is no hash yet.
     QString movedFrom(const ScanEntry &e)
     {
         const auto it = gone.find(e.size);
@@ -134,7 +126,7 @@ void Library::applyScan(const QList<ScanEntry> &entries)
             applyScanEntry(st, found);
     for (auto it = st.showAdded.cbegin(); it != st.showAdded.cend(); ++it)
         m_db.write("UPDATE shows SET added_at=? WHERE id=? AND added_at<?", {it.value(), it.key(), it.value()});
-    // A new show, or new episodes of one already here: the show is new again.
+    // New episodes make the show new again.
     if (st.newSince > 0)
         for (const int id : std::as_const(st.showsWithNew))
             m_db.write("UPDATE shows SET new_since=? WHERE id=?", {st.newSince, id});
@@ -170,9 +162,7 @@ void Library::loadScanState(ScanState &st, const QList<ScanEntry> &entries)
     st.newSince = st.known.isEmpty() ? 0 : QDateTime::currentSecsSinceEpoch();
 }
 
-// What the user made a file stays, whatever its name says: a movie (from a
-// show's file), or an episode in the show it was put in, at its place there
-// (the show keeps its key, so the lookup in applyScanEntry finds it).
+// A user's conversion sticks: a movie from a show's file, or an episode in the show it was put in. The show keeps its key, so applyScanEntry finds it.
 void Library::keepUserKind(ScanEntry &e, const ScanState &st)
 {
     const auto k = st.known.constFind(e.path);
@@ -239,8 +229,7 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
         ++st.added;
         return;
     }
-    // Back after its drive was away (unplugged SD card): count the title
-    // once, a show for all its episodes, and note the drive.
+    // Back after its drive was away: counted once (a show for all its episodes), and the drive noted.
     if (it->missing && !st.moved.contains(it->id)) {
         if (kind == QLatin1String("movie"))
             ++st.returnedMovies;
@@ -248,7 +237,7 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
             st.returnedShows.insert(showId);
         st.returnedFrom = driveName(e.path);
     }
-    // Most files are just as they were: leave their row alone.
+    // Unchanged files keep their row.
     const bool same = !it->missing && !st.moved.contains(it->id) && it->kind == kind && it->showId == showId
         && it->season == e.season && it->episode == e.episode && it->episodeEnd == e.episodeEnd && it->size == e.size
         && it->mtime == e.mtime && it->part == e.part && (it->locked || (it->guessTitle == e.title && it->guessYear == e.year));
@@ -259,8 +248,7 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
                    {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.part, e.title, e.year, it->id});
 }
 
-// Anything not seen is missing (keeps watch state for unplugged SD cards).
-// Titles whose whole drive went away are counted, to say so.
+// Not seen in this scan means missing, and the watch state stays. Titles of a drive that went away are counted.
 void Library::markMissing(ScanState &st)
 {
     QHash<QString, bool> rootThere; // one check per drive, not per file
@@ -282,9 +270,7 @@ void Library::markMissing(ScanState &st)
     }
 }
 
-// A show folder that moved or was renamed: the new show row holds only
-// episodes that came from one old show, which has nothing left on disk.
-// Keep the old show (favorite, hidden, category, artwork, match).
+// A moved or renamed show folder: the new show holds only episodes from one old show, which has nothing left on disk. The old show keeps its favorite, hidden, category, artwork and match.
 void Library::keepMovedShows(const ScanState &st)
 {
     for (int newId : std::as_const(st.newShows)) {
@@ -308,7 +294,7 @@ void Library::keepMovedShows(const ScanState &st)
     }
 }
 
-// Saved: say what changed, and start the work that follows a scan.
+// Saved: report what changed, then start the work that follows a scan.
 void Library::finishScan(const ScanState &st)
 {
     setStatus(st.added == 0 ? QString() : st.added == 1 ? tr("Found 1 new file") : tr("Found %1 new files").arg(st.added));
@@ -324,7 +310,7 @@ void Library::finishScan(const ScanState &st)
     resizeBackdrops();
     fetchExtras();
 
-    // Better matching rules: give titles that found nothing before one more try.
+    // Titles unmatched before get another try: the matching rules improved.
     constexpr int kMatcherVersion = 2;
     if (m_settings->matcherVersion() < kMatcherVersion && m_tmdb.isConfigured()) {
         m_settings->setMatcherVersion(kMatcherVersion);
@@ -332,8 +318,7 @@ void Library::finishScan(const ScanState &st)
     }
 }
 
-// Content hashes for files known before hashes existed, a batch at a time
-// in the background, so they can be recognized after a move.
+// Hashes for files known before hashes existed, a batch at a time in the background, so they survive a move.
 void Library::hashNext()
 {
     if (m_hashing || m_playing)
@@ -353,7 +338,8 @@ void Library::hashNext()
         const bool saved = m_db.commit();
         watcher->deleteLater();
         m_hashing = false;
-        if (saved) // else stop: the same batch would fail again
+        // A failed save stops here: the next batch would fail the same way.
+        if (saved)
             QTimer::singleShot(200, this, &Library::hashNext);
     });
     watcher->setFuture(QtConcurrent::run(&m_framePool, [batch]() {
@@ -364,14 +350,12 @@ void Library::hashNext()
     }));
 }
 
-// Takes a still from the next episode that has none (no TMDB still, no
-// local thumb). Stops while a video plays so playback stays smooth.
+// Takes a still from the next episode without one (no TMDB still, no local thumb). Waits while a video plays.
 void Library::nextFrame()
 {
     if (m_frameId != 0 || m_playing)
         return;
-    // Episodes without a still, and the parts of a film split over files
-    // (their tiles on the film's page).
+    // Episodes without a still, and the parts of a film split over files (their tiles on the film's page).
     const QVariantMap r = m_db.row("SELECT id, path FROM items WHERE (kind='episode' OR part>0) AND missing=0 "
                                    "AND COALESCE(still,'')='' AND COALESCE(frame,'')='' LIMIT 1");
     if (r.isEmpty()) {
@@ -386,7 +370,8 @@ void Library::nextFrame()
     const QString out = m_frameFile;
     const quint32 seed = qHash(path);
     m_frameWatcher.setFuture(QtConcurrent::run(&m_framePool, [path, out, seed]() {
-        return FrameGrabber::grab(path, out, seed, 960); // large enough for a backdrop
+        // Large enough for a backdrop.
+        return FrameGrabber::grab(path, out, seed, 960);
     }));
 }
 

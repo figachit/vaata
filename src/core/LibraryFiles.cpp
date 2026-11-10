@@ -1,4 +1,4 @@
-// Files and drives: what removing a title deletes, removing and restoring, folder browsing and unplugged drives.
+// Files and drives: what removing a title deletes, restoring, folder browsing, unplugged drives.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -30,8 +30,7 @@
 using namespace LibraryInternal;
 
 namespace {
-// Files next to a video that belong to it: subtitles, .nfo, artwork named
-// after it ("Movie.en.srt", "Movie-poster.jpg").
+// Files next to a video that belong to it: subtitles, .nfo, artwork named after it.
 QStringList sidecars(const QString &video)
 {
     const QFileInfo fi(video);
@@ -71,8 +70,7 @@ QVariantMap Library::removalInfo(const QString &type, int id)
         for (const int pid : filmParts(id))
             files << m_db.scalar("SELECT path FROM items WHERE id=?", {pid}).toString();
         const QString path = files.first();
-        // A movie in its own folder ("Black.Bear.2020.720p/…mkv") is removed
-        // with the folder, unless that folder holds other videos too.
+        // A movie in its own folder is removed with the folder, unless that folder holds other videos.
         const QString parent = QDir::cleanPath(QFileInfo(path).absolutePath());
         const bool isRoot = isLibraryRoot(parent);
         bool others = false;
@@ -93,9 +91,7 @@ QVariantMap Library::removalInfo(const QString &type, int id)
         QSet<QString> own;
         for (const QVariant &v : m_db.rows("SELECT path FROM items WHERE show_id=?", {showId}))
             own.insert(QDir::cleanPath(v.toMap().value("path").toString()));
-        // The whole show folder only when every video in it is this show's:
-        // loose episodes in a shared folder ("Downloads/Show.S01E01.mkv")
-        // must not take the folder's other videos with them.
+        // The whole show folder only when every video in it is this show's. Loose episodes in a shared folder must not take the other videos along.
         bool folderIsOwn = !dir.isEmpty() && dir != "." && QFileInfo(dir).isDir() && !isLibraryRoot(dir);
         if (folderIsOwn) {
             QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
@@ -145,14 +141,14 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles)
                 ok &= !QFileInfo::exists(p) || QFile::remove(p);
             }
         } else if (!excluded.contains(QDir::cleanPath(p))) {
-            excluded << QDir::cleanPath(p); // keep it out of future scans
+            // Future scans skip it.
+            excluded << QDir::cleanPath(p);
         }
     }
     if (!deleteFiles)
         m_settings->setExcludedPaths(excluded);
     if (!ok) {
-        // Read-only card, permissions...: keep the title (and its watch state);
-        // a rescan drops whatever was deleted.
+        // Read-only cards or permission errors keep the title and its watch state. A rescan drops what was deleted.
         qWarning() << "Could not delete all files of" << type << id << paths;
         rescan();
         return false;
@@ -178,9 +174,7 @@ void Library::restorePath(const QString &path)
     rescan();
 }
 
-// ---------------------------------------------------------------------------
-// Folder browsing for the settings screen
-// ---------------------------------------------------------------------------
+// --- Folder browsing ---
 QVariantList Library::listDirs(const QString &path)
 {
     QVariantList out;
@@ -196,8 +190,7 @@ QVariantList Library::listDirs(const QString &path)
     return out;
 }
 
-// The mount folder of the drive a path is on: "/run/media/deck/SanDisk/x" →
-// "/run/media/deck/SanDisk". Empty for paths on the internal disk.
+// The mount folder of a path's drive, e.g. "/run/media/deck/SanDisk". Empty on the internal disk.
 QString Library::driveRoot(const QString &path)
 {
     const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
@@ -235,8 +228,7 @@ QVariantMap Library::fileState(int itemId)
     return {{"state", "missing"}, {"path", path}};
 }
 
-// The drive a path is on, by its mount folder: "/run/media/deck/SanDisk/x" → "SanDisk".
-// Empty for paths on the internal disk.
+// Drive name, e.g. "SanDisk". Empty on the internal disk.
 QString Library::driveName(const QString &path)
 {
     return driveRoot(path).section(QLatin1Char('/'), -1);
@@ -249,8 +241,7 @@ QVariantList Library::quickLocations()
         if (QFileInfo(path).isDir())
             out.append(QVariantMap{{"name", name}, {"path", path}});
     };
-    // SD cards and USB drives first (SteamOS mounts them under /run/media):
-    // that is where a Deck's library usually lives.
+    // SD cards and USB drives first: a Deck's library usually lives there.
     for (const QStorageInfo &s : QStorageInfo::mountedVolumes()) {
         const QString root = s.rootPath();
         if (root.startsWith("/run/media/") || root.startsWith("/media/") || root.startsWith("/mnt/"))

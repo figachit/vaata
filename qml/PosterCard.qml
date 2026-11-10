@@ -14,9 +14,7 @@ Item {
     property bool showLabel: true
     property bool showFavorite: true
     property bool showCount: true     // the new-episode badge on show covers
-    // A / Enter held on this card (HoldAction.down): a bar fills toward the
-    // title menu, which opens when it is full. A tap releases before the
-    // bar shows, so it doesn't flash on every press.
+    // A / Enter held on this card: a bar fills toward the title menu, which opens when full. A tap releases before the bar shows.
     property bool holding: false
     property bool pressed: false        // touch / mouse press, until the menu opens (the delegate's MouseArea)
     // Held by any means: the same bar and sink for A, a mouse button or a finger.
@@ -26,9 +24,7 @@ Item {
     property bool everHeld: false
     onHeldChanged: if (held) everHeld = true
 
-    // New titles (arrived in a later scan, never focused; the grid only):
-    // an accent outline until first focused, and a light sweeps across the
-    // cover when the grid comes into view.
+    // New titles (arrived in a later scan, never focused): a light outline until focused, and a light sweep when the grid comes into view.
     property bool showNew: false
     property bool shineActive: false   // the grid is on screen
     property int shineDelay: 0         // a short stagger across the grid
@@ -42,22 +38,19 @@ Item {
         }
     }
     onCardChanged: seenHere = false
-    signal newSeen()  // focused while new: whoever lists the card remembers it isn't
-    signal shineNow() // to the shine, made only for new titles
+    // Emitted when a new card is focused: the list remembers it.
+    signal newSeen()
+    // Emitted for the shine, which only new titles get.
+    signal shineNow()
     function shine() { if (isNew && !Theme.reduceMotion) shineNow() }
     onShineActiveChanged: if (shineActive) shine()
     Component.onCompleted: if (shineActive) shine()
-    // Watched titles and episodes are dimmed until focused or hovered: a dark
-    // layer over the art (not transparency, which would let the backdrop
-    // show through the cover).
+    // Watched titles and episodes are dimmed until focused or hovered: a dark layer over the art, not transparency (which would show the backdrop through the cover).
     property bool fadeWhenWatched: true   // off on the title page's big cover
     readonly property bool dimmed: fadeWhenWatched && card.watched === true && !(card.progress > 0) && !focused && !hoverShown
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
-    // The size the image is decoded at, and whether in the background (a
-    // grid scrolls smoothly). A cover whose size settles over the first
-    // frames fixes the first and turns the second off, so it shows at once
-    // and isn't reloaded (blank meanwhile) at each size.
+    // Decode size, and background loading (grids scroll smoothly). A cover whose size settles over the first frames fixes the first and turns the second off, so it is not reloaded at each size.
     property real artSourceWidth: artWidth * 1.15
     property bool loadAsync: true
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
@@ -70,9 +63,7 @@ Item {
         id: frame
         width: root.artWidth
         height: root.artHeight
-        // Grow by about the same number of pixels whatever the tile width:
-        // 5 px a side, so with the 3 px ring it stays clear of the title
-        // 12 px below.
+        // Grows about the same number of pixels at any tile width: 5 px a side, so the 3 px ring stays clear of the title 12 px below.
         readonly property real grow: Theme.px(10) / Math.max(1, root.artWidth)
         // Held: sinks back a little over the hold, like a button being pressed.
         scale: root.held && !Theme.reduceMotion ? 1 + grow * 0.3
@@ -125,8 +116,7 @@ Item {
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
 
-        // A hairline just inside the edge, so dark covers don't melt into a
-        // dark background (and light ones get a crisp edge on light art).
+        // A hairline inside the edge, so dark covers do not melt into a dark background.
         Rectangle {
             anchors.fill: parent
             radius: Theme.coverRadius
@@ -135,11 +125,7 @@ Item {
             border.color: Theme.hairline
         }
 
-        // Progress, as on YouTube: a thin bar flush with the bottom edge of
-        // the picture: how far you are into this film or episode, and on a
-        // show's cover how many of its episodes you have watched (only
-        // while it is under way).
-        // The dark track keeps it readable on light covers.
+        // Progress: a thin bar flush with the bottom edge. A film or episode shows how far in it is. A show shows episodes watched, only while under way. The dark track keeps it readable on light covers.
         readonly property bool progressShown: (root.card.progress || 0) > 0
         Rectangle {
             id: progressTrack
@@ -156,9 +142,7 @@ Item {
             }
         }
 
-        // Badges (see Badge): state at the top right. The heart always sits in
-        // the corner (it's what you scan for); a show's unwatched count lines
-        // up to its left.
+        // Badges: state at the top right. The heart sits in the corner; other state to its left.
         Badge {
             id: favBadge
             kind: "favorite"
@@ -166,9 +150,7 @@ Item {
             shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
             anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
         }
-        // What is new, amber, at the top right with the other state: "+2" on
-        // a show that got two episodes since you last looked, "New" on a new
-        // episode or film. It goes as you look at them (see DESIGN.md).
+        // New: amber "+2" on a show (new episodes since last looked), "New" on an episode or film. Clears as they are looked at (see DESIGN.md).
         readonly property bool isShow: root.card.type === "show"
         readonly property int fresh: root.card.newEpisodes || 0
         Badge {
@@ -186,17 +168,14 @@ Item {
             anchors.margins: -Theme.px(3)
             radius: Theme.coverRadius + Theme.px(3)
             color: "transparent"
-            // One pixel more than the margin: the ring's inner edge overlaps
-            // the cover's, so no dark seam shows between them (the tile is
-            // scaled, so the two edges rarely meet on whole pixels).
+            // One pixel more than the margin: the ring's inner edge overlaps the cover, so no dark seam shows. Tiles are scaled, so edges rarely land on whole pixels.
             border.width: Theme.px(3) + 1
             border.color: Theme.text
             opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
 
-        // New: a soft light outline on the focus ring's line, until focused.
-        // Not the accent: it's a hint, quieter than a favourite's heart.
+        // New: a light outline on the focus ring's line until focused. Not the accent: a hint, quieter than a favourite's heart.
         Rectangle {
             anchors.fill: parent
             anchors.margins: -Theme.px(3)
@@ -208,8 +187,7 @@ Item {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         }
-        // ...and a soft band of light that crosses it once. Made only for new
-        // titles: most covers never shine.
+        // A light band crosses the cover once. Made only for new titles.
         Loader {
             id: shineLoader
             anchors.fill: parent

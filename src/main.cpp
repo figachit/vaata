@@ -82,10 +82,7 @@ int main(int argc, char *argv[])
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty("settings", &settings);
 
-    // Larger text (Settings → Appearance → Text size; Auto: on a TV, i.e. not
-    // the Deck's own 1280×800 screen) is also a step heavier: Inter Medium for
-    // text that doesn't ask for a weight, which reads better from across a
-    // room. The sizes themselves scale in QML (Theme.textScale).
+    // Larger text also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
     auto applyTextWeight = [&settings]() {
         const QString size = settings.textSize();
         const QScreen *screen = QGuiApplication::primaryScreen();

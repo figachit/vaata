@@ -1,13 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC
 
-// Home, in the style of Steam's Big Picture:
-//   • a full-screen backdrop of the focused title
-//   • one row: in-progress / next-up titles first (the first tile wide),
-//     then recently added, ending with a "Browse all" tile
-//   • below it a centred category bar (All, Movies, Series, Other) and a
-//     poster grid. Moving down slides the page up; the bar then sticks to
-//     the top while the grid scrolls under it.
+// Home, in the style of Steam's Big Picture: the focused title's backdrop, one row (in progress and next-up first, then recently added, ending in Browse all), then a category bar and a poster grid.
 FocusScope {
     id: home
     readonly property int maxFeatured: 20
@@ -20,8 +14,7 @@ FocusScope {
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
 
-    // The title text shown over the hero: follows the backdrop (handOff),
-    // so picture and words change together.
+    // The title text over the hero follows the backdrop (handOff), so picture and words change together.
     property var infoCard: null
     property var nextInfo: null
     property real infoIn: 1
@@ -44,9 +37,7 @@ FocusScope {
     // Which way focus moved along the row, for the backdrop's direction.
     property int lastRowIndex: 0
 
-    // The row's last tile, Browse all, isn't a title: the previous tile's
-    // backdrop stays up (dimmed, as in the grid it opens) instead of
-    // going black, and the text above the row says what the tile does.
+        // Browse all is not a title: the previous backdrop stays, dimmed as in the grid it opens, and the text above the row says what the tile does.
     readonly property bool onBrowseAll: !browsing && row.currentIndex > 0 && !!featured[row.currentIndex]
                                         && featured[row.currentIndex].type === "more"
     readonly property var backdropCard: focusedCard || (onBrowseAll ? featured[row.currentIndex - 1] || null : null)
@@ -57,19 +48,13 @@ FocusScope {
 
     function categoryIndex(k) { for (var i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
 
-    // Unplugged drives that hold titles. Read in refresh(), which runs only
-    // while Home is on top: the check stats each drive, and the library
-    // changes every few seconds during playback.
+    // Unplugged drives that hold titles. Read here, not on every library change: the check stats each drive.
     property var absentDrives: []
     function refresh() {
         stale = false
-        // (Not during a scan: it changes the library every 400 ms, and the
-        // pill is hidden then anyway, see `away`. The scan's last change
-        // refreshes it.)
+        // Not during a scan: it changes the library every 400 ms, and the pill is hidden then. The scan's last change refreshes it.
         if (!library.scanning) absentDrives = library.absentDrives()
-        // The row is ordered by recency, so titles move: keep focus on the
-        // same title, not the same place. Coming back from playback, focus
-        // the title just played (it moved to the front).
+        // Titles move as the row is re-ordered, so keep focus on the same title. Back from playback, focus the title just played.
         var keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
         var f = library.featured(maxFeatured)
         if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all") })
@@ -84,20 +69,17 @@ FocusScope {
         for (var j = 0; at < 0 && keep !== "" && j < f.length; ++j)
             if (Theme.cardKey(f[j]) === keep) at = j
         row.currentIndex = at >= 0 ? at : Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
-        // (positionViewAtIndex ignores the row's margins: the first tile
-        // goes back to the gutter by hand.)
+        // positionViewAtIndex ignores the row's margins, so the first tile goes back to the gutter by hand.
         if (at === 0) row.contentX = row.originX - row.leftMargin
         else if (at > 0) row.positionViewAtIndex(at, ListView.Contain)
-        // The grid is below the fold until browsing starts: copying every
-        // card into QML on each change (a scan makes one every 400 ms)
-        // would stall the page for nothing. enterBrowse() catches up.
+        // The grid is below the fold until browsing starts. Filling it on each change (a scan makes one every 400 ms) would stall the page: enterBrowse() loads it.
         if (browsing) loadGrid(); else gridStale = true
         refreshCounts()
         Qt.callLater(focusContent)
     }
-    // Switching category only reloads that grid; the counts on the tabs
-    // change with the library or the options, not with the tab.
-    property var gridOptionsNow: ({})   // the shown category's sort & filter (for its empty state)
+    // Switching category only reloads the grid. The tab counts follow the library and the options, not the tab.
+    // Sort and filter of the shown category (for its empty state).
+    property var gridOptionsNow: ({})
     property bool gridStale: true   // the library changed since gridItems was read
     function loadGrid() {
         gridStale = false
@@ -117,8 +99,7 @@ FocusScope {
         var from = grid.activeFocus ? grid : tabsFocus
         gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
     }
-    // Library changes while another page is on top (the player saves its
-    // progress every few seconds) are caught up on when this page is back.
+    // Library changes while another page is on top are caught up when this page is back.
     readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
     property bool stale: false
     onOnTopChanged: if (onTop && stale) refresh()
@@ -128,22 +109,19 @@ FocusScope {
     }
     Connections {
         target: settings
-        // A held ◀ ▶ in Sort & filter changes the options many times a
-        // second: reload once it rests.
+        // A held ◀ ▶ in Sort & filter changes options many times a second: reload once it rests.
         function onGridOptionsChanged() { optionsTimer.restart() }
     }
     Timer { id: optionsTimer; interval: 120; onTriggered: home.reloadNow() }
-    // Reload the grid and the counts now, and not again when the timer fires.
+    // Reloads now, cancelling the pending timer.
     function reloadNow() {
         optionsTimer.stop()
         loadGrid()
         refreshCounts()
     }
-    // A category change is sliding the grid out and in (switchAnim).
+    // The grid slides out and in on a category change (switchAnim).
     readonly property bool switching: switchAnim.running
-    // Each half of the page is drawn only while it is in the window, or
-    // sliding through it: Qt Quick doesn't skip items outside the window,
-    // and every frame would still process the covers of the other half.
+    // Each half of the page is drawn only while in the window or sliding through it. Qt Quick would still process the other half's covers every frame.
     readonly property bool heroShown: !browsing || content.y > -heroSection.height
     readonly property bool gridShown: browsing || content.y < 0
     Component.onCompleted: refresh()
@@ -163,11 +141,7 @@ FocusScope {
         tabsFocus.forceActiveFocus()
     }
     function leaveBrowse() {
-        // In the grid the backdrop follows the grid's title, under its dark
-        // dim. Back on the row, the featured title takes over at once (no
-        // fade, no settle, the text with it): the cut happens under the dim,
-        // which then lifts onto the right picture, so no grid title flashes
-        // through on the way.
+        // In the grid the backdrop follows the grid's title under the dim. Back on the row, the cut happens under the dim, so no grid title flashes through.
         if (browsing) hero.cutNext()
         browsing = false
         // The text too, without waiting for the picture to load.
@@ -192,12 +166,9 @@ FocusScope {
         else app.openCard(card)
     }
 
-    // Ids of the parts in their own files, for the code here.
     readonly property Item drivePill: notices.drive
     readonly property Item tabsFocus: catBar.tabsItem
-    // Where the corner buttons sit, on the hero screen and in the category
-    // bar alike: centred in the bar's height (the bar is fixed, so the hero
-    // screen follows it), clear of the TV safe area.
+    // Corner buttons sit at the same height on the hero and in the category bar. The bar is fixed, so cornerY is the one source.
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.px(44)) / 2
     readonly property Item settingsBtn: gear   // Settings, top right (see gearBox)
     readonly property Item searchBtn: search   // Search, top left
@@ -237,11 +208,10 @@ FocusScope {
                 if (row.count === 0) home.firstScan = true
             } else if (home.firstScan) {
                 home.firstScan = false
-                welcomeTimer.restart()   // after the grid has picked up the new titles
+                welcomeTimer.restart()
             }
         }
-        // A drive coming back also empties-then-fills Home; that's a return
-        // (Main says so), not a new library.
+        // A drive coming back also empties then fills Home: that is a return (Main says so), not a new library.
         function onTitlesReturned() {
             home.firstScan = false
             welcomeTimer.stop()
@@ -269,7 +239,7 @@ FocusScope {
         y: home.browsing ? -heroSection.height : 0
         Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
 
-        // --- Hero section (one screen minus the peeking category bar) -------
+            // Hero section
         Item {
             id: heroSection
             visible: home.heroShown
@@ -286,7 +256,6 @@ FocusScope {
             // Scanning, offline, a drive away: top left (HomeNotices).
             HomeNotices { id: notices; page: home; featuredRow: row }
 
-            // The focused tile's title and facts (HeroInfo).
             HeroInfo {
                 anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
                 width: parent.width * 0.5
@@ -295,12 +264,10 @@ FocusScope {
                 swapping: infoSwap.running
             }
 
-            // --- Featured row ---------------------------------------------
+            // Featured row
             FeaturedRow { id: row; page: home; backdrop: hero; model: featuredKeys }
 
-            // --- Empty library ----------------------------------------------
-            // Or nothing to show because its drive is unplugged: say that,
-            // not "empty" (the titles and their progress are kept).
+            // Empty library, or nothing to show because its drive is unplugged. Say which: the titles and their progress are kept.
             EmptyState {
                 id: emptyState
                 anchors.centerIn: parent
@@ -316,12 +283,11 @@ FocusScope {
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()
-                // Settings and Search are the corner buttons above.
                 Keys.onUpPressed: searchBtn.forceActiveFocus()
             }
         }
 
-        // --- Category bar (peeks below the row; sticks to the top) -----------
+        // Category bar: peeks below the row and sticks to the top.
         CategoryBar {
             id: catBar
             y: heroSection.height
@@ -333,7 +299,7 @@ FocusScope {
             gridEmptyNotice: gridEmpty
         }
 
-        // --- Grid ------------------------------------------------------------
+        // Grid
         LibraryGrid {
             id: gridSection
             page: home
@@ -370,12 +336,7 @@ FocusScope {
         z: 50
     }
 
-    // --- Corner buttons: Search top left, Settings top right -----------------
-    // Quiet icons (the label slides out when focused), in the same corners on
-    // the hero screen and while browsing, where they ride in the category bar
-    // (◀ past the first category reaches Search, ▶ past the last Settings). On
-    // the hero screen they have a translucent dark fill, so they read over any
-    // art; in the bar they are flat and dim. Y and View stay their shortcuts.
+    // Corner buttons: Search top left, Settings top right. The same corners on the hero and while browsing, where they ride in the category bar (◀ past the first category reaches Search, ▶ past the last Settings). On the hero they have a dark fill so they read over any art; in the bar they are flat. Y and View stay their shortcuts.
     Item {
         id: searchBox
         z: 3
@@ -392,7 +353,7 @@ FocusScope {
             hint: home.browsing ? "" : "Y"
             hintOnDemand: true
             flat: home.browsing
-            restFill: Theme.panel(0.45)   // over the art: see through, but dark enough for a white backdrop
+            restFill: Theme.panel(0.45)
             dimResting: home.browsing     // full white over the art
             subtle: true
             onActivated: app.openSearch()
@@ -419,7 +380,7 @@ FocusScope {
             hint: "VIEW"
             hintOnDemand: true
             flat: home.browsing
-            restFill: Theme.panel(0.45)   // over the art: see through, but dark enough for a white backdrop
+            restFill: Theme.panel(0.45)
             dimResting: home.browsing     // full white over the art
             subtle: true
             onActivated: app.openSettings()
@@ -446,12 +407,7 @@ FocusScope {
         }
     }
 
-    // While browsing, the hints sit on a strip across the bottom that the
-    // grid scrolls under (only while they show). Not on the hero screen,
-    // where the category bar takes the bottom edge. Sort & filter is a hold
-    // on a category tab, or Y / X. A plain tinted strip, not frosted glass:
-    // behind a 60 px hint bar the blur barely showed, and it re-drew the
-    // whole grid on every frame of scrolling.
+    // While browsing, the hints sit on a strip across the bottom that the grid scrolls under. A plain tinted strip, not frosted glass: the blur barely showed behind a 60 px hint bar and redrew the grid on every frame.
     Rectangle {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -463,15 +419,11 @@ FocusScope {
     }
     HintBar {
         id: hints
-        // Browsing: at the left of the bottom strip. Hero screen: top
-        // centre, between Search and Settings (which grow wide when their
-        // key hints show; the category bar has the
-        // bottom edge).
+        // Browsing: left of the bottom strip. Hero: top centre, between Search and Settings (both widen when their key hints show).
         x: home.browsing ? Theme.gutter : (parent.width - width) / 2   // between Search and Settings, which widen with their hints
         y: home.browsing ? bottomBar.y + (Theme.px(60) - height) / 2 : searchBox.y + (Theme.px(44) - height) / 2
         visible: home.browsing || row.activeFocus || drivePill.activeFocus
-        // Search (Y), Sort (Y) and the category keys (L1/R1) are on the
-        // buttons themselves.
+        // Search, Sort and the category keys show their own button hints.
         hints: drivePill.activeFocus
                ? [{ btn: "A", text: qsTr("Dismiss") }, { btn: "B", text: qsTr("Back") }]
                : row.activeFocus

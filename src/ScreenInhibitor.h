@@ -3,8 +3,7 @@
 #include <QObject>
 
 // Keeps the screen awake while video plays (org.freedesktop.ScreenSaver).
-// Calls are asynchronous: a missing or slow screen saver service (as under
-// gamescope) must not stall the UI on every pause.
+// Calls are async: a slow or missing screen saver service (as under gamescope) must not stall the UI.
 class ScreenInhibitor : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ active WRITE setActive NOTIFY activeChanged)

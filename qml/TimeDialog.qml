@@ -183,7 +183,8 @@ Modal {
             break
         default:
             if (e.text >= "0" && e.text <= "9" && e.text.length === 1) typeDigit(e.text)
-            else app.keyMissed(e)   // counts towards showing the button hints
+            // Counts towards showing the button hints.
+            else app.keyMissed(e)
         }
         e.accepted = true   // nothing reaches the player while open
     }

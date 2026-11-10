@@ -39,7 +39,8 @@ Modal {
     function close() {
         shown = false
         if (returnFocus && returnFocus.visible) returnFocus.forceActiveFocus()
-        else app.focusPage()   // that item is gone or hidden (the page changed under the dialog)
+        // That item is gone or hidden (the page changed under the dialog).
+        else app.focusPage()
     }
 
     Column {

@@ -19,8 +19,7 @@ Window {
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
-    // The Deck's own panel is 1280×800 and shows every pixel; anything else
-    // is taken to be a TV (or monitor) that may crop the edges.
+    // The Deck's panel is 1280×800. Any other screen is taken to be a TV or monitor that may crop the edges.
     readonly property bool onDeckScreen: Screen.width === 1280 && Screen.height === 800
     readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !onDeckScreen)
     // On a TV its remote sets the volume, so the player's button goes (Auto).
@@ -46,8 +45,7 @@ Window {
         stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
     }
     function back() { if (stack.depth > 1) stack.pop() }
-    // Back out of this page and the title's own page under it, if any (the
-    // title changed kind, so its page no longer exists).
+    // Back out of this page and the title's own page under it (the title changed kind, so its page no longer exists).
     function backPast(type, id) {
         back()
         var cur = stack.currentItem
@@ -56,8 +54,7 @@ Window {
     }
     function toast(msg, ms) { toastItem.show(msg, ms) }
 
-    // Titles back after their drive was away (an SD card plugged in again):
-    // their watch state was kept all along, so say so.
+    // Titles back after their drive was away: watch state was kept all along, so say so.
     Connections {
         target: library
         function onTitlesReturned(titles, drive) {
@@ -72,8 +69,7 @@ Window {
             sounds.notify("disconnect")
             app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what), 6000)
         }
-        // The library couldn't be saved: a dialog, not a status line, as
-        // changes may be lost.
+        // A failed library save is a dialog, not a status line: changes may be lost.
         function onLibraryError(message) {
             dialog.open(qsTr("Couldn't save the library"), message, [{ text: qsTr("OK"), action: null }], null,
                         { art: "save", error: true })
@@ -94,9 +90,7 @@ Window {
             startPlayer(itemId, 0)
         }
     }
-    // Before the player opens: is the file still there? A drive that isn't
-    // connected, or a file that moved, gets its own message and a way on
-    // (instead of a player that fails a moment later).
+    // Before the player opens: is the file still there? A drive that is not connected, or a moved file, gets its own message instead of a player that fails.
     function startPlayer(itemId, position) {
         var f = library.fileState(itemId)
         if (f.state === "drive") {
@@ -127,13 +121,10 @@ Window {
 
     // Title, episode and file menus: TitleActions.
     TitleActions { id: actions }
-    // The confirmation dialog, the file info dialog and the page stack, for
-    // the files that need them: reached through app, the one id every file
-    // may use.
+    // Confirmation, file info and the page stack, for the files that need them. Reached through `app`.
     function confirm(title, message, choices, onCancel, opts) { dialog.open(title, message, choices, onCancel, opts) }
     function openFileInfo(title, info) { fileInfoDialog.open(title, info) }
-    // Back, when the page on top is a title's own page (it was just removed).
-    // Focus to the page on top, when the item a dialog meant to give it back to is gone.
+    // Back when the page on top is a title's own page and the title was just removed. Focus goes to the page on top when a dialog's target is gone.
     function focusPage() { if (stack.currentItem) stack.currentItem.forceActiveFocus() }
     function leaveTitlePage() {
         var cur = stack.currentItem
@@ -150,15 +141,9 @@ Window {
         ])
     }
 
-    // Button hints stay hidden until they would help: when keys keep doing
-    // nothing (two presses within 4 s that no page handled), they fade in
-    // for a while. Every page's HintBar follows `hintsShown`.
+    // Button hints stay hidden until keys keep doing nothing (two presses within 4 s that no page handled), then fade in for a while.
     property bool hintsShown: false
-    // Where the pointer really is (last movement or press), and whether the
-    // cursor is showing. Hover looks go through hoverAt(): a MouseArea's own
-    // containsMouse can stay true after a tap (Steam turns taps into mouse
-    // clicks that jump the pointer without "leaving" what it was over), so a
-    // tapped card would keep its outline.
+    // The pointer's real position and whether the cursor shows. Hover goes through hoverAt(): a MouseArea's containsMouse can stay true after a tap (Steam turns taps into clicks that jump the pointer), so a tapped card would keep its outline.
     property point pointerPos: Qt.point(-1, -1)
     readonly property bool pointerShown: cursorTimer.running
     function hoverAt(item) {
@@ -166,17 +151,12 @@ Window {
         var p = item.mapFromItem(null, pointerPos.x, pointerPos.y)
         return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height
     }
-    // And once a button does something, they've done their job: they go
-    // soon after (not at once: a glance back is still possible). Only for
-    // action buttons; the d-pad moving around is often still looking.
+    // Once a button acts, the hints go soon after (not at once). Only for action buttons: d-pad moves are often still looking.
     property real lastMissAt: 0
-    // The playback page that last set up the app's playing state (see PlaybackOverlay): a page that
-    // closes only takes that state down while it is still the owner, not after the next page set it up.
+    // The playback page that set the app's playing state (see PlaybackOverlay). A page closing only clears that state while it still owns it.
     property Item playbackOwner: null
     property real holdKeyAt: 0   // when a HoldAction took A's press (see onKeyPressed)
-    // Interface sounds for key presses: what a press did decides the cue.
-    // Toggles and notices add their own, and the most telling one of a
-    // press plays (UiSounds). The player and trailer set when they allow it.
+    // Interface sounds for key presses: what the press did decides the cue. Toggles and notices add their own; the most telling one plays (UiSounds).
     Connections {
         target: keyInjector
         function onKeyPressed(key) {
@@ -248,8 +228,7 @@ Window {
     }
     Timer { id: hintsTimer; interval: 8000; onTriggered: { app.hintsShown = false; interval = 8000 } }
 
-    // Everything keyboard-driven lives in this scope; a key no page accepted
-    // bubbles up to it.
+    // Keyboard-driven actions live in this scope. A key no page accepted bubbles up to it.
     FocusScope {
         anchors.fill: parent
         focus: true
@@ -260,19 +239,12 @@ Window {
         anchors.fill: parent
         initialItem: homeComp
         focus: true
-        // A page opening or closing has its own sound (instead of the press
-        // or B that did it; see UiSounds' ranking).
+        // A page opening or closing has its own sound, instead of the press or B that did it.
         property int lastDepth: 1
         onDepthChanged: { sounds.play(depth > lastDepth ? "page-open" : "page-close"); lastDepth = depth }
         onCurrentItemChanged: if (currentItem) currentItem.forceActiveFocus()
 
-        // The page underneath stays opaque while the new one fades in over it
-        // (and the closing one fades out over it), so the app background
-        // never shows through mid-transition.
-        // The fading page is drawn as one picture (a layer) while it fades:
-        // faded part by part, its backdrop would brighten the page under it
-        // before its dark shading covered it again, and the bottom shade
-        // seemed to vanish and come back (Home → title page).
+        // The page underneath stays opaque while the new one fades in over it, so the app background never shows through. The fading page is drawn as a layer: faded part by part, its backdrop would brighten the page below before its shading covered it again.
         pushEnter: Transition {
             SequentialAnimation {
                 PropertyAction { property: "layer.enabled"; value: true }
@@ -310,29 +282,24 @@ Window {
     Toast { id: toastItem }
     }
 
-    // Mouse: the cursor hides after a moment of inactivity (it's mostly the
-    // Deck trackpad), right-click or the mouse "back" button acts as Back.
-    // The overlay sits on top but only takes right/back clicks; left clicks
-    // and hover still reach the UI underneath.
+    // Mouse: the cursor hides after a moment of inactivity. Right-click or the mouse's Back button acts as Back. The overlay takes only right and back clicks; left clicks and hover reach the UI below.
     Item {
         anchors.fill: parent
         z: 10000
         HoverHandler {
-            // Qt also sends hover updates when content moves under a resting
-            // cursor (scrolling, page slides); only real movement counts.
+            // Qt also sends hover updates when content moves under a resting cursor. Only real movement counts.
             property point last: Qt.point(-1, -1)
             onPointChanged: {
                 var p = point.scenePosition
                 if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 3) return
                 last = p
-                cursorTimer.restart()   // before the position, so hover checks see the cursor shown
+                cursorTimer.restart()
                 app.pointerPos = p
                 keyInjector.noteMouse()
             }
             cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
         }
-        // Any mouse press or touch: hide the button glyphs (passive, so the
-        // UI underneath still gets the press).
+        // Mouse press or touch: hide the button glyphs (passive, so the UI still gets the press).
         PointHandler {
             onActiveChanged: if (active) {
                 sounds.input()
@@ -347,9 +314,7 @@ Window {
     }
     Timer { id: cursorTimer; interval: 2500 }
 
-    // In Desktop Mode KDE keeps an active fullscreen window above everything,
-    // Steam's on-screen keyboard included, so it would open hidden behind us.
-    // While it's open we drop to a maximised window and go back afterwards.
+    // Desktop Mode: KDE keeps an active fullscreen window above everything, including Steam's on-screen keyboard, which would then open hidden behind us. While it is open, drop to a maximised window.
     property bool fullScreenBeforeSteamKeyboard: false
     function steamKeyboardShown(shown) {
         if (gamingMode) return

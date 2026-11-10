@@ -1,6 +1,4 @@
-// Keeping downloaded data whole and fresh: artwork that went missing from the
-// cache is fetched again, details are refreshed now and then, and files no
-// title uses are cleaned up. Part of Library (see Library.h).
+// Keeps downloaded data whole and fresh: missing artwork is fetched again, details are refreshed now and then, unused files are removed.
 
 #include "Library.h"
 
@@ -63,9 +61,7 @@ void Library::setSeasonPoster(int showId, int season, const QString &tmdbPath)
     });
 }
 
-// ---------------------------------------------------------------------------
-// Repair
-// ---------------------------------------------------------------------------
+// --- Repair ---
 
 void Library::repairImages()
 {
@@ -98,13 +94,12 @@ void Library::repairImages()
                 setImage(a.table, id, a.column,
                          TmdbClient::imageUrl(path, a.size ? QString::fromLatin1(a.size) : backdropSize()));
             } else {
-                // Saved before paths were kept: forget the file and let the
-                // next refresh fetch it (soon: refreshed_at goes back to 0).
+                // Saved before paths were kept: forget the file, and the next refresh fetches it (soon: refreshed_at goes back to 0).
                 m_db.write(
                     QStringLiteral("UPDATE %1 SET %2=NULL WHERE id=?").arg(QLatin1String(a.table), QLatin1String(a.column)),
                     {id});
                 m_db.writeQuiet(QStringLiteral("UPDATE %1 SET refreshed_at=0 WHERE id=?").arg(QLatin1String(a.table)), {id});
-                if (QLatin1String(a.table) == QLatin1String("items")) // an episode: its show refreshes it
+                if (QLatin1String(a.table) == QLatin1String("items"))
                     m_db.writeQuiet("UPDATE shows SET refreshed_at=0 WHERE id=(SELECT show_id FROM items WHERE id=?)", {id});
             }
         }
@@ -137,16 +132,14 @@ void Library::repairImages()
     }
 }
 
-// ---------------------------------------------------------------------------
-// Cleanup
-// ---------------------------------------------------------------------------
+// --- Cleanup ---
 
 void Library::cleanCache()
 {
     QSet<QString> used;
     auto collect = [&](const QString &sql) {
         for (const QVariant &v : m_db.rows(sql)) {
-            const QVariantMap row = v.toMap(); // const: looping a temporary map would detach it
+            const QVariantMap row = v.toMap();
             for (const QVariant &f : row)
                 if (const QString s = f.toString(); !s.isEmpty())
                     used.insert(s);
@@ -158,9 +151,7 @@ void Library::cleanCache()
 
     // The sweep (a stat per cached file) runs in a worker thread.
     const QString images = m_imagesDir, frames = m_framesDir, previews = m_previewsDir;
-    // Measured again on this thread once the sweep is done (then() with a
-    // context: no watcher object to own, and nothing runs if the library is
-    // gone).
+    // Measured again on this thread when the sweep is done. Nothing runs if the library is gone.
     (void)QtConcurrent::run([used, images, frames, previews, t = now()]() {
         int removed = 0;
         qint64 bytes = 0;
@@ -212,19 +203,16 @@ void Library::clearCache()
         while (it.hasNext())
             QFile::remove(it.next());
     }
-    repairImages(); // everything the library shows comes back in the background
+    repairImages();
     scheduleChanged();
     measureCache();
 }
 
-// ---------------------------------------------------------------------------
-// Refresh
-// ---------------------------------------------------------------------------
+// --- Refresh ---
 
 void Library::refreshStale()
 {
-    // Only when nothing else is going on: no film playing, no scan or
-    // lookups running, and TMDB reachable with a working key.
+    // Only when nothing else runs: no film playing, no scan or lookups, and TMDB reachable with a working key.
     if (m_playing || m_scanning || m_metaPending > 0 || m_tmdbKeyStatus != QLatin1String("valid") || !m_tmdb.isConfigured())
         return;
     const qint64 t = now();

@@ -1,11 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Hold progress: while `active`, the accent draws itself around the parent
-// on a focus ring's line (1.5 px outside its edge, `radius` matching its
-// corners), from the bottom-left up the left side and round, complete when
-// the hold's action fires. It starts after 150 ms so a tap doesn't flash it;
-// released early it simply goes. Covers and Home's category tabs use it.
+// Hold progress: while `active` the accent draws round the parent on a focus ring's line (1.5 px outside its edge), from the bottom-left up the left side and round, complete when the hold's action fires. It starts after 150 ms so a tap does not flash it; released early, it goes.
 Shape {
     id: ring
     property bool active: false

@@ -1,18 +1,13 @@
 import QtQuick
 
-// Home's notices, top left under the Search button, each a pill of its own (there is no bar or shade
-// up there to read it on): background work (scanning, fetching artwork;
-// offline says why nothing arrives), and a drive that isn't connected while
-// other titles still show (its toast is easy to miss on a TV). The drive
-// notice stays until dismissed: ▲ from the row reaches it, A (or a click)
-// dismisses it, until that drive has come back and gone again.
+// Home's notices, top left under the Search button, each a pill of its own: nothing up there is dark enough to read them on. Background work (scanning, artwork; offline says why), and an unplugged drive while other titles still show. The drive notice stays until dismissed (▲ from the row reaches it, A or a click dismisses it) and the drive has come back and gone again.
 Column {
     id: notices
     property var page           // Home
     property ListView featuredRow   // where focus goes back to
     readonly property Item drive: drivePill   // for focus from the row
     x: Theme.gutter
-    y: notices.page.cornerY + Theme.px(44) + Theme.px(8)   // below Search
+    y: notices.page.cornerY + Theme.px(44) + Theme.px(8)
     spacing: Theme.px(8)
     Rectangle {
         id: statusPill
@@ -33,9 +28,7 @@ Column {
             font.pixelSize: Theme.fontSmall
         }
     }
-    // One pill in two parts, a hairline of clear space between:
-    // the notice, and its ✕. ▲ from the row focuses the ✕ only;
-    // A (or a click on it) dismisses.
+    // One pill in two parts, a hairline of clear space between: the notice, and its ✕. ▲ from the row focuses the ✕ only; A (or a click on it) dismisses.
     FocusScope {
         id: drivePill
         readonly property var away: notices.featuredRow.count > 0 && !library.scanning ? notices.page.absentDrives : []
@@ -57,7 +50,7 @@ Column {
         }
         Row {
             id: driveRow
-            spacing: Theme.px(2)   // the clear line between the two parts
+            spacing: Theme.px(2)
             // The notice: rounded on the left only.
             Item {
                 width: driveText.implicitWidth + Theme.px(28)

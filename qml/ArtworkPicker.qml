@@ -77,7 +77,8 @@ LibraryPage {
         app.toast(qsTr("Artwork reset to the default"))
         currentPoster = ""
         currentBackdrop = ""
-        library.artworkOptions(type, itemId)   // refresh the "in use" marks
+        // Refreshes the "in use" marks.
+        library.artworkOptions(type, itemId)
     }
 
     // --- One titled, sideways-scrolling row -----------------------------------
@@ -92,9 +93,7 @@ LibraryPage {
         width: parent ? parent.width : 0
         height: label.height + Theme.px(14) + list.height
 
-        // Opens on the image in use, centred (as far as the row's ends
-        // allow), so it's inside the range the row keeps the current tile in
-        // and nothing moves until you navigate.
+        // Opens on the image in use, centred where the row's ends allow, so nothing moves until you navigate.
         function showInUse() {
             var i = 0
             for (var k = 0; k < items.length; ++k) if (page.inUse(kind, items[k])) i = k
@@ -142,9 +141,7 @@ LibraryPage {
             focus: true
             keyNavigationEnabled: true
             highlightRangeMode: ListView.ApplyRange
-            // The current tile stays between the margins; the row scrolls only
-            // when it would leave them. (The end is where the tile's far edge
-            // may reach, not its start.)
+            // The current tile stays between the margins; the row scrolls only when it would leave them.
             preferredHighlightBegin: Theme.gutter
             preferredHighlightEnd: width - Theme.gutter
             highlightMoveDuration: 200
@@ -157,8 +154,7 @@ LibraryPage {
                 id: cell
                 required property int index
                 readonly property var item: rowRoot.items[index]
-                // The thumbnail kept on disk (library.previewFor); empty until
-                // it has been saved, which is when the shimmer shows.
+                // The thumbnail kept on disk: empty until saved, which is when the shimmer shows.
                 property string local: cell.item && !cell.item.none ? library.previewFor(cell.item.thumb) : ""
                 onItemChanged: local = cell.item && !cell.item.none ? library.previewFor(cell.item.thumb) : ""
                 Connections {
@@ -222,9 +218,7 @@ LibraryPage {
                             font.weight: Font.DemiBold
                         }
                     }
-                    // The image in use: accent outline and a badge. The
-                    // outline sits just outside the image, like the focus
-                    // ring, its corners 3 px rounder than the image's.
+                    // The image in use: accent outline and badge, just outside the image like the focus ring.
                     Rectangle {
                         anchors { fill: parent; margins: -Theme.px(3) }
                         radius: Theme.coverRadius + Theme.px(3)

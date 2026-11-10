@@ -1,11 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Home's category bar: the category tabs, centred (with L1 / R1 at their
-// ends). It peeks below the featured row and sticks to the top while
-// browsing. Hold A on a category (or a long press) opens Sort & filter.
-// Search (top left) and Settings (top right) are Home's; ◀ past the first
-// category and ▶ past the last reach them.
+// Home's category bar: the category tabs, centred (L1 / R1 at their ends). It peeks below the featured row and sticks to the top while browsing. Hold A on a category, or a long press, opens Sort & filter. Search and Settings are Home's corners; ◀ past the first category and ▶ past the last reach them.
 FocusScope {
     id: catBar
     property var page                  // Home
@@ -17,8 +13,7 @@ FocusScope {
     readonly property Item tabsItem: tabsFocus
     z: 2                       // over the grid, which scrolls under it
     width: parent.width
-    // TV safe area: room on the side of the screen edge, below the
-    // bar on the hero screen, above it while browsing (barBody moves).
+    // TV safe area: room from the screen edge. Below the bar on the hero screen, above it while browsing (barBody moves).
     readonly property real edgeRoom: Math.max(0, Theme.safeY - Theme.px(12))
     height: Theme.px(68) + edgeRoom
     Item {
@@ -29,9 +24,7 @@ FocusScope {
         Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
     }
 
-    // Frosted while browsing: the grid shows through, blurred. The
-    // grid section starts at the bar's top, so the bar's area in it
-    // is simply its own size.
+    // Frosted while browsing: the grid shows through, blurred. The grid starts at the bar's top, so the bar's area in it is its own size.
     GlassPanel {
         anchors.fill: parent
         sourceItem: catBar.blurSource
@@ -47,13 +40,11 @@ FocusScope {
             else if (w.angleDelta.y < 0 && !catBar.page.browsing) catBar.page.enterBrowse()
         }
     }
-    // Focus target for the tabs (◀▶ switch category; past the first goes to
-    // Search, past the last to Settings).
+    // Focus target for the tabs: ◀▶ switch category; past the first goes to Search, past the last to Settings.
     Item {
         id: tabsFocus
         focus: true
-        // A goes down to the grid; held, it opens Sort & filter for
-        // this category (hold = more options, as on a cover).
+        // A goes down to the grid; held, it opens Sort & filter for this category.
         HoldAction {
             id: tabHold
             scope: tabsFocus
@@ -141,7 +132,7 @@ FocusScope {
     Keys.onPressed: (e) => {
         // On the hero screen Y is Search (Home's own handler), not Sort.
         if (!catBar.page.browsing) return
-        if (e.key === Qt.Key_F2) { catBar.page.openOptions(2); e.accepted = true }        // X: filter
-        else if (e.key === Qt.Key_F1) { catBar.page.openOptions(0); e.accepted = true }   // Y: sort
+        if (e.key === Qt.Key_F2) { catBar.page.openOptions(2); e.accepted = true }
+        else if (e.key === Qt.Key_F1) { catBar.page.openOptions(0); e.accepted = true }
     }
 }

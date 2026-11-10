@@ -1,4 +1,4 @@
-// What the screens show: cards for the grids, the home row, search, and a title's page.
+// Cards for the grids, the home row, search and a title's page.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -83,7 +83,7 @@ QVariantMap Library::gridFacets(const QString &what)
     return {{"genres", g}, {"decades", d}};
 }
 
-// New for a month at most: a title never looked at shouldn't glow forever.
+// New for a month at most.
 bool Library::isNewSince(qint64 since)
 {
     return since > 0 && QDateTime::currentSecsSinceEpoch() - since < 30 * 24 * 3600;
@@ -91,14 +91,11 @@ bool Library::isNewSince(qint64 since)
 
 void Library::markSeen(const QString &type, int id)
 {
-    // No refresh: the card already stopped looking new when it was focused.
-    // A quiet write plus the same change in the cached cards, so focusing a
-    // new title doesn't make every list rebuild.
+    // No refresh: the card already stopped looking new when focused. A quiet write, plus the same change in the cached cards, keeps lists from rebuilding.
     if (type == QLatin1String("show"))
         m_db.writeQuiet("UPDATE shows SET new_since=0 WHERE id=?", {id});
     else
         m_db.writeQuiet("UPDATE items SET new_since=0 WHERE id=?", {id});
-    // An episode seen: its show's cover counts one new episode fewer.
     const int showId = type == QLatin1String("show") ? 0 : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
     const int fresh = showId > 0
         ? m_db.scalar(QLatin1String("SELECT COUNT(*) FROM items WHERE show_id=? AND missing=0 AND watched=0 AND new_since > ?"),
@@ -117,8 +114,7 @@ void Library::markSeen(const QString &type, int id)
             }
         }
     }
-    // The lists behind the page (a grid's cover reads "+2") catch up when it
-    // is shown again; a focused episode is rare enough to refresh for.
+    // Open lists catch up when shown again.
     if (showId > 0)
         scheduleChanged();
 }
@@ -193,7 +189,7 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"runtimeText", sub.mid(1).join(" · ")},
         {"runtimeMin", counts.value("minutes").toInt()},
         {"unwatched", total - seen},
-        // Unwatched episodes that arrived in a later scan and haven't been looked at (part of "unwatched").
+        // Part of "unwatched".
         {"newEpisodes", counts.value("fresh").toInt()},
         {"addedAt", r.value("added_at")},
         {"isNew", isNewSince(r.value("new_since").toLongLong())},
@@ -231,13 +227,13 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"episode", episode},
         {"year", r.value("year").toInt()},
         {"poster", fileUrl(poster)},
-        // TMDB or local still, else one taken from the video ("-" = none possible).
+        // TMDB or local still, else a frame from the video. "-" when none is possible.
         {"still", r.value("still").toString().isEmpty() ? frameUrl(r) : fileUrl(r.value("still").toString())},
         {"fanart", fileUrl(show.value("fanart").toString())},
         {"logo", fileUrl(show.value("logo").toString())},
         {"overview",
          r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
-        // The episode's own, empty when it has none (the title page then says so, not the series').
+        // The episode's own, or empty.
         {"episodeOverview", r.value("overview").toString()},
         {"genres", show.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
@@ -275,8 +271,7 @@ QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
     return out;
 }
 
-// The home row's tiles so far, with when each was last played or arrived,
-// and the titles already in it.
+// Tiles so far, with when each was played or arrived, and the titles already in the row.
 struct FeaturedRow {
     QList<QPair<qint64, QVariantMap>> tiles;
     QSet<int> movies, shows; // a film's first part, show ids
@@ -287,8 +282,7 @@ QVariantList Library::featured(int max)
     FeaturedRow row;
     addResumeTiles(row, max);
     addRecentTiles(row, max);
-    // One row, most recent first: what you were watching last, the next
-    // episode of a show you're on, and what just arrived, by when.
+    // Most recent first: resume, next-up episodes, new arrivals.
     std::stable_sort(row.tiles.begin(), row.tiles.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
     QVariantList out;
     for (const auto &p : std::as_const(row.tiles))
@@ -296,9 +290,7 @@ QVariantList Library::featured(int max)
     return out.mid(0, max);
 }
 
-// Reads rows until `max` of them made a tile (add returns whether one did).
-// A LIMIT in the SQL could leave the row short: parts of one film and
-// episodes of one show share a tile, and a title can already be in the row.
+// Reads rows until max tiles are made. A SQL LIMIT could leave the row short: parts and episodes share a tile.
 void Library::takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add)
 {
     QSqlQuery q = m_db.exec(sql);
@@ -311,7 +303,7 @@ void Library::takeRows(const QString &sql, int max, const std::function<bool(con
     }
 }
 
-// The film's tile (one for all its parts), unless it's in the row already.
+// One tile per film, unless it is in the row already.
 QVariantMap Library::filmTile(FeaturedRow &row, int itemId)
 {
     const int lead = filmParts(itemId).constFirst();
@@ -322,8 +314,7 @@ QVariantMap Library::filmTile(FeaturedRow &row, int itemId)
     return c.isEmpty() ? filmCard(lead) : c;
 }
 
-// Started but not finished, and the next episode of shows being watched,
-// by when they were last played.
+// Unfinished movies and the next episode of shows in progress, by when last played.
 void Library::addResumeTiles(FeaturedRow &row, int max)
 {
     QHash<int, QVariantMap> showRows;
@@ -350,7 +341,8 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                  row.tiles.append({r.value("last_played").toLongLong(), c});
                  return true;
              });
-    QSet<int> skip = row.shows; // nextUp leaves these out: in the row, or hidden
+    // nextUp skips shows already in the row, and hidden ones.
+    QSet<int> skip = row.shows;
     for (const QVariant &v : m_db.rows("SELECT id FROM shows WHERE hidden=1"))
         skip.insert(v.toMap().value("id").toInt());
     QList<QPair<qint64, QVariantMap>> next = nextUp(skip);
@@ -361,9 +353,7 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
     }
 }
 
-// Recently added titles that aren't in the row yet and aren't watched (a
-// show: not every episode). When a title arrived is the later of its
-// file's date and the scan that found it.
+// Recently added titles that are neither in the row nor watched. A show counts by its arrival: the later of the file date and the scan.
 void Library::addRecentTiles(FeaturedRow &row, int max)
 {
     auto arrived = [](const QVariantMap &r) { return qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()); };
@@ -387,8 +377,7 @@ void Library::addRecentTiles(FeaturedRow &row, int max)
              });
 }
 
-// Movies and shows of one category. A title's category is its own setting
-// when set, otherwise "other" for titles in Other folders, else movie/show.
+// Category: the title's own setting, else other for Other folders, else movie or show.
 QVariantList Library::collect(const QString &what, bool hiddenOnly)
 {
     QVariantList out;
@@ -402,7 +391,7 @@ const QHash<int, QList<int>> &Library::partGroups()
 {
     if (m_parts.writes == m_db.writes())
         return m_parts.groups;
-    QHash<QString, QList<QPair<int, int>>> byFilm; // key -> (part, id)
+    QHash<QString, QList<QPair<int, int>>> byFilm;
     for (const QVariant &v : m_db.rows("SELECT id, path, part, tmdb_id, guess_title, guess_year FROM items "
                                        "WHERE kind='movie' AND part>0 AND missing=0")) {
         const QVariantMap r = v.toMap();
@@ -510,9 +499,7 @@ const QVariantList &Library::allCards(bool hiddenOnly)
                 if (rowById.contains(g->at(i)))
                     rows.append(rowById.value(g->at(i)));
         QVariantMap c = filmCardFromRows(rows, true);
-        // Other: in a library folder of type Other, or a file that isn't
-        // identified and isn't named like a film (see looksLikeHomeVideo).
-        // (Not one the user made a movie: they said what it is.)
+        // Other: in an Other folder, or unidentified and not named like a film (see looksLikeHomeVideo). A movie the user made is not Other.
         const bool homeVideo = r.value("tmdb_id").toInt() <= 0 && !r.value("locked").toBool()
             && r.value("kind_lock").toString().isEmpty() && [&]() {
                    const QString key = r.value("path").toString() + '|' + r.value("guess_year").toString();
@@ -534,7 +521,7 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         const QVariantMap r = v.toMap();
         const auto it = counts.constFind(r.value("id").toInt());
         if (it == counts.constEnd())
-            continue; // nothing on disk
+            continue;
         QVariantMap c = showCard(r, true, &*it);
         c.insert("section", section(r, otherShows.contains(r.value("id").toInt()) ? "other" : "shows"));
         out.append(c);
@@ -570,8 +557,7 @@ QVariantList Library::search(const QString &text, const QString &what)
     if (needle.isEmpty())
         return browse(what, m_settings->sortOrder());
     QVariantList out;
-    // sortTitle is the normalized title, the form the needle is in. Only the
-    // matches are sorted.
+    // sortTitle is normalized, like the search needle. Only matches are sorted.
     for (const QVariant &v : collect(what))
         if (v.toMap().value("sortTitle").toString().contains(needle))
             out.append(v);
@@ -604,13 +590,12 @@ QVariantMap Library::details(const QString &type, int id)
     return type == "movie" ? filmDetails(id) : showDetails(type, id);
 }
 
-// A film's page. A film in parts: the page is the film's (its first part's
-// row), with the parts listed and Play going to the part under way.
+// A film's page. For a film in parts, the first part's row, with the parts listed and Play on the part under way.
 QVariantMap Library::filmDetails(int id)
 {
     const QList<int> partIds = filmParts(id);
     id = partIds.first();
-    QHash<int, QVariantMap> partRows; // every part's row, in one query
+    QHash<int, QVariantMap> partRows;
     for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE id IN (" + partList(id) + ")"))
         partRows.insert(v.toMap().value("id").toInt(), v.toMap());
     const QVariantMap r = partRows.value(id);
@@ -659,8 +644,7 @@ QVariantList Library::partTiles(const QList<QVariantMap> &rows, const QVariantMa
     return parts;
 }
 
-// The part Play starts: the one in progress (the latest played), else the
-// first unwatched, else the first.
+// The part Play starts: the one in progress (last played), else the first unwatched, else the first.
 QVariantMap Library::partToPlay(const QList<QVariantMap> &rows)
 {
     QVariantMap next;
@@ -699,8 +683,7 @@ QVariantMap Library::showDetails(const QString &type, int id)
     return d;
 }
 
-// A show's season tabs with their episodes: favourite episodes first (a
-// tab of their own), then the regular seasons, specials last.
+// Season tabs: favorite episodes first (their own tab), then the seasons, specials last.
 QVariantList Library::seasonTabs(int showId, const QVariantMap &show)
 {
     QMap<int, QVariantList> bySeason;
@@ -744,9 +727,7 @@ QVariantList Library::seasonTabs(int showId, const QVariantMap &show)
     return seasons;
 }
 
-// The episode the big Play button plays: the one asked for (episodeId), else
-// the one in progress, else the next after the last watched, else the first
-// unwatched, else the first.
+// The episode for Play: the one asked for, else in progress, else next after the last watched, else first unwatched, else first.
 QVariantMap Library::episodeToPlay(int episodeId, int showId)
 {
     QVariantMap target;

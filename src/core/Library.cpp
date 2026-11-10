@@ -1,4 +1,4 @@
-// The library's core: set-up, change notices, and the lookups every part uses.
+// Core: set-up, change notices, and the lookups every part uses.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -79,7 +79,8 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 
     connect(&m_scanWatcher, &QFutureWatcher<QList<ScanEntry>>::finished, this, [this]() {
         applyScan(m_scanWatcher.result());
-        cleanCache(); // titles may have gone, with their artwork
+        // Titles may have gone, with their artwork.
+        cleanCache();
         m_scanning = false;
         emit scanningChanged();
         if (m_rescanPending) {
@@ -91,7 +92,8 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     connect(m_settings, &AppSettings::rootsChanged, this, [this]() { m_otherRootsRead = false; });
     connect(m_settings, &AppSettings::rootsChanged, this, &Library::rescan);
     connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() {
-        m_tmdb.setApiKey(m_settings->effectiveTmdbKey()); // new key (or none) from now on
+        // A new key (or none) from now on.
+        m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
         verifyTmdbKey(true);
         emit statusChanged();
     });
@@ -102,8 +104,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
     m_tmdb.setLanguage(m_settings->metadataLanguage());
 
-    // Keeping downloaded data whole and fresh, quietly: repair missing files
-    // soon after start, then refresh a few titles every 10 minutes while idle.
+    // Downloaded data is kept whole and fresh quietly: missing files are repaired soon after start, then a few titles refresh every 10 minutes while idle.
     QTimer::singleShot(5000, this, [this]() {
         repairImages();
         cleanCache();
@@ -116,9 +117,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 
 Library::~Library()
 {
-    // Let background work finish before the watchers go: a scan still running
-    // would otherwise hand its result to a deleted watcher (and keep reading the
-    // disk after the library is gone). The thread pool members wait on their own.
+    // Background work ends before the watchers do: a scan still running would hand its result to a deleted watcher. The thread pool members wait on their own.
     m_scanWatcher.waitForFinished();
     m_frameWatcher.waitForFinished();
     const auto watchers = findChildren<QFutureWatcherBase *>(Qt::FindDirectChildrenOnly);
@@ -145,8 +144,7 @@ void Library::updateWatcher()
     if (!m_fsWatcher.directories().isEmpty())
         m_fsWatcher.removePaths(m_fsWatcher.directories());
     QStringList dirs;
-    // A folder on a removable drive that is unplugged: watch where the drive mounts, so
-    // plugging it back in is noticed (the watches inside it went with it).
+    // An unplugged removable drive: watch where it mounts, so plugging it back in is noticed.
     static const QStringList mountBases{QStringLiteral("/run/media"), QStringLiteral("/media"), QStringLiteral("/mnt")};
     for (const LibraryRoot &r : m_settings->libraryRoots()) {
         if (!QFileInfo(r.path).isDir()) {
@@ -183,11 +181,9 @@ bool Library::commitOrReport()
     return false;
 }
 
-// ---------------------------------------------------------------------------
-// Cards & browsing
-// ---------------------------------------------------------------------------
+// --- Cards & browsing ---
 
-// One of the library folders themselves (not a folder inside one).
+// A library folder itself, not one inside it.
 bool Library::isLibraryRoot(const QString &dir) const
 {
     const QString clean = QDir::cleanPath(dir);
@@ -197,7 +193,7 @@ bool Library::isLibraryRoot(const QString &dir) const
     return false;
 }
 
-// The show a title belongs to: the show itself, or an episode's show.
+// The show a title belongs to.
 int Library::showIdOf(const QString &type, int id)
 {
     return type == QLatin1String("show") ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
@@ -210,7 +206,7 @@ QVariantMap Library::showRow(int id)
 
 QStringList Library::otherRoots() const
 {
-    // Read for every card list: from QSettings only after the folders change.
+    // Read for every card list. Changes only when the folders do.
     if (m_otherRootsRead)
         return m_otherRoots;
     m_otherRoots.clear();

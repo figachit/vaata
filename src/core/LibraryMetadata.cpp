@@ -1,4 +1,4 @@
-// Titles' details and artwork: local .nfo files and images first, then TMDB (matching, details, seasons), and fixing matches by hand.
+// Details and artwork: local .nfo and images first, then TMDB. Matches can be fixed by hand.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -29,12 +29,9 @@
 
 using namespace LibraryInternal;
 
-// ---------------------------------------------------------------------------
-// Metadata
-// ---------------------------------------------------------------------------
+// --- Metadata ---
 
-// "Getting artwork and details · 12 left": titles (movies and shows) still
-// waiting, not lookups, which include images and seasons.
+// Counts titles still waiting (lookups include images and seasons).
 QString Library::metadataStatus()
 {
     const int left = m_db.scalar("SELECT (SELECT COUNT(*) FROM items WHERE kind='movie' AND missing=0 AND meta_state=0) + "
@@ -59,8 +56,7 @@ void Library::metaTaskDone()
     scheduleChanged();
 }
 
-// metadataStatus() counts every pending title: once per network reply would
-// run it thousands of times on a first pass. At most twice a second instead.
+// At most twice a second: a first pass would run it once per reply.
 void Library::scheduleMetaStatus()
 {
     if (m_metaPending <= 0) {
@@ -71,9 +67,7 @@ void Library::scheduleMetaStatus()
     }
 }
 
-// A title's own files: its .nfo and sidecar artwork. Looking for them takes
-// dozens of file checks per title (every poster and fanart name), which on an
-// SD card or USB drive is slow, so a metadata pass does it in a worker thread.
+// Looking for a title's .nfo and sidecar images is slow on an SD card or USB drive, so a pass does it in a worker thread.
 struct LocalMeta {
     NfoData nfo;
     QString poster, fanart, thumb;
@@ -118,8 +112,7 @@ struct LocalLookup {
 
 void Library::startMetadata()
 {
-    // Titles stay pending (meta_state 0) until their lookups answer: starting
-    // another pass meanwhile would look them up twice. Run it afterwards.
+    // Pending titles keep meta_state 0 until their lookups answer. A second pass now would look them up twice.
     if (m_metaPending > 0 || m_localLookup) {
         m_metaAgain = true;
         return;
@@ -130,7 +123,7 @@ void Library::startMetadata()
     for (const QVariant &v : m_db.rows("SELECT id, path, locked FROM items WHERE kind='movie' AND missing=0 AND meta_state=0")) {
         const QVariantMap r = v.toMap();
         job->movies.append(r.value("id").toInt());
-        if (!r.value("locked").toBool()) // a locked title keeps its own data
+        if (!r.value("locked").toBool())
             job->moviePaths.insert(r.value("id").toInt(), r.value("path").toString());
     }
     for (const QVariant &v : m_db.rows("SELECT DISTINCT s.id, s.dir, s.locked, s.meta_state FROM shows s JOIN items i "
@@ -149,11 +142,9 @@ void Library::startMetadata()
     setStatus(metadataStatus());
 
     m_localLookup = true;
-    // Applied on this thread once the worker is done (then() with a context:
-    // no watcher object to own, and nothing runs if the library is gone).
+    // Runs on this thread when the worker is done. Nothing runs if the library is gone.
     const auto apply = [this, job]() {
         m_localLookup = false;
-        // The title's own data goes in one transaction; online lookups follow.
         m_db.transaction();
         for (const int id : std::as_const(job->movies)) {
             const auto it = job->movieFiles.constFind(id);
@@ -166,7 +157,7 @@ void Library::startMetadata()
         commitOrReport();
         scheduleChanged();
         if (m_metaPending == 0) {
-            setStatus(QString()); // local data only: done already
+            setStatus(QString());
             if (m_metaAgain) {
                 m_metaAgain = false;
                 QTimer::singleShot(0, this, &Library::startMetadata);
@@ -197,8 +188,7 @@ void Library::setImage(const QString &table, int id, const QString &column, cons
 
 QString Library::backdropSize() const
 {
-    // TMDB has w300, w780, w1280 and original. w1280 fills a Steam Deck;
-    // anything larger (a TV when docked) gets the original.
+    // w1280 fills the Deck. Larger screens (docked to a TV) get the original.
     int edge = 0;
     if (qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         for (QScreen *screen : QGuiApplication::screens()) {
@@ -209,8 +199,7 @@ QString Library::backdropSize() const
     return edge > 1280 ? QStringLiteral("original") : QStringLiteral("w1280");
 }
 
-// Logo, trailer and backdrop from a TMDB details reply that has images and
-// videos appended.
+// From a details reply with images and videos appended.
 void Library::applyExtras(const QString &table, int id, const QJsonObject &json, bool refresh)
 {
     const QVariantMap r = m_db.row(QStringLiteral("SELECT fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table), {id});
@@ -221,8 +210,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
     const QString trailer = bestTrailer(json, lang);
     const QJsonObject images = json.value("images").toObject();
 
-    // Backdrop at the size for this screen. Older rows don't know which TMDB
-    // image their file is: find it among the ones in the reply.
+    // Older rows do not record their TMDB image, so it is found among the reply's images.
     const QString fanart = r.value("fanart").toString();
     QString path = r.value("fanart_path").toString();
     if (path.isEmpty() && !fanart.isEmpty()) {
@@ -237,8 +225,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
     }
     if (fanart.isEmpty() && !(r.value("art_locked").toInt() & 2))
         path = json.value("backdrop_path").toString();
-    // A refresh follows TMDB's main backdrop when it changed, unless the
-    // backdrop was picked by hand or is a local file (fanart.jpg).
+    // A refresh follows TMDB's backdrop, unless it was picked by hand or is a local fanart.jpg.
     if (refresh && !(r.value("art_locked").toInt() & 2) && (fanart.isEmpty() || isCached(fanart))
         && !json.value("backdrop_path").toString().isEmpty())
         path = json.value("backdrop_path").toString();
@@ -257,7 +244,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
                {logo, logo, trailer, kExtrasVersion, id});
 }
 
-// Logos, trailers and backdrop paths for titles matched before they existed.
+// Backfills logos, trailers and backdrop paths for titles matched earlier.
 void Library::fetchExtras()
 {
     if (!m_tmdb.isConfigured())
@@ -269,7 +256,7 @@ void Library::fetchExtras()
                                          "AND id IN (SELECT show_id FROM items WHERE missing=0)",
                                          {MetaDone, kExtrasVersion});
     for (const auto &entry : {std::pair{movies, QStringLiteral("items")}, std::pair{shows, QStringLiteral("shows")}}) {
-        const QString table = entry.second; // captured below, so not a structured binding
+        const QString table = entry.second;
         for (const QVariant &v : entry.first) {
             const int id = v.toMap().value("id").toInt();
             const QString key = table + ':' + QString::number(id);
@@ -290,8 +277,7 @@ void Library::fetchExtras()
     }
 }
 
-// The screen changed size class (e.g. docked to a TV): fetch every TMDB
-// backdrop again at the size that suits it.
+// The screen changed size class (docked to a TV): backdrops are fetched again at the new size.
 void Library::resizeBackdrops()
 {
     const QString size = backdropSize();
@@ -330,7 +316,6 @@ bool Library::applyLocal(const QString &table, int id, bool locked, const LocalM
     }
     if (m_tmdb.isConfigured())
         return true;
-    // No TMDB: what the title has is all it gets.
     m_db.write("UPDATE " + table + " SET meta_state=? WHERE id=?", {locked || nfo.valid ? MetaDone : MetaUnmatched, id});
     scheduleChanged();
     return false;
@@ -372,7 +357,7 @@ void Library::processMovie(int id, const LocalMeta *local)
 }
 
 namespace {
-// Adds a search (text, year) unless it's too short or already there.
+// Skips too-short or duplicate searches.
 void addQuery(QList<QPair<QString, int>> &queries, const QString &t, int y, int minLength)
 {
     const QString text = t.simplified();
@@ -392,7 +377,8 @@ QList<QPair<QString, int>> Library::matchQueries(const QString &title, int year,
     auto addBoth = [&](const QString &t, int y) {
         if (y > 0)
             add(t, y);
-        add(t, 0); // release years are often off by one
+        // Release years are often off by one.
+        add(t, 0);
     };
     addBoth(title, year);
     for (const QString &name : rawNames)
@@ -423,7 +409,7 @@ void Library::searchChain(bool tv, QList<QPair<QString, int>> queries, int known
                  sure >= MatchScore::kAccept)
             done(match.value("id").toInt());
         else
-            searchChain(tv, queries, knownYear, done); // nothing sure enough: try the next way of writing the title
+            searchChain(tv, queries, knownYear, done);
         metaTaskDone();
     };
     if (tv)
@@ -463,13 +449,10 @@ void Library::processShow(int showId, const LocalMeta *local, const QHash<int, L
     localEpisodeMetadata(showId, episodes);
 
     if (s.value("meta_state").toInt() != MetaPending) {
-        // Show known; only new episodes need data.
         if (tmdbId > 0 && m_tmdb.isConfigured()) {
             fetchSeasons(showId, tmdbId);
         } else {
-            // Nothing online to fetch for them (an unmatched show, or one
-            // known only from its .nfo): settle them, or every pass would
-            // pick the show up again.
+            // Settle these now, or every pass picks the show up again.
             const int state = s.value("meta_state").toInt() == MetaUnmatched ? MetaUnmatched : MetaDone;
             m_db.write("UPDATE items SET meta_state=? WHERE show_id=? AND meta_state=0", {state, showId});
         }
@@ -499,9 +482,7 @@ void Library::processShow(int showId, const LocalMeta *local, const QHash<int, L
                 });
 }
 
-// Whether to take TMDB's image for a column: never over a local file
-// (poster.jpg next to the video), only when there is none yet or TMDB's has
-// changed. Images picked by hand are checked by the caller (art_locked).
+// Never over a local file (poster.jpg beside the video). Hand-picked images are checked by the caller.
 bool Library::wantsTmdbImage(const QString &file, const QString &storedPath, const QString &tmdbPath) const
 {
     return !tmdbPath.isEmpty() && (file.isEmpty() || (isCached(file) && tmdbPath != storedPath));
@@ -523,7 +504,6 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
             const int year = yearOf(m.value("release_date").toString()).toInt();
             const QString genres = genreNames(m.value("genres").toArray()).join(", ");
             if (!refresh) {
-                // First lookup: fill only what local NFO data didn't provide.
                 m_db.write(
                     "UPDATE items SET tmdb_id=?, title=COALESCE(NULLIF(title,''), ?), "
                     "sort_title=CASE WHEN title IS NULL OR title='' THEN ? ELSE sort_title END, "
@@ -534,8 +514,7 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
                      m.value("vote_average").toDouble(), genres, MetaDone, id});
             } else if (r.value("locked").toBool()
                        || !NfoReader::read(NfoReader::findMovieNfo(r.value("path").toString())).valid) {
-                // A refresh takes TMDB's current data, unless an .nfo next to
-                // the film says otherwise (it wins, as on the first lookup).
+                // A refresh takes TMDB's data, but an .nfo beside the film still wins.
                 m_db.write("UPDATE items SET title=COALESCE(NULLIF(?,''), title), "
                            "sort_title=CASE WHEN ?='' THEN sort_title ELSE ? END, year=CASE WHEN ?>0 THEN ? ELSE year END, "
                            "overview=COALESCE(NULLIF(?,''), overview), runtime=CASE WHEN ?>0 THEN ? ELSE runtime END, rating=?, "
@@ -544,7 +523,7 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
                             m.value("runtime").toInt(), m.value("vote_average").toDouble(), genres, id});
             }
             QStringList directors;
-            const QJsonArray crew = m.value("credits").toObject().value("crew").toArray(); // const: no detach
+            const QJsonArray crew = m.value("credits").toObject().value("crew").toArray();
             for (const auto &c : crew)
                 if (c.toObject().value("job").toString() == QLatin1String("Director"))
                     directors.append(c.toObject().value("name").toString());
@@ -610,8 +589,7 @@ void Library::fetchShow(int showId, int tmdbId, bool refresh)
 
 void Library::fetchSeasons(int showId, int tmdbId, bool refresh)
 {
-    // First lookup: the seasons with episodes still waiting. Refresh: every
-    // season on disk (new episodes get their data this way too).
+    // First lookup: seasons with episodes still waiting. Refresh: every season on disk.
     const QVariantList seasons
         = m_db.rows(refresh ? "SELECT DISTINCT season FROM items WHERE show_id=? AND missing=0 AND season>0"
                             : "SELECT DISTINCT season FROM items WHERE show_id=? AND missing=0 AND meta_state=0",
@@ -622,7 +600,8 @@ void Library::fetchSeasons(int showId, int tmdbId, bool refresh)
         m_tmdb.season(tmdbId, season, [this, showId, season, refresh](bool ok, const QJsonObject &js) {
             if (ok)
                 applySeason(showId, season, js, refresh);
-            else if (!refresh) // unknown to TMDB (e.g. specials numbering): don't retry every launch
+            // Unknown to TMDB (e.g. specials numbering): do not retry on every launch.
+            else if (!refresh)
                 m_db.write("UPDATE items SET meta_state=? WHERE show_id=? AND season=? AND meta_state=0",
                            {MetaUnmatched, showId, season});
             metaTaskDone();
@@ -633,8 +612,7 @@ void Library::fetchSeasons(int showId, int tmdbId, bool refresh)
 void Library::applySeason(int showId, int season, const QJsonObject &js, bool refresh)
 {
     const QVariantMap stored = m_db.row("SELECT poster, poster_path FROM seasons WHERE show_id=? AND season=?", {showId, season});
-    // An upsert keeps the season's other columns (OR REPLACE would delete the
-    // row, losing poster_path and with it the way to fetch a missing poster).
+    // Upsert, not OR REPLACE: that would delete poster_path, the only way to refetch a missing poster.
     m_db.write("INSERT INTO seasons(show_id, season, title, overview) VALUES(?,?,?,?) "
                "ON CONFLICT(show_id, season) DO UPDATE SET title=excluded.title, overview=excluded.overview",
                {showId, season, js.value("name").toString(), js.value("overview").toString()});
@@ -685,8 +663,7 @@ void Library::applySeason(int showId, int season, const QJsonObject &js, bool re
 }
 
 namespace {
-// Forgetting what was fetched for a title (artwork picked by hand and a
-// locked match stay); each is completed with a WHERE clause.
+// Hand-picked artwork and locked matches stay.
 constexpr char kResetMovieSql[]
     = "UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
       "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
@@ -716,7 +693,7 @@ void Library::refreshMetadata(const QString &type, int id)
     scheduleChanged();
 }
 
-// Table and row of a title: movies live in items, shows in shows.
+// Movies are in items, shows in shows.
 QPair<QString, int> Library::artTarget(const QString &type, int id)
 {
     if (type == QLatin1String("movie"))
@@ -727,7 +704,8 @@ QPair<QString, int> Library::artTarget(const QString &type, int id)
 void Library::cancelArtworkOptions()
 {
     ++m_artworkGeneration;
-    m_previews.dropQueued(); // the picker is gone: don't download the rest
+    // The picker is gone: don't download the rest.
+    m_previews.dropQueued();
 }
 
 QString Library::previewFor(const QString &thumbUrl) const
@@ -752,7 +730,7 @@ void Library::artworkOptions(const QString &type, int id)
         = m_db.row(QStringLiteral("SELECT poster, fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table), {row});
     m_tmdb.images(table == "shows", tmdbId, [this, cur, generation](bool ok, const QJsonObject &json) {
         if (generation != m_artworkGeneration)
-            return; // a newer request (or the picker closing) took over
+            return;
         if (!ok) {
             emit artworkOptionsReady({{"error", tr("Couldn't load artwork from TMDB.")}});
             return;
@@ -776,8 +754,7 @@ void Library::artworkOptions(const QString &type, int id)
         };
         const QVariantList posters = list(json.value("posters").toArray(), "w185");
         const QVariantList backdrops = list(json.value("backdrops").toArray(), "w300");
-        // Which option is in use: "none" when cleared by hand, the TMDB path
-        // when the cached file matches one, else "" (e.g. a local poster.jpg).
+        // "none" when cleared by hand; the TMDB path when it matches the cache; else "" (e.g. a local poster.jpg).
         auto current = [this](const QVariantList &opts, const QString &file, bool none, const QStringList &sizes,
                               const QString &knownPath = {}) -> QString {
             if (none && file.isEmpty())
@@ -800,8 +777,7 @@ void Library::artworkOptions(const QString &type, int id)
              {"currentBackdrop",
               current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280", "original"},
                       cur.value("fanart_path").toString())}});
-        // Keep the thumbnails, in the order they're shown (four at a time);
-        // the picker swaps each in as it lands.
+        // Thumbnails download four at a time, in display order.
         for (const QVariantList &list : {posters, backdrops}) {
             for (const QVariant &v : list) {
                 const QString thumb = v.toMap().value("thumb").toString();
@@ -823,7 +799,7 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
     const int row = target.second;
     const bool poster = kind == "poster";
     if (path.isEmpty()) {
-        // "None": no image, and keep it that way when metadata is refreshed.
+        // "None" stays none across metadata refreshes.
         m_db.write(QStringLiteral("UPDATE %1 SET %2='', art_locked=art_locked|%3 WHERE id=?")
                        .arg(table, poster ? "poster" : "fanart")
                        .arg(poster ? 1 : 2),
@@ -875,10 +851,10 @@ void Library::verifyTmdbKey(bool retryUnmatched)
     set("checking");
     m_tmdb.verify(key, [this, set, serial, retryUnmatched](int status) {
         if (serial != m_verifySerial)
-            return; // the key changed again meanwhile
+            return;
         set(status == 200 ? "valid" : (status == 401 || status == 403 || status == 404) ? "invalid" : "offline");
         if (status == 200 && retryUnmatched) {
-            // A working key: titles that couldn't be matched before get another try.
+            // A working key retries unmatched titles.
             m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
             identifyUnmatched();
         }
@@ -906,8 +882,7 @@ void Library::identifyUnmatched()
 
 void Library::reidentifyAll()
 {
-    // One reset for everything, then one metadata pass, rather than a reset,
-    // a status query and a pass per title.
+    // One reset and one pass for the whole library, not one per title.
     const QString shows = QStringLiteral("(SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0)");
     m_db.transaction();
     m_db.write(QLatin1String(kResetMovieSql) + "WHERE kind='movie' AND missing=0");
@@ -956,9 +931,7 @@ QStringList Library::sourceNames(const QString &type, int id)
 
 void Library::identifySearch(const QString &type, const QString &query, int year)
 {
-    // Searches to try until one finds something: as typed, without the year
-    // (a wrong year hides the right title), then cleaned of release junk
-    // ("…Collection 1964-1980 BDRip [teko]"), with and without its year.
+    // Tried in turn: as typed, without the year (a wrong year hides the match), then cleaned of release tags, with and without the year.
     QList<QPair<QString, int>> queries;
     auto add = [&queries](const QString &t, int y) { addQuery(queries, t, y, 1); };
     if (year > 0)
@@ -986,7 +959,7 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
     const bool tv = kind == "tv";
     auto handle = [this, kind, tv, queries, generation](bool ok, const QJsonObject &json) {
         if (generation != m_identifyGeneration)
-            return; // a newer search (or the page leaving) took over: this answer is for nobody
+            return;
         QVariantList out;
         if (ok) {
             const QJsonArray results = json.value("results").toArray();
@@ -1004,7 +977,7 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
             }
         }
         if (ok && out.isEmpty() && !queries.isEmpty())
-            runIdentifySearch(kind, queries, generation); // nothing yet: next attempt
+            runIdentifySearch(kind, queries, generation);
         else
             emit identifyResults(out);
     };
@@ -1033,9 +1006,7 @@ void Library::applyMatch(const QString &type, int id, int tmdbId)
 
 QVariantList Library::convertToMovies(int showId, int tmdbId)
 {
-    // Each file becomes a movie named as the scan would name it alone (the
-    // folder's title when it has a year), keeps its watch state and
-    // favourite, and stays a movie on rescans (kind_lock). Its show goes.
+    // Each file becomes a movie, keeps its watch state and favorite, and stays a movie on rescans (kind_lock).
     const QVariantMap show = m_db.row("SELECT favorite, hidden FROM shows WHERE id=?", {showId});
     QVariantList ids;
     m_db.transaction();
@@ -1067,7 +1038,6 @@ QVariantList Library::convertToMovies(int showId, int tmdbId)
     return ids;
 }
 
-// The movies in a folder, in name order (to become one show's episodes).
 QList<QVariantMap> Library::moviesIn(const QString &dir)
 {
     QList<QVariantMap> files;
@@ -1082,8 +1052,7 @@ QList<QVariantMap> Library::moviesIn(const QString &dir)
     return files;
 }
 
-// Season and episode for each file made an episode: as its name says
-// (S01E02, "Episode 2"), else the next free number in season 1.
+// From the name (S01E02, "Episode 2"); else the next free number in season 1.
 QList<QPair<int, int>> Library::episodeNumbers(const QList<QVariantMap> &files)
 {
     QSet<int> taken; // season * 10000 + episode
@@ -1117,12 +1086,10 @@ int Library::convertToShow(int movieId, int tmdbId)
     const QString dir = QDir::cleanPath(fi.absolutePath());
     const bool atRoot = isLibraryRoot(dir);
 
-    // Its episodes: the movies in its folder, unless that's a library
-    // folder's top level (full of unrelated films); then just it.
+    // Its episodes: the movies in its folder, but not a library folder's top level (unrelated films).
     const QList<QVariantMap> files = atRoot ? QList<QVariantMap>{movie} : moviesIn(dir);
 
-    // The show: named after its folder (or the movie, at the top level),
-    // keyed like the scan keys a show folder.
+    // Named after its folder, or the movie at the top level.
     const ParsedName folder = FilenameParser::parse(QFileInfo(dir).fileName());
     const QString title = atRoot || folder.title.isEmpty() ? movie.value("guess_title").toString() : folder.title;
     const int year = atRoot ? movie.value("guess_year").toInt() : folder.year;

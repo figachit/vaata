@@ -37,8 +37,7 @@ QString stripSeasonPack(const QString &folder)
 
 const QRegularExpression &numberPrefixRe()
 {
-    // 1-3 digits then a separator (or nothing): "001_", "02 - ", "3.".
-    // Four digits are left alone so "1917.mkv" or "2001 A Space Odyssey" stay movies.
+    // 1-3 digits then a separator (or nothing): "001_", "02 - ", "3.". Four digits are left alone, so "1917.mkv" stays a movie.
     static const QRegularExpression re(R"(^\s*(\d{1,3})(?:[\s._\-]+|$))");
     return re;
 }
@@ -58,20 +57,18 @@ QHash<QString, int> numberedCollection(const QFileInfoList &files)
             continue;
         const int n = m.captured(1).toInt();
         if (seen.contains(n))
-            return {}; // repeated numbers: not an episode sequence
+            // Repeated numbers: not an episode sequence.
+            return {};
         seen.insert(n);
         out.insert(fi.fileName(), n);
     }
-    if (out.size() < kMinFiles || out.size() * 5 < files.size() * 4) // at least 80%
+    // At least 80% of the files have a number.
+    if (out.size() < kMinFiles || out.size() * 5 < files.size() * 4)
         return {};
     return out;
 }
 
-// Files that are parts of one movie rather than episodes: "Title - 1.mkv",
-// "Title - 2.mkv" (or just "1.avi", "2.avi" in "Title (2004)/"), 2 to 4
-// files numbered 1..n, all with the same title, and a year in the names or
-// the folder (episodes rarely have one). They stay separate movies. Files
-// with an explicit part token ("CD2", "Part 2") are handled by the parser.
+// Parts of one movie, not episodes: "Title - 1.mkv", "Title - 2.mkv" (or "1.avi", "2.avi" in "Title (2004)/"). Two to four files numbered 1..n, same title, and a year in the names or folder. Explicit tokens ("CD2", "Part 2") are the parser's job.
 QHash<QString, int> movieParts(const QFileInfoList &files, const QString &folderName)
 {
     const ParsedName folder = FilenameParser::parse(folderName);
@@ -153,7 +150,8 @@ struct Walker {
         e.path = fi.absoluteFilePath();
         e.size = fi.size();
         e.mtime = fi.lastModified().toSecsSinceEpoch();
-        e.episode = p.episode; // -1 = no number; numbered after the walk
+        // -1: no number; numbered after the walk.
+        e.episode = p.episode;
         e.episodeEnd = p.episodeEnd;
         e.season = p.season >= 0 ? p.season : (folderSeason >= 0 ? folderSeason : 1);
 
@@ -190,9 +188,7 @@ struct Walker {
             e.showTitle = p.title;
             e.showKey = rootPath + "#" + FilenameParser::normalized(p.title);
         }
-        // Episode title guess: anything after the SxxEyy marker is release junk
-        // most of the time, so leave it empty and let metadata fill it.
-        // Numbered collections ("001_The.Pink.Phink.avi") pass a real title.
+        // Release junk follows the SxxEyy marker, so the title is left empty for metadata to fill. Numbered collections ("001_The.Pink.Phink.avi") keep a real title.
         e.title = title;
         out.append(e);
     }
@@ -216,9 +212,7 @@ struct Walker {
             if (FilenameParser::isVideoFile(fi.fileName()) && !isSample(fi) && !isExcluded(fi.absoluteFilePath()))
                 files.append(fi);
 
-        // A folder of numbered files ("001_Title.avi", "02 - Title.mkv",
-        // "03.mkv") is a series even without SxxEyy markers.
-        // Parts of a movie are movies, not a numbered series (see movieParts).
+        // A folder of numbered files ("001_Title.avi", "02 - Title.mkv", "03.mkv") is a series even without markers. Parts of a movie stay movies (see movieParts).
         const QHash<QString, int> parts
             = root.kind == "tv" || isRoot(dirPath) ? QHash<QString, int>() : movieParts(files, dir.dirName());
         const QHash<QString, int> numbered
@@ -270,8 +264,7 @@ QList<ScanEntry> scanRoot(const LibraryRoot &root)
     if (QFileInfo(w.rootPath).isDir())
         w.walk(w.rootPath, 0);
 
-    // Files without numbers get the next free episode numbers of their show
-    // and season (a real episode 0, "S01E00", keeps its number).
+    // Files without numbers get the next free episode numbers of their show and season. A real episode 0 ("S01E00") keeps its number.
     QHash<QString, QSet<int>> used;
     for (const ScanEntry &e : std::as_const(w.out))
         if (e.kind == ScanEntry::Episode && e.episode >= 0)

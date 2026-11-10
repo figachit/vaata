@@ -36,6 +36,7 @@ FocusScope {
         color: Theme.surface
         scale: modal.shown || Theme.reduceMotion ? 1 : 0.96
         Behavior on scale { NumberAnimation { duration: modal.shown ? 200 : 120; easing.type: Theme.enterEasing } }
-        MouseArea { anchors.fill: parent; onWheel: (w) => w.accepted = true }   // clicks on the card don't dismiss
+        // Clicks on the card do not dismiss.
+        MouseArea { anchors.fill: parent; onWheel: (w) => w.accepted = true }
     }
 }

@@ -1,16 +1,6 @@
 import QtQuick
 
-// A badge on a tile. One size and shape everywhere (22 px pill, 12 px
-// semi-bold, even-width digits), four kinds:
-//   "current"   amber, dark text: this is the one in use (Now, In use)
-//   "new"       the same amber, for what arrived since you last looked (New);
-//               the word says which of the two it is
-//   "favorite"  red circle with a white heart
-//   "neutral"   dark with a hairline edge, white text: information (an
-//               watched of all episodes, an image's size)
-// Placement is the tile's: state at the top right (the heart always in the
-// very corner, others to its left), facts at the bottom right, never the top
-// left. `shown` pops it in and fades it out.
+// A badge on a tile. One size and shape (22 px pill, 12 px semi-bold, even-width digits). Kinds: "current" (accent: in use), "new" (amber: arrived since last looked; the word says which), "favorite" (red circle, white heart), "neutral" (dark with a hairline, white text: information). Placement: state at the top right, with the heart in the corner; facts at the bottom right; never the top left. `shown` pops it in and fades it out.
 Rectangle {
     id: root
     property string kind: "neutral"
@@ -44,10 +34,7 @@ Rectangle {
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
-    // 14 in 22: an even gap (4 px a side) keeps the heart on whole pixels;
-    // 13 left it half a pixel off and small. One pixel lower than the
-    // middle: its weight is in the lobes, and the thin tip reads lighter.
-    // Only a shown favourite makes its heart: every cover has a hidden one.
+    // 14 in 22 keeps the heart on whole pixels. One pixel lower than centre: its weight is in the lobes. Only a shown favourite makes its heart; every cover has a hidden one.
     Loader {
         active: root.isFavorite && root.visible
         x: Math.round((parent.width - width) / 2)

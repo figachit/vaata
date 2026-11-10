@@ -96,9 +96,7 @@ void installForShortcut()
         if (appId >= 0x80000000u) // shortcut ids have the top bit set
             ids << appId;
     }
-    // Also any Steam shortcut that runs Kinazala, checked once per installed
-    // build (first start after installing or updating), so a shortcut added
-    // before an update gets the artwork without launching it from Steam.
+    // Also checked once per installed build, so a shortcut added before an update gets artwork without a launch.
     QSettings settings;
     const QString stamp = buildStamp();
     const bool newBuild = settings.value("steam/artworkBuild").toString() != stamp;

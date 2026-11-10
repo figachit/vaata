@@ -59,23 +59,18 @@ QString runtimeText(int minutes)
     return QStringLiteral("%1h %2m").arg(minutes / 60).arg(minutes % 60);
 }
 
-// How far into a file its saved position is, 0 to 1. A saved position means a
-// viewing in progress, also a rewatch of a watched title (marking watched or
-// finishing resets it to 0).
 double progressOf(const QVariantMap &r)
 {
     const double pos = r.value("position").toDouble(), dur = r.value("duration").toDouble();
     return dur > 0 && pos > 0 ? pos / dur : 0.0;
 }
 
-// Its length in minutes: TMDB's runtime, else the file's duration.
 int minutesOf(const QVariantMap &r)
 {
     const int runtime = r.value("runtime").toInt();
     return runtime > 0 ? runtime : int(r.value("duration").toDouble() / 60);
 }
 
-// The still taken from the video, if any ("-": none could be taken).
 QString frameUrl(const QVariantMap &r)
 {
     const QString frame = r.value("frame").toString();
@@ -95,8 +90,6 @@ QStringList genreNames(const QJsonArray &genres)
     return out;
 }
 
-// The search result most likely to be the title the file names, and how
-// sure that is (MatchScore, 0-100). Popularity only breaks ties.
 QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &title, int year, bool tv)
 {
     QJsonObject best;
@@ -117,8 +110,6 @@ QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &titl
     return {best, bestScore};
 }
 
-// Named like a home video or a clip ("VID_20230514_181203.mp4"), not a film:
-// no year and no release tags in the file name, and no year in its folder's.
 bool looksLikeHomeVideo(const QVariantMap &r)
 {
     const QFileInfo fi(r.value("path").toString());
@@ -132,18 +123,12 @@ QString sortKey(const QString &title)
     return FilenameParser::normalized(title);
 }
 
-// The sort key: stored with a matched or named title (every place that sets
-// the title sets it too); worked out for titles still shown by their file
-// name, whose name can change on a rescan.
 QString sortTitleOf(const QVariantMap &r)
 {
     const QString stored = r.value("sort_title").toString();
     return stored.isEmpty() || r.value("title").toString().isEmpty() ? sortKey(displayTitle(r)) : stored;
 }
 
-// Grid options a card must pass: {show, genre, decade}. show: "" (all),
-// "unwatched", "watched" or "favorites"; the older hideWatched means
-// "unwatched".
 bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
 {
     QString show = opts.value("show").toString();
@@ -160,12 +145,10 @@ bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
     return decade <= 0 || c.value("year").toInt() / 10 * 10 == decade;
 }
 
-// Sorts cards by sort: title|year|added|unwatched|runtime. The keys are
-// read out of each card once, not on every comparison.
 void sortCards(QVariantList &cards, const QString &sort, bool reverse)
 {
     struct Key {
-        qint64 value; // the sort's own key, smaller first
+        qint64 value;
         QString title;
     };
     QList<Key> keys;
@@ -175,7 +158,8 @@ void sortCards(QVariantList &cards, const QString &sort, bool reverse)
         qint64 value = 0;
         if (sort == "year") {
             const int y = c.value("year").toInt();
-            value = y == 0 ? std::numeric_limits<qint64>::max() : -y; // newest first, unknown last
+            // Newest first, unknown last.
+            value = y == 0 ? std::numeric_limits<qint64>::max() : -y;
         } else if (sort == "added") {
             value = -c.value("addedAt").toLongLong();
         } else if (sort == "unwatched") {
@@ -183,7 +167,8 @@ void sortCards(QVariantList &cards, const QString &sort, bool reverse)
             value = c.value("watched").toBool() ? 2 : c.value("progress").toDouble() > 0 ? 0 : 1;
         } else if (sort == "runtime") {
             const int m = c.value("runtimeMin").toInt();
-            value = m == 0 ? std::numeric_limits<qint64>::max() : m; // shortest first, unknown last
+            // Shortest first, unknown last.
+            value = m == 0 ? std::numeric_limits<qint64>::max() : m;
         }
         keys.append({value, c.value("sortTitle").toString()});
     }

@@ -33,15 +33,14 @@ LibraryPage {
         return hint
     }
     Component.onCompleted: {
-        library.measureCache() // the Storage row's size, measured in the background
+        // The Storage row's size, measured in the background.
+        library.measureCache()
         // Re-check on open, e.g. after the network came back.
         if (library.tmdbKeyStatus !== "valid") library.verifyTmdbKey()
         if (opensubs.keyStatus !== "valid") opensubs.verify()
     }
 
-    // Every row of every section, in order: a section starts at its header.
-    // (One function per section; reading settings in them makes this binding
-    // follow those settings.)
+    // Every row of every section, in order: a section starts at its header. Each section is its own function, so the binding follows the settings it reads.
     readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), aboutRows())
     function libraryRows() {
         var r = []
@@ -120,8 +119,7 @@ LibraryPage {
         r.push({ label: qsTr("Pause when away"), toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pause while the Steam menu or another app is open, and play on when you're back"),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
-        // Subtitles' look (plain-text ones). Size and line height can also be
-        // changed while watching, in the Subtitles panel; it's the same setting.
+        // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
         r.push({ label: qsTr("Subtitle font"), adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
@@ -224,9 +222,7 @@ LibraryPage {
         return r
     }
 
-    // Sections, as in Plasma's System Settings: a category list on the left,
-    // the chosen one's settings on the right as a centred form (labels
-    // right-aligned, controls left-aligned, meeting in the middle).
+    // Sections, as in Plasma's System Settings: categories on the left, the chosen one's settings on the right as a centred form.
     readonly property var sections: {
         var out = [], cur = null
         for (var i = 0; i < rows.length; ++i) {
@@ -362,9 +358,7 @@ LibraryPage {
             preferredHighlightBegin: height * 0.3
             preferredHighlightEnd: height * 0.7
             highlightRangeMode: ListView.ApplyRange
-            // The rows are rebuilt when library folders change (type, remove), and
-            // a new model resets the list to the top: go back to the row the
-            // user was on.
+            // Rows are rebuilt when library folders change, and a new model resets the list to the top: go back to the row the user was on.
             property int keepIndex: 0
             onModelChanged: Qt.callLater(function() {
                 rowList.currentIndex = Math.max(0, Math.min(rowList.keepIndex, rowList.count - 1))
