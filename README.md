@@ -17,7 +17,8 @@ so every format mpv plays works, with VAAPI hardware decoding on the Deck.
   Leaving mid-video (the Steam menu, another app) pauses it (Settings → Playback → Pause when away).
   Watch state follows moved or renamed files. Titles on an unplugged drive are hidden and return with their state.
 - **Subtitles:** embedded tracks and files next to the video are found automatically. The side panel adjusts delay,
-  size, line height (1.40 × the letter size by default), position, colour and background, and searches
+  size, line height (1.40 × the letter size by default), position, colour, background and ignore embedded styling (puts every line in your style and the usual place, instead of the
+  file's own), and searches
   OpenSubtitles.com (optional API key).
 - **Audio panel:** track, night mode (dynamic range compression), speed, audio delay.
 - **Input:** Deck controls and any gamepad (SDL3), keyboard, and TV remotes over **HDMI-CEC**.

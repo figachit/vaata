@@ -167,6 +167,7 @@ SidePanel {
         { key: "pos", label: qsTr("Position") },
         { key: "color", label: qsTr("Color") },
         { key: "bg", label: qsTr("Background") },
+        { key: "place", label: qsTr("Ignore embedded styling") },
         { key: "reset", label: qsTr("Reset to defaults") },
     ]
     function styleValue(key) {
@@ -177,6 +178,7 @@ SidePanel {
         case "pos": return settings.subPos >= 100 ? qsTr("Bottom") : settings.subPos + "%"
         case "color": return colors[colorIndex()].name
         case "bg": return backgrounds[settings.subBackground] || backgrounds[0]
+        case "place": return settings.subStandardPlacement ? qsTr("On") : qsTr("Off")
         }
         return ""
     }
@@ -188,6 +190,7 @@ SidePanel {
         case "pos": settings.subPos = clamp(settings.subPos + dir * 2, 50, 100); break
         case "color": settings.subColor = colors[(colorIndex() + dir + colors.length) % colors.length].value; break
         case "bg": settings.subBackground = (settings.subBackground + dir + 3) % 3; break
+        case "place": settings.subStandardPlacement = !settings.subStandardPlacement; break
         }
     }
 
@@ -218,6 +221,7 @@ SidePanel {
                 settings.subScale = 1.0; settings.subPos = 100
                 settings.subLeading = 1.4   // (the font is chosen in Settings only)
                 settings.subColor = "#FFFFFFFF"; settings.subBackground = 0
+                settings.subStandardPlacement = false
             } else {
                 panel.adjust(panel.styleRows[currentIndex].key, 1, false)
             }

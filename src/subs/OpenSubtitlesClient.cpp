@@ -11,6 +11,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QNetworkReply>
+#include <QRandomGenerator>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrlQuery>
@@ -53,8 +54,10 @@ void OpenSubtitlesClient::verify()
     m_loginStatus = m_settings->osUser().trimmed().isEmpty() ? "none" : "checking";
     emit statusChanged();
 
-    // A cheap authenticated request checks the key.
-    QNetworkReply *keyReply = m_nam.get(request("/infos/formats"));
+    // A search the server must check the key for. /infos/formats answers 200 to any key, and a repeated search is served from a
+    // cache without the check; a fresh, unused IMDb id is checked, finds nothing, and comes back small.
+    const quint32 probeId = QRandomGenerator::global()->bounded(50000000U, 99999999U);
+    QNetworkReply *keyReply = m_nam.get(request(QStringLiteral("/subtitles?imdb_id=%1").arg(probeId)));
     connect(keyReply, &QNetworkReply::finished, this, [this, keyReply, serial, classify]() {
         keyReply->deleteLater();
         if (serial != m_verifySerial)
