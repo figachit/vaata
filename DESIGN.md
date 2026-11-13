@@ -189,6 +189,10 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 ## Layout
 
 - `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. All sizes go through it.
+- **Whole pixels only** for anything that rests on screen: no half-pixel sizes, borders or offsets, and no ratio
+  `scale` on a focused or selected item (edges land between pixels and blur or leave seams). Round computed sizes and
+  centring with `Math.round`; grow an item by whole pixels with `PixelScale`. Brief press and enter scales
+  (`0.97`, `0.96`) are fine.
 - `gutter` 48 px on the sides of every screen. `radius` 8 px for tiles, panels and buttons.
 - **Home grid** fills the width between the gutters. Covers stay nearest 150 px, then whole-pixel cells stretch them
   under ±8% so the columns end exactly at both gutters. Fractional cell widths drop a column.

@@ -56,7 +56,7 @@ QtObject {
     readonly property color fillSelected: Qt.rgba(1, 1, 1, 0.16)  // selected while focus is elsewhere; hover
     readonly property color fillStrong: Qt.rgba(1, 1, 1, 0.24)    // button hover, focused quiet tile
     readonly property color track: Qt.rgba(1, 1, 1, 0.25)         // empty part of progress bars
-    readonly property color trackOnArt: Qt.rgba(0, 0, 0, 0.45)    // the same over covers and stills
+    readonly property color trackOnArt: Qt.rgba(0.5, 0.5, 0.5, 0.6)    // mid grey: black vanished on dark art, white on light; this shows on both
     // Notices floating over artwork (top left of Home): dark glass that
     // still shows on a dark backdrop.
     readonly property color glass: Qt.rgba(surfaceHi.r, surfaceHi.g, surfaceHi.b, 0.78)

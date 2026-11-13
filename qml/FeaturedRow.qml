@@ -53,6 +53,7 @@ ListView {
         }
         // "Browse all" tile at the end of the row.
         Rectangle {
+            id: moreTile
             visible: tile.card.type === "more"
             width: tile.width
             height: row.tileH
@@ -60,8 +61,7 @@ ListView {
             color: tile.isFocused ? Theme.fillStrong : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? Theme.fillSelected : Theme.fillSubtle
             border.width: tile.isFocused ? Theme.px(3) : 0
             border.color: Theme.text
-            scale: tileMouse.pressed ? 0.97 : tile.isFocused ? 1.07 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
+            transform: PixelScale { item: moreTile; lift: tileMouse.pressed ? -Theme.px(2) : tile.isFocused ? Theme.px(5) : 0 }
             Column {
                 anchors.centerIn: parent
                 spacing: Theme.px(12)

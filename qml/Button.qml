@@ -97,7 +97,7 @@ FocusScope {
         id: row
         // A subtle button keeps its icon where it sits in the round pill
         // and lets the label grow to the right of it.
-        x: root.subtle ? (root.implicitHeight - iconItem.size) / 2 : (parent.width - width) / 2
+        x: root.subtle ? Math.round((root.implicitHeight - iconItem.size) / 2) : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(8)
         ButtonGlyph {

@@ -166,14 +166,14 @@ LibraryPage {
                 height: list.height
 
                 Rectangle {
+                    id: thumbFrame
                     anchors.centerIn: parent
                     width: rowRoot.thumbW
                     height: rowRoot.thumbH
                     radius: Theme.coverRadius
                     color: Theme.surface
-                    // Grow by about the same number of pixels whatever the width.
-                    scale: thumbMouse.pressed ? 1 - Theme.px(8) / width : cell.focused ? 1 + Theme.px(16) / width : (thumbMouse.containsMouse && app.hoverAt(thumbMouse)) ? 1 + Theme.px(8) / width : 1
-                    Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim); easing.type: Easing.OutCubic } }
+                    // Grow by the same number of pixels whatever the width.
+                    transform: PixelScale { item: thumbFrame; lift: thumbMouse.pressed ? -Theme.px(4) : cell.focused ? Theme.px(8) : (thumbMouse.containsMouse && app.hoverAt(thumbMouse)) ? Theme.px(4) : 0 }
                     z: cell.focused ? 2 : 0
 
                     RoundedImage {

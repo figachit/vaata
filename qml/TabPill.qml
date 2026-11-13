@@ -16,6 +16,7 @@ Rectangle {
     property bool pressedLook: false
     property bool caps: false
     property bool chip: false
+    property bool countAccent: false  // a filter is on: the number reads "shown/total", and the chip takes the accent while the tab is lit
     property int fontSize: Theme.fontBody
     property int padding: Theme.px(28)
 
@@ -69,13 +70,13 @@ Rectangle {
             // Solid, so the number reads over any backdrop (a translucent
             // chip on a translucent tab vanished on light ones); on the lit
             // (white) tab, a shade of it.
-            color: pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
+            color: pill.countAccent && pill.lit ? Theme.accent : pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
             Behavior on color { ColorAnimation { duration: Theme.anim } }
             Text {
                 id: chipText
                 anchors.centerIn: parent
                 text: pill.count
-                color: pill.lit ? Qt.rgba(0, 0, 0, 0.7) : pill.sel ? Theme.text : Theme.textDim
+                color: pill.countAccent && pill.lit ? Theme.accentText : pill.lit ? Qt.rgba(0, 0, 0, 0.7) : pill.sel ? Theme.text : Theme.textDim
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 font.family: Theme.font
                 font.pixelSize: Theme.fontCaption

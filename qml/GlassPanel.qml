@@ -12,6 +12,7 @@ Item {
     property Item sourceItem
     property rect sourceRect
     property color tint: Theme.panel(0.62)
+    property int blurMax: 36            // blur radius on the quarter-size copy; one strength for every frosted surface
     readonly property real pad: Theme.px(32)
 
     clip: true
@@ -45,7 +46,7 @@ Item {
         source: snap
         blurEnabled: true
         blur: 1.0
-        blurMax: 24 // on the quarter-size copy: as soft as 48 on a half-size one
+        blurMax: root.blurMax
         saturation: 0.15
         autoPaddingEnabled: false
     }

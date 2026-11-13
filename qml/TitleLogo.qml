@@ -22,7 +22,7 @@ Item {
         height: root.maxLogoHeight
         source: root.useLogo ? root.logo : ""
         fillMode: Image.PreserveAspectFit
-        x: root.centered ? (root.width - width) / 2 : 0
+        x: root.centered ? Math.round((root.width - width) / 2) : 0
         horizontalAlignment: root.centered ? Image.AlignHCenter : Image.AlignLeft
         verticalAlignment: Image.AlignTop
         smooth: true
