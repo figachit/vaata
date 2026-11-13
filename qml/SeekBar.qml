@@ -33,7 +33,7 @@ FocusScope {
             model: barZone.overlay.mpv ? barZone.overlay.mpv.chapters : []
             Rectangle {
                 visible: barZone.bar.dur > 0 && modelData.time > 1
-                x: parent.width * modelData.time / Math.max(1, barZone.bar.dur) - width / 2
+                x: Math.round(parent.width * modelData.time / Math.max(1, barZone.bar.dur) - width / 2)
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(3); height: Theme.px(11)
                 color: "#CCFFFFFF"
@@ -58,10 +58,10 @@ FocusScope {
             readonly property real at: scrubbing ? barZone.overlay.seekPreview : barZone.bar.dur * Math.max(0, Math.min(1, seekMouse.mouseX / track.width))
             visible: scrubbing || hovering
             readonly property real cx: scrubbing ? parent.width * track.frac : seekMouse.mouseX
-            x: Math.max(0, Math.min(parent.width - width, cx - width / 2))
+            x: Math.max(0, Math.min(parent.width - width, Math.round(cx - width / 2)))
             // Centred 30 px above the bar's middle, level with the times
             // at its ends (whatever the bar's own height, focused or not).
-            y: track.height / 2 - Theme.px(30) - height / 2
+            y: Math.round(track.height / 2 - Theme.px(30) - height / 2)
             width: bubbleRow.implicitWidth + Theme.px(20)
             height: Theme.px(30)
             radius: height / 2

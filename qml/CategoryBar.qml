@@ -56,7 +56,7 @@ FocusScope {
         Keys.onReleased: (e) => tabHold.keyReleased(e)
         Keys.onLeftPressed: {
             if (catBar.page.categoryIndex(catBar.page.category) > 0) catBar.page.switchCategory(-1)
-            else catBar.page.searchBtn.forceActiveFocus()
+            else if (catBar.page.searchable) catBar.page.searchBtn.forceActiveFocus()
         }
         Keys.onRightPressed: {
             if (catBar.page.categoryIndex(catBar.page.category) < catBar.page.categories.length - 1) catBar.page.switchCategory(1)
@@ -86,13 +86,17 @@ FocusScope {
                 required property var modelData
                 label: modelData.t
                 // Empty categories show no number.
-                count: catBar.page.counts[modelData.k] > 0 ? catBar.page.counts[modelData.k] : ""
+                count: catBar.page.totals[modelData.k] > 0
+                       ? (catBar.page.filtered[modelData.k] ? catBar.page.counts[modelData.k] + "/" + catBar.page.totals[modelData.k] : String(catBar.page.counts[modelData.k]))
+                       : ""
+                countAccent: catBar.page.filtered[modelData.k] === true
                 sel: catBar.page.category === modelData.k
                 lit: sel && tabsFocus.activeFocus
                 selFill: catBar.page.browsing
                 hovered: tabMouse.containsMouse && app.hoverAt(tabMouse)
                 pressedLook: tabMouse.pressedLook
                 caps: true
+                chip: true   // the number in its own solid chip, as on season tabs: readable over any backdrop
                 fontSize: Theme.px(17)
                 height: Theme.px(44)
                 padding: Theme.px(44)

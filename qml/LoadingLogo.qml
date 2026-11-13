@@ -39,7 +39,7 @@ Item {
     TitleLogo {
         id: mark
         anchors.centerIn: parent
-        width: Math.min(parent.width * 0.6, Theme.px(640))
+        width: Math.min(Math.round(parent.width * 0.6), Theme.px(640))
         maxLogoWidth: width
         maxLogoHeight: Theme.px(200)
         title: root.title

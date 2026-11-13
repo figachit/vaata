@@ -46,6 +46,7 @@ Item {
     onShineActiveChanged: if (shineActive) shine()
     Component.onCompleted: if (shineActive) shine()
     // Watched titles and episodes are dimmed until focused or hovered: a dark layer over the art, not transparency (which would show the backdrop through the cover).
+    property bool showProgress: true      // off on the title page's cover: its buttons already say where you are
     property bool fadeWhenWatched: true   // off on the title page's big cover
     readonly property bool dimmed: fadeWhenWatched && card.watched === true && !(card.progress > 0) && !focused && !hoverShown
 
@@ -63,16 +64,13 @@ Item {
         id: frame
         width: root.artWidth
         height: root.artHeight
-        // Grows about the same number of pixels at any tile width: 5 px a side, so the 3 px ring stays clear of the title 12 px below.
-        readonly property real grow: Theme.px(10) / Math.max(1, root.artWidth)
-        // Held: sinks back a little over the hold, like a button being pressed.
-        scale: root.held && !Theme.reduceMotion ? 1 + grow * 0.3
-             : root.focused ? 1 + grow : root.hoverShown ? 1 + grow / 2 : 1.0
-        z: root.focused || root.hoverShown ? 2 : 0
-        transformOrigin: Item.Center
-        Behavior on scale {
-            NumberAnimation { duration: Theme.move(root.held ? root.holdTime : Theme.anim); easing.type: Easing.OutCubic }
+        // Grows by whole pixels a side (5 when focused). Held: sinks back a little over the hold, like a button being pressed.
+        transform: PixelScale {
+            item: frame
+            lift: root.held && !Theme.reduceMotion ? Theme.px(5) * 0.3 : root.focused ? Theme.px(5) : root.hoverShown ? Theme.px(5) / 2 : 0
+            duration: Theme.move(root.held ? root.holdTime : Theme.anim)
         }
+        z: root.focused || root.hoverShown ? 2 : 0
 
         Rectangle {
             id: placeholder
@@ -126,18 +124,21 @@ Item {
         }
 
         // Progress: a thin bar flush with the bottom edge. A film or episode shows how far in it is. A show shows episodes watched, only while under way. The dark track keeps it readable on light covers.
-        readonly property bool progressShown: (root.card.progress || 0) > 0
+        readonly property bool progressShown: root.showProgress && (root.card.progress || 0) > 0
         Rectangle {
             id: progressTrack
             visible: frame.progressShown
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: Theme.px(6)
-            radius: Theme.coverRadius
+            // A plain rectangle; only the bottom corners follow the cover's own.
+            bottomLeftRadius: Theme.coverRadius
+            bottomRightRadius: Theme.coverRadius
             color: Theme.trackOnArt
             Rectangle {
-                width: Math.max(height, parent.width * Math.min(1, root.card.progress || 0))
+                width: Math.max(1, Math.round(parent.width * Math.min(1, root.card.progress || 0)))
                 height: parent.height
-                radius: parent.radius
+                bottomLeftRadius: parent.bottomLeftRadius
+                bottomRightRadius: width >= parent.width ? parent.bottomRightRadius : 0
                 color: Theme.accent
             }
         }
@@ -168,8 +169,7 @@ Item {
             anchors.margins: -Theme.px(3)
             radius: Theme.coverRadius + Theme.px(3)
             color: "transparent"
-            // One pixel more than the margin: the ring's inner edge overlaps the cover, so no dark seam shows. Tiles are scaled, so edges rarely land on whole pixels.
-            border.width: Theme.px(3) + 1
+            border.width: Theme.px(3)
             border.color: Theme.text
             opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.anim } }
@@ -227,7 +227,7 @@ Item {
         Loader {
             anchors.fill: parent
             active: root.everHeld
-            sourceComponent: HoldRing { active: root.held; holdTime: root.holdTime; radius: Theme.coverRadius }
+            sourceComponent: HoldRing { active: root.held; holdTime: root.holdTime; radius: Theme.coverRadius }   // same width and line as the white focus ring, so it covers it exactly
         }
     }
 

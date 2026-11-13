@@ -15,7 +15,7 @@ Item {
     MouseArea { anchors.fill: parent; enabled: endCard.playback.finished; onClicked: endCard.playback.exit() }
     Column {
         anchors.centerIn: parent
-        width: Math.min(parent.width * 0.6, Theme.px(640))
+        width: Math.min(Math.round(parent.width * 0.6), Theme.px(640))
         spacing: Theme.px(20)
         // The logo settles in, a little slower than routine motion: this
         // happens once per show.

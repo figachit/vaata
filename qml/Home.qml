@@ -87,12 +87,21 @@ FocusScope {
         gridItems = library.browseGrid(category, gridOptionsNow)
         Theme.syncView(grid, gridKeys, gridItems, Theme.cardKey)
     }
+    // Per tab: titles shown with its filters, all titles, and whether a filter (Show, Genre, Decade; sort is not one) is on. A filtered tab's chip reads "shown/total".
     property var counts: ({})
+    property var totals: ({})
+    property var filtered: ({})
     function refreshCounts() {
-        var opts = {}
-        for (var i = 0; i < categories.length; ++i)
-            opts[categories[i].k] = settings.gridOptions(categories[i].k)
+        var opts = {}, none = {}, on = {}
+        for (var i = 0; i < categories.length; ++i) {
+            var k = categories[i].k, o = settings.gridOptions(k)
+            opts[k] = o
+            none[k] = {}
+            on[k] = !!(o.show || o.hideWatched || o.genre || o.decade)
+        }
         counts = library.gridCounts(opts)
+        totals = library.gridCounts(none)
+        filtered = on
     }
     // row 0: sort (Y), 2: Show filter (X)
     function openOptions(row) {
@@ -172,6 +181,8 @@ FocusScope {
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.px(44)) / 2
     readonly property Item settingsBtn: gear   // Settings, top right (see gearBox)
     readonly property Item searchBtn: search   // Search, top left
+    // Nothing to search in an empty library (or with every drive unplugged): the button and its keys go.
+    readonly property bool searchable: row.count > 0
     readonly property CoverGrid grid: gridSection.gridView
     readonly property Item gridHolder: gridSection.holder
     readonly property EmptyState gridEmpty: gridSection.emptyNotice
@@ -258,7 +269,7 @@ FocusScope {
 
             HeroInfo {
                 anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
-                width: parent.width * 0.5
+                width: Math.round(parent.width * 0.5)
                 page: home
                 featuredRow: row
                 swapping: infoSwap.running
@@ -340,6 +351,7 @@ FocusScope {
     Item {
         id: searchBox
         z: 3
+        visible: home.searchable
         x: Theme.gutter
         y: home.cornerY
         width: search.width
@@ -384,7 +396,7 @@ FocusScope {
             dimResting: home.browsing     // full white over the art
             subtle: true
             onActivated: app.openSettings()
-            Keys.onLeftPressed: (home.browsing ? tabsFocus : searchBtn).forceActiveFocus()
+            Keys.onLeftPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.searchable) searchBtn.forceActiveFocus() }
             Keys.onDownPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (row.count > 0) row.forceActiveFocus() }
             Rectangle {
                 id: keyBadge
@@ -407,21 +419,21 @@ FocusScope {
         }
     }
 
-    // While browsing, the hints sit on a strip across the bottom that the grid scrolls under. A plain tinted strip, not frosted glass: the blur barely showed behind a 60 px hint bar and redrew the grid on every frame.
-    Rectangle {
+    // While browsing, the hints sit on a frosted strip across the bottom, the grid blurred behind it like the category bar. Browsing, the grid fills the page, so the strip's area in it is the page's bottom 60 px.
+    GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.px(60)
-        color: Theme.panel(0.88)
-        visible: opacity > 0
+        sourceItem: gridSection
+        sourceRect: Qt.rect(0, gridSection.height - height, width, height)
         opacity: home.browsing && hints.shown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 250 } }
     }
     HintBar {
         id: hints
         // Browsing: left of the bottom strip. Hero: top centre, between Search and Settings (both widen when their key hints show).
-        x: home.browsing ? Theme.gutter : (parent.width - width) / 2   // between Search and Settings, which widen with their hints
-        y: home.browsing ? bottomBar.y + (Theme.px(60) - height) / 2 : searchBox.y + (Theme.px(44) - height) / 2
+        x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)   // between Search and Settings, which widen with their hints
+        y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.px(44) - height) / 2)
         visible: home.browsing || row.activeFocus || drivePill.activeFocus
         // Search, Sort and the category keys show their own button hints.
         hints: drivePill.activeFocus
@@ -438,7 +450,8 @@ FocusScope {
     Keys.onPressed: (e) => {
         switch (e.key) {
         case Qt.Key_F1: case Qt.Key_Slash:
-            app.openSearch(); e.accepted = true; break
+            if (searchable) app.openSearch()
+            e.accepted = true; break
         case Qt.Key_F3:   // View button (remote: yellow)
             app.openSettings(); e.accepted = true; break
         case Qt.Key_Menu: case Qt.Key_F10:
@@ -458,7 +471,7 @@ FocusScope {
         default:
             var t = e.text
             // Letters (any script) or digits start a search.
-            if (t.length === 1 && (t.toLowerCase() !== t.toUpperCase() || (t >= "0" && t <= "9"))) {
+            if (searchable && t.length === 1 && (t.toLowerCase() !== t.toUpperCase() || (t >= "0" && t <= "9"))) {
                 app.openSearch(t); e.accepted = true
             }
         }

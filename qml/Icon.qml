@@ -10,6 +10,9 @@ Item {
     property color color: Theme.text
     property real size: Theme.px(22)
     property real stroke: 2           // outline width on the 24 grid (thicker for a small icon that must stay bold)
+    // Whole device pixels: the 24 grid is scaled by this, so a stroke of `stroke` units is rarely a whole number of pixels. A line that is 2.4 px wide blurs; rounding it (never under one pixel) keeps every icon's weight crisp and the same.
+    readonly property real unit: Math.max(1, Math.round(size)) / 24
+    readonly property real strokeUnits: Math.max(1, Math.round(stroke * unit)) / unit
     implicitWidth: size
     implicitHeight: size
 
@@ -19,13 +22,13 @@ Item {
     Shape {
         width: 24
         height: 24
-        scale: root.size / 24
+        scale: root.unit
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             strokeColor: root.def.s ? root.color : "transparent"
-            strokeWidth: root.stroke
+            strokeWidth: root.strokeUnits
             fillColor: "transparent"
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin

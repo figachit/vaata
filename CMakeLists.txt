@@ -155,6 +155,7 @@ qt_add_qml_module(kinazala
         qml/Button.qml
         qml/LoadingLogo.qml
         qml/GlassPanel.qml
+        qml/PixelScale.qml
         qml/Scrim.qml
         qml/HoldRing.qml
         qml/RoundedImage.qml

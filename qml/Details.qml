@@ -177,13 +177,13 @@ LibraryPage {
               ? { still: page.focusedEpisode.still, title: page.d.title || "" }
               : (page.d.id !== undefined ? page.d : null)
     }
-    // Art fades to dark at the bottom, where the info sits. No shade from the left.
+    // Art fades to dark at the bottom, where the info sits. No shade from the left. A show's info sits higher, above the season tabs and episodes, so its fade reaches higher and is solid sooner.
     Scrim {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: parent.height * 0.75
+        height: Math.round(parent.height * (page.hasStrip ? 0.95 : 0.75))
         from: 0
         to: 1
-        end: 0.7
+        end: page.hasStrip ? 0.6 : 0.7
     }
 
     // --- Info ---
@@ -203,12 +203,13 @@ LibraryPage {
             card: page.d
             showLabel: false
             showCount: false   // the season tabs carry the counts here
+            showProgress: false
             fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
             // Its size follows the info's height, which settles as the page lays out. Decode once at the poster width (342) so it does not blink on resize.
             artSourceWidth: 342
             loadAsync: false
             showFavorite: false      // so does the Favorite button's red heart
-            visible: !page.hasStrip || page.height > Theme.px(700)
+            visible: !page.isShow && (!page.hasStrip || page.height > Theme.px(700))   // a show's page has no cover for now
             readonly property real fitH: infoCol.height
             artHeight: fitH
             artWidth: Math.round(fitH * 2 / 3)
@@ -248,8 +249,8 @@ LibraryPage {
                 // The text's real line pitch: a rounded-up guess drifts, and the expanded box would end half way through its last line.
                 readonly property real lineH: overview.lineCount > 0 ? overview.contentHeight / overview.lineCount
                                                                      : overviewMetrics.lineSpacing * overview.lineHeight
-                // A show's box is always five lines, so moving through episodes (which swap the text) does not move the cover and buttons. A film's is as tall as its text, up to five lines. Longer text scrolls inside (▲▼).
-                height: page.isShow ? lineH * page.descLines : Math.min(overview.height, lineH * page.descLines)
+                // As tall as the text, up to five lines. Longer text scrolls inside (▲▼).
+                height: Math.min(overview.height, lineH * page.descLines)
                 activeFocusOnTab: false
                 onActiveFocusChanged: if (!activeFocus) descFlick.contentY = 0
 

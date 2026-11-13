@@ -187,7 +187,7 @@ FocusScope {
                 // The file itself, for telling versions apart (as "Ends at").
                 Text {
                     visible: text !== ""
-                    width: Math.min(implicitWidth, osd.width * 0.55)
+                    width: Math.min(implicitWidth, Math.round(osd.width * 0.55))
                     text: osd.subtitle || osd.videoPath.split("/").pop()
                     color: Theme.textDim
                     font.family: Theme.font

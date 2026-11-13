@@ -44,6 +44,8 @@ class AppSettings : public QObject {
     KZ_SETTING(int, subPos, SubPos, "subs/pos", 100)
     KZ_SETTING(QString, subColor, SubColor, "subs/color", QStringLiteral("#FFFFFFFF"))
     KZ_SETTING(int, subBackground, SubBackground, "subs/background", 0) // 0 outline, 1 shadow box, 2 none
+    // Subtitle files can place and style lines themselves (next to a speaker, signs, lyrics). On, that is ignored: every line goes in the usual place in the user's style.
+    KZ_SETTING(bool, subStandardPlacement, SubStandardPlacement, "subs/standardPlacement", false)
     KZ_SETTING(QString, osApiKey, OsApiKey, "opensubtitles/apiKey", QString())
     KZ_SETTING(QString, osUser, OsUser, "opensubtitles/user", QString())
     KZ_SETTING(QString, osPassword, OsPassword, "opensubtitles/password", QString())

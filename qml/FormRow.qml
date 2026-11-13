@@ -43,7 +43,7 @@ Rectangle {
         // Right-aligned against the centre line, level with the control.
         x: 0
         width: formRow.labelWidth - Theme.px(16)
-        y: control.y + controlLine.y + (controlLine.height - height) / 2
+        y: control.y + controlLine.y + Math.round((controlLine.height - height) / 2)
         visible: !formRow.isButton
         horizontalAlignment: Text.AlignRight
         text: formRow.r.label

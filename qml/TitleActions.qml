@@ -22,7 +22,7 @@ Item {   // (an Item only to hold the Connections below)
             var rest = []
             if (d.matched)
                 rest.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
-            app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)))
+            app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)), null, { plain: true })
             return
         }
         var playId = card.type === "episode" ? card.id : d.playId
@@ -97,7 +97,7 @@ Item {   // (an Item only to hold the Connections below)
 
     // Less frequent actions, behind More… in the title menu (and listed
     // directly in the title page's ⋯ menu).
-    function moreMenu(type, id, d) { app.confirm(d.title, d.subtitle || "", actions.moreItems(type, id, d)) }
+    function moreMenu(type, id, d) { app.confirm(d.title, d.subtitle || "", actions.moreItems(type, id, d), null, { plain: true }) }
     function moreItems(type, id, d) {
         var list = []
         if (d.matched)

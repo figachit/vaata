@@ -12,8 +12,8 @@ FocusScope {
     signal dismissRequested()
     default property alias content: body.data
 
-    readonly property real maxHeight: Math.min(parent.height * 0.72, Theme.px(600))
-    width: Math.min(Theme.px(440), parent.width * 0.36)
+    readonly property real maxHeight: Math.min(Math.round(parent.height * 0.72), Theme.px(600))
+    width: Math.min(Theme.px(440), Math.round(parent.width * 0.36))
     height: bodyHeight < 0 ? maxHeight : Math.min(maxHeight, body.y + bodyHeight + Theme.px(20))
     // Content changes (another tab, results arriving) resize it smoothly;
     // it opens at its size, without growing into it.

@@ -50,8 +50,7 @@ ListView {
             height: width * 9 / 16
             radius: Theme.radius
             color: Theme.surface
-            scale: chapterTile.isCurrent ? 1.06 : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? 1.03 : 1
-            Behavior on scale { NumberAnimation { duration: Theme.move(Theme.anim) } }
+            transform: PixelScale { item: frame; lift: chapterTile.isCurrent ? Theme.px(7) : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? Theme.px(3) : 0 }
             Image {
                 anchors.fill: parent
                 source: chapterTile.thumb

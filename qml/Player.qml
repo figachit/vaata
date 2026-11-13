@@ -110,6 +110,8 @@ PlaybackOverlay {
         mpv.setProp("sub-margin-y", 48)
         mpv.setProp("sub-scale", settings.subScale)
         mpv.setProp("sub-pos", settings.subPos)
+        // "strip" drops the file's own positions and styles, so these settings apply to every subtitle.
+        mpv.setProp("sub-ass-override", settings.subStandardPlacement ? "strip" : "scale")
         mpv.setProp("sub-color", settings.subColor)
         if (settings.subBackground === 1) {
             mpv.setProp("sub-border-style", "background-box")
@@ -291,6 +293,7 @@ PlaybackOverlay {
         function onSubFontChanged() { player.applySubStyle() }
         function onSubLeadingChanged() { player.applySubStyle() }
         function onSubPosChanged() { player.applySubStyle() }
+        function onSubStandardPlacementChanged() { player.applySubStyle() }
         function onSubColorChanged() { player.applySubStyle() }
         function onSubBackgroundChanged() { player.applySubStyle() }
         function onNightModeChanged() { player.applyAudio() }

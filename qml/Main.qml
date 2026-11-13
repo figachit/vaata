@@ -31,12 +31,8 @@ Window {
                                        ? (onDeckScreen ? "default" : "larger") : settings.textSize
     Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.3 : app.textSize === "large" ? 1.15 : 1.0 }
 
-    function openCard(card) {
-        if (card.type === "episode")
-            playItem(card.id, card)
-        else
-            stack.push(detailsComp, { type: card.type, itemId: card.id })
-    }
+    // Always the title page; an episode opens its show's, on that episode.
+    function openCard(card) { stack.push(detailsComp, { type: card.type, itemId: card.id }) }
     function openDetails(type, id) { stack.push(detailsComp, { type: type, itemId: id }) }
     function openSearch(text) { stack.push(searchComp, { initialText: text || "" }) }
     function openSettings() { stack.push(settingsComp) }

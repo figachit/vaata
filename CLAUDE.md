@@ -87,3 +87,5 @@ check each finding against the code before fixing it (both report false alarms),
 - Watch state must survive rescans, moves and unplugged drives (`missing=1` hides, never deletes).
 - User-facing text goes through `tr()` / `qsTr()`; keep it short and plain.
 - Comments explain why, in plain sentences.
+- Asked for design variants or options: make a preview page (an artifact) with the options, each in its real states
+  and with a short note, so they can be compared and chosen. Don't only describe them in text.
