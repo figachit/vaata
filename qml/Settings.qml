@@ -401,34 +401,34 @@ LibraryPage {
                : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]
     }
 
-    // Text editing overlay
-    FocusScope {
+    // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.
+    Modal {
         id: editor
-        anchors.fill: parent
-        visible: false
         z: 10
         property string title
         property bool secret: false
         property var callback: null
+        cardWidth: ekb.width + Theme.px(64)
+        cardHeight: editCol.height + Theme.px(56)
+        onDismissed: finish(false)
 
         function edit(t, value, cb, isSecret) {
             title = t
             secret = isSecret === true
             callback = cb
             ekb.text = value || ""
-            visible = true
+            shown = true
             ekb.row = 1; ekb.col = 0
             ekb.forceActiveFocus()
         }
         function finish(save) {
             if (save && callback) callback(ekb.text)
-            visible = false
+            shown = false
             rowList.forceActiveFocus()
         }
 
-        Rectangle { anchors.fill: parent; color: Theme.scrim }
-        MouseArea { anchors.fill: parent }
         Column {
+            id: editCol
             anchors.centerIn: parent
             spacing: Theme.px(18)
             Text {
@@ -441,7 +441,7 @@ LibraryPage {
                 width: ekb.width
                 height: Theme.px(52)
                 radius: Theme.radius
-                color: Theme.surface
+                color: Theme.surfaceHi
                 Text {
                     anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
                     verticalAlignment: Text.AlignVCenter

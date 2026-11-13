@@ -2,7 +2,8 @@ import QtQuick
 
 // Modal choice dialog. open(title, message, [{text, action}], cancelAction, options)
 // options: {art: an Illustration name above the title, error: true for a
-// problem (the illustration's detail in red)}.
+// problem (the illustration's detail in red), plain: true for a list of equal
+// items, where the first is not the main action}.
 Modal {
     id: root
     cardWidth: Math.max(Theme.px(420), buttons.width + Theme.px(64))
@@ -14,6 +15,7 @@ Modal {
     property Item returnFocus: null
     property string art: ""
     property bool error: false
+    property bool plain: false
 
     z: 900
 
@@ -21,6 +23,7 @@ Modal {
         if (opts && opts.error) sounds.notify("error")
         art = opts && opts.art ? opts.art : ""
         error = !!(opts && opts.error)
+        plain = !!(opts && opts.plain)
         title = t
         message = msg || ""
         choices = list
@@ -94,7 +97,7 @@ Modal {
                 width: buttons.width
                 text: modelData.text
                 danger: modelData.danger === true
-                primary: index === 0 && !danger
+                primary: !root.plain && index === 0 && !danger
                 // B closes the dialog like Cancel; shown only as extra help.
                 hint: modelData.action === null ? "B" : ""
                 hintOnDemand: true
