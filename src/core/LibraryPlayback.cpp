@@ -163,7 +163,7 @@ void Library::recordSession(int itemId, double seconds, bool completed)
 QVariantMap Library::stats(qint64 since)
 {
     QVariantMap out;
-    // Watched titles, by how: played (to the end, in Kinazala) or marked.
+    // Watched titles, by how: played (to the end, in the app) or marked.
     const QVariantMap w
         = m_db.row("SELECT SUM(kind='movie' AND watched_via='play') AS mp, SUM(kind='movie' AND watched_via='mark') AS mm, "
                    "SUM(kind='episode' AND watched_via='play') AS ep, SUM(kind='episode' AND watched_via='mark') AS em "

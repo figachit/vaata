@@ -1,6 +1,7 @@
 #include "CecDevice.h"
 #include "InputMapping.h"
 #include "KeyInjector.h"
+#include "core/AppInfo.h"
 
 #include <QDebug>
 #include <QDir>
@@ -64,7 +65,7 @@ void CecDevice::start()
             std::memset(&laddrs, 0, sizeof(laddrs));
             laddrs.cec_version = CEC_OP_CEC_VERSION_1_4;
             laddrs.vendor_id = CEC_VENDOR_ID_NONE;
-            std::strncpy(laddrs.osd_name, "Kinazala", sizeof(laddrs.osd_name) - 1);
+            std::strncpy(laddrs.osd_name, kAppName, sizeof(laddrs.osd_name) - 1);
             laddrs.num_log_addrs = 1;
             laddrs.log_addr_type[0] = CEC_LOG_ADDR_TYPE_PLAYBACK;
             laddrs.primary_device_type[0] = CEC_OP_PRIM_DEVTYPE_PLAYBACK;

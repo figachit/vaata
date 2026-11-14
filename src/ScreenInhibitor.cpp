@@ -1,4 +1,5 @@
 #include "ScreenInhibitor.h"
+#include "core/AppInfo.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -39,7 +40,7 @@ void ScreenInhibitor::sync()
         return; // sync() runs again when the reply arrives
     if (m_wanted && !m_held) {
         QDBusMessage msg = screenSaverCall("Inhibit");
-        msg << QStringLiteral("Kinazala") << QStringLiteral("Playing video");
+        msg << QString::fromLatin1(kAppName) << QStringLiteral("Playing video");
         m_pending = true;
         auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
         connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {

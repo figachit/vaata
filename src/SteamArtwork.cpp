@@ -13,7 +13,7 @@ namespace {
 
 // Steam's shortcuts.vdf is "binary VDF": 0x00 = nested map, 0x01 = string,
 // 0x02 = int32, 0x08 = end of map. Collects the app id of every shortcut
-// whose command line runs Kinazala.
+// whose command line runs the app.
 void readShortcuts(const QByteArray &b, int &i, QList<quint32> &ids, int depth)
 {
     QString exe, options;

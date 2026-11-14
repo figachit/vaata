@@ -631,7 +631,7 @@ private slots:
                     .value("detail")
                     .toString()
                     .contains("items_missing"));
-        // Watched before stats existed, never played in Kinazala: marked.
+        // Watched before stats existed, never played in the app: marked.
         QCOMPARE(db.scalar("SELECT watched_via FROM items WHERE guess_title='Alien'").toString(), QStringLiteral("mark"));
         QCOMPARE(db.scalar("SELECT new_since FROM items WHERE guess_title='Alien'").toInt(), 0);
         QCOMPARE(db.scalar("SELECT watched FROM items WHERE guess_title='Alien'").toInt(), 1);

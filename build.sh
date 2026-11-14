@@ -1,12 +1,12 @@
 #!/bin/sh
-# Build Kinazala as a Flatpak.
+# Build the app as a Flatpak.
 #
 #   ./build.sh                  single-file installer: kinazala.flatpak in this folder
 #   ./build.sh ~/out.flatpak    the same, written to the given path
 #   ./build.sh install          build and install for the current user (no file)
 #
 # The first run downloads the KDE SDK and builds mpv (~15 min on a Steam
-# Deck); later runs only rebuild Kinazala itself.
+# Deck); later runs only rebuild the app itself.
 #
 # Install the file on another x86_64 Linux device with:
 #   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo

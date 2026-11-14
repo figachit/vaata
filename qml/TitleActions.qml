@@ -123,7 +123,7 @@ Item {   // (an Item only to hold the Connections below)
         // Don't stay on the page of a title that no longer exists.
         var leave = function() { app.leaveTitlePage() }
         app.confirm(qsTr("Remove “%1”?").arg(title),
-                    qsTr("It disappears from Kinazala and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back."), [
+                    qsTr("It disappears from %1 and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back.").arg(appName), [
             { text: qsTr("Remove from library"), action: function() {
                 library.removeTitle(type, id, false)
                 sounds.play("remove")

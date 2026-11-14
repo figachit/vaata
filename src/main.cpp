@@ -1,3 +1,4 @@
+#include "core/AppInfo.h"
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFont>
@@ -37,7 +38,7 @@ int main(int argc, char *argv[])
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName("Kinazala");
+    app.setApplicationName(QString::fromLatin1(kAppName));
     app.setOrganizationName("kinazala");
     app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
     app.setDesktopFileName("org.kinazala.Kinazala");
@@ -81,6 +82,7 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty("settings", &settings);
+    ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
 
     // Larger text also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
     auto applyTextWeight = [&settings]() {
