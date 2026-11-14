@@ -13,8 +13,8 @@ LibraryPage {
 
     function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
     readonly property var subFonts: [
-        { key: "noto", name: "Noto Sans" }, { key: "inter", name: "Inter" },
-        { key: "dejavu", name: "DejaVu Sans" }, { key: "serif", name: qsTr("Serif") },
+        { key: "dejavu", name: "DejaVu Sans" }, { key: "sans", name: qsTr("Sans-serif") }, { key: "inter", name: "Inter" },
+        { key: "serif", name: qsTr("Serif") }, { key: "mono", name: qsTr("Monospace") },
     ]
     function subFontName() {
         for (var i = 0; i < subFonts.length; ++i) if (subFonts[i].key === settings.subFont) return subFonts[i].name
@@ -50,6 +50,8 @@ LibraryPage {
             (function(idx, root) {
                 r.push({ label: root.path.split("/").pop() || root.path, value: function() { return page.kindLabel(root.kind) }, adjustable: true,
                          detail: root.path + "  ·  " + qsTr("X removes it"),
+                         options: function() { return page.kinds.map(function(k) { return k.t }) },
+                         choose: function(i) { settings.setRootKind(idx, page.kinds[i].k) },
                          adjust: function(dir) {
                              var ks = page.kinds.map(function(k) { return k.k })
                              settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
@@ -123,7 +125,9 @@ LibraryPage {
         r.push({ label: qsTr("Subtitle font"), adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
-                 adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "noto", dir) } })
+                 options: function() { return page.subFonts.map(function(f) { return f.name }) },
+                 choose: function(i) { settings.subFont = page.subFonts[i].key },
+                 adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "dejavu", dir) } })
         r.push({ label: qsTr("Subtitle size"), adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
                  adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
@@ -131,9 +135,15 @@ LibraryPage {
                  value: function() { return settings.subLeading.toFixed(2) },
                  detail: qsTr("Space between lines, as a multiple of the letter size"),
                  adjust: function(dir) { settings.subLeading = Math.round(Math.max(1.0, Math.min(2.0, settings.subLeading + dir * 0.05)) * 100) / 100 } })
+        r.push({ label: qsTr("Subtitle position"), adjustable: true,
+                 value: function() { return settings.subLift + "%" },
+                 detail: qsTr("Height above the bottom of the screen, where plain subtitles sit. 0% is the very bottom"),
+                 adjust: function(dir) { settings.subLift = Math.max(0, Math.min(50, settings.subLift + dir)) } })
         r.push({ label: qsTr("Volume button"), adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
                  detail: qsTr("In the player. Auto: hidden on a TV, where its remote sets the volume"),
+                 options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
+                 choose: function(i) { settings.volumeButton = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.volumeButton = Theme.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
         r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
@@ -163,6 +173,8 @@ LibraryPage {
         r.push({ label: qsTr("Title logos"),
                  value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
                  detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
+                 options: function() { return page.logoModes.map(function(m) { return m.t }) },
+                 choose: function(i) { settings.titleLogos = page.logoModes[i].k },
                  adjust: function(dir) { settings.titleLogos = Theme.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
         r.push({ label: qsTr("Accent color"), adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
@@ -184,10 +196,14 @@ LibraryPage {
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
                  detail: qsTr("Larger reads better from across a room. Auto: Larger on a TV, Default on the Deck's own screen"),
+                 options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
+                 choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
                  adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
         r.push({ label: qsTr("TV safe area"), adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
+                 options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
+                 choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
         r.push({ label: qsTr("Interface sounds"), toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
@@ -210,6 +226,8 @@ LibraryPage {
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Text input"), value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
                  adjustable: true, adjust: function() { settings.steamKeyboard = !settings.steamKeyboard },
+                 options: function() { return [qsTr("Built-in keyboard"), qsTr("Steam keyboard")] },
+                 choose: function(i) { settings.steamKeyboard = i === 1 },
                  detail: qsTr("Which keyboard search and text fields use. Steam keyboard: Steam's own keyboard opens by itself. STEAM + X opens it anytime"),
                  action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
         r.push({ label: qsTr("Controller"), detail: qsTr("Detected controller (information only); button labels in hints follow it"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
@@ -218,11 +236,11 @@ LibraryPage {
     function aboutRows() {
         var r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
-        r.push({ label: "Kinazala", value: function() { return appVersion } })
+        r.push({ label: appName, value: function() { return appVersion } })
         return r
     }
 
-    // Sections, as in Plasma's System Settings: categories on the left, the chosen one's settings on the right as a centred form.
+    // Sections, as in Plasma's System Settings: categories on the left, the chosen one's settings on the right as a list.
     readonly property var sections: {
         var out = [], cur = null
         for (var i = 0; i < rows.length; ++i) {
@@ -317,17 +335,17 @@ LibraryPage {
         }
     }
 
-    // --- The chosen section, as a form ---------------------------------------
+    // --- The chosen section, as a list ---------------------------------------
     Item {
         id: pane
         anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: hints.top }
-        // Labels end, and controls start, at this line.
-        readonly property real formWidth: Math.min(width - Theme.px(80), Theme.px(860))
-        readonly property real labelWidth: Math.round(formWidth * 0.4)
+        // The list starts at the left, a step in from the divider, and ends at the right edge of the safe area; a wide screen caps it so a row's label and control stay within reach of each other.
+        readonly property real listX: Theme.px(40)
+        readonly property real listWidth: Math.min(width - listX - Theme.gutter, Theme.px(900))
 
         Column {
             id: paneHead
-            x: (pane.width - pane.formWidth) / 2
+            x: pane.listX + Theme.px(14)   // level with the rows' text
             y: Theme.edgeTop + Theme.px(8)
             spacing: Theme.px(2)
             Text {
@@ -349,8 +367,8 @@ LibraryPage {
 
         ListView {
             id: rowList
-            x: (pane.width - pane.formWidth) / 2
-            width: pane.formWidth
+            x: pane.listX
+            width: pane.listWidth
             anchors { top: paneHead.bottom; topMargin: Theme.px(18); bottom: parent.bottom; bottomMargin: Theme.px(10) }
             clip: true
             model: page.current.rows
@@ -366,7 +384,6 @@ LibraryPage {
             })
 
             delegate: FormRow {
-                labelWidth: pane.labelWidth
                 onSelected: rowList.select(index)
                 onActivated: { rowList.select(index); rowList.activate() }
             }

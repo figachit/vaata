@@ -44,6 +44,7 @@ LibraryPage {
             id: kb
             focus: true
             doneLabel: qsTr("Results")
+            wrapRight: false   // ▶ from the last key goes to the filters
             // Typing waits for a short pause, so the results don't rebuild
             // on every letter; Results applies it at once.
             onTextChanged: searchTimer.restart()

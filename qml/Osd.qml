@@ -339,7 +339,6 @@ FocusScope {
                 id: autoplayBtn
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 visible: osd.isEpisode
-                flat: true
                 icon: osd.autoplay ? "autoplay" : "stopAfter"
                 tip: osd.autoplay ? qsTr("After this episode: play the next") : qsTr("After this episode: stop")
                 tipDelay: 0   // a live value: shown as soon as you move here
@@ -350,33 +349,38 @@ FocusScope {
             Row {
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 spacing: Theme.px(8)
-                component Slot: Item { width: Theme.px(44); height: Theme.px(44) }
-                Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); flat: true; onActivated: osd.action("prev") } }
-                Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); flat: true; onActivated: osd.action("chapterPrev") } }
+                // All slots as tall as Play's, so every button is centred on the same line.
+                component Slot: Item { width: Theme.px(44); height: Theme.px(56) }
+                Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
+                Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); onActivated: osd.action("chapterPrev") } }
                 // Hold the 30 s buttons to scrub like ◀▶ on the bar.
                 Slot {
                     Button {
                         id: back30Btn
                         anchors.centerIn: parent
-                        icon: "back30"; tip: qsTr("Back 30 s"); flat: true; holdKeys: true
+                        icon: "back30"; tip: qsTr("Back 30 s"); holdKeys: true
                         onActivated: osd.action("back30")
                         onKeyHeld: (rep) => { osd.activity(); osd.seekKey(-1, rep, 30) }
                         onKeyReleased: osd.seekRelease()
                     }
                 }
-                Slot { Button { id: playBtn; anchors.centerIn: parent; focus: true; icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); flat: true; onActivated: osd.action("pause") } }
+                // Play is the main control: a little larger than the rest, in a wider slot so the others keep their spacing.
+                Slot {
+                    width: Theme.px(56)
+                    Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.px(56); iconSize: Theme.px(30); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
+                }
                 Slot {
                     Button {
                         id: fwd30Btn
                         anchors.centerIn: parent
-                        icon: "fwd30"; tip: qsTr("Forward 30 s"); flat: true; holdKeys: true
+                        icon: "fwd30"; tip: qsTr("Forward 30 s"); holdKeys: true
                         onActivated: osd.action("fwd30")
                         onKeyHeld: (rep) => { osd.activity(); osd.seekKey(1, rep, 30) }
                         onKeyReleased: osd.seekRelease()
                     }
                 }
-                Slot { visible: osd.hasChapters; Button { id: chapterNextBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterNext"; tip: qsTr("Next chapter"); flat: true; onActivated: osd.action("chapterNext") } }
-                Slot { Button { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon: "nextEpisode"; tip: qsTr("Next episode"); flat: true; onActivated: osd.action("next") } }
+                Slot { visible: osd.hasChapters; Button { id: chapterNextBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterNext"; tip: qsTr("Next chapter"); onActivated: osd.action("chapterNext") } }
+                Slot { Button { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon: "nextEpisode"; tip: qsTr("Next episode"); onActivated: osd.action("next") } }
             }
 
             // Picture & sound
@@ -388,8 +392,7 @@ FocusScope {
                 Button {
                     id: volumeBtn
                     visible: app.volumeButton
-                    flat: true
-                    icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
+                        icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
                     onActivated: osd.action("volume")
 
                     VolumePopup {
@@ -398,8 +401,8 @@ FocusScope {
                         button: volumeBtn
                     }
                 }
-                Button { id: subsBtn; visible: osd.showTrackButtons; flat: true; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
-                Button { id: audioBtn; visible: osd.showTrackButtons; flat: true; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
+                Button { id: subsBtn; visible: osd.showTrackButtons; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
+                Button { id: audioBtn; visible: osd.showTrackButtons; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }
         }
 

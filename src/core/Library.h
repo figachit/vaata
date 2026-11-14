@@ -73,7 +73,7 @@ public:
     Q_INVOKABLE void recordSession(int itemId, double seconds, bool completed);
     // Since a time (0 = ever). Keys: moviesPlayed, moviesMarked, episodesPlayed, episodesMarked, showsPlayed,
     // showsFinished, hours, sessions, topGenre, topDecade, topDirector (+ topDirectorMovies), firstPlayed.
-    // "Played" means watched to the end in Kinazala; "marked" means marked by hand.
+    // "Played" means watched to the end in the app; "marked" means marked by hand.
     Q_INVOKABLE QVariantMap stats(qint64 since = 0);
     Q_INVOKABLE void saveTrackPrefs(int itemId, const QString &sid, const QString &aid, double subDelay, const QString &subFile);
 

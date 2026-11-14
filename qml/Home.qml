@@ -68,6 +68,8 @@ FocusScope {
         if (at >= 0) app.lastPlayed = null
         for (var j = 0; at < 0 && keep !== "" && j < f.length; ++j)
             if (Theme.cardKey(f[j]) === keep) at = j
+        // The focused title left the row (watched through, or marked watched): start again from the first tile.
+        if (at < 0 && keep !== "") at = 0
         row.currentIndex = at >= 0 ? at : Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
         // positionViewAtIndex ignores the row's margins, so the first tile goes back to the gutter by hand.
         if (at === 0) row.contentX = row.originX - row.leftMargin
@@ -201,7 +203,7 @@ FocusScope {
         // is dark, for the covers on top of it.
         dimLevel: home.browsing ? 0.88 : 0.45
     }
-    // An empty library still looks like Kinazala: the aurora that stands in
+    // An empty library still looks like the app: the aurora that stands in
     // for missing artwork, in the accent's hue.
     Loader {
         anchors.fill: parent
@@ -290,7 +292,7 @@ FocusScope {
                      : qsTr("Your library is empty")
                 message: library.scanning ? qsTr("Titles appear as they're found; a big drive takes a minute.")
                        : away.length > 0 ? qsTr("Plug it in and your titles come back, with your progress.")
-                       : qsTr("Add a folder with movies or TV shows. Kinazala groups episodes by show and season automatically.")
+                       : qsTr("Add a folder with movies or TV shows. %1 groups episodes by show and season automatically.").arg(appName)
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()

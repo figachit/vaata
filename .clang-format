@@ -1,4 +1,4 @@
-# Kinazala C++ style: the style the code is written in.
+# C++ style: the style the code is written in.
 # Check: scripts/check.sh format   Apply: scripts/check.sh fix
 BasedOnStyle: WebKit
 Standard: c++20

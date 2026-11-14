@@ -10,6 +10,7 @@ FocusScope {
     property bool primary: false
     property bool danger: false        // destructive action: red
     property bool checked: false
+    property real iconSize: iconOnly ? Theme.px(24) : Theme.px(20)
     property real iconStroke: 2        // outline width of the icon (on its 24 grid)
     property color restFill: Theme.fillControl   // the resting background (a button over artwork can be darker)
     property bool flat: false          // no background until focused/hovered
@@ -111,7 +112,7 @@ FocusScope {
             visible: !root.hintShown && root.icon !== "" && has(root.icon)
             name: root.icon
             color: root.iconNow
-            size: root.iconOnly ? Theme.px(24) : Theme.px(20)
+            size: root.iconSize
             stroke: root.iconStroke
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -119,7 +120,7 @@ FocusScope {
             visible: !root.hintShown && root.icon !== "" && !iconItem.visible
             text: root.icon
             color: root.fgNow
-            font.pixelSize: Theme.fontBody
+            font.pixelSize: Theme.fontButton
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
@@ -130,7 +131,7 @@ FocusScope {
             text: root.text
             color: root.fgNow
             font.family: Theme.font
-            font.pixelSize: Theme.fontBody
+            font.pixelSize: Theme.fontButton
             font.weight: Font.DemiBold
             anchors.verticalCenter: parent.verticalCenter
         }

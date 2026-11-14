@@ -101,6 +101,8 @@ QtObject {
     readonly property int fontCaption: fs(12)   // badges, metadata under covers, timecodes
     readonly property int fontSmall: fs(13)
     readonly property int fontBody: fs(16)
+    // Button labels: the body size, a tenth less once the text is scaled up. A pill is not a place to read from across a room, and at the large sizes a full-size label crowds it.
+    readonly property int fontButton: textScale > 1 ? Math.round(fontBody * 0.9) : fontBody
     readonly property int fontTitle: fs(22)
     readonly property int fontPage: fs(32)      // page titles (Settings, Search, Artwork, …)
     // Title names without a logo: at least 1.15× even on the Deck, where the

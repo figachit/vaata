@@ -77,6 +77,7 @@ GridView {
             showLabel: grid.layout.labels
             card: grid.items[cell.index] || ({})
             showNew: grid.showNew
+            newWord: false
             shineActive: grid.shineActive
             shineDelay: Math.min(cell.index, 12) * 50   // a light stagger, capped
             opacity: grid.cardOpacity

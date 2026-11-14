@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Steam library artwork for Kinazala: an aurora sky like the app's backdrop.
+"""Steam library artwork for the app: an aurora sky like the app's backdrop.
 
 Writes SVG sources and renders PNGs with rsvg-convert:
   grid-portrait  600x900   library capsule (vertical cover)

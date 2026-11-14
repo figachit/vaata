@@ -1,6 +1,7 @@
 // Core: set-up, change notices, and the lookups every part uses.
 #include "Library.h"
 #include "LibraryInternal.h"
+#include "core/AppInfo.h"
 
 #include "AppSettings.h"
 #include "FileHash.h"
@@ -177,7 +178,8 @@ bool Library::commitOrReport()
 {
     if (m_db.commit())
         return true;
-    emit libraryError(tr("Kinazala couldn't save your library. Is the disk full? Free some space and rescan."));
+    emit libraryError(
+        tr("%1 couldn't save your library. Is the disk full? Free some space and rescan.").arg(QLatin1String(kAppName)));
     return false;
 }
 

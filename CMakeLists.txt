@@ -8,7 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # for clang-tidy, clazy and clangd
 
 # Developer options; CMakePresets.json has ready combinations (dev, ci, asan,
 # tsan, coverage, profile, release).
-option(KINAZALA_WARNINGS_AS_ERRORS "Treat warnings in Kinazala's own code as errors" OFF)
+option(KINAZALA_WARNINGS_AS_ERRORS "Treat warnings in the app's own code as errors" OFF)
 set(KINAZALA_SANITIZE "" CACHE STRING "Sanitizers for the app and tests, e.g. address,undefined or thread")
 option(KINAZALA_COVERAGE "Instrument for test coverage (gcov / gcovr)" OFF)
 option(KINAZALA_FAST_TOOLS "Use ccache and the mold linker when they are installed" ON)
@@ -26,7 +26,7 @@ if(KINAZALA_FAST_TOOLS)
     endif()
 endif()
 
-# Warnings, sanitizers and coverage for Kinazala's own targets only (not for
+# Warnings, sanitizers and coverage for the app's own targets only (not for
 # Qt's generated code or other libraries).
 function(kinazala_dev_options target)
     target_compile_options(${target} PRIVATE -Wall -Wextra)
