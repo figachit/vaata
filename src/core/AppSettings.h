@@ -38,10 +38,11 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, nightMode, NightMode, "playback/nightMode", false)
     KZ_SETTING(bool, skipIntro, SkipIntro, "playback/skipIntro", false)
     KZ_SETTING(double, subScale, SubScale, "subs/scale", 1.0)
-    // Plain-text subtitles: font ("noto", "inter", "dejavu", "serif") and line height, a multiple of the letter size.
-    KZ_SETTING(QString, subFont, SubFont, "subs/font", QStringLiteral("noto"))
+    // Plain-text subtitles: font ("dejavu", "sans", "inter", "serif", "mono") and line height, a multiple of the letter size.
+    KZ_SETTING(QString, subFont, SubFont, "subs/font", QStringLiteral("dejavu"))
     KZ_SETTING(double, subLeading, SubLeading, "subs/leading", 1.4)
-    KZ_SETTING(int, subPos, SubPos, "subs/pos", 100)
+    // Plain-text subtitles: height of the text's bottom edge above the bottom of the screen, in % of its height (0 is the very bottom; 7 is where they sat before this was adjustable).
+    KZ_SETTING(int, subLift, SubLift, "subs/lift", 7)
     KZ_SETTING(QString, subColor, SubColor, "subs/color", QStringLiteral("#FFFFFFFF"))
     KZ_SETTING(int, subBackground, SubBackground, "subs/background", 0) // 0 outline, 1 shadow box, 2 none
     // Subtitle files can place and style lines themselves (next to a speaker, signs, lyrics). On, that is ignored: every line goes in the usual place in the user's style.
@@ -59,7 +60,7 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
     // Home's category tab, kept between launches.
     KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
-    // Pause while Kinazala is not the active app (Steam menu, another app). Play on when it returns.
+    // Pause while the app is not the active one (Steam menu, another app). Play on when it returns.
     KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
     // Drives whose "not connected" notice was dismissed. It returns when the drive goes away again.
     KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())

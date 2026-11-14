@@ -114,6 +114,7 @@ LibraryPage {
             id: kb
             focus: true
             doneLabel: library.metadataOnline ? qsTr("Search") : qsTr("Save")
+            wrapRight: false   // ▶ from the last key goes to the results
             onDone: library.metadataOnline ? page.search() : page.saveTitle()
             onExitDown: originList.count > 0 ? originList.forceActiveFocus() : saveBtn.forceActiveFocus()
             onExitRight: if (resultList.count > 0) resultList.forceActiveFocus()

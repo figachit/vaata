@@ -6,6 +6,12 @@
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
 {
+    // Before the position counted from the bottom, it was mpv's sub-pos (100 = bottom, the text 7% above the edge): 7 more for each point lower.
+    if (m_s.contains("subs/pos")) {
+        if (!m_s.contains("subs/lift"))
+            m_s.setValue("subs/lift", qBound(0, 100 - m_s.value("subs/pos").toInt() + 7, 50));
+        m_s.remove("subs/pos");
+    }
 }
 
 QVariantList AppSettings::roots() const

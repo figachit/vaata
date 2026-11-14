@@ -27,6 +27,9 @@ FocusScope {
     }
     function moveCursor(d) { cursor = Math.max(0, Math.min(text.length, cursor + d)) }
     property string doneLabel: qsTr("Done")
+    // ◀ on a row's first key goes to its last, and ▶ on its last goes to its first. A page that takes ◀ or ▶ off the edge itself (exitLeft, exitRight) turns that side off. Up and down never wrap: rows differ in length, and the pages use them to leave the keyboard.
+    property bool wrapLeft: true
+    property bool wrapRight: true
     signal done()
     signal exitUp()
     signal exitDown()
@@ -201,8 +204,8 @@ FocusScope {
             if (e.isAutoRepeat) break   // a held A types the key once
             if (typing) done(); else press(layout[row][col])
             break
-        case Qt.Key_Left: if (col === 0) exitLeft(); else col--; break
-        case Qt.Key_Right: if (col === layout[row].length - 1) exitRight(); else col++; break
+        case Qt.Key_Left: if (col > 0) col--; else if (wrapLeft) col = layout[row].length - 1; else exitLeft(); break
+        case Qt.Key_Right: if (col < layout[row].length - 1) col++; else if (wrapRight) col = 0; else exitRight(); break
         case Qt.Key_Home: cursor = 0; break
         case Qt.Key_End: cursor = text.length; break
         case Qt.Key_Delete: deleteForward(); break

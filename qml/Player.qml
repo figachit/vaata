@@ -90,14 +90,15 @@ PlaybackOverlay {
     //
     // libass sizes lines by the font's own line box, which differs per font. The box is worked out from the wanted letter size, so every font shows at the same size and line height.
     readonly property var subFonts: ({
-        noto: { family: "Noto Sans Medium", box: 1.519 },
-        inter: { family: "Inter Medium", box: 1.210 },
         dejavu: { family: "DejaVu Sans", box: 1.164 },
+        sans: { family: "sans-serif", box: 1.164 },   // whatever the system's sans is (DejaVu Sans in the Flatpak)
+        inter: { family: "Inter Medium", box: 1.210 },
         serif: { family: "Liberation Serif", box: 1.107 },
+        mono: { family: "DejaVu Sans Mono", box: 1.164 },
     })
     readonly property real subEm: 29   // letter size at 720 lines, scaled to the picture
     function applySubStyle() {
-        var f = subFonts[settings.subFont] || subFonts.noto
+        var f = subFonts[settings.subFont] || subFonts.dejavu
         mpv.setProp("sub-font", f.family)
         mpv.setProp("sub-font-size", subEm * f.box)
         // libass adds this between line boxes, in the same 720-line units,
@@ -106,10 +107,10 @@ PlaybackOverlay {
         mpv.setProp("sub-blur", 0.25)
         mpv.setProp("sub-border-color", "#E6000000")
         mpv.setProp("sub-shadow-color", "#80000000")
-        // Clear of the bottom edge, which TVs crop.
-        mpv.setProp("sub-margin-y", 48)
+        // No margin of its own: the Position setting is the height above the bottom edge (0 is the edge itself, also on a TV).
+        mpv.setProp("sub-margin-y", 0)
         mpv.setProp("sub-scale", settings.subScale)
-        mpv.setProp("sub-pos", settings.subPos)
+        mpv.setProp("sub-pos", 100 - settings.subLift)
         // "strip" drops the file's own positions and styles, so these settings apply to every subtitle.
         mpv.setProp("sub-ass-override", settings.subStandardPlacement ? "strip" : "scale")
         mpv.setProp("sub-color", settings.subColor)
@@ -292,7 +293,7 @@ PlaybackOverlay {
         function onSubScaleChanged() { player.applySubStyle() }
         function onSubFontChanged() { player.applySubStyle() }
         function onSubLeadingChanged() { player.applySubStyle() }
-        function onSubPosChanged() { player.applySubStyle() }
+        function onSubLiftChanged() { player.applySubStyle() }
         function onSubStandardPlacementChanged() { player.applySubStyle() }
         function onSubColorChanged() { player.applySubStyle() }
         function onSubBackgroundChanged() { player.applySubStyle() }
