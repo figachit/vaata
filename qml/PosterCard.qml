@@ -26,6 +26,7 @@ Item {
 
     // New titles (arrived in a later scan, never focused): a light outline until focused, and a light sweep when the grid comes into view.
     property bool showNew: false
+    property bool newWord: true        // the "New" badge on a film or episode; off in the grid, where the outline says it
     property bool shineActive: false   // the grid is on screen
     property int shineDelay: 0         // a short stagger across the grid
     property bool seenHere: false      // focused this session (the card data catches up on the next load)
@@ -157,7 +158,7 @@ Item {
         Badge {
             id: newBadge
             kind: "new"
-            shown: root.showCount && (frame.isShow ? frame.fresh > 0 : root.isNew)
+            shown: root.showCount && (frame.isShow ? frame.fresh > 0 : root.isNew && root.newWord)
             text: frame.isShow ? "+" + frame.fresh : qsTr("New")
             anchors { top: parent.top; right: parent.right; topMargin: Theme.px(6)
                       rightMargin: Theme.px(6) + (favBadge.shown ? favBadge.width + Theme.px(4) : 0) }
