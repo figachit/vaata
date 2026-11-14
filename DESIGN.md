@@ -249,7 +249,7 @@ title art there.
   - A show's cover shows "+2" top right, in amber. It shows no watched count.
   - A series under way has a progress bar along the bottom (episodes watched of all).
   - A season's tab shows "+2" before its "3/10" chip. The Favorites tab shows a plain total.
-  - An episode tile or a new film shows "New" top right.
+  - An episode tile in the strip shows "New" top right. A new film in the grid has only the outline.
 - Each new episode stops counting when focused in the strip, watched, or a month old. "+2" becomes "+1", then goes.
 - Focusing the cover only clears its outline, not the count, so scrolling past it doesn't spend it.
 
@@ -267,8 +267,8 @@ title art there.
   pill above the knob shows the target time; focus alone shows none. After a seek the bar holds the target until mpv
   reports it (at most 800 ms), so the knob never flicks back. Volume shows a level bar above its button while
   focused (▲▼ change, A mutes; a mouse can drag).
-- **Subtitles** (plain text, e.g. SRT): Noto Sans Medium from the runtime (SIL OFL; Latin, Cyrillic, Greek), size 44
-  at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 48 above the bottom. Styled ASS
+- **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default (or Sans-serif, Inter, Serif, Monospace; Settings), size 44
+  at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom (a setting). Styled ASS
   subtitles keep their own fonts.
 - **Up next** (during credits): the next episode's still under a fade. "UP NEXT" in amber with the episode in dim
   caps ("S1 · E51"; "Season 2" in amber when a season starts), the title large. Next episode is the light
@@ -286,11 +286,12 @@ title art there.
   from the edge, as on-demand help.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and
   the old one must not show through when the fade ends.
-- **Settings** follows Plasma System Settings' structure in Kinazala's look. Categories with icons on the left
-  (▲▼ choose, ▶ or A enter, L1/R1 from anywhere), the chosen one as a centred form: labels right-aligned to a centre
-  line, controls left-aligned after it, help text under the control, hairline dividers. On/off is a switch (amber
-  when on). A choice is ◀ value ▶. A value that opens an editor or page ends in ›. A plain action is a button in the
-  control column. B goes back to the list, then out.
+- **Settings** has categories with icons on the left (▲▼ choose, ▶ or A enter, L1/R1 from anywhere) and the chosen
+  one as a list on the right, flush left under its title: the label with its help text under it, the control on the
+  right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them
+  all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A
+  value that opens an editor or page ends in ›. A plain action is a button at the left. B goes back to the list,
+  then out.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its
   episodes never shifts the page. A cut description is focused with ▲ from the buttons and expanded with A. Only the
   text grows, downwards, to just above the hint bar (more scrolls with ▲▼). The buttons and episode strip move down
