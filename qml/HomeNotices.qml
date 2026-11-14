@@ -1,26 +1,34 @@
 import QtQuick
 
-// Home's notices, top left under the Search button, each a pill of its own: nothing up there is dark enough to read them on. Background work (scanning, artwork; offline says why), and an unplugged drive while other titles still show. The drive notice stays until dismissed (▲ from the row reaches it, A or a click dismisses it) and the drive has come back and gone again.
+// Home's notices, top centre between the Search and Settings buttons, each a pill of its own: nothing up there is dark enough to read them on. Background work (scanning, artwork; offline says why), and an unplugged drive while other titles still show. The drive notice stays until dismissed (▲ from the row reaches it, A or a click dismisses it) and the drive has come back and gone again.
 Column {
     id: notices
     property var page           // Home
     property ListView featuredRow   // where focus goes back to
     readonly property Item drive: drivePill   // for focus from the row
-    x: Theme.gutter
-    y: notices.page.cornerY + Theme.px(44) + Theme.px(8)
+    // The same room on both sides, so the pills stay centred on the screen and clear of the buttons even when one has grown to show its label and hint.
+    readonly property real side: Theme.gutter + Theme.px(230)
+    readonly property real maxWidth: Math.max(0, notices.page.width - 2 * side)
+    x: side
+    width: maxWidth
+    y: notices.page.cornerY + Math.round((Theme.px(44) - Theme.px(32)) / 2)
     spacing: Theme.px(8)
     Rectangle {
         id: statusPill
         readonly property bool offline: library.tmdbKeyStatus === "offline"
                                         && (library.status !== "" || library.unmatchedCount > 0)
         visible: library.status !== "" || offline
-        width: statusText.implicitWidth + Theme.px(24)
+        width: Math.min(statusText.implicitWidth + Theme.px(24), notices.maxWidth)
+        x: Math.round((notices.maxWidth - width) / 2)
         height: Theme.px(32)
         radius: height / 2
         color: Theme.glass
         Text {
             id: statusText
             anchors.centerIn: parent
+            width: parent.width - Theme.px(24)
+            elide: Text.ElideRight
+            horizontalAlignment: Text.AlignHCenter
             text: library.status !== "" ? library.status
                 : qsTr("Offline · artwork and details will load when you're back online")
             color: Theme.text
@@ -43,6 +51,7 @@ Column {
         visible: shown.length > 0
         onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
         width: driveRow.width
+        x: Math.round((notices.maxWidth - width) / 2)
         height: Theme.px(32)
         function dismiss() {
             settings.dismissedDrives = settings.dismissedDrives.concat(shown)
@@ -53,7 +62,7 @@ Column {
             spacing: Theme.px(2)
             // The notice: rounded on the left only.
             Item {
-                width: driveText.implicitWidth + Theme.px(28)
+                width: Math.min(driveText.implicitWidth + Theme.px(28), notices.maxWidth - Theme.px(42))
                 height: drivePill.height
                 clip: true
                 Rectangle {
@@ -68,6 +77,8 @@ Column {
                 Text {
                     id: driveText
                     anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+                    width: parent.width - Theme.px(28)
+                    elide: Text.ElideRight
                     text: qsTr("%1 isn't connected · its titles come back when it is").arg(drivePill.shown.join(", "))
                     color: Theme.text
                     font.family: Theme.font
