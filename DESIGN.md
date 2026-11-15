@@ -78,6 +78,7 @@ Translucent white fills, by role. Never write `Qt.rgba` in a screen:
 | `fillSelected` | 0.16 | Selected while focus is elsewhere; hover on stronger items |
 | `fillStrong` | 0.24 | Button hover, focused quiet tile |
 | `track` | 0.25 | Empty part of progress and volume bars |
+| `trackLit` | 0.50 | The seek bar's piece for the chapter tile selected in the strip |
 | `trackOnArt` | black 0.45 | Empty part of progress bars over art, with a dark hairline |
 | `glass` | `surfaceHi` 0.78 | Notices over artwork (Home, top left) |
 | `hairline` | 0.12 | Thin borders on dark panels |
@@ -297,7 +298,10 @@ title art there.
 - **Player controls:** playback on the left (play, ±10 s, chapters, next episode, what happens after the episode);
   picture and sound on the right. The seek bar is white, accent only while focused or hovered. While scrubbing, a
   pill above the knob shows the target time; focus alone shows none. After a seek the bar holds the target until mpv
-  reports it (at most 800 ms), so the knob never flicks back. Volume shows a level bar above its button while
+  reports it (at most 800 ms), so the knob never flicks back. With chapters the bar is one piece per chapter, cut by a
+  4 px gap at each chapter start (no tick marks); a gap is left out where its piece would be under 8 px wide, so a
+  very short chapter or very many never turn it into dust. The fill runs through the gaps. While a tile is selected in the
+  chapter strip, its piece grows by 4 px and takes `trackLit`. Volume shows a level bar above its button while
   focused (▲▼ change, A mutes; a mouse can drag).
 - **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default (or Sans-serif, Inter, Serif, Monospace; Settings), size 44
   at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom (a setting). Styled ASS

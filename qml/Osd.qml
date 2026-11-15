@@ -35,6 +35,8 @@ FocusScope {
     readonly property Item firstTime: canGoto ? posItem : durItem
     property bool chaptersPeek: false  // opened with the mouse wheel
     property bool chaptersLoaded: false
+    // The chapter whose tile is selected in the strip, else -1 (the seek bar lifts its piece).
+    readonly property int chapterFocus: chapterList.activeFocus ? chapterList.currentIndex : -1
     readonly property bool chaptersOpen: hasChapters && (chapterList.activeFocus || chaptersPeek)
     onChaptersOpenChanged: if (chaptersOpen) chaptersLoaded = true
     onShownChanged: if (!shown) chaptersPeek = false
