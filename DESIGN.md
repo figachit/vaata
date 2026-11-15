@@ -325,7 +325,7 @@ title art there.
   value that opens an editor or page ends in ›. A plain action is a button at the left. B goes back to the list,
   then out.
 - **Metadata line** on the title page and the Home hero: parts are separated by a dot with three spaces on each side
-  (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). Under it, in `textDim`, who made it:
+  (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). Under it, the label dim and the names in the text colour, who made it:
   "Directed by …" for a film, "Created by …" for a show (at most three names, then "+N"). It stays while moving through
   episodes, since it is the series' credit; a title without credits shows no line.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its

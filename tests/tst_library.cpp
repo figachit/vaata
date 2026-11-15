@@ -83,13 +83,10 @@ private slots:
     // The credit line on a title page: names as TMDB gave them, three at most.
     void creditTextNamesAtMostThree()
     {
-        const QString fmt = QStringLiteral("Directed by %1");
-        QCOMPARE(LibraryInternal::creditText({}, fmt), QString());
-        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Christopher Nolan"), fmt),
-                 QStringLiteral("Directed by Christopher Nolan"));
-        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Joel Coen, Ethan Coen"), fmt),
-                 QStringLiteral("Directed by Joel Coen, Ethan Coen"));
-        QCOMPARE(LibraryInternal::creditText(QStringLiteral("A, B, C, D, E"), fmt), QStringLiteral("Directed by A, B, C +2"));
+        QCOMPARE(LibraryInternal::creditText({}), QString());
+        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Christopher Nolan")), QStringLiteral("Christopher Nolan"));
+        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Joel Coen, Ethan Coen")), QStringLiteral("Joel Coen, Ethan Coen"));
+        QCOMPARE(LibraryInternal::creditText(QStringLiteral("A, B, C, D, E")), QStringLiteral("A, B, C +2"));
     }
 
     void movedFilesKeepState()

@@ -36,9 +36,8 @@ QString fileUrl(const QString &path);
 // For an unplugged drive's folder under one of `bases`: the nearest existing folder above it, where the mount point reappears. Empty if the folder exists or lies outside the bases.
 QString mountParent(const QString &path, const QStringList &bases);
 
-// "Directed by A, B, C +1": the names TMDB gave (joined with ", "), at most three, put in the sentence `format` ("%1").
-// Empty when there are no names.
-QString creditText(const QString &names, const QString &format);
+// "A, B, C +1": the names TMDB gave (joined with ", "), at most three, then how many more. Empty when there are none.
+QString creditText(const QString &names);
 
 QString runtimeText(int minutes);
 

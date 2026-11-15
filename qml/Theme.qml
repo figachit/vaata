@@ -78,6 +78,8 @@ QtObject {
     // The dot between the parts of a metadata line, with the same room on both sides everywhere. A part that has dots
     // of its own ("2010 · 2h 28m", as the library writes it) gets the same room, so no pair of neighbours sits closer.
     readonly property string metaSep: "&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;"
+    // A piece of a styled line in the dim text colour.
+    function mute(s) { return "<font color=\"" + textDim + "\">" + escapeHtml(s) + "</font>" }
     function metaPart(s) { return escapeHtml(s).split(" · ").join(metaSep) }
     function metaLine(first, rating, last) {
         var p = []
