@@ -26,7 +26,7 @@ LibraryPage {
         id: head
         x: Theme.gutter
         y: Theme.edgeTop
-        spacing: Theme.px(6)
+        spacing: Theme.pad(6)
         Text {
             text: qsTr("Add a library folder")
             color: Theme.text
@@ -45,11 +45,11 @@ LibraryPage {
 
     ListView {
         id: list
-        anchors { top: head.bottom; topMargin: Theme.px(20); bottom: hints.top; bottomMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
+        anchors { top: head.bottom; topMargin: Theme.gap(20); bottom: hints.top; bottomMargin: Theme.pad(10); horizontalCenter: parent.horizontalCenter }
         width: Math.min(parent.width - Theme.gutter * 2, Theme.px(860))
         clip: true
         focus: true
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         model: page.entries
         highlightMoveDuration: 100
         preferredHighlightBegin: height * 0.3
@@ -80,7 +80,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
     }
 

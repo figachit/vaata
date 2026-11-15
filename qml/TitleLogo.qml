@@ -37,8 +37,8 @@ Item {
         horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
         color: Theme.text
         font.family: Theme.font
-        font.pixelSize: Theme.fontHero
-        font.letterSpacing: Theme.displaySpacing(Theme.fontHero)
+        font.pixelSize: Theme.fontDisplay
+        font.letterSpacing: Theme.displaySpacing(Theme.fontDisplay)
         // Two-line titles: about 1.05 × the size (Inter's own spacing is 1.21,
         // loose for large text).
         lineHeight: 0.87

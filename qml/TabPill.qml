@@ -18,9 +18,9 @@ Rectangle {
     property bool chip: false
     property bool countAccent: false  // a filter is on: the number reads "shown/total", and the chip takes the accent while the tab is lit
     property int fontSize: Theme.fontBody
-    property int padding: Theme.px(28)
+    property int padding: Theme.pad(28)
 
-    height: Theme.px(40)
+    height: Theme.lineBody + 2 * Theme.pad(10)
     width: row.implicitWidth + padding
     radius: height / 2
     color: lit ? Theme.text : sel && selFill ? Theme.fillSelected : hovered ? Theme.fillControl : "transparent"
@@ -31,7 +31,7 @@ Rectangle {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: Theme.px(8)
+        spacing: Theme.pad(8)
         Text {
             id: name
             text: pill.label
@@ -64,8 +64,8 @@ Rectangle {
         Rectangle {
             visible: pill.chip && pill.count !== ""
             anchors.verticalCenter: name.verticalCenter
-            height: Theme.px(22)
-            width: Math.max(height, chipText.implicitWidth + Theme.px(14))
+            height: Theme.chipH
+            width: Math.max(height, chipText.implicitWidth + 2 * Theme.pad(8))
             radius: height / 2
             // Solid, so the number reads over any backdrop (a translucent
             // chip on a translucent tab vanished on light ones); on the lit

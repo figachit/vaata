@@ -6,8 +6,8 @@ import QtQuick
 // items, where the first is not the main action}.
 Modal {
     id: root
-    cardWidth: Math.max(Theme.px(420), buttons.width + Theme.px(64))
-    cardHeight: col.implicitHeight + Theme.px(56)
+    cardWidth: Math.max(Theme.px(420), buttons.width + 2 * inset)
+    cardHeight: col.implicitHeight + 2 * inset
     property string title
     property string message
     property var choices: []
@@ -48,9 +48,10 @@ Modal {
 
     Column {
         id: col
-        anchors.centerIn: parent
-        spacing: Theme.px(20)
-        width: parent.width - Theme.px(64)
+        x: root.inset
+        y: root.inset
+        spacing: root.section
+        width: parent.width - 2 * root.inset
         Illustration {
             visible: root.art !== ""
             anchors.horizontalCenter: parent.horizontalCenter
@@ -88,7 +89,7 @@ Modal {
             orientation: ListView.Vertical
             width: Theme.px(340)
             height: contentHeight
-            spacing: Theme.px(10)
+            spacing: Theme.pad(10)
             interactive: false
             keyNavigationEnabled: true
             model: root.choices

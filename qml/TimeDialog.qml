@@ -7,7 +7,7 @@ import QtQuick
 Modal {
     id: root
     cardWidth: Theme.px(420)
-    cardHeight: col.implicitHeight + Theme.px(48)
+    cardHeight: col.implicitHeight + 2 * inset
     property real duration: 0
     property int field: 1              // 0 h, 1 m, 2 s, 3 Go, 4 Cancel
     property var parts: [0, 0, 0]
@@ -52,8 +52,9 @@ Modal {
 
     Column {
         id: col
-        anchors.centerIn: parent
-        spacing: Theme.px(18)
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.inset
+        spacing: root.section
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -62,35 +63,35 @@ Modal {
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
             font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.Bold
+            font.weight: Font.DemiBold
         }
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.px(6)
+            spacing: Theme.pad(6)
             Repeater {
                 model: 3
                 Row {
                     visible: index > 0 || root.showHours
-                    spacing: Theme.px(6)
+                    spacing: Theme.pad(6)
                     Text {
                         visible: index > 0 && root.showHours || index === 2
                         anchors.verticalCenter: parent.verticalCenter
                         text: ":"
                         color: Theme.textDim
                         font.family: Theme.font
-                        font.pixelSize: Theme.fontHero
-                        font.letterSpacing: Theme.displaySpacing(Theme.fontHero)
+                        font.pixelSize: Theme.fontDisplay
+                        font.letterSpacing: Theme.displaySpacing(Theme.fontDisplay)
                     }
                     Column {
                         id: fieldCol
                         readonly property bool cur: root.field === index && root.activeFocus
-                        spacing: Theme.px(2)
+                        spacing: Theme.pad(2)
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "▲"
                             color: (upMouse.containsMouse && app.hoverAt(upMouse)) || fieldCol.cur ? Theme.text : Theme.textFaint
-                            font.pixelSize: Theme.fontSmall
+                            font.pixelSize: Theme.fontCaption
                             MouseArea { id: upMouse; anchors { fill: parent; margins: -Theme.px(10) } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                         onClicked: { root.field = index; root.step(index, 1) } }
                         }
@@ -104,8 +105,8 @@ Modal {
                                 text: (root.parts[index] < 10 ? "0" : "") + root.parts[index]
                                 color: fieldCol.cur ? Theme.bg : Theme.text
                                 font.family: Theme.font
-                                font.pixelSize: Theme.fontHero
-                                font.letterSpacing: Theme.displaySpacing(Theme.fontHero)
+                                font.pixelSize: Theme.fontDisplay
+                                font.letterSpacing: Theme.displaySpacing(Theme.fontDisplay)
                                 font.weight: Font.Bold
                                 font.features: { "tnum": 1 }
                             }
@@ -119,7 +120,7 @@ Modal {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "▼"
                             color: (downMouse.containsMouse && app.hoverAt(downMouse)) || fieldCol.cur ? Theme.text : Theme.textFaint
-                            font.pixelSize: Theme.fontSmall
+                            font.pixelSize: Theme.fontCaption
                             MouseArea { id: downMouse; anchors { fill: parent; margins: -Theme.px(10) } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                                         onClicked: { root.field = index; root.step(index, -1) } }
                         }
@@ -134,12 +135,12 @@ Modal {
                                               : qsTr("of %1").arg(Theme.formatTime(root.duration))
             color: root.total >= root.duration ? Theme.danger : Theme.textDim
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
         }
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.px(12)
+            spacing: Theme.pad(12)
             // A jumps from any field, B cancels; the glyphs say so.
             // ◀▶ reach the buttons after the fields; focus stays on the
             // dialog, so they're drawn as selected.

@@ -75,7 +75,7 @@ SidePanel {
         id: list
         anchors { top: parent.top; left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         model: panel.rows
         delegate: SettingRow {
             width: list.width
@@ -110,7 +110,7 @@ SidePanel {
     HintBar {
         id: hint
         visible: shown
-        anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
         hints: [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
     }
 

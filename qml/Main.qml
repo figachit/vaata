@@ -26,10 +26,10 @@ Window {
     readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && onDeckScreen)
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    // Text size: Auto is Larger on a TV and Default on the Deck.
+    // Text size: Auto is Large on a TV and Default on the Deck. Larger is 1.2 (see Theme.fs for what each role takes of it).
     readonly property string textSize: settings.textSize === "auto" || !settings.textSize
-                                       ? (onDeckScreen ? "default" : "larger") : settings.textSize
-    Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.3 : app.textSize === "large" ? 1.15 : 1.0 }
+                                       ? (onDeckScreen ? "default" : "large") : settings.textSize
+    Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.2 : app.textSize === "large" ? 1.1 : 1.0 }
 
     // Always the title page; an episode opens its show's, on that episode.
     function openCard(card) { stack.push(detailsComp, { type: card.type, itemId: card.id }) }

@@ -37,10 +37,10 @@ Item {
                 id: grid
                 span: gridHolder.width - Theme.gutter * 2
                 anchors { top: parent.top; bottom: parent.bottom }
-                topMargin: gridSection.bar.height + Theme.px(12) - layout.cardY + Theme.px(10)
+                topMargin: gridSection.bar.height + Theme.pad(12) - layout.cardY + Theme.pad(10)
                 // The margin grows when the TV safe area turns on: a Flickable keeps its position, so the first row is kept in view.
                 onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
-                bottomMargin: gridSection.bottomStrip.height + Theme.px(8)
+                bottomMargin: gridSection.bottomStrip.height + Theme.pad(8)
                 preferredHighlightBegin: topMargin + Theme.px(10)
                 preferredHighlightEnd: height - Theme.px(80)
                 model: gridSection.keys

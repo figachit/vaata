@@ -195,7 +195,7 @@ LibraryPage {
                      var k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
-                 detail: qsTr("Larger reads better from across a room. Auto: Larger on a TV, Default on the Deck's own screen"),
+                 detail: qsTr("Larger reads better from across a room. Auto: Large on a TV, Default on the Deck's own screen"),
                  options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
                  choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
                  adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
@@ -277,10 +277,10 @@ LibraryPage {
         }
         ListView {
             id: nav
-            anchors { top: heading.bottom; topMargin: Theme.px(22); left: parent.left; leftMargin: Theme.gutter - Theme.px(14)
-                      right: parent.right; rightMargin: Theme.px(16); bottom: parent.bottom }
+            anchors { top: heading.bottom; topMargin: Theme.gap(22); left: parent.left; leftMargin: Theme.gutter - Theme.pad(14)
+                      right: parent.right; rightMargin: Theme.gap(16); bottom: parent.bottom }
             interactive: false
-            spacing: Theme.px(2)
+            spacing: Theme.pad(2)
             model: page.sections
             currentIndex: page.section
             delegate: Rectangle {
@@ -290,13 +290,13 @@ LibraryPage {
                 readonly property bool sel: index === page.section
                 readonly property bool lit: sel && nav.activeFocus
                 width: nav.width
-                height: Theme.px(46)
+                height: Theme.controlH + Theme.pad(2)
                 radius: Theme.radius
                 color: lit ? Theme.text : sel ? Theme.fillSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillSubtle : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 Row {
-                    anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-                    spacing: Theme.px(12)
+                    anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+                    spacing: Theme.pad(12)
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: modelData.icon
@@ -309,7 +309,6 @@ LibraryPage {
                         color: navRow.lit ? Theme.bg : navRow.sel ? Theme.text : Theme.textDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontBody
-                        font.weight: navRow.sel ? Font.DemiBold : Font.Normal
                     }
                 }
                 MouseArea {
@@ -347,21 +346,21 @@ LibraryPage {
             id: paneHead
             x: pane.listX + Theme.px(14)   // level with the rows' text
             y: Theme.edgeTop + Theme.px(8)
-            spacing: Theme.px(2)
+            spacing: Theme.pad(2)
             Text {
                 text: page.current.title
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle
                 font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
             }
             Text {
                 visible: text !== ""
                 text: page.current.note || ""
                 color: Theme.textFaint
                 font.family: Theme.font
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
             }
         }
 
@@ -369,7 +368,7 @@ LibraryPage {
             id: rowList
             x: pane.listX
             width: pane.listWidth
-            anchors { top: paneHead.bottom; topMargin: Theme.px(18); bottom: parent.bottom; bottomMargin: Theme.px(10) }
+            anchors { top: paneHead.bottom; topMargin: Theme.gap(18); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
             clip: true
             model: page.current.rows
             highlightMoveDuration: 120
@@ -412,7 +411,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]
@@ -447,7 +446,7 @@ LibraryPage {
         Column {
             id: editCol
             anchors.centerIn: parent
-            spacing: Theme.px(18)
+            spacing: Theme.gap(18)
             Text {
                 text: editor.title
                 color: Theme.textDim
@@ -456,11 +455,11 @@ LibraryPage {
             }
             Rectangle {
                 width: ekb.width
-                height: Theme.px(52)
+                height: Theme.controlH + Theme.pad(8)
                 radius: Theme.radius
                 color: Theme.surfaceHi
                 Text {
-                    anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
+                    anchors { fill: parent; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
                     verticalAlignment: Text.AlignVCenter
                     text: editor.secret ? ekb.displayMasked() : ekb.displayText
                     color: Theme.text

@@ -13,10 +13,10 @@ ListView {
         row.page.lastRowIndex = currentIndex
     }
     readonly property real tileH: Theme.px(225)
-    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.px(8) }
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.pad(8) }
     height: tileH + Theme.px(28)
     orientation: ListView.Horizontal
-    spacing: Theme.px(18)
+    spacing: Theme.gap(18)
     focus: true
     clip: false
     visible: count > 0
@@ -64,7 +64,7 @@ ListView {
             transform: PixelScale { item: moreTile; lift: tileMouse.pressed ? -Theme.px(2) : tile.isFocused ? Theme.px(5) : 0 }
             Column {
                 anchors.centerIn: parent
-                spacing: Theme.px(12)
+                spacing: Theme.pad(12)
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "grid"; size: Theme.px(40) }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter

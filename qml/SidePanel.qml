@@ -64,18 +64,18 @@ FocusScope {
 
     Text {
         id: heading
-        anchors { left: parent.left; leftMargin: Theme.px(28); top: parent.top; topMargin: Theme.px(28) }
+        anchors { left: parent.left; leftMargin: Theme.gap(28); top: parent.top; topMargin: Theme.gap(28) }
         text: root.title
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontTitle
         font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-        font.weight: Font.Bold
+        font.weight: Font.DemiBold
     }
 
     Item {
         id: body
         anchors { left: parent.left; right: parent.right; top: heading.bottom; bottom: parent.bottom
-                  leftMargin: Theme.px(20); rightMargin: Theme.px(20); topMargin: Theme.px(16); bottomMargin: Theme.px(20) }
+                  leftMargin: Theme.gap(20); rightMargin: Theme.gap(20); topMargin: Theme.gap(16); bottomMargin: Theme.gap(20) }
     }
 }

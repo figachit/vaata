@@ -11,8 +11,8 @@ Column {
     readonly property real maxWidth: Math.max(0, notices.page.width - 2 * side)
     x: side
     width: maxWidth
-    y: notices.page.cornerY + Math.round((Theme.px(44) - Theme.px(32)) / 2)
-    spacing: Theme.px(8)
+    y: notices.page.cornerY + Math.round((Theme.controlH - Theme.pillH) / 2)
+    spacing: Theme.pad(8)
     Rectangle {
         id: statusPill
         readonly property bool offline: library.tmdbKeyStatus === "offline"
@@ -20,7 +20,7 @@ Column {
         visible: library.status !== "" || offline
         width: Math.min(statusText.implicitWidth + Theme.px(24), notices.maxWidth)
         x: Math.round((notices.maxWidth - width) / 2)
-        height: Theme.px(32)
+        height: Theme.pillH
         radius: height / 2
         color: Theme.glass
         Text {
@@ -33,7 +33,7 @@ Column {
                 : qsTr("Offline · artwork and details will load when you're back online")
             color: Theme.text
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
         }
     }
     // One pill in two parts, a hairline of clear space between: the notice, and its ✕. ▲ from the row focuses the ✕ only; A (or a click on it) dismisses.
@@ -52,14 +52,14 @@ Column {
         onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
         width: driveRow.width
         x: Math.round((notices.maxWidth - width) / 2)
-        height: Theme.px(32)
+        height: Theme.pillH
         function dismiss() {
             settings.dismissedDrives = settings.dismissedDrives.concat(shown)
             notices.featuredRow.forceActiveFocus()
         }
         Row {
             id: driveRow
-            spacing: Theme.px(2)
+            spacing: Theme.pad(2)
             // The notice: rounded on the left only.
             Item {
                 width: Math.min(driveText.implicitWidth + Theme.px(28), notices.maxWidth - Theme.px(42))
@@ -76,13 +76,13 @@ Column {
                 }
                 Text {
                     id: driveText
-                    anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                     width: parent.width - Theme.px(28)
                     elide: Text.ElideRight
                     text: qsTr("%1 isn't connected · its titles come back when it is").arg(drivePill.shown.join(", "))
                     color: Theme.text
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                 }
             }
             // The ✕: rounded on the right only; the focus is here.

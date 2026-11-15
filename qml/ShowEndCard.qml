@@ -16,7 +16,7 @@ Item {
     Column {
         anchors.centerIn: parent
         width: Math.min(Math.round(parent.width * 0.6), Theme.px(640))
-        spacing: Theme.px(20)
+        spacing: Theme.gap(20)
         // The logo settles in, a little slower than routine motion: this
         // happens once per show.
         transform: Translate {

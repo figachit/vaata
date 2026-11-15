@@ -71,7 +71,7 @@ FocusScope {
             Row {
                 id: bubbleRow
                 anchors.centerIn: parent
-                spacing: Theme.px(8)
+                spacing: Theme.pad(8)
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Theme.formatTime(bubble.at)
@@ -89,7 +89,7 @@ FocusScope {
                     text: (d >= 0 ? "+" : "−") + Theme.formatTime(Math.abs(d))
                     color: Theme.textDim
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     font.features: { "tnum": 1 }
                 }
             }

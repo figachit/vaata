@@ -9,6 +9,9 @@ FocusScope {
     property color backdrop: Theme.scrim     // Theme.dimVideo over the video
     property real cardWidth: Theme.px(420)
     property real cardHeight: Theme.px(240)
+    // The same room inside every dialog's card, and the same rhythm between its parts (title, text, buttons).
+    readonly property int inset: Theme.space(32)
+    readonly property int section: Theme.gap(20)
     default property alias content: card.data
     readonly property alias card: card
     signal dismissed()
@@ -29,9 +32,10 @@ FocusScope {
     }
     Rectangle {
         id: card
-        anchors.centerIn: parent
-        width: modal.cardWidth
-        height: modal.cardHeight
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
+        width: Theme.even(modal.cardWidth)
+        height: Theme.even(modal.cardHeight)
         radius: Theme.radius * 2
         color: Theme.surface
         scale: modal.shown || Theme.reduceMotion ? 1 : 0.96

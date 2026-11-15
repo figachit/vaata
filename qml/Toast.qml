@@ -18,7 +18,7 @@ Rectangle {
     y: Math.max(Theme.px(28), Theme.safeY)
     z: 1000
     width: label.implicitWidth + Theme.px(40)
-    height: Theme.px(42)
+    height: Theme.controlH - Theme.pad(2)
     radius: height / 2
     color: Theme.surfaceHi
     opacity: 0

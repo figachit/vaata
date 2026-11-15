@@ -160,12 +160,12 @@ FocusScope {
     }
     FocusScope {
         id: topZone
-        anchors { left: parent.left; leftMargin: Theme.gutter - Theme.px(8); top: parent.top; topMargin: Math.max(Theme.px(22), Theme.safeY) }
+        anchors { left: parent.left; leftMargin: Theme.gutter - Theme.pad(8); top: parent.top; topMargin: Math.max(Theme.gap(22), Theme.safeY) }
         width: topRow.width
         height: topRow.height
         Row {
             id: topRow
-            spacing: Theme.px(14)
+            spacing: Theme.pad(14)
             Button {
                 id: exitBtn
                 icon: "back"
@@ -182,7 +182,7 @@ FocusScope {
                     font.family: Theme.font
                     font.pixelSize: Theme.fontTitle
                     font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                    font.weight: Font.Bold
+                    font.weight: Font.DemiBold
                 }
                 // The file itself, for telling versions apart (as "Ends at").
                 Text {
@@ -198,7 +198,7 @@ FocusScope {
         }
     }
     Column {
-        anchors { right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Math.max(Theme.px(26), Theme.safeY + Theme.px(4)) }
+        anchors { right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Math.max(Theme.gap(26), Theme.safeY + Theme.pad(4)) }
         Text {
             anchors.right: parent.right
             text: Qt.formatTime(clock.now, "hh:mm")
@@ -287,7 +287,7 @@ FocusScope {
                     color: chip.activeFocus ? Theme.bg : chip.dim ? Theme.textDim : Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontBody
-                    font.weight: chip.activeFocus ? Font.DemiBold : Font.Normal
+                    font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
                 }
                 MouseArea {
@@ -327,10 +327,10 @@ FocusScope {
 
         FocusScope {
             id: controlsZone
-            x: Theme.gutter - Theme.px(4)
+            x: Theme.gutter - Theme.pad(4)
             y: barZone.y + barZone.height + Theme.px(18)
-            width: parent.width - (Theme.gutter - Theme.px(4)) * 2
-            height: Theme.px(48)
+            width: parent.width - (Theme.gutter - Theme.pad(4)) * 2
+            height: Theme.controlH + Theme.pad(4)
 
             readonly property bool paused: osd.mpv && osd.mpv.paused
 
@@ -348,10 +348,10 @@ FocusScope {
             // Transport, centred on Play: 30 s jumps beside it, chapters outside them, episodes outermost. Both chapter slots go together. An episode button that does not apply keeps its slot at the outer edge, so Play never moves.
             Row {
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                spacing: Theme.px(8)
+                spacing: Theme.pad(8)
                 // All slots as tall as Play's, so every button is centred on the same line.
-                component Slot: Item { width: Theme.px(44); height: Theme.px(56) }
-                Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
+                component Slot: Item { width: Theme.controlH; height: Theme.controlH + Theme.pad(12) }
+                Slot { Button { id: prevBtn;anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
                 Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); onActivated: osd.action("chapterPrev") } }
                 // Hold the 30 s buttons to scrub like ◀▶ on the bar.
                 Slot {
@@ -366,8 +366,8 @@ FocusScope {
                 }
                 // Play is the main control: a little larger than the rest, in a wider slot so the others keep their spacing.
                 Slot {
-                    width: Theme.px(56)
-                    Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.px(56); iconSize: Theme.px(30); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
+                    width: Theme.controlH + Theme.pad(12)
+                    Button { id: playBtn;anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
                 }
                 Slot {
                     Button {
@@ -386,7 +386,7 @@ FocusScope {
             // Picture & sound
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: Theme.px(8)
+                spacing: Theme.pad(8)
                 // Volume: focused, a level bar pops up above the button
                 // (▲▼ change it, A mutes) instead of a text tip.
                 Button {

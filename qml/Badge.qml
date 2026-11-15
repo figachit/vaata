@@ -8,8 +8,8 @@ Rectangle {
     property bool shown: true
 
     readonly property bool isFavorite: kind === "favorite"
-    height: Theme.px(22)
-    width: isFavorite ? height : Math.max(height, label.implicitWidth + Theme.px(16))
+    height: Theme.chipH
+    width: isFavorite ? height : Math.max(height, label.implicitWidth + 2 * Theme.pad(8))
     radius: height / 2
     color: kind === "current" || kind === "new" ? Theme.accent
          : isFavorite ? Theme.danger

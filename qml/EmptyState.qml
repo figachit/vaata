@@ -23,7 +23,7 @@ FocusScope {
     Column {
         id: col
         width: parent.width
-        spacing: root.compact ? Theme.px(10) : Theme.px(14)
+        spacing: root.compact ? Theme.pad(10) : Theme.pad(14)
 
         Illustration {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -50,7 +50,7 @@ FocusScope {
             text: root.message
             color: Theme.textDim
             font.family: Theme.font
-            font.pixelSize: root.compact ? Theme.fontSmall : Theme.fontBody
+            font.pixelSize: root.compact ? Theme.fontCaption : Theme.fontBody
             lineHeight: 1.15
             // Paths have no spaces to break at.
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -60,7 +60,7 @@ FocusScope {
             id: actions
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.actionText !== ""
-            spacing: Theme.px(12)
+            spacing: Theme.pad(12)
             Button {
                 id: mainBtn
                 text: root.actionText

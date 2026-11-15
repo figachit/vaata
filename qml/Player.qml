@@ -391,12 +391,7 @@ PlaybackOverlay {
         visible: mpv.paused && player.panel === "" && !loadingLogo.visible && !player.finished
         width: Theme.px(88); height: width; radius: width / 2
         color: Theme.dimVideo
-        Text {
-            anchors.centerIn: parent
-            text: "❚❚"
-            color: "white"
-            font.pixelSize: Theme.fs(30)
-        }
+        Icon { anchors.centerIn: parent; name: "pause"; size: Theme.px(40); color: "white" }
     }
 
     // Interface sounds only while paused: nothing plays over the film.
@@ -455,7 +450,7 @@ PlaybackOverlay {
     // Volume level, shown briefly after a change.
     VolumeToast {
         visible: player.volumeShown && !osd.volumeFocused
-        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.max(Theme.px(36), Theme.safeY) }
+        anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.max(Theme.space(36), Theme.safeY) }
     }
 
     // Skip intro (Netflix style: the button takes A while visible).
@@ -463,7 +458,7 @@ PlaybackOverlay {
         id: skipIntro
         visible: player.inIntro && !settings.skipIntro && player.panel === "" && !osd.chaptersOpen
         // Above the controls while they show, near the bottom otherwise.
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.px(200) : Theme.px(48)) + Theme.safeY }
+        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.space(200) : Theme.space(48)) + Theme.safeY }
         Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
         text: qsTr("Skip intro")
         primary: true

@@ -70,13 +70,13 @@ SidePanel {
     // --- Tabs ----------------------------------------------------------------
     Row {
         id: tabRow
-        spacing: Theme.px(6)
+        spacing: Theme.pad(6)
         ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
         Repeater {
             model: [qsTr("Tracks"), qsTr("Style"), qsTr("Online")]
             Rectangle {
                 readonly property bool sel: index === panel.tab
-                height: Theme.px(34)
+                height: Theme.controlH - Theme.pad(10)
                 width: tabLabel.implicitWidth + Theme.px(24)
                 radius: height / 2
                 color: sel && tabFocus.activeFocus ? Theme.text : sel ? Theme.fillSelected : "transparent"
@@ -92,7 +92,7 @@ SidePanel {
                     text: modelData
                     color: parent.sel && tabFocus.activeFocus ? Theme.bg : parent.sel ? Theme.text : Theme.textDim
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     font.weight: Font.DemiBold
                 }
             }
@@ -125,9 +125,9 @@ SidePanel {
     ListView {
         id: trackList
         visible: panel.tab === 0
-        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
+        anchors { top: tabRow.bottom; topMargin: Theme.pad(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         model: panel.tracks
         highlightMoveDuration: 120
         delegate: SettingRow {
@@ -197,9 +197,9 @@ SidePanel {
     ListView {
         id: styleList
         visible: panel.tab === 1
-        anchors { top: tabRow.bottom; topMargin: Theme.px(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
+        anchors { top: tabRow.bottom; topMargin: Theme.pad(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         model: panel.styleRows
         delegate: SettingRow {
             width: styleList.width
@@ -265,7 +265,7 @@ SidePanel {
     EmptyState {
         id: onlineEmpty
         visible: panel.tab === 2 && panel.onlineKind !== "" && !opensubs.busy
-        anchors { top: tabRow.bottom; topMargin: Theme.px(14); horizontalCenter: parent.horizontalCenter }
+        anchors { top: tabRow.bottom; topMargin: Theme.pad(14); horizontalCenter: parent.horizontalCenter }
         width: parent.width
         compact: true
         art: panel.onlineKind === "error" ? "offline" : "subtitles"
@@ -279,7 +279,7 @@ SidePanel {
     }
     Text {
         visible: panel.tab === 2 && panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
-        anchors { top: tabRow.bottom; topMargin: Theme.px(18); left: parent.left; right: parent.right; leftMargin: Theme.px(14) }
+        anchors { top: tabRow.bottom; topMargin: Theme.gap(18); left: parent.left; right: parent.right; leftMargin: Theme.pad(14) }
         text: opensubs.busy ? qsTr("Working…") : panel.onlineStatus
         color: Theme.textDim
         wrapMode: Text.Wrap
@@ -291,7 +291,7 @@ SidePanel {
         visible: panel.tab === 2
         anchors { top: tabRow.bottom; topMargin: Theme.px(panel.onlineStatus !== "" ? 60 : 14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
         clip: true
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         model: panel.onlineResults
         delegate: SettingRow {
             width: onlineList.width
@@ -317,7 +317,7 @@ SidePanel {
     HintBar {
         id: hint
         visible: shown   // takes room only while it shows (hints are on demand)
-        anchors { left: parent.left; leftMargin: Theme.px(8); bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
         hints: panel.tab === 1
                ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Close") }]

@@ -10,7 +10,7 @@ Rectangle {
     function focusIn() { cardNext.forceActiveFocus() }
     visible: nextCard.playback.started && nextCard.playback.hasNext && !nextCard.playback.nextDismissed && nextCard.playback.panel === "" && !nextCard.controls.chaptersOpen
              && nextCard.video.position >= nextCard.playback.creditsStart
-    anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.px(200) + (nextCard.controls.volumePopupShown ? Theme.px(96) : 0) : Theme.px(48)) + Theme.safeY }
+    anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.space(200) + (nextCard.controls.volumePopupShown ? Theme.space(96) : 0) : Theme.space(48)) + Theme.safeY }
     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
     width: Theme.px(440)
     // At least the still's 16:9; taller when a long title wraps.
@@ -61,8 +61,8 @@ Rectangle {
 
     Column {
         id: cardCol
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.px(20) }
-        spacing: Theme.px(4)
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.gap(20) }
+        spacing: Theme.pad(4)
         // "UP NEXT   S1 · E51": the label in amber, the episode dim; the
         // first episode of a new season says so, in amber too.
         Text {
@@ -82,7 +82,7 @@ Rectangle {
             }
             color: Theme.textDim
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
             font.capitalization: Font.AllUppercase
             font.letterSpacing: Theme.capsSpacing
@@ -106,7 +106,7 @@ Rectangle {
         }
         Item { width: 1; height: Theme.px(14) }
         Row {
-            spacing: Theme.px(10)
+            spacing: Theme.pad(10)
             Button {
                 id: cardNext
                 // A plays it: the chosen-button look (the light pill), not amber, which would shout over the video. With focus in the card, only the focused button is lit.

@@ -37,7 +37,8 @@ Current moments:
 
 ## Sizing
 
-Designed for the Steam Deck (1280×800, 7"), scaled by `Theme.px()` for TVs. Check every change fullscreen at
+Designed for the Steam Deck (1280×800, 7"), scaled by `Theme.px()` for TVs (type and space have their own rules, see
+Typography). Check every change fullscreen at
 1280×800. A desktop window (1280×722) hides problems.
 
 ## Colour
@@ -107,41 +108,70 @@ Checked with computed ratios: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bo
 
 ### Family and weights
 
-Inter, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font.
+Inter, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font. No text item sets its own family.
 
-- **Bold:** page and row titles, category tabs, badges.
-- **SemiBold** (`Font.DemiBold`): buttons, cover titles, setting values, labels.
+- **Bold:** page titles and display text.
+- **SemiBold** (`Font.DemiBold`): titles, buttons, setting values, labels, badges, tabs.
 - **Regular:** body and secondary text.
 - **Medium:** the application font when text size is Large or Larger (or Auto on a TV), so unweighted text reads
   better across a room.
 
-No other weights. Anything else is synthesized.
+No other weights. A state (focus, selected, current) never changes a text's weight: that would change its width and
+shift what is next to it. State shows in colour, fill or a badge.
 
 ### Scale
 
-| Token | px at 1280×800 | Role |
+Five roles. Weight, tracking and colour go with the role, so the same role looks the same on every screen.
+
+| Token | px at 1280×800 | Role | Weight | Tracking |
+|---|---|---|---|---|
+| `fontCaption` | 13 | Help lines, hints, badges, timecodes, metadata, all-caps labels | Regular (SemiBold on badges and labels) | 0 (caps +1 px) |
+| `fontBody` | 16 | Buttons, rows, values, descriptions, tabs, keyboard keys | Regular, SemiBold for controls and values | 0 |
+| `fontTitle` | 22 | Dialog, pane and section titles | SemiBold | −2% |
+| `fontPage` | 32 | Page titles (Settings, Search, Artwork, Identify) | Bold | −2% |
+| `fontDisplay` | 46 | Names without a logo, big digits | Bold | −2% |
+
+Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), not type roles.
+
+### Text size and big screens
+
+A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance → Text
+size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large off the Deck's own screen (the TV safe-area test) and Default on
+the Deck. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
+0.75, page and display 0.5 (already big).
+
+| | Deck | 1080p, Large | 4K, Large |
+|---|---|---|---|
+| Caption | 13 | 20 | 39 |
+| Body | 16 | 24 | 48 |
+| Title | 22 | 32 | 64 |
+| Page | 32 | 45 | 91 |
+| Display | 46 | 65 | 130 |
+
+### Space
+
+Type establishes scale, space establishes density: space follows type, more gently, in three tiers. `growth` is
+screen scale × text size (1 on the Deck at Default); a tier takes a share k of it, `1 + k × (growth − 1)`.
+
+| Tier | k | Use |
 |---|---|---|
-| `fontCaption` | 12 | Badges, metadata under covers, timecodes, the player's codec line |
-| `fontSmall` | 13 | Hints, section headers, setting descriptions (smallest reading text) |
-| `fontBody` | 16 | Body, buttons, list rows, descriptions |
-| `fontTitle` | 22 | Row and section titles, dialog titles |
-| `fontPage` | 32 | Page titles (Settings, Search, Artwork, Identify) |
-| `fontHero` | 46 | Title names without a logo (52 on a TV at Larger) |
+| `pad(v)` | 0.2 | Inside a control: button, row, chip, tab, an icon's gap. Nearly static. |
+| `gap(v)` | 0.6 | Between a title and its text, rows, cards, columns, the parts of a dialog. |
+| `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), hero margins. As much as the type. |
 
-Exceptions: category tabs 17 px Bold (not text-scaled), cover placeholder titles 18 px, the pause glyph 30 px.
-
-### Text size (TV)
-
-Every font size is multiplied by `Theme.textScale` through `Theme.fs(v)`. A font size never uses `px()` directly.
-Settings → Appearance → Text size: Default 1.0, Large 1.15, Larger 1.3. Auto is Larger off the Deck's own screen
-(the TV safe-area test) and Default on the Deck.
-
-Target: tvOS minimums (body 29 pt, titles 48 pt) at 2.5–3.5 m on a 1080p TV. Larger brings body to ~28 px and
-titles to ~39 px. Layout boxes (rows, pills, buttons) don't grow with it; they are sized to fit Larger text.
+- Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …), never 3 or 9, and come
+  out as **whole, even pixels** (`Theme.even`), so halves (centring) stay whole.
+- Controls get their height from text: `Theme.controlH` = a line of body text + 2 × `pad(12)` (44 px on the Deck, 58 at
+  1080p Large). Tabs are `tabH`, notice pills `pillH`, badges and count chips `chipH`. A row is its text plus
+  `pad(10)` above and below, so bigger text always gets its room.
+- `px()` stays for sizes that follow only the screen: covers, icons, bars, radii, hit areas.
+- One dialog pattern (`Modal`): the card padding is `inset` (`space(32)`) on all sides, the parts of its content are
+  `section` (`gap(20)`) apart, titles are `fontTitle`, text is `fontBody`, buttons are `Button`. `ConfirmDialog`,
+  `GridOptions`, `FileInfoDialog` and `TimeDialog` all use it.
 
 ### Rules
 
-- Reading text is never below 13 px. 12 px is for captions and data only.
+- Reading text is never below 13 px. 
 - Descriptions run about 65 characters per line (`fontBody * 34` on the title page), `lineHeight: 1.15`.
 - All-caps labels get `Theme.capsSpacing` (1 px).
 - Changing or aligned numbers (times, counts) use `font.features: { "tnum": 1 }`.
@@ -188,12 +218,14 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 
 ## Layout
 
-- `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. All sizes go through it.
+- `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. Sizes go through it;
+  spacing goes through `pad`, `gap` and `space` (Typography, Space).
 - **Whole pixels only** for anything that rests on screen: no half-pixel sizes, borders or offsets, and no ratio
   `scale` on a focused or selected item (edges land between pixels and blur or leave seams). Round computed sizes and
   centring with `Math.round`; grow an item by whole pixels with `PixelScale`. Brief press and enter scales
   (`0.97`, `0.96`) are fine.
-- `gutter` 48 px on the sides of every screen. `radius` 8 px for tiles, panels and buttons.
+- `gutter` is `space(48)` on the sides of every screen (the TV safe area can make it larger). `radius` 8 px for tiles,
+  panels and buttons.
 - **Home grid** fills the width between the gutters. Covers stay nearest 150 px, then whole-pixel cells stretch them
   under ±8% so the columns end exactly at both gutters. Fractional cell widths drop a column.
 - **Covers** are 2:3, backdrops and stills 16:9. Images decode at their shown size (`sourceSize.width` ≈ shown × 1.15).

@@ -3,13 +3,13 @@ import QtQuick
 // The volume level (app.volume, app.muted), shown briefly after a change.
 Rectangle {
     width: volRow.width + Theme.px(32)
-    height: Theme.px(48)
+    height: Theme.controlH + Theme.pad(4)
     radius: height / 2
     color: "#CC161A21"
     Row {
         id: volRow
         anchors.centerIn: parent
-        spacing: Theme.px(12)
+        spacing: Theme.pad(12)
         Icon {
             anchors.verticalCenter: parent.verticalCenter
             name: app.muted || app.volume <= 0 ? "mute" : app.volume < 50 ? "volumeLow" : "volume"

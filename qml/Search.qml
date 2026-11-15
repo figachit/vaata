@@ -38,7 +38,7 @@ LibraryPage {
         id: top
         x: Theme.gutter
         y: Theme.edgeTop
-        spacing: Theme.px(36)
+        spacing: Theme.space(36)
 
         OnScreenKeyboard {
             id: kb
@@ -57,7 +57,7 @@ LibraryPage {
         }
 
         Column {
-            spacing: Theme.px(14)
+            spacing: Theme.pad(14)
             Text {
                 width: page.width - kb.width - Theme.gutter * 2 - top.spacing
                 text: kb.text === "" ? qsTr("Search movies and shows") : kb.displayText
@@ -77,9 +77,9 @@ LibraryPage {
             ListView {
                 id: filters
                 width: Theme.px(480)
-                height: Theme.px(44)
+                height: Theme.controlH
                 orientation: ListView.Horizontal
-                spacing: Theme.px(8)
+                spacing: Theme.pad(8)
                 interactive: false
                 // ListView only handles arrow keys while interactive unless asked.
                 keyNavigationEnabled: true
@@ -103,26 +103,26 @@ LibraryPage {
                 id: recent
                 visible: kb.text === "" && count > 0
                 width: page.width - kb.width - Theme.gutter * 2 - top.spacing
-                height: Theme.px(36)
+                height: Theme.controlH - Theme.pad(8)
                 orientation: ListView.Horizontal
-                spacing: Theme.px(8)
+                spacing: Theme.pad(8)
                 interactive: false
                 keyNavigationEnabled: true
                 clip: true
                 model: settings.recentSearches
                 header: Text {
                     width: implicitWidth + Theme.px(12)
-                    height: Theme.px(36)
+                    height: Theme.controlH - Theme.pad(8)
                     verticalAlignment: Text.AlignVCenter
                     text: qsTr("Recent")
                     color: Theme.textFaint
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                 }
                 delegate: Button {
                     required property string modelData
                     required property int index
-                    height: Theme.px(36)
+                    height: Theme.controlH - Theme.pad(8)
                     text: modelData
                     focus: ListView.isCurrentItem
                     onActivated: { kb.text = modelData; kb.typing = true; kb.forceActiveFocus() }
@@ -137,7 +137,7 @@ LibraryPage {
     CoverGrid {
         id: grid
         span: page.width - Theme.gutter * 2
-        anchors { top: top.bottom; topMargin: Theme.px(28) - layout.cardY + Theme.px(10); bottom: hints.top; bottomMargin: Theme.px(8) }
+        anchors { top: top.bottom; topMargin: Theme.gap(28) - layout.cardY + Theme.pad(10); bottom: hints.top; bottomMargin: Theme.pad(8) }
         clip: true
         model: resultKeys
         items: page.results
@@ -163,7 +163,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: grid.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus

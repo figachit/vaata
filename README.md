@@ -175,7 +175,7 @@ mutes. The mouse wheel changes it too.
 panel stays open. B closes it. In the subtitle panel, LB/RB (or ▲ to the tab row, then ◀▶) switch between Tracks,
 Style and Online.
 
-**Look.** Settings → Appearance: **Text size** (Auto is larger on a TV), **Interface sounds** (soft sounds for moving,
+**Look.** Settings → Appearance: **Text size** (Default, Large, Larger; Auto is Large on a TV), **Interface sounds** (soft sounds for moving,
 choosing and notices; in the player only while paused; UI SFX "zen", CC0), **TV safe area** (Auto keeps text and
 buttons clear of edges a TV may crop) and **Accent color** (Amber, Coral, Rose, Violet, Sky, Mint). Playback has
 **Subtitle font** (DejaVu Sans, Sans-serif, Inter, Serif or Monospace), **size**, **line height** and **position**

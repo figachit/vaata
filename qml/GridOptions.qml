@@ -6,7 +6,7 @@ import QtQuick
 Modal {
     id: panel
     cardWidth: Theme.px(520)
-    cardHeight: col.implicitHeight + Theme.px(56)
+    cardHeight: col.implicitHeight + 2 * inset
     property string category
     property string categoryName
     property var opts: ({})
@@ -94,9 +94,10 @@ Modal {
 
     Column {
         id: col
-        anchors.centerIn: parent
-        width: parent.width - Theme.px(56)
-        spacing: Theme.px(6)
+        x: panel.inset
+        y: panel.inset
+        width: parent.width - 2 * panel.inset
+        spacing: Theme.pad(4)
         Text {
             width: parent.width
             text: qsTr("Sort & filter")
@@ -115,14 +116,14 @@ Modal {
             font.pixelSize: Theme.fontBody
             horizontalAlignment: Text.AlignHCenter
         }
-        Item { width: 1; height: Theme.px(10) }
+        Item { width: 1; height: Theme.pad(10) }
 
         ListView {
             id: list
             width: parent.width
             height: contentHeight
             interactive: false
-            spacing: Theme.px(2)
+            spacing: Theme.pad(2)
             model: panel.rows
             delegate: SettingRow {
                 width: list.width
@@ -148,7 +149,7 @@ Modal {
         }
 
         // Hints only take room when they show (they are on demand).
-        Item { width: 1; height: Theme.px(10); visible: boxHints.shown }
+        Item { width: 1; height: Theme.pad(10); visible: boxHints.shown }
         HintBar {
             id: boxHints
             visible: shown

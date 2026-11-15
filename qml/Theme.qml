@@ -95,19 +95,19 @@ QtObject {
     }
 
     readonly property string font: "Inter"
-    // Scale on top of the layout's: 1 on the Deck, larger on a TV (Main sets it from Settings → Text size). Larger puts body text near tvOS's 29 pt minimum at 1080p.
+    // --- Type ---
+    // Five roles, each a Deck pixel size: caption 13, body 16, title 22, page 32, display 46. Weight, tracking and colour
+    // go with the role (DESIGN.md, Typography).
+    // Text size (Settings → Appearance): 1.0 Default, 1.1 Large, 1.2 Larger; Auto is Large off the Deck's own screen
+    // (Main sets textScale). A role takes a share of that growth: small text all of it, since it is read from a
+    // distance, big text less, since it is already big.
     property real textScale: 1.0
-    function fs(v) { return Math.round(px(v) * textScale) }
-    readonly property int fontCaption: fs(12)   // badges, metadata under covers, timecodes
-    readonly property int fontSmall: fs(13)
-    readonly property int fontBody: fs(16)
-    // Button labels: the body size, a tenth less once the text is scaled up. A pill is not a place to read from across a room, and at the large sizes a full-size label crowds it.
-    readonly property int fontButton: textScale > 1 ? Math.round(fontBody * 0.9) : fontBody
-    readonly property int fontTitle: fs(22)
-    readonly property int fontPage: fs(32)      // page titles (Settings, Search, Artwork, …)
-    // Title names without a logo: at least 1.15× even on the Deck, where the
-    // name has to carry the hero the way a logo would; Larger on a TV as is.
-    readonly property int fontHero: Math.round(px(40) * Math.max(textScale, 1.15))
+    function fs(v, share) { return Math.round(px(v) * Math.pow(textScale, share === undefined ? 1 : share)) }
+    readonly property int fontCaption: fs(13)             // help lines, hints, badges, timecodes, metadata, caps labels
+    readonly property int fontBody: fs(16)                // buttons, rows, values, descriptions, tabs
+    readonly property int fontTitle: fs(22, 0.75)         // dialog, pane and section titles
+    readonly property int fontPage: fs(32, 0.5)           // page titles (Settings, Search, Artwork, …)
+    readonly property int fontDisplay: fs(46, 0.5)        // names without a logo, big digits
     // Letter spacing for all-caps labels, which read cramped without it.
     readonly property real capsSpacing: px(1)
     // Large text reads too loose at Inter's default spacing: tighten it by
@@ -115,12 +115,34 @@ QtObject {
     // from 22 px up). Body and smaller text stay at 0.
     function displaySpacing(size) { return -0.02 * size }
 
+    // --- Space ---
+    // Space follows type, more gently, in three tiers. `growth` is how much body text has grown over the Deck's 16 px
+    // (screen scale × text size); a tier takes a share k of that growth: 1 + k × (growth - 1).
+    //   pad:   inside a control (a button, a row, a chip, an icon's gap): k = 0.2, nearly static.
+    //   gap:   between a title and its text, between rows, cards and columns: k = 0.6.
+    //   space: page gutters, dialog padding, hero margins: k = 1, as much as the type.
+    // Values are written on a 2 px grid (never 3 or 9) and come out as whole, even pixels, so halves (centring) stay
+    // whole. `px()` stays for sizes that only follow the screen: covers, icons, bars, radii.
+    readonly property real growth: scale * textScale
+    function even(v) { return v <= 0 ? 0 : Math.max(2, 2 * Math.round(v / 2)) }
+    function pad(v) { return even(v * (1 + 0.2 * (growth - 1))) }
+    function gap(v) { return even(v * (1 + 0.6 * (growth - 1))) }
+    function space(v) { return even(v * (1 + (growth - 1))) }
+    // A control is a line of body text with pad(12) above and below: 44 px on the Deck, taller as the text grows.
+    readonly property int lineBody: even(fontBody * 1.25)
+    readonly property int controlH: lineBody + 2 * pad(12)
+    // Tab pills and notice pills: a line of body text in a smaller pill than a button.
+    readonly property int tabH: lineBody + 2 * pad(10)
+    readonly property int pillH: lineBody + 2 * pad(6)
+    // A badge or a count chip: a line of caption text in a pill.
+    readonly property int chipH: even(fontCaption * 1.7)
+
     // TV safe area (tvOS guide: 60 pt top and bottom, 80 pt sides of a 1920×1080 picture). Backdrops and video still fill the screen; text and controls stay in. Main sets it from Settings → Appearance.
     property real safeX: 0
     property real safeY: 0
-    readonly property int gutter: Math.round(Math.max(px(48), safeX))
+    readonly property int gutter: even(Math.max(space(48), safeX))
     // Where content starts below the top edge. Button hints stay at the edge: on-demand help, not content.
-    readonly property int edgeTop: Math.round(Math.max(px(32), safeY))
+    readonly property int edgeTop: even(Math.max(space(32), safeY))
     readonly property int radius: px(8)
     // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
     readonly property int coverRadius: px(4)

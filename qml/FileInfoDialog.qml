@@ -5,8 +5,8 @@ import QtQuick
 // Audio and Subtitles. ▲▼ scroll a long list; A or B closes.
 Modal {
     id: root
-    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), root.contentWidth + Theme.px(64))
-    cardHeight: Math.min(root.height - Theme.px(48), body.implicitHeight + footer.height + Theme.px(56))
+    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), root.contentWidth + 2 * inset)
+    cardHeight: Math.min(root.height - Theme.px(48), body.implicitHeight + footer.height + inset)
     property string title
     property var info: ({})
     property Item returnFocus: null
@@ -61,7 +61,7 @@ Modal {
     FontMetrics { id: fmTitle; font.family: Theme.font; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
     FontMetrics { id: fmBody; font.family: Theme.font; font.pixelSize: Theme.fontBody }
     FontMetrics { id: fmFact; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
-    FontMetrics { id: fmSmall; font.family: Theme.font; font.pixelSize: Theme.fontSmall }
+    FontMetrics { id: fmSmall; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
     readonly property real factGap: Theme.px(32)
     readonly property real contentWidth: {
         var w = Math.max(fmTitle.advanceWidth(title), Theme.px(300))
@@ -87,7 +87,7 @@ Modal {
     Flickable {
         id: flick
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top
-                  leftMargin: Theme.px(32); rightMargin: Theme.px(32); topMargin: Theme.px(28) }
+                  leftMargin: root.inset; rightMargin: root.inset; topMargin: root.inset }
         contentHeight: body.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -96,12 +96,12 @@ Modal {
         Column {
             id: body
             width: flick.width
-            spacing: Theme.px(18)
+            spacing: root.section
 
             // --- The file ---
             Column {
                 width: parent.width
-                spacing: Theme.px(4)
+                spacing: Theme.pad(4)
                 Text {
                     width: parent.width
                     text: root.title
@@ -128,7 +128,7 @@ Modal {
                     text: root.folder
                     color: Theme.textFaint
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     elide: Text.ElideMiddle
                 }
             }
@@ -150,7 +150,7 @@ Modal {
                 Repeater {
                     model: root.facts
                     Column {
-                        spacing: Theme.px(2)
+                        spacing: Theme.pad(2)
                         Text {
                             text: modelData.value
                             color: Theme.text
@@ -163,7 +163,7 @@ Modal {
                             text: modelData.label
                             color: Theme.textFaint
                             font.family: Theme.font
-                            font.pixelSize: Theme.fontSmall
+                            font.pixelSize: Theme.fontCaption
                         }
                     }
                 }
@@ -177,15 +177,15 @@ Modal {
                     required property var modelData
                     visible: modelData.rows.length > 0
                     width: body.width
-                    spacing: Theme.px(2)
+                    spacing: Theme.pad(2)
                     // VIDEO / AUDIO · 3, like Settings' section headers.
                     Text {
-                        bottomPadding: Theme.px(6)
+                        bottomPadding: Theme.pad(6)
                         text: section.modelData.rows.length > 1
                               ? section.modelData.name + "  ·  " + section.modelData.rows.length : section.modelData.name
                         color: Theme.textFaint
                         font.family: Theme.font
-                        font.pixelSize: Theme.fontSmall
+                        font.pixelSize: Theme.fontCaption
                         font.weight: Font.DemiBold
                         font.capitalization: Font.AllUppercase
                         font.letterSpacing: Theme.capsSpacing
@@ -196,7 +196,7 @@ Modal {
                         // codec and channels on the right.
                         Item {
                             width: section.width
-                            height: Theme.px(36)
+                            height: Theme.controlH - Theme.pad(8)
                             Rectangle {
                                 anchors.fill: parent
                                 radius: Theme.radius
@@ -204,9 +204,9 @@ Modal {
                                 visible: index % 2 === 0   // banded, so long lists stay easy to follow
                             }
                             Row {
-                                anchors { left: parent.left; leftMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
+                                anchors { left: parent.left; leftMargin: Theme.pad(12); verticalCenter: parent.verticalCenter }
                                 width: parent.width - detailRow.width - Theme.px(36)
-                                spacing: Theme.px(10)
+                                spacing: Theme.pad(10)
                                 Text {
                                     id: mainText
                                     // Gives way only after the track's name has.
@@ -224,14 +224,14 @@ Modal {
                                     text: modelData.sub
                                     color: Theme.textDim
                                     font.family: Theme.font
-                                    font.pixelSize: Theme.fontSmall
+                                    font.pixelSize: Theme.fontCaption
                                     elide: Text.ElideRight
                                 }
                             }
                             Row {
                                 id: detailRow
-                                anchors { right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
-                                spacing: Theme.px(10)
+                                anchors { right: parent.right; rightMargin: Theme.pad(12); verticalCenter: parent.verticalCenter }
+                                spacing: Theme.pad(10)
                                 Rectangle {
                                     visible: modelData.isDefault
                                     anchors.verticalCenter: parent.verticalCenter
@@ -254,7 +254,7 @@ Modal {
                                     text: modelData.detail
                                     color: Theme.textDim
                                     font.family: Theme.font
-                                    font.pixelSize: Theme.fontSmall
+                                    font.pixelSize: Theme.fontCaption
                                     font.features: { "tnum": 1 }
                                 }
                             }
@@ -268,7 +268,7 @@ Modal {
     Item {
         id: footer
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: closeBtn.height + Theme.px(48)
+        height: closeBtn.height + root.section + root.inset
         // A hint that more is below, when the list is longer than the box.
         Scrim {
             anchors { left: parent.left; right: parent.right; bottom: parent.top }
@@ -280,7 +280,7 @@ Modal {
         }
         Button {
             id: closeBtn
-            anchors.centerIn: parent
+            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: root.inset }
             primary: true   // as wide as its label
             text: qsTr("Close")
             onActivated: root.close()

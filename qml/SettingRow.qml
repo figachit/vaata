@@ -20,9 +20,9 @@ Rectangle {
     signal adjust(int dir)
 
     // A long description wraps to a second line. A header has room above it so groups read as groups; its label sits at the bottom, next to its rows.
-    height: header ? Theme.px(52)
-          : detail !== "" ? Theme.px(62) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount))
-          : Theme.px(48)
+    height: header ? Theme.even(Theme.controlH * 1.2)
+          : detail !== "" ? Theme.even(Theme.controlH + Theme.pad(18) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount)))
+          : Theme.controlH + Theme.pad(4)
     radius: Theme.radius
     color: current ? Theme.text : mouse.pressed && !header ? Theme.fillSelected : hovered && !header ? Theme.fillSubtle : "transparent"
 
@@ -36,16 +36,16 @@ Rectangle {
     }
 
     Text {
-        anchors { left: parent.left; leftMargin: Theme.px(14); right: valueText.left; rightMargin: Theme.px(10)
-                  top: parent.top; topMargin: root.detail !== "" ? Theme.px(9) : 0
-                  bottom: root.detail !== "" ? undefined : parent.bottom; bottomMargin: root.header ? Theme.px(8) : 0 }
+        anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueText.left; rightMargin: Theme.pad(10)
+                  top: parent.top; topMargin: root.detail !== "" ? Theme.pad(8) : 0
+                  bottom: root.detail !== "" ? undefined : parent.bottom; bottomMargin: root.header ? Theme.pad(8) : 0 }
         verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
         height: root.detail !== "" ? implicitHeight : undefined
         text: root.label
         color: root.header ? Theme.textFaint : root.current ? Theme.bg : Theme.text
         font.family: Theme.font
-        font.pixelSize: root.header ? Theme.fontSmall : Theme.fontBody
-        font.weight: root.header || root.selected ? Font.DemiBold : Font.Normal
+        font.pixelSize: root.header ? Theme.fontCaption : Theme.fontBody
+        font.weight: root.header ? Font.DemiBold : Font.Normal
         font.capitalization: root.header ? Font.AllUppercase : Font.MixedCase
         font.letterSpacing: root.header ? Theme.capsSpacing : 0
         elide: Text.ElideMiddle
@@ -53,19 +53,19 @@ Rectangle {
     Text {
         id: detailText
         visible: root.detail !== ""
-        anchors { left: parent.left; leftMargin: Theme.px(14); right: valueText.left; rightMargin: Theme.px(10)
-                  bottom: parent.bottom; bottomMargin: Theme.px(9) }
+        anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueText.left; rightMargin: Theme.pad(10)
+                  bottom: parent.bottom; bottomMargin: Theme.pad(8) }
         text: root.detail
         color: root.current ? Theme.inkOnLight : Theme.textFaint
         font.family: Theme.font
-        font.pixelSize: Theme.fontSmall   // reading text: not smaller than 13 px
+        font.pixelSize: Theme.fontCaption   // reading text: not smaller than 13 px
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
     }
     Text {
         id: valueText
-        anchors { right: parent.right; rightMargin: Theme.px(14) + (root.selected ? tick.width + Theme.px(8) : 0); verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Theme.pad(14) + (root.selected ? tick.width + Theme.pad(8) : 0); verticalCenter: parent.verticalCenter }
         text: root.adjustable && (root.current || root.hovered) ? "◀  " + root.value + "  ▶" : root.value
         color: root.current ? Theme.bg : Theme.text   // values read as content, not as actions
         font.family: Theme.font
@@ -77,7 +77,7 @@ Rectangle {
     Icon {
         id: tick
         visible: root.selected
-        anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
         name: "check"
         color: root.current ? Theme.bg : Theme.accent
     }

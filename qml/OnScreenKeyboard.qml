@@ -68,7 +68,7 @@ FocusScope {
         ["⇧", "◀", "▶", "space", "⌫", "⌨", "paste", "clear", "done"],
     ]
     readonly property var specialWidths: ({ "⇧": 1, "◀": 0.8, "▶": 0.8, "space": 2, "⌫": 1, "⌨": 0.8, "paste": 1.2, "clear": 1, "done": 1.4 })
-    readonly property real keySize: Theme.px(44)
+    readonly property real keySize: Theme.controlH
     readonly property real gap: Theme.px(6)
 
     implicitWidth: 10 * keySize + 9 * gap
@@ -146,7 +146,7 @@ FocusScope {
                             readonly property string shortcut: ({ "⌫": "X", "space": "Y", "done": "☰" })[modelData] || ""
                             active: shortcut !== ""
                             visible: active && app.hintsShown && !keyInjector.mouseActive
-                            anchors { top: parent.top; right: parent.right; margins: Theme.px(3) }
+                            anchors { top: parent.top; right: parent.right; margins: Theme.pad(4) }
                             z: 1
                             sourceComponent: ButtonGlyph { btn: keyGlyph.shortcut; size: Theme.px(15) }
                         }
@@ -167,7 +167,7 @@ FocusScope {
                             text: kb.label(modelData)
                             color: parent.cur ? Theme.bg : (modelData === "done" ? Theme.accentText : Theme.text)
                             font.family: Theme.font
-                            font.pixelSize: modelData.length > 1 ? Theme.fontSmall : Theme.fontBody
+                            font.pixelSize: modelData.length > 1 ? Theme.fontCaption : Theme.fontBody
                             font.weight: Font.DemiBold
                         }
                         MouseArea {

@@ -62,6 +62,6 @@ Rectangle {
         color: root.ink
         font.family: Theme.font
         font.pixelSize: root.size * 0.5
-        font.bold: true
+        font.weight: Font.Bold
     }
 }

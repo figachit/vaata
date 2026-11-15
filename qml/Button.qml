@@ -61,9 +61,9 @@ FocusScope {
     Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
 
     implicitWidth: iconOnly || collapsed ? implicitHeight
-                 : subtle ? row.x + row.implicitWidth + Theme.px(18)
-                 : row.implicitWidth + Theme.px(36)
-    implicitHeight: Theme.px(44)
+                 : subtle ? row.x + row.implicitWidth + Theme.pad(18)
+                 : row.implicitWidth + 2 * Theme.pad(18)
+    implicitHeight: Theme.controlH
     Behavior on implicitWidth { enabled: root.subtle; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
     // The label of a subtle button is cut off while the pill is narrow.
     clip: subtle
@@ -100,7 +100,7 @@ FocusScope {
         // and lets the label grow to the right of it.
         x: root.subtle ? Math.round((root.implicitHeight - iconItem.size) / 2) : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.px(8)
+        spacing: Theme.pad(8)
         ButtonGlyph {
             visible: root.hintShown
             btn: root.hint
@@ -120,7 +120,7 @@ FocusScope {
             visible: !root.hintShown && root.icon !== "" && !iconItem.visible
             text: root.icon
             color: root.fgNow
-            font.pixelSize: Theme.fontButton
+            font.pixelSize: Theme.fontBody
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
@@ -131,7 +131,7 @@ FocusScope {
             text: root.text
             color: root.fgNow
             font.family: Theme.font
-            font.pixelSize: Theme.fontButton
+            font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -150,9 +150,9 @@ FocusScope {
         visible: opacity > 0
         opacity: root.tipShown ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: root.tipShown ? 150 : 80 } }
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.px(10) }
-        width: tipText.implicitWidth + Theme.px(16)
-        height: tipText.implicitHeight + Theme.px(8)
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.pad(10) }
+        width: tipText.implicitWidth + 2 * Theme.pad(8)
+        height: tipText.implicitHeight + 2 * Theme.pad(4)
         radius: Theme.px(6)
         color: "#E6161A21"
         Text {
@@ -161,7 +161,7 @@ FocusScope {
             text: root.tip
             color: Theme.text
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             font.weight: Font.DemiBold
         }
     }

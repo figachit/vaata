@@ -63,7 +63,7 @@ LibraryPage {
         id: left
         x: Theme.gutter
         y: Theme.edgeTop   // below a TV's cropped edge
-        spacing: Theme.px(16)
+        spacing: Theme.gap(16)
 
         Text {
             text: page.type === "movie" ? qsTr("Identify movie") : qsTr("Identify series")
@@ -75,13 +75,13 @@ LibraryPage {
         // and a movie as a series (episodes taken for films).
         Row {
             id: asRow
-            spacing: Theme.px(8)
+            spacing: Theme.pad(8)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Search as")
                 color: Theme.textFaint
                 font.family: Theme.font
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
             }
             Button {
                 id: asShow
@@ -107,7 +107,7 @@ LibraryPage {
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
             font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.Bold
+            font.weight: Font.DemiBold
             elide: Text.ElideLeft
         }
         OnScreenKeyboard {
@@ -125,7 +125,7 @@ LibraryPage {
             text: qsTr("Original name")
             color: Theme.textFaint
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             font.capitalization: Font.AllUppercase
             font.letterSpacing: Theme.capsSpacing
         }
@@ -135,21 +135,21 @@ LibraryPage {
             height: contentHeight
             interactive: false
             keyNavigationEnabled: true
-            spacing: Theme.px(4)
+            spacing: Theme.pad(4)
             model: page.origins
             delegate: Rectangle {
                 readonly property bool cur: ListView.isCurrentItem && originList.activeFocus
                 width: originList.width
-                height: Theme.px(40)
+                height: Theme.tabH
                 radius: Theme.radius
                 color: cur ? Theme.text : (originMouse.containsMouse && app.hoverAt(originMouse)) ? Theme.fillSelected : Theme.fillSubtle
                 Text {
-                    anchors { fill: parent; leftMargin: Theme.px(12); rightMargin: Theme.px(12) }
+                    anchors { fill: parent; leftMargin: Theme.pad(12); rightMargin: Theme.pad(12) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
                     color: parent.cur ? Theme.bg : Theme.text
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     elide: Text.ElideMiddle
                 }
                 MouseArea { id: originMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -175,15 +175,15 @@ LibraryPage {
             text: qsTr("Online lookup is off. Add a TMDB API key in Settings to search for posters and descriptions.")
             color: Theme.textFaint
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
         }
     }
 
     ListView {
         id: resultList
-        anchors { left: left.right; leftMargin: Theme.px(36); right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.edgeTop; bottom: parent.bottom; bottomMargin: Theme.px(56) }
+        anchors { left: left.right; leftMargin: Theme.space(36); right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.edgeTop; bottom: parent.bottom; bottomMargin: Theme.space(56) }
         clip: true
-        spacing: Theme.px(8)
+        spacing: Theme.pad(8)
         model: page.results
         delegate: Rectangle {
             readonly property bool cur: ListView.isCurrentItem && resultList.activeFocus
@@ -211,8 +211,8 @@ LibraryPage {
                 }
             }
             Column {
-                anchors { left: thumb.right; leftMargin: Theme.px(14); right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
-                spacing: Theme.px(4)
+                anchors { left: thumb.right; leftMargin: Theme.pad(14); right: parent.right; rightMargin: Theme.pad(12); verticalCenter: parent.verticalCenter }
+                spacing: Theme.pad(4)
                 Text {
                     width: parent.width
                     text: modelData.title + (modelData.year ? "  (" + modelData.year + ")" : "")
@@ -227,7 +227,7 @@ LibraryPage {
                     text: modelData.overview
                     color: Theme.textDim
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
@@ -291,7 +291,7 @@ LibraryPage {
     }
 
     HintBar {
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
 }

@@ -13,7 +13,7 @@ ListView {
     width: parent.width
     height: chapterList.bar.stripH - Theme.px(36)
     orientation: ListView.Horizontal
-    spacing: Theme.px(16)
+    spacing: Theme.pad(16)
     leftMargin: Theme.gutter
     rightMargin: Theme.gutter
     clip: false
@@ -62,7 +62,7 @@ ListView {
                 kind: "current"
                 text: qsTr("Now")
                 shown: chapterTile.isPlaying
-                anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
+                anchors { top: parent.top; right: parent.right; margins: Theme.pad(6) }
             }
             Rectangle {
                 anchors { fill: parent; margins: -Theme.px(3) }
@@ -81,14 +81,13 @@ ListView {
             }
         }
         Column {
-            anchors { top: frame.bottom; topMargin: Theme.px(10); left: parent.left; right: parent.right }
+            anchors { top: frame.bottom; topMargin: Theme.pad(10); left: parent.left; right: parent.right }
             Text {
                 width: parent.width
                 text: chapterTile.modelData.title || qsTr("Chapter %1").arg(chapterTile.index + 1)
                 color: chapterTile.isCurrent ? Theme.text : Theme.textDim
                 font.family: Theme.font
-                font.pixelSize: Theme.fontSmall
-                font.weight: chapterTile.isCurrent ? Font.DemiBold : Font.Normal
+                font.pixelSize: Theme.fontCaption
                 elide: Text.ElideRight
             }
             Text {
