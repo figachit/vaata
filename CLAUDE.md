@@ -43,11 +43,20 @@ pass, and one failing step hides the ones after it). Before pushing, build with 
 findings in code you didn't touch. If a tool is missing (clazy, clang-format 18.1.8), install it rather than skip
 the check.
 
+## CI minutes
+
+The repository is private, so GitHub bills every job minute (2000 a month on the free plan). Keep CI cheap: one run per
+push, nothing for docs-only changes (`paths-ignore`), ccache in the setup action, clang-tidy on the changed files of a
+pull request (`TIDY_BASE`, see `scripts/check.sh`). Batch small changes into one pull request and push once, not after
+each edit (an older run of the same pull request is cancelled, but it was already billed from its start). A new job or
+workflow must use `./.github/actions/setup` (`scripts/check.sh deps` checks it) and set `timeout-minutes`.
+
 ## Code checks
 
 Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
-(`build/dev` by default, `BUILD=` for another). CI (`.github/workflows/checks.yml`) runs the same on pull requests and on
-`main`, plus the tests under `asan` and a coverage report; every check must pass.
+(`build/dev` by default, `BUILD=` for another). CI runs the same on pull requests (`checks.yml`; the tests under
+ASan in `asan.yml` when C++ or the build changed), and every check must pass. `main` is not checked again after a merge;
+a weekly run on it (all three workflows, `coverage.yml` is weekly only) catches drift and keeps CI's caches warm.
 - Warnings: `-Wall -Wextra` on our targets, errors in CI (`ci` preset). Fix them rather than silencing.
 - clazy: Qt checks, `level0,level1` without `qstring-ref` (it suggests Qt 5 API).
 - Sanitizers: `tsan` is local only (Qt isn't built with TSan, so CI would see false alarms inside Qt). A TSan

@@ -1,19 +1,45 @@
 name: Checks
 
-# Build, tests and code checks on every push to main and every pull request.
-# All of them must pass. Run the same checks locally with scripts/check.sh and
-# the presets in CMakePresets.json.
+# Build, tests and code checks on every pull request that changes more than docs. All of them must pass. Run the same
+# checks locally with scripts/check.sh and the presets in CMakePresets.json.
+#
+# GitHub bills minutes per job, so this is kept small:
+# - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
+#   after a merge: it is the code the pull request just passed. A weekly run on `main` (also below, and in asan.yml
+#   and coverage.yml) catches drift, and keeps the caches warm: a branch can only restore caches made on `main` or
+#   on itself, and unused ones expire after a week.
+# - Docs, notes and artwork alone don't start it.
+# - ccache (see the setup action) makes a rebuild of unchanged code almost free.
+# - clang-tidy checks the files a pull request changed (all of them when a header or build file changed, and in the
+#   weekly run).
 
 on:
-  push:
-    branches: [main]   # other branches are checked through their pull request
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.claude/**'
+      - 'steam/**'
+      - 'scripts/atlas*'
+  schedule:
+    - cron: '17 3 * * 1'   # Mondays, 03:17 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 jobs:
   checks:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # clang-tidy compares with the base branch
 
       # Before anything is installed: names a module or library missing below
       # instead of a CMake error in every job.
@@ -32,7 +58,9 @@ jobs:
       - name: Build
         run: cmake --build --preset ci
 
-      # The tests run in the asan and coverage jobs, not a third time here.
+      # The sanitizer run (asan.yml) repeats these when C++ changed; this is the plain pass.
+      - name: Tests
+        run: ctest --preset ci
 
       - name: qmllint
         run: BUILD=build/ci scripts/check.sh qml
@@ -42,6 +70,8 @@ jobs:
 
       - name: clang-tidy
         run: BUILD=build/ci scripts/check.sh tidy
+        env:
+          TIDY_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
 
       # Ubuntu's clazy uses an older clang that can't parse GCC 14's headers:
       # give it GCC 13's (the compiler CI builds with).
@@ -52,34 +82,3 @@ jobs:
             --extra-arg=-nostdinc++ --extra-arg=-isystem/usr/include/c++/13
             --extra-arg=-isystem/usr/include/x86_64-linux-gnu/c++/13
             --extra-arg=-isystem/usr/include/c++/13/backward
-
-  # Tests under AddressSanitizer + UBSan: memory errors and undefined behavior.
-  # No TSan job: the installed Qt isn't built with TSan, so it reports false
-  # alarms inside Qt's own threading. Run the tsan preset locally instead.
-  asan:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-      - run: cmake --preset asan
-      - run: cmake --build --preset asan
-      - run: ctest --preset asan
-
-  # Test coverage report: a summary on the run page, the HTML as an artifact.
-  coverage:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-        with:
-          dev-tools: 'true'
-      - run: cmake --preset coverage
-      - run: cmake --build --preset coverage
-      - run: scripts/check.sh coverage
-      - name: Summary
-        run: |
-          { echo '```'; cat build/coverage/coverage.txt | tail -n 20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: coverage
-          path: build/coverage/coverage*.html

@@ -1,0 +1,32 @@
+name: Coverage
+
+# Test coverage report: a summary on the run page, the HTML as an artifact. A report, not a gate, so it runs weekly on
+# `main` (or by hand: Actions, Coverage, Run workflow) and not on every pull request.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+        with:
+          dev-tools: 'true'
+      - run: cmake --preset coverage
+      - run: cmake --build --preset coverage
+      - run: scripts/check.sh coverage
+      - name: Summary
+        run: |
+          { echo '```'; cat build/coverage/coverage.txt | tail -n 20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: build/coverage/coverage*.html
