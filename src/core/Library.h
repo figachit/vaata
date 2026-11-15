@@ -134,7 +134,7 @@ public:
     // Manual matches are kept.
     Q_INVOKABLE void reidentifyAll();
     // Fetches what TMDB says about every matched title again (ratings, descriptions, credits, logos, trailers, artwork),
-    // keeping every match. Lighter than reidentifyAll(): nothing is matched again.
+    // keeping every match. Lighter than reidentifyAll(): nothing is matched again. Waits for lookups already running.
     Q_INVOKABLE void updateDetails();
 
     // --- Downloaded data ---
@@ -316,6 +316,8 @@ private:
     bool m_hashing = false;
     bool m_metaAgain = false; // startMetadata() came in while a pass ran
     bool m_localLookup = false;
+    bool m_detailsRunning = false; // updateDetails() started and its lookups have not all answered
+    bool m_detailsAgain = false; // updateDetails() came in while other lookups ran
     qint64 m_cacheBytes = -1;
     bool m_measuring = false;
 };

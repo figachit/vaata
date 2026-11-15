@@ -45,7 +45,12 @@ void Library::metaTaskDone()
 {
     if (--m_metaPending <= 0) {
         m_metaPending = 0;
+        m_detailsRunning = false;
         setStatus(QString());
+        if (m_detailsAgain) {
+            m_detailsAgain = false;
+            QTimer::singleShot(0, this, &Library::updateDetails);
+        }
         if (m_metaAgain) {
             m_metaAgain = false;
             QTimer::singleShot(0, this, &Library::startMetadata);
@@ -893,8 +898,14 @@ void Library::reidentifyAll()
 
 void Library::updateDetails()
 {
-    if (!m_tmdb.isConfigured())
+    if (!m_tmdb.isConfigured() || m_tmdbKeyStatus != QLatin1String("valid") || m_detailsRunning)
         return;
+    // Titles already being looked up would be asked for twice; go once they are done.
+    if (m_metaPending > 0 || m_localLookup) {
+        m_detailsAgain = true;
+        return;
+    }
+    m_detailsRunning = true;
     const QVariantList movies
         = m_db.rows("SELECT id, tmdb_id FROM items WHERE kind='movie' AND missing=0 AND tmdb_id>0 AND meta_state=?", {MetaDone});
     const QVariantList shows = m_db.rows("SELECT id, tmdb_id FROM shows WHERE tmdb_id>0 AND meta_state=? "
@@ -904,6 +915,9 @@ void Library::updateDetails()
         fetchMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
     for (const QVariant &v : shows)
         fetchShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
+    // Nothing to fetch: no lookup will end the run.
+    if (m_metaPending == 0)
+        m_detailsRunning = false;
 }
 
 QStringList Library::sourceNames(const QString &type, int id)

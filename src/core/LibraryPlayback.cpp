@@ -204,7 +204,7 @@ QVariantMap Library::stats(qint64 since)
         if (year > 0)
             decades[QString::number(year / 10 * 10)] += secs;
         if (movie)
-            for (const QString &d : r.value("directors").toString().split(QStringLiteral(", "), Qt::SkipEmptyParts))
+            for (const QString &d : r.value("directors").toString().split(kCreditSeparator, Qt::SkipEmptyParts))
                 directors[d].insert(r.value("item_id").toInt());
     }
     auto top = [](const QHash<QString, double> &h) {

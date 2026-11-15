@@ -42,12 +42,12 @@ QString creditNames(const QJsonObject &json, bool show)
                 names.append(c.toObject().value("name").toString());
     }
     names.removeDuplicates();
-    return names.join(QStringLiteral(", "));
+    return names.join(kCreditSeparator);
 }
 
 QString creditText(const QString &names)
 {
-    const QStringList list = names.split(QStringLiteral(", "), Qt::SkipEmptyParts);
+    const QStringList list = names.split(kCreditSeparator, Qt::SkipEmptyParts);
     if (list.isEmpty())
         return {};
     QString text = list.mid(0, 3).join(QStringLiteral(", "));

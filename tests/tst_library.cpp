@@ -85,8 +85,11 @@ private slots:
     {
         QCOMPARE(LibraryInternal::creditText({}), QString());
         QCOMPARE(LibraryInternal::creditText(QStringLiteral("Christopher Nolan")), QStringLiteral("Christopher Nolan"));
-        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Joel Coen, Ethan Coen")), QStringLiteral("Joel Coen, Ethan Coen"));
-        QCOMPARE(LibraryInternal::creditText(QStringLiteral("A, B, C, D, E")), QStringLiteral("A, B, C +2"));
+        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Joel Coen; Ethan Coen")), QStringLiteral("Joel Coen, Ethan Coen"));
+        // A comma inside a name does not split it.
+        QCOMPARE(LibraryInternal::creditText(QStringLiteral("Sammy Davis, Jr.; Someone")),
+                 QStringLiteral("Sammy Davis, Jr., Someone"));
+        QCOMPARE(LibraryInternal::creditText(QStringLiteral("A; B; C; D; E")), QStringLiteral("A, B, C +2"));
     }
 
     // Credits from TMDB's JSON: a film's directors out of its crew, a show's creators.
@@ -98,7 +101,7 @@ private slots:
                                                         QJsonObject{{"job", "Producer"}, {"name", "Someone"}},
                                                         QJsonObject{{"job", "Director"}, {"name", "Ethan Coen"}},
                                                         QJsonObject{{"job", "Director"}, {"name", "Joel Coen"}}}}}}};
-        QCOMPARE(LibraryInternal::creditNames(film, false), QStringLiteral("Joel Coen, Ethan Coen"));
+        QCOMPARE(LibraryInternal::creditNames(film, false), QStringLiteral("Joel Coen; Ethan Coen"));
         const QJsonObject show{{"created_by", QJsonArray{QJsonObject{{"name", "Vince Gilligan"}}}}};
         QCOMPARE(LibraryInternal::creditNames(show, true), QStringLiteral("Vince Gilligan"));
         QCOMPARE(LibraryInternal::creditNames(QJsonObject{}, false), QString());
