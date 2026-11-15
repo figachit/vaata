@@ -21,6 +21,11 @@ Rectangle {
     readonly property string value: r.value ? r.value() : ""
     readonly property string detail: typeof r.detail === "function" ? r.detail() : (r.detail || "")
     readonly property string status: r.status ? r.status() : ""
+    // A setting that differs from its default says what the default is, at the end of its help line.
+    readonly property bool changed: r.changed ? r.changed() : false
+    readonly property string detailStyled: Theme.escapeHtml(detail)
+        + (changed ? (detail !== "" ? "&nbsp;&nbsp;·&nbsp;&nbsp;" : "")
+                     + "<font color=\"" + (cur ? Theme.bg : Theme.textDim) + "\">" + Theme.escapeHtml(qsTr("Default: %1").arg(r.defaultText)) + "</font>" : "")
     // A plain action ("Add folder…", "Rescan library"): a button at the left, no label.
     readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
     readonly property color ink: cur ? Theme.bg : Theme.text
@@ -75,13 +80,14 @@ Rectangle {
         }
         Text {
             width: parent.width
-            visible: text !== ""
-            text: formRow.detail
+            visible: formRow.detail !== "" || formRow.changed
+            text: formRow.detailStyled
+            textFormat: Text.StyledText
             color: formRow.cur ? Theme.inkOnLight : Theme.textFaint
             font.family: Theme.font
             font.pixelSize: Theme.fontCaption
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-            maximumLineCount: 2
+            maximumLineCount: formRow.changed ? 3 : 2
             elide: Text.ElideRight
         }
     }

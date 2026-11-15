@@ -89,7 +89,7 @@ LibraryPage {
                          { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
-        r.push({ label: qsTr("Metadata language"), value: function() { return settings.metadataLanguage }, adjustable: true,
+        r.push({ label: qsTr("Metadata language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
                  adjust: function(dir) { settings.metadataLanguage = Theme.cycle(page.languages, settings.metadataLanguage, dir) } })
         // Artwork and video stills kept on the device. Details and artwork
         // refresh by themselves now and then; clearing just starts over.
@@ -105,44 +105,44 @@ LibraryPage {
     function playbackRows() {
         var r = []
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
-        r.push({ label: qsTr("Subtitle languages"), value: function() { return settings.subtitleLanguages || qsTr("Any") },
+        r.push({ label: qsTr("Subtitle languages"), defaultText: "en,eng", changed: function() { return settings.subtitleLanguages !== "en,eng" }, value: function() { return settings.subtitleLanguages || qsTr("Any") },
                  detail: qsTr("Comma separated, in order of preference (e.g. en,uk)"),
                  action: function() { editor.edit(qsTr("Subtitle languages"), settings.subtitleLanguages, function(v) { settings.subtitleLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Audio languages"), value: function() { return settings.audioLanguages || qsTr("Original") },
+        r.push({ label: qsTr("Audio languages"), defaultText: "en,eng", changed: function() { return settings.audioLanguages !== "en,eng" }, value: function() { return settings.audioLanguages || qsTr("Original") },
                  action: function() { editor.edit(qsTr("Audio languages"), settings.audioLanguages, function(v) { settings.audioLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Autoplay next episode"), toggle: function() { return settings.autoplayNext },
+        r.push({ label: qsTr("Autoplay next episode"), defaultText: qsTr("On"), changed: function() { return settings.autoplayNext !== true }, toggle: function() { return settings.autoplayNext },
                  action: function() { settings.autoplayNext = !settings.autoplayNext } })
-        r.push({ label: qsTr("Skip intros automatically"), toggle: function() { return settings.skipIntro },
+        r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, toggle: function() { return settings.skipIntro },
                  detail: qsTr("When the file has an intro chapter"),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
-        r.push({ label: qsTr("Pause when away"), toggle: function() { return settings.pauseWhenAway },
+        r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pause while the Steam menu or another app is open, and play on when you're back"),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
         // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
-        r.push({ label: qsTr("Subtitle font"), adjustable: true,
+        r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
                  options: function() { return page.subFonts.map(function(f) { return f.name }) },
                  choose: function(i) { settings.subFont = page.subFonts[i].key },
                  adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "dejavu", dir) } })
-        r.push({ label: qsTr("Subtitle size"), adjustable: true,
+        r.push({ label: qsTr("Subtitle size"), defaultText: "100%", changed: function() { return settings.subScale !== 1.0 }, adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
                  adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
-        r.push({ label: qsTr("Subtitle line height"), adjustable: true,
+        r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, adjustable: true,
                  value: function() { return settings.subLeading.toFixed(2) },
                  detail: qsTr("Space between lines, as a multiple of the letter size"),
                  adjust: function(dir) { settings.subLeading = Math.round(Math.max(1.0, Math.min(2.0, settings.subLeading + dir * 0.05)) * 100) / 100 } })
-        r.push({ label: qsTr("Subtitle position"), adjustable: true,
+        r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, adjustable: true,
                  value: function() { return settings.subLift + "%" },
                  detail: qsTr("Height above the bottom of the screen, where plain subtitles sit. 0% is the very bottom"),
                  adjust: function(dir) { settings.subLift = Math.max(0, Math.min(50, settings.subLift + dir)) } })
-        r.push({ label: qsTr("Volume button"), adjustable: true,
+        r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
                  detail: qsTr("In the player. Auto: hidden on a TV, where its remote sets the volume"),
                  options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
                  choose: function(i) { settings.volumeButton = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.volumeButton = Theme.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
-        r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
+        r.push({ label: qsTr("Night mode"), defaultText: qsTr("Off"), changed: function() { return settings.nightMode !== false }, toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
         return r
@@ -167,7 +167,7 @@ LibraryPage {
     function appearanceRows() {
         var r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
-        r.push({ label: qsTr("Accent color"), adjustable: true,
+        r.push({ label: qsTr("Accent color"), defaultText: qsTr("Amber"), changed: function() { return settings.accentColor !== "amber" }, adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  adjust: function(dir) {
@@ -178,10 +178,10 @@ LibraryPage {
                      var ks = Theme.accents.map(function(a) { return a.k })
                      settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
-        r.push({ label: qsTr("Titles under covers"), toggle: function() { return settings.coverTitles },
+        r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, toggle: function() { return settings.coverTitles },
                  detail: qsTr("Off shows only the covers in the grids"),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
-        r.push({ label: qsTr("Text size"), adjustable: true,
+        r.push({ label: qsTr("Text size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
                  value: function() {
                      var k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
@@ -190,16 +190,16 @@ LibraryPage {
                  options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
                  choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
                  adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
-        r.push({ label: qsTr("TV safe area"), adjustable: true,
+        r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
                  choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
-        r.push({ label: qsTr("Interface sounds"), toggle: function() { return settings.uiSounds },
+        r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
                  action: function() { settings.uiSounds = !settings.uiSounds } })
-        r.push({ label: qsTr("Reduce motion"), toggle: function() { return settings.reduceMotion },
+        r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade instead of sliding, popping and zooming"),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
@@ -213,9 +213,9 @@ LibraryPage {
     function inputRows() {
         var r = []
         r.push({ header: true, label: qsTr("Remote & controller"), icon: "keyboard" })
-        r.push({ label: qsTr("HDMI-CEC TV remote"), toggle: function() { return settings.cecEnabled },
+        r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
-        r.push({ label: qsTr("Text input"), value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
+        r.push({ label: qsTr("Text input"), defaultText: qsTr("Built-in keyboard"), changed: function() { return settings.steamKeyboard !== false }, value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
                  adjustable: true, adjust: function() { settings.steamKeyboard = !settings.steamKeyboard },
                  options: function() { return [qsTr("Built-in keyboard"), qsTr("Steam keyboard")] },
                  choose: function(i) { settings.steamKeyboard = i === 1 },

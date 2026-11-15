@@ -326,7 +326,8 @@ title art there.
   one as a list on the right, flush left under its title: the label with its help text under it, the control on the
   right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them
   all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A
-  value that opens an editor or page ends in ›. A plain action is a button at the left. B goes back to the list,
+  value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help
+  line, in a dimmer tone: "… · Default: Auto" (no other mark; the row gives `defaultText` and `changed()`). A plain action is a button at the left. B goes back to the list,
   then out.
 - **Metadata line** on the title page and the Home hero: parts are separated by a dot with three spaces on each side
   (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). Under it, the label dim and the names in the text colour, who made it:
