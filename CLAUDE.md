@@ -45,18 +45,21 @@ the check.
 
 ## CI minutes
 
-The repository is private, so GitHub bills every job minute (2000 a month on the free plan). Keep CI cheap: one run per
-push, nothing for docs-only changes (`paths-ignore`), ccache in the setup action, clang-tidy on the changed files of a
-pull request (`TIDY_BASE`, see `scripts/check.sh`). Batch small changes into one pull request and push once, not after
+The repository is private, so GitHub bills every job minute (2000 a month on the free plan). Keep CI cheap: one run and
+one build per push, nothing for docs-only changes (`paths-ignore`), ccache in the setup action, clang-tidy and clazy
+(and their install) only when C++ or the build changed, and only on the changed files of a pull request (`TIDY_BASE`,
+see `scripts/check.sh`). No scheduled runs. Caches made on a branch are seen only by it and by `main`: run Checks by
+hand on `main` now and then to make new branches start warm. Batch small changes into one pull request and push once, not after
 each edit (an older run of the same pull request is cancelled, but it was already billed from its start). A new job or
 workflow must use `./.github/actions/setup` (`scripts/check.sh deps` checks it) and set `timeout-minutes`.
 
 ## Code checks
 
 Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
-(`build/dev` by default, `BUILD=` for another). CI runs the same on pull requests (`checks.yml`; the tests under
-ASan in `asan.yml` when C++ or the build changed), and every check must pass. `main` is not checked again after a merge;
-a weekly run on it (all three workflows, `coverage.yml` is weekly only) catches drift and keeps CI's caches warm.
+(`build/dev` by default, `BUILD=` for another). CI (`checks.yml`) runs the same on pull requests, in one job and one
+build (the `ci` preset: Debug, -Werror, ASan + UBSan, so the tests run under the sanitizers too), and every check must
+pass. `main` is not checked again after a merge. Coverage (`coverage.yml`) only runs when started by hand. A local `ci`
+build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that is the sandbox, not CI.
 - Warnings: `-Wall -Wextra` on our targets, errors in CI (`ci` preset). Fix them rather than silencing.
 - clazy: Qt checks, `level0,level1` without `qstring-ref` (it suggests Qt 5 API).
 - Sanitizers: `tsan` is local only (Qt isn't built with TSan, so CI would see false alarms inside Qt). A TSan

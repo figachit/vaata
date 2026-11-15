@@ -1,11 +1,9 @@
 name: Coverage
 
-# Test coverage report: a summary on the run page, the HTML as an artifact. A report, not a gate, so it runs weekly on
-# `main` (or by hand: Actions, Coverage, Run workflow) and not on every pull request.
+# Test coverage report: a summary on the run page, the HTML as an artifact. A report, not a gate, so it only runs when
+# asked (Actions, Coverage, Run workflow), not on pull requests.
 
 on:
-  schedule:
-    - cron: '17 4 * * 1'
   workflow_dispatch:
 
 permissions:

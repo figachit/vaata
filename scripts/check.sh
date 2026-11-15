@@ -11,7 +11,7 @@
 #   scripts/check.sh test     unit tests
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
 #
-# TIDY_BASE=<git ref> limits tidy to the .cpp files changed since that ref (CI uses the pull request's base).
+# TIDY_BASE=<git ref> limits tidy and clazy to the .cpp files changed since that ref (CI uses the pull request's base).
 #
 # tidy, clazy, qml and test need a CMake build: build/dev by default (the
 # dev preset), or BUILD=<dir>; coverage uses build/coverage by default. Set
@@ -135,7 +135,9 @@ clazy_() {
     # clazy's clang is older than the system's.
     # level0+1: Qt mistakes with few false alarms. qstring-ref suggests
     # leftRef() and friends, which Qt 6 removed.
-    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
+    files=$(tidy_files | grep '^src/' || true)
+    [ -n "$files" ] || { echo "no C++ file changed"; return 0; }
+    out=$(echo "$files" | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
         -checks=level0,level1,no-qstring-ref --ignore-dirs='(/usr/|/Qt/|/build/)' 2>&1 || true)
     printf '%s\n' "$out" | grep -E "warning:|error:" | head -n 100 || true
     if echo "$out" | grep -qE "warning:|error:"; then

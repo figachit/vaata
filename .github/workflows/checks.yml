@@ -3,15 +3,17 @@ name: Checks
 # Build, tests and code checks on every pull request that changes more than docs. All of them must pass. Run the same
 # checks locally with scripts/check.sh and the presets in CMakePresets.json.
 #
-# GitHub bills minutes per job, so this is kept small:
+# GitHub bills minutes per job, so this is one job and one build:
+# - The `ci` preset is Debug with -Werror and AddressSanitizer + UBSan, so the same build serves the compiler warnings,
+#   the tests (under the sanitizers), qmllint, clang-tidy and clazy.
 # - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
-#   after a merge: it is the code the pull request just passed. A weekly run on `main` (also below, and in asan.yml
-#   and coverage.yml) catches drift, and keeps the caches warm: a branch can only restore caches made on `main` or
-#   on itself, and unused ones expire after a week.
+#   after a merge: it is the code the pull request just passed.
 # - Docs, notes and artwork alone don't start it.
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
-# - clang-tidy checks the files a pull request changed (all of them when a header or build file changed, and in the
-#   weekly run).
+# - clang-tidy and clazy (and their install) only run when C++ or the build changed, and only on the changed .cpp
+#   files, unless a header or build file changed.
+# Caches made on a branch are only seen by that branch and by `main`. To make new branches start warm, run this workflow
+# by hand on `main` now and then (Actions, Checks, Run workflow); unused caches expire after a week.
 
 on:
   pull_request:
@@ -21,8 +23,6 @@ on:
       - '.claude/**'
       - 'steam/**'
       - 'scripts/atlas*'
-  schedule:
-    - cron: '17 3 * * 1'   # Mondays, 03:17 UTC
   workflow_dispatch:
 
 concurrency:
@@ -39,26 +39,38 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 0   # clang-tidy compares with the base branch
+          fetch-depth: 0   # to see what the pull request changed
 
       # Before anything is installed: names a module or library missing below
       # instead of a CMake error in every job.
       - name: Dependencies
         run: scripts/check.sh deps
 
+      # Did C++ or the build change? (A manual run counts as yes.)
+      - name: Scope
+        id: scope
+        run: |
+          base=""
+          [ "${{ github.event_name }}" = "pull_request" ] && base="origin/${{ github.base_ref }}"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          if [ -z "$base" ] || git diff --name-only "$base"...HEAD | grep -qE '^(src|tests)/|(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-(tidy|format)$|^\.github/'; then
+            echo "cpp=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cpp=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ./.github/actions/setup
         with:
-          apt-extra: clang-tidy clazy
+          apt-extra: ${{ steps.scope.outputs.cpp == 'true' && 'clang-tidy clazy' || '' }}
           dev-tools: 'true'
 
-      # Debug build with -Werror for the app's own code.
+      # Debug, -Werror, AddressSanitizer + UBSan.
       - name: Configure
         run: cmake --preset ci -DKINAZALA_REQUIRE_SDL3=ON
 
       - name: Build
         run: cmake --build --preset ci
 
-      # The sanitizer run (asan.yml) repeats these when C++ changed; this is the plain pass.
       - name: Tests
         run: ctest --preset ci
 
@@ -69,15 +81,18 @@ jobs:
         run: scripts/check.sh format
 
       - name: clang-tidy
+        if: steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh tidy
         env:
-          TIDY_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          TIDY_BASE: ${{ steps.scope.outputs.base }}
 
       # Ubuntu's clazy uses an older clang that can't parse GCC 14's headers:
       # give it GCC 13's (the compiler CI builds with).
       - name: clazy
+        if: steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh clazy
         env:
+          TIDY_BASE: ${{ steps.scope.outputs.base }}
           CLAZY_ARGS: >-
             --extra-arg=-nostdinc++ --extra-arg=-isystem/usr/include/c++/13
             --extra-arg=-isystem/usr/include/x86_64-linux-gnu/c++/13
