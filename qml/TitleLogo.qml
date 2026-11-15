@@ -6,13 +6,12 @@ Item {
     id: root
     property string title
     property string logo
-    property bool useLogo: true
     property real maxLogoHeight: Theme.px(120)
     property real maxLogoWidth: Theme.px(480)
     property bool raised: false
     property bool centered: false   // centre the logo/name in the width
 
-    readonly property bool showingLogo: useLogo && logo !== "" && img.status === Image.Ready
+    readonly property bool showingLogo: logo !== "" && img.status === Image.Ready
     implicitHeight: showingLogo ? img.paintedHeight : label.implicitHeight
     height: implicitHeight
 
@@ -20,7 +19,7 @@ Item {
         id: img
         width: Math.min(root.width, root.maxLogoWidth)
         height: root.maxLogoHeight
-        source: root.useLogo ? root.logo : ""
+        source: root.logo
         fillMode: Image.PreserveAspectFit
         x: root.centered ? Math.round((root.width - width) / 2) : 0
         horizontalAlignment: root.centered ? Image.AlignHCenter : Image.AlignLeft

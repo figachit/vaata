@@ -11,7 +11,7 @@ so every format mpv plays works, with VAAPI hardware decoding on the Deck.
 - **Scanning:** episodes group into **Show → Season → Episode** (`S01E02`, `1x02`, `Season 1/03.mkv`, anime
   `- 03`, season-pack folders). Numbered files (`001_Title.avi`, `02 - Title.mkv`) form one show.
 - **Metadata:** local Kodi `.nfo` and `poster.jpg` first, then TMDB (optional free API key). **Identify…** fixes a
-  wrong match or sets one by hand. With TMDB, titles show their logo (Settings → Title logos), backdrops are full
+  wrong match or sets one by hand. With TMDB, titles show their logo when TMDB has one, backdrops are full
   resolution on screens larger than 1280 px, and **Trailer** plays the YouTube trailer through the bundled yt-dlp.
 - **Playback:** resume position, watched state (automatic at 90%), favorites, next-episode autoplay, skip intro.
   Leaving mid-video (the Steam menu, another app) pauses it (Settings → Playback → Pause when away).

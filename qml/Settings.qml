@@ -8,9 +8,6 @@ LibraryPage {
     readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
 
-    readonly property var logoModes: [{ k: "both", t: qsTr("Home and title page") }, { k: "home", t: qsTr("Home only") },
-                                      { k: "details", t: qsTr("Title page only") }, { k: "off", t: qsTr("Off") }]
-
     function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
     readonly property var subFonts: [
         { key: "dejavu", name: "DejaVu Sans" }, { key: "sans", name: qsTr("Sans-serif") }, { key: "inter", name: "Inter" },
@@ -170,12 +167,6 @@ LibraryPage {
     function appearanceRows() {
         var r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
-        r.push({ label: qsTr("Title logos"),
-                 value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
-                 detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
-                 options: function() { return page.logoModes.map(function(m) { return m.t }) },
-                 choose: function(i) { settings.titleLogos = page.logoModes[i].k },
-                 adjust: function(dir) { settings.titleLogos = Theme.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
         r.push({ label: qsTr("Accent color"), adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),

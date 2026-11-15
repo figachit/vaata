@@ -227,7 +227,6 @@ LibraryPage {
                 width: parent.width
                 title: page.d.title || ""
                 logo: page.d.logo || ""
-                useLogo: settings.titleLogos === "both" || settings.titleLogos === "details"
             }
             // One line and one description under the logo: the focused episode's while moving through episodes, else the title's. Never both.
             Text {

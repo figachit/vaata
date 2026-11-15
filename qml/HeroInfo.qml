@@ -54,7 +54,6 @@ Item {
             width: parent.width
             title: parent.c ? parent.c.title : ""
             logo: parent.c && parent.c.logo ? parent.c.logo : ""
-            useLogo: settings.titleLogos === "both" || settings.titleLogos === "home"
             raised: true
         }
         Text {
