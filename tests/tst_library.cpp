@@ -89,6 +89,21 @@ private slots:
         QCOMPARE(LibraryInternal::creditText(QStringLiteral("A, B, C, D, E")), QStringLiteral("A, B, C +2"));
     }
 
+    // Credits from TMDB's JSON: a film's directors out of its crew, a show's creators.
+    void creditNamesFromTmdbJson()
+    {
+        const QJsonObject film{{"credits",
+                                QJsonObject{{"crew",
+                                             QJsonArray{QJsonObject{{"job", "Director"}, {"name", "Joel Coen"}},
+                                                        QJsonObject{{"job", "Producer"}, {"name", "Someone"}},
+                                                        QJsonObject{{"job", "Director"}, {"name", "Ethan Coen"}},
+                                                        QJsonObject{{"job", "Director"}, {"name", "Joel Coen"}}}}}}};
+        QCOMPARE(LibraryInternal::creditNames(film, false), QStringLiteral("Joel Coen, Ethan Coen"));
+        const QJsonObject show{{"created_by", QJsonArray{QJsonObject{{"name", "Vince Gilligan"}}}}};
+        QCOMPARE(LibraryInternal::creditNames(show, true), QStringLiteral("Vince Gilligan"));
+        QCOMPARE(LibraryInternal::creditNames(QJsonObject{}, false), QString());
+    }
+
     void movedFilesKeepState()
     {
         QTemporaryDir data, media;

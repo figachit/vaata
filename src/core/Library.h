@@ -133,6 +133,9 @@ public:
     Q_INVOKABLE void identifyUnmatched();
     // Manual matches are kept.
     Q_INVOKABLE void reidentifyAll();
+    // Fetches what TMDB says about every matched title again (ratings, descriptions, credits, logos, trailers, artwork),
+    // keeping every match. Lighter than reidentifyAll(): nothing is matched again.
+    Q_INVOKABLE void updateDetails();
 
     // --- Downloaded data ---
     qint64 cacheBytes() const { return m_cacheBytes; }

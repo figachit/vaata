@@ -89,6 +89,12 @@ LibraryPage {
                          { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
+        // Ratings, descriptions, credits and artwork again, keeping every match (quicker than re-identifying, which matches again).
+        r.push({ label: qsTr("Update details"),
+                 action: function() {
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
+                     library.updateDetails(); app.toast(qsTr("Updating details…"))
+                 } })
         r.push({ label: qsTr("Metadata language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
                  adjust: function(dir) { settings.metadataLanguage = Theme.cycle(page.languages, settings.metadataLanguage, dir) } })
         // Artwork and video stills kept on the device. Details and artwork

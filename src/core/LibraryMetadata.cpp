@@ -244,7 +244,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
                {logo, logo, trailer, kExtrasVersion, id});
 }
 
-// Backfills logos, trailers and backdrop paths for titles matched earlier.
+// Backfills logos, trailers, backdrop paths and credits for titles matched earlier.
 void Library::fetchExtras()
 {
     if (!m_tmdb.isConfigured())
@@ -265,8 +265,14 @@ void Library::fetchExtras()
             m_extrasPending.insert(key);
             auto done = [this, table, id, key](bool ok, const QJsonObject &json) {
                 m_extrasPending.remove(key);
-                if (ok)
+                if (ok) {
                     applyExtras(table, id, json);
+                    // The same request carries the credits, which titles matched before they were kept lack.
+                    const bool show = table == QLatin1String("shows");
+                    if (const QString names = creditNames(json, show); !names.isEmpty())
+                        m_db.write(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, show ? "creators" : "directors"),
+                                   {names, id});
+                }
                 scheduleChanged();
             };
             if (table == QLatin1String("items"))
@@ -522,14 +528,8 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
                            {title, title, sortKey(title), year, year, m.value("overview").toString(), m.value("runtime").toInt(),
                             m.value("runtime").toInt(), m.value("vote_average").toDouble(), genres, id});
             }
-            QStringList directors;
-            const QJsonArray crew = m.value("credits").toObject().value("crew").toArray();
-            for (const auto &c : crew)
-                if (c.toObject().value("job").toString() == QLatin1String("Director"))
-                    directors.append(c.toObject().value("name").toString());
-            directors.removeDuplicates();
-            if (!directors.isEmpty())
-                m_db.write("UPDATE items SET directors=? WHERE id=?", {directors.join(", "), id});
+            if (const QString directors = creditNames(m, false); !directors.isEmpty())
+                m_db.write("UPDATE items SET directors=? WHERE id=?", {directors, id});
             const QString poster = m.value("poster_path").toString();
             if (!(r.value("art_locked").toInt() & 1)
                 && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
@@ -566,12 +566,8 @@ void Library::fetchShow(int showId, int tmdbId, bool refresh)
                            {title, title, sortKey(title), t.value("overview").toString(), t.value("vote_average").toDouble(),
                             genres, showId});
             }
-            QStringList creators;
-            const QJsonArray createdBy = t.value("created_by").toArray();
-            for (const auto &c : createdBy)
-                creators.append(c.toObject().value("name").toString());
-            if (!creators.isEmpty())
-                m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators.join(", "), showId});
+            if (const QString creators = creditNames(t, true); !creators.isEmpty())
+                m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators, showId});
             const QString poster = t.value("poster_path").toString();
             if (!(r.value("art_locked").toInt() & 1)
                 && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
@@ -893,6 +889,21 @@ void Library::reidentifyAll()
         return;
     startMetadata();
     scheduleChanged();
+}
+
+void Library::updateDetails()
+{
+    if (!m_tmdb.isConfigured())
+        return;
+    const QVariantList movies
+        = m_db.rows("SELECT id, tmdb_id FROM items WHERE kind='movie' AND missing=0 AND tmdb_id>0 AND meta_state=?", {MetaDone});
+    const QVariantList shows = m_db.rows("SELECT id, tmdb_id FROM shows WHERE tmdb_id>0 AND meta_state=? "
+                                         "AND id IN (SELECT show_id FROM items WHERE missing=0)",
+                                         {MetaDone});
+    for (const QVariant &v : movies)
+        fetchMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
+    for (const QVariant &v : shows)
+        fetchShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
 }
 
 QStringList Library::sourceNames(const QString &type, int id)
