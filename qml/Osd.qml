@@ -353,7 +353,7 @@ FocusScope {
                 spacing: Theme.pad(8)
                 // All slots as tall as Play's, so every button is centred on the same line.
                 component Slot: Item { width: Theme.controlH; height: Theme.controlH + Theme.pad(12) }
-                Slot { Button { id: prevBtn;anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
+                Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
                 Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon: "chapterPrev"; tip: qsTr("Previous chapter"); onActivated: osd.action("chapterPrev") } }
                 // Hold the 30 s buttons to scrub like ◀▶ on the bar.
                 Slot {
@@ -369,7 +369,7 @@ FocusScope {
                 // Play is the main control: a little larger than the rest, in a wider slot so the others keep their spacing.
                 Slot {
                     width: Theme.controlH + Theme.pad(12)
-                    Button { id: playBtn;anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
+                    Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
                 }
                 Slot {
                     Button {
