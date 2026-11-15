@@ -49,7 +49,8 @@ The repository is private, so GitHub bills every job minute (2000 a month on the
 one build per push, nothing for docs-only changes (`paths-ignore`), ccache in the setup action, clang-tidy and clazy
 (and their install) only when C++ or the build changed, and only on the changed files of a pull request (`TIDY_BASE`,
 see `scripts/check.sh`). No scheduled runs. Caches made on a branch are seen only by it and by `main`: run Checks by
-hand on `main` now and then to make new branches start warm. Batch small changes into one pull request and push once, not after
+hand on `main` now and then to make new branches start warm. Open a pull request as a draft (`gh pr create --draft`) while it is not ready: a draft is not checked, and marking it
+ready runs CI. Batch small changes into one pull request and push once, not after
 each edit (an older run of the same pull request is cancelled, but it was already billed from its start). A new job or
 workflow must use `./.github/actions/setup` (`scripts/check.sh deps` checks it) and set `timeout-minutes`.
 

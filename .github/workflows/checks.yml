@@ -8,7 +8,8 @@ name: Checks
 #   the tests (under the sanitizers), qmllint, clang-tidy and clazy.
 # - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
 #   after a merge: it is the code the pull request just passed.
-# - Docs, notes and artwork alone don't start it.
+# - Docs, notes and artwork alone don't start it, and neither does a draft pull request: open work in progress as a
+#   draft (gh pr create --draft) and mark it ready when it should be checked.
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
 # - clang-tidy and clazy (and their install) only run when C++ or the build changed, and only on the changed .cpp
 #   files, unless a header or build file changed.
@@ -17,6 +18,7 @@ name: Checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
       - '**.md'
       - 'docs/**'
@@ -34,6 +36,7 @@ permissions:
 
 jobs:
   checks:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
