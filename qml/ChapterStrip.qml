@@ -24,6 +24,9 @@ ListView {
         currentIndex = Math.max(0, Math.min(count - 1, chapterList.overlay.mpv ? chapterList.overlay.mpv.chapter : 0))
         positionViewAtIndex(currentIndex, ListView.Center)
     }
+    // The list moves itself on ◀▶, so the controls never hear those keys: moving from tile to tile is activity, and keeps
+    // them up. They go away after a rest, as everywhere else.
+    onCurrentIndexChanged: if (activeFocus) chapterList.overlay.activity()
     highlightRangeMode: ListView.ApplyRange
     preferredHighlightBegin: Theme.gutter
     preferredHighlightEnd: width - Theme.gutter - Theme.px(220)
