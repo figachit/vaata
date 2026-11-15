@@ -230,16 +230,30 @@ LibraryPage {
                 useLogo: settings.titleLogos === "both" || settings.titleLogos === "details"
             }
             // One line and one description under the logo: the focused episode's while moving through episodes, else the title's. Never both.
-            Text {
+            // Under the line, who directed or created the title; it stays while moving through episodes, since it is the series' credit.
+            Column {
                 width: parent.width
-                text: page.textEpisode ? Theme.episodeLine(page.textEpisode)
-                                          : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
-                // Plain text colour; the accent is kept for the rating.
-                textFormat: Text.StyledText
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
-                elide: Text.ElideRight
+                spacing: Theme.pad(4)
+                Text {
+                    width: parent.width
+                    text: page.textEpisode ? Theme.episodeLine(page.textEpisode)
+                                              : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
+                    // Plain text colour; the accent is kept for the rating.
+                    textFormat: Text.StyledText
+                    color: Theme.text
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    elide: Text.ElideRight
+                }
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    text: page.d.credit || ""
+                    color: Theme.textDim
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontBody
+                    elide: Text.ElideRight
+                }
             }
             // The description: focusable when cut (▲ from the buttons). A expands it in place; A, B or ▼ collapses it.
             FocusScope {

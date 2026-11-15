@@ -75,12 +75,16 @@ QtObject {
     // A metadata line (e.g. "2020 · 1h 25m · ★ 6.6 · Drama") as styled text:
     // the parts in the text colour, only the rating in the accent.
     function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    // The dot between the parts of a metadata line, with the same room on both sides everywhere. A part that has dots
+    // of its own ("2010 · 2h 28m", as the library writes it) gets the same room, so no pair of neighbours sits closer.
+    readonly property string metaSep: "&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;"
+    function metaPart(s) { return escapeHtml(s).split(" · ").join(metaSep) }
     function metaLine(first, rating, last) {
         var p = []
-        if (first) p.push(escapeHtml(first))
+        if (first) p.push(metaPart(first))
         if (rating > 0) p.push("<font color=\"" + accent + "\">★ " + rating.toFixed(1) + "</font>")
-        if (last) p.push(escapeHtml(last))
-        return p.join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
+        if (last) p.push(metaPart(last))
+        return p.join(metaSep)
     }
 
     // The line under the logo for an episode, as StyledText: "S1:E3  Title
@@ -91,7 +95,7 @@ QtObject {
         if (ep.episodeTitle) head += "&nbsp;&nbsp;" + escapeHtml(ep.episodeTitle)
         return [head,
             ep.rating > 0 ? "<font color=\"" + accent + "\">★ " + ep.rating.toFixed(1) + "</font>" : "",
-            escapeHtml(episodeFacts(ep))].filter(function(s) { return s !== "" }).join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
+            metaPart(episodeFacts(ep))].filter(function(s) { return s !== "" }).join(metaSep)
     }
 
     readonly property string font: "Inter"

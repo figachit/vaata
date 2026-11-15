@@ -30,6 +30,17 @@ QString fileUrl(const QString &path)
     return path.isEmpty() ? QString() : QUrl::fromLocalFile(path).toString();
 }
 
+QString creditText(const QString &names, const QString &format)
+{
+    const QStringList list = names.split(QStringLiteral(", "), Qt::SkipEmptyParts);
+    if (list.isEmpty())
+        return {};
+    QString text = list.mid(0, 3).join(QStringLiteral(", "));
+    if (list.size() > 3)
+        text += QStringLiteral(" +%1").arg(list.size() - 3);
+    return format.arg(text);
+}
+
 QString mountParent(const QString &path, const QStringList &bases)
 {
     if (QFileInfo(path).isDir())
