@@ -299,7 +299,7 @@ title art there.
   picture and sound on the right. The seek bar is white, accent only while focused or hovered. While scrubbing, a
   pill above the knob shows the target time; focus alone shows none. After a seek the bar holds the target until mpv
   reports it (at most 800 ms), so the knob never flicks back. With chapters the bar is one piece per chapter, cut by a
-  4 px gap at each chapter start (no tick marks); a gap is left out where its piece would be under 8 px wide, so a
+  2 px gap at each chapter start, with square ends (no tick marks); a gap is left out where its piece would be under 8 px wide, so a
   very short chapter or very many never turn it into dust. The fill runs through the gaps. While a tile is selected in the
   chapter strip, its piece grows by 4 px and takes `trackLit`. Volume shows a level bar above its button while
   focused (▲▼ change, A mutes; a mouse can drag).

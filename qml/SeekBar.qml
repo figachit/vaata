@@ -20,7 +20,7 @@ FocusScope {
         // Whole, even pixels, so the bar and its pieces centre on whole pixels.
         height: Theme.even(lit ? Theme.px(8) : Theme.px(6))
         readonly property real frac: barZone.bar.dur > 0 ? Math.min(1, barZone.bar.pos / barZone.bar.dur) : 0
-        readonly property int gap: Theme.even(Theme.px(4))
+        readonly property int gap: Theme.even(Theme.px(2))
         readonly property int lift: Theme.even(Theme.px(4))
         readonly property var chapters: barZone.overlay.mpv ? barZone.overlay.mpv.chapters : []
         // The bar is one piece per chapter, cut by a small gap at each chapter start. A gap is left out where its piece
@@ -61,7 +61,7 @@ FocusScope {
                 // While a chapter tile is selected, its piece grows and brightens.
                 Rectangle {
                     anchors.fill: parent
-                    radius: height / 2
+                    radius: 0
                     color: piece.sel ? Theme.trackLit : Theme.track
                     Behavior on color { ColorAnimation { duration: Theme.anim } }
                 }
@@ -69,7 +69,7 @@ FocusScope {
                 Rectangle {
                     width: Math.max(0, Math.min(parent.width, Math.round(track.width * track.frac) - piece.x0))
                     height: parent.height
-                    radius: height / 2
+                    radius: 0
                     visible: width > 0
                     color: track.lit ? Theme.accent : Theme.text
                     Behavior on color { ColorAnimation { duration: Theme.anim } }
