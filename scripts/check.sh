@@ -11,6 +11,8 @@
 #   scripts/check.sh test     unit tests
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
 #
+# TIDY_BASE=<git ref> limits tidy and clazy to the .cpp files changed since that ref (CI uses the pull request's base).
+#
 # tidy, clazy, qml and test need a CMake build: build/dev by default (the
 # dev preset), or BUILD=<dir>; coverage uses build/coverage by default. Set
 # one up once with
@@ -57,13 +59,28 @@ fix() {
     fi
 }
 
+# The files to tidy: all of them, or with TIDY_BASE=<git ref> (a pull request's base, in CI) only the .cpp files changed
+# since it. A changed header, build file or .clang-tidy can affect any file, so those mean all of them.
+tidy_files() {
+    all=$(git ls-files 'src/*.cpp' 'tests/*.cpp')
+    [ -n "$TIDY_BASE" ] || { echo "$all"; return; }
+    changed=$(git diff --name-only --diff-filter=d "$TIDY_BASE"...HEAD 2>/dev/null) || { echo "$all"; return; }
+    if echo "$changed" | grep -qE '\.(h|hpp)$|(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-tidy$'; then
+        echo "$all"
+    else
+        echo "$changed" | grep -E '^(src|tests)/.*\.cpp$' || true
+    fi
+}
+
 tidy() {
     need_build
     echo "== clang-tidy"
     [ -f "$BUILD/compile_commands.json" ] || { echo "Reconfigure $BUILD with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON" >&2; exit 2; }
+    files=$(tidy_files)
+    [ -n "$files" ] || { echo "no C++ file changed"; return 0; }
     # One file per run, as many runs as cores; a file that doesn't compile
     # shows as error:.
-    out=$(git ls-files 'src/*.cpp' 'tests/*.cpp' | xargs -n 1 -P "$(nproc)" clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
+    out=$(echo "$files" | xargs -n 1 -P "$(nproc)" clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
     echo "$out"
     if echo "$out" | grep -qE "warning:|error:"; then
         echo "clang-tidy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
@@ -98,12 +115,14 @@ deps() {
         fi
     done
     # Every job sets up the same way, so none can miss one.
-    jobs=$(sed -n '/^jobs:/,$p' .github/workflows/checks.yml | grep -cE "^  [a-z_-]+:$")
-    uses=$(grep -c "uses: ./.github/actions/setup" .github/workflows/checks.yml)
-    if [ "$uses" -lt "$jobs" ]; then
-        echo "Each job in .github/workflows/checks.yml should use ./.github/actions/setup ($uses of $jobs do)" >&2
-        status=1
-    fi
+    for wf in .github/workflows/*.yml; do
+        jobs=$(sed -n '/^jobs:/,$p' "$wf" | grep -cE "^  [a-z_-]+:$")
+        uses=$(grep -c "uses: ./.github/actions/setup" "$wf")
+        if [ "$uses" -lt "$jobs" ]; then
+            echo "Each job in $wf should use ./.github/actions/setup ($uses of $jobs do)" >&2
+            status=1
+        fi
+    done
     [ $status -eq 0 ] && echo "ok"
     return $status
 }
@@ -116,7 +135,9 @@ clazy_() {
     # clazy's clang is older than the system's.
     # level0+1: Qt mistakes with few false alarms. qstring-ref suggests
     # leftRef() and friends, which Qt 6 removed.
-    out=$(git ls-files 'src/*.cpp' | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
+    files=$(tidy_files | grep '^src/' || true)
+    [ -n "$files" ] || { echo "no C++ file changed"; return 0; }
+    out=$(echo "$files" | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
         -checks=level0,level1,no-qstring-ref --ignore-dirs='(/usr/|/Qt/|/build/)' 2>&1 || true)
     printf '%s\n' "$out" | grep -E "warning:|error:" | head -n 100 || true
     if echo "$out" | grep -qE "warning:|error:"; then

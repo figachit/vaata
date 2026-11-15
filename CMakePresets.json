@@ -16,9 +16,9 @@
     },
     {
       "name": "ci",
-      "displayName": "CI: Debug, warnings are errors",
+      "displayName": "CI: Debug, warnings are errors, AddressSanitizer + UBSan (one build for the checks and the tests)",
       "inherits": "dev",
-      "cacheVariables": { "KINAZALA_WARNINGS_AS_ERRORS": "ON" }
+      "cacheVariables": { "KINAZALA_WARNINGS_AS_ERRORS": "ON", "KINAZALA_SANITIZE": "address,undefined" }
     },
     {
       "name": "asan",
@@ -71,7 +71,15 @@
       "environment": { "QT_QPA_PLATFORM": "offscreen" }
     },
     { "name": "dev", "inherits": "base", "configurePreset": "dev" },
-    { "name": "ci", "inherits": "base", "configurePreset": "ci" },
+    {
+      "name": "ci",
+      "inherits": "base",
+      "configurePreset": "ci",
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:abort_on_error=1:detect_stack_use_after_return=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1:halt_on_error=1"
+      }
+    },
     {
       "name": "asan",
       "inherits": "base",
