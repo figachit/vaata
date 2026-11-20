@@ -4,8 +4,8 @@ name: Checks
 # checks locally with scripts/check.sh and the presets in CMakePresets.json.
 #
 # GitHub bills minutes per job, so this is one job and one build:
-# - The `ci` preset is Debug with -Werror and AddressSanitizer + UBSan, so the same build serves the compiler warnings,
-#   the tests (under the sanitizers), qmllint, clang-tidy and clazy.
+# - The `ci` preset is Debug with -Werror, AddressSanitizer + UBSan and coverage, so the same build serves the compiler
+#   warnings, the tests (under the sanitizers), the coverage number, qmllint, clang-tidy and clazy.
 # - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
 #   after a merge: it is the code the pull request just passed.
 # - Docs, notes and artwork alone don't start it, and neither does a draft pull request: open work in progress as a
@@ -76,6 +76,14 @@ jobs:
 
       - name: Tests
         run: ctest --preset ci
+
+      # The same build carries coverage, so this costs a report, not a build. A number to watch, never a gate:
+      # the step can't fail the run.
+      - name: Coverage
+        continue-on-error: true
+        run: |
+          BUILD=build/ci scripts/check.sh report
+          { echo '```'; tail -n 20 build/ci/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: qmllint
         run: BUILD=build/ci scripts/check.sh qml

@@ -18,7 +18,7 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
   installer `kinazala.flatpak`. Developer loop inside the SDK: see README, Development.
 - Plain CMake (needs Qt 6.5+ with Qt Multimedia, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
-  Other presets: `ci` (-Werror), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
+  Other presets: `ci` (-Werror, sanitizers, coverage), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
   `release`. ccache and mold are used when installed.
 - App test script: `kinazala --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 
@@ -58,8 +58,9 @@ workflow must use `./.github/actions/setup` (`scripts/check.sh deps` checks it) 
 
 Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
 (`build/dev` by default, `BUILD=` for another). CI (`checks.yml`) runs the same on pull requests, in one job and one
-build (the `ci` preset: Debug, -Werror, ASan + UBSan, so the tests run under the sanitizers too), and every check must
-pass. `main` is not checked again after a merge. Coverage (`coverage.yml`) only runs when started by hand. A local `ci`
+build (the `ci` preset: Debug, -Werror, ASan + UBSan, coverage, so the tests run under the sanitizers too), and every
+check must pass. `main` is not checked again after a merge. The coverage number is in the summary of each Checks run
+(never a gate); the HTML report (`coverage.yml`) only runs when started by hand. A local `ci`
 build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that is the sandbox, not CI.
 - Warnings: `-Wall -Wextra` on our targets, errors in CI (`ci` preset). Fix them rather than silencing.
 - clazy: Qt checks, `level0,level1` without `qstring-ref` (it suggests Qt 5 API).

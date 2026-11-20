@@ -10,6 +10,7 @@
 #   scripts/check.sh qml      qmllint (Qt 6.5+ build)
 #   scripts/check.sh test     unit tests
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
+#   scripts/check.sh report   the coverage report of the last test run (a build with KINAZALA_COVERAGE, e.g. ci)
 #
 # TIDY_BASE=<git ref> limits tidy and clazy to the .cpp files changed since that ref (CI uses the pull request's base).
 #
@@ -149,10 +150,15 @@ clazy_() {
 coverage() {
     BUILD=${BUILD_GIVEN:-build/coverage}
     need_build
-    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr: pip install --user -r requirements-dev.txt" >&2; exit 2; }
     echo "== coverage"
     find "$BUILD" -name '*.gcda' -delete
     QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure
+    report
+}
+
+report() {
+    need_build
+    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr: pip install --user -r requirements-dev.txt" >&2; exit 2; }
     # The core only: the tests cover it, and the UI, player and input code
     # they can't reach would only dilute the number.
     gcovr --root . --filter 'src/core/' --exclude-unreachable-branches --print-summary \
@@ -187,6 +193,7 @@ case "$what" in
     qml) qml ;;
     test) test_ ;;
     coverage) coverage ;;
+    report) report ;;
     all)
         status=0
         deps || status=1
@@ -196,5 +203,5 @@ case "$what" in
         qml || status=1
         test_ || status=1
         exit $status ;;
-    *) sed -n '2,18p' "$0"; exit 2 ;;
+    *) sed -n '2,19p' "$0"; exit 2 ;;
 esac

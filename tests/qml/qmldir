@@ -1,0 +1,3 @@
+module KinazalaUnderTest
+singleton Theme 1.0 Theme.qml
+HoldAction 1.0 HoldAction.qml

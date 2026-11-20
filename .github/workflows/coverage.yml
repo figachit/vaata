@@ -1,7 +1,7 @@
 name: Coverage
 
-# Test coverage report: a summary on the run page, the HTML as an artifact. A report, not a gate, so it only runs when
-# asked (Actions, Coverage, Run workflow), not on pull requests.
+# The HTML coverage report as an artifact, when asked (Actions, Coverage, Run workflow). The number itself is in the
+# summary of every Checks run; this is for reading which lines the tests miss.
 
 on:
   workflow_dispatch:
