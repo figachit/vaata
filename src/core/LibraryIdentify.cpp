@@ -231,7 +231,8 @@ void Library::loadGenreNames(const QString &kind, const std::function<void()> &t
     m_tmdb.genres(kind == QLatin1String("tv"), [this, kind, then](bool ok, const QJsonObject &json) {
         if (ok) {
             QHash<int, QString> names;
-            for (const auto &g : json.value("genres").toArray())
+            const QJsonArray genres = json.value("genres").toArray();
+            for (const auto &g : genres)
                 names.insert(g.toObject().value("id").toInt(), g.toObject().value("name").toString());
             m_genreNames.insert(kind, names);
         }
@@ -253,10 +254,12 @@ void Library::loadIdentifyDirector(int tmdbId)
                        return;
                    QStringList names;
                    if (tv) {
-                       for (const auto &c : json.value("created_by").toArray())
+                       const QJsonArray creators = json.value("created_by").toArray();
+                       for (const auto &c : creators)
                            names << c.toObject().value("name").toString();
                    } else {
-                       for (const auto &c : json.value("crew").toArray()) {
+                       const QJsonArray crew = json.value("crew").toArray();
+                       for (const auto &c : crew) {
                            const QJsonObject o = c.toObject();
                            if (o.value("job").toString() == QLatin1String("Director")
                                && !names.contains(o.value("name").toString()))
@@ -295,7 +298,8 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
                 for (const auto &v : results) {
                     const QJsonObject r = v.toObject();
                     QStringList genres;
-                    for (const auto &g : r.value("genre_ids").toArray())
+                    const QJsonArray genreIds = r.value("genre_ids").toArray();
+                    for (const auto &g : genreIds)
                         if (names.contains(g.toInt()))
                             genres << names.value(g.toInt());
                     out.append(QVariantMap{

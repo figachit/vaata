@@ -34,10 +34,12 @@ QString creditNames(const QJsonObject &json, bool show)
 {
     QStringList names;
     if (show) {
-        for (const auto &c : json.value("created_by").toArray())
+        const QJsonArray creators = json.value("created_by").toArray();
+        for (const auto &c : creators)
             names.append(c.toObject().value("name").toString());
     } else {
-        for (const auto &c : json.value("credits").toObject().value("crew").toArray())
+        const QJsonArray crew = json.value("credits").toObject().value("crew").toArray();
+        for (const auto &c : crew)
             if (c.toObject().value("job").toString() == QLatin1String("Director"))
                 names.append(c.toObject().value("name").toString());
     }
