@@ -85,11 +85,11 @@ Item {
             }
             Text {
                 anchors.fill: parent
-                anchors.margins: Theme.px(12)
+                anchors.margins: Theme.pad(12)
                 text: (root.landscape ? root.card.episodeTitle : "") || root.card.title || ""
                 color: Theme.text
                 font.family: Theme.font
-                font.pixelSize: root.landscape ? Theme.fontBody : Theme.px(18)
+                font.pixelSize: root.landscape ? Theme.fontTitle : Theme.fontBody
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter
@@ -126,22 +126,9 @@ Item {
 
         // Progress: a thin bar flush with the bottom edge. A film or episode shows how far in it is. A show shows episodes watched, only while under way. The dark track keeps it readable on light covers.
         readonly property bool progressShown: root.showProgress && (root.card.progress || 0) > 0
-        Rectangle {
-            id: progressTrack
+        EdgeProgress {
             visible: frame.progressShown
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Theme.px(6)
-            // A plain rectangle; only the bottom corners follow the cover's own.
-            bottomLeftRadius: Theme.coverRadius
-            bottomRightRadius: Theme.coverRadius
-            color: Theme.trackOnArt
-            Rectangle {
-                width: Math.max(1, Math.round(parent.width * Math.min(1, root.card.progress || 0)))
-                height: parent.height
-                bottomLeftRadius: parent.bottomLeftRadius
-                bottomRightRadius: width >= parent.width ? parent.bottomRightRadius : 0
-                color: Theme.accent
-            }
+            value: root.card.progress || 0
         }
 
         // Badges: state at the top right. The heart sits in the corner; other state to its left.
@@ -150,7 +137,7 @@ Item {
             kind: "favorite"
             // Episodes show their own favorite, not the show's.
             shown: root.showFavorite && (root.card.type === "episode" ? root.card.episodeFavorite === true : root.card.favorite === true)
-            anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
+            anchors { top: parent.top; right: parent.right; margins: Theme.pad(6) }
         }
         // New: amber "+2" on a show (new episodes since last looked), "New" on an episode or film. Clears as they are looked at (see DESIGN.md).
         readonly property bool isShow: root.card.type === "show"
@@ -160,8 +147,8 @@ Item {
             kind: "new"
             shown: root.showCount && (frame.isShow ? frame.fresh > 0 : root.isNew && root.newWord)
             text: frame.isShow ? "+" + frame.fresh : qsTr("New")
-            anchors { top: parent.top; right: parent.right; topMargin: Theme.px(6)
-                      rightMargin: Theme.px(6) + (favBadge.shown ? favBadge.width + Theme.px(4) : 0) }
+            anchors { top: parent.top; right: parent.right; topMargin: Theme.pad(6)
+                      rightMargin: Theme.pad(6) + (favBadge.shown ? favBadge.width + Theme.pad(4) : 0) }
             Behavior on anchors.rightMargin { NumberAnimation { duration: Theme.move(150); easing.type: Easing.OutCubic } }
         }
 
@@ -236,7 +223,7 @@ Item {
         opacity: root.dimmed ? 0.45 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         visible: root.showLabel
-        anchors { top: frame.bottom; topMargin: Theme.px(12); left: parent.left; right: parent.right }
+        anchors { top: frame.bottom; topMargin: Theme.pad(12); left: parent.left; right: parent.right }
         spacing: Theme.px(1)
         Text {
             width: parent.width
@@ -245,7 +232,7 @@ Item {
                   ? ((root.card.code || "") + "  " + (root.card.episodeTitle || "")).trim() : (root.card.title || "")
             color: root.focused ? Theme.text : Theme.textDim
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             // Always bold; focus only changes the colour (no width jump).
             font.weight: Font.DemiBold
             elide: Text.ElideRight

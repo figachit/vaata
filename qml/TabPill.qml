@@ -18,9 +18,9 @@ Rectangle {
     property bool chip: false
     property bool countAccent: false  // a filter is on: the number reads "shown/total", and the chip takes the accent while the tab is lit
     property int fontSize: Theme.fontBody
-    property int padding: Theme.px(28)
+    property int padding: Theme.pad(28)
 
-    height: Theme.px(40)
+    height: Theme.lineBody + 2 * Theme.pad(10)
     width: row.implicitWidth + padding
     radius: height / 2
     color: lit ? Theme.text : sel && selFill ? Theme.fillSelected : hovered ? Theme.fillControl : "transparent"
@@ -31,9 +31,10 @@ Rectangle {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: Theme.px(8)
-        Text {
+        spacing: Theme.pad(8)
+        CapText {
             id: name
+            anchors.verticalCenter: parent.verticalCenter
             text: pill.label
             color: pill.lit ? Theme.bg : pill.sel || pill.hovered ? Theme.text : Theme.textDim
             Behavior on color { ColorAnimation { duration: Theme.anim } }
@@ -43,7 +44,7 @@ Rectangle {
             font.capitalization: pill.caps ? Font.AllUppercase : Font.MixedCase
             font.letterSpacing: pill.caps ? Theme.capsSpacing : 0
         }
-        Text {
+        CapText {
             visible: !pill.chip && pill.count !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: pill.count
@@ -59,22 +60,22 @@ Rectangle {
             text: "+" + pill.news
             shown: pill.news > 0
             visible: opacity > 0 && pill.news > 0   // takes no room otherwise
-            anchors.verticalCenter: name.verticalCenter
+            anchors.verticalCenter: parent.verticalCenter
         }
         Rectangle {
             visible: pill.chip && pill.count !== ""
-            anchors.verticalCenter: name.verticalCenter
-            height: Theme.px(22)
-            width: Math.max(height, chipText.implicitWidth + Theme.px(14))
+            anchors.verticalCenter: parent.verticalCenter
+            height: Theme.chipH
+            width: Math.max(height, chipText.implicitWidth + 2 * Theme.pad(8))
             radius: height / 2
             // Solid, so the number reads over any backdrop (a translucent
             // chip on a translucent tab vanished on light ones); on the lit
             // (white) tab, a shade of it.
             color: pill.countAccent && pill.lit ? Theme.accent : pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
             Behavior on color { ColorAnimation { duration: Theme.anim } }
-            Text {
+            CapText {
                 id: chipText
-                anchors.centerIn: parent
+                anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 text: pill.count
                 color: pill.countAccent && pill.lit ? Theme.accentText : pill.lit ? Qt.rgba(0, 0, 0, 0.7) : pill.sel ? Theme.text : Theme.textDim
                 Behavior on color { ColorAnimation { duration: Theme.anim } }

@@ -109,6 +109,8 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("startFullScreen", !cli.isSet(windowed));
     // Gaming Mode runs under gamescope; Desktop Mode is a normal KDE session.
     ctx->setContextProperty("gamingMode", qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"));
+    // Started by Steam (Gaming Mode or a shortcut): its on-screen keyboard can be opened with a steam:// link.
+    ctx->setContextProperty("launchedFromSteam", qEnvironmentVariableIsSet("SteamGameId"));
     ctx->setContextProperty("appVersion", app.applicationVersion());
 
     QObject::connect(

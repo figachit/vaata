@@ -48,7 +48,8 @@ Item {   // (an Item only to hold the Connections below)
         else
             list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
         list.push({ text: qsTr("More…"), action: function() { actions.moreMenu(type, id, d) } })
-        app.confirm(d.title, d.subtitle || "", list)
+        // Without Play the first row is no main action, so none is lit.
+        app.confirm(d.title, d.subtitle || "", list, null, { plain: !(playId > 0) })
     }
     // One episode: play/resume, watched, favorite (its own, shown in the
     // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
@@ -116,10 +117,9 @@ Item {   // (an Item only to hold the Connections below)
         return list
     }
     // Remove a title for good: out of the library (files kept, never re-added),
-    // or with its files deleted from disk after a second confirmation.
+    // or with its files deleted from disk, a second prompt that is confirmed by holding A.
     function removeMenu(type, id, title) {
         var info = library.removalInfo(type, id)
-        var where = info.paths.join("\n")
         // Don't stay on the page of a title that no longer exists.
         var leave = function() { app.leaveTitlePage() }
         app.confirm(qsTr("Remove “%1”?").arg(title),
@@ -130,13 +130,12 @@ Item {   // (an Item only to hold the Connections below)
                 app.toast(qsTr("“%1” removed from the library").arg(title))
                 leave()
             } },
-            { text: qsTr("Delete files from disk…"), action: function() {
+            { text: info.files === 1 ? qsTr("Remove and delete the file…") : qsTr("Remove and delete the files…"), danger: true, action: function() {
                 app.confirm(qsTr("Delete “%1” from disk?").arg(title),
-                            (info.files === 1 ? qsTr("1 file, %1, will be deleted permanently:").arg(Theme.formatSize(info.bytes))
-                                               : qsTr("%1 files, %2, will be deleted permanently:").arg(info.files).arg(Theme.formatSize(info.bytes)))
-                            + "\n" + where + "\n" + qsTr("This can't be undone."), [
+                            (info.files === 1 ? qsTr("1 file, %1, will be deleted permanently. This can't be undone.").arg(Theme.formatSize(info.bytes))
+                                               : qsTr("%1 files, %2, will be deleted permanently. This can't be undone.").arg(info.files).arg(Theme.formatSize(info.bytes))), [
                     { text: qsTr("Cancel"), action: null },
-                    { text: qsTr("Delete permanently"), danger: true, action: function() {
+                    { text: qsTr("Hold to delete"), danger: true, hold: true, holdTime: 1500, action: function() {
                         if (library.removeTitle(type, id, true)) {
                             sounds.play("remove")
                             app.toast(qsTr("“%1” deleted").arg(title))
@@ -145,7 +144,7 @@ Item {   // (an Item only to hold the Connections below)
                             app.toast(qsTr("Couldn't delete all files of “%1”. Is the drive read-only?").arg(title))
                         }
                     } },
-                ])
+                ], null, { plain: true, detail: info.paths.join("\n") })
             } },
             { text: qsTr("Cancel"), action: null },
         ])

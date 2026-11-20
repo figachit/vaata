@@ -17,8 +17,8 @@ namespace LibraryInternal {
 
 inline constexpr double kWatchedThreshold = 0.90;
 
-// Bump to fetch logos/trailers/backdrop paths again for matched titles.
-inline constexpr int kExtrasVersion = 1;
+// Bump to fetch logos/trailers/backdrop paths (and the credits) again for matched titles.
+inline constexpr int kExtrasVersion = 2;
 
 // Episode totals for show cards; add " WHERE ..." or " WHERE ... GROUP BY show_id".
 inline constexpr char kShowCountsSql[]
@@ -35,6 +35,16 @@ QString fileUrl(const QString &path);
 
 // For an unplugged drive's folder under one of `bases`: the nearest existing folder above it, where the mount point reappears. Empty if the folder exists or lies outside the bases.
 QString mountParent(const QString &path, const QStringList &bases);
+
+// Who made it, as TMDB's JSON says: a film's directors (from its credits), a show's creators. Joined with kCreditSeparator; empty when
+// TMDB lists none.
+QString creditNames(const QJsonObject &json, bool show);
+
+// Between names in the stored credits. Not ", ": a name can hold one ("Sammy Davis, Jr.").
+inline constexpr QLatin1String kCreditSeparator("; ");
+
+// "A, B, C +1": the names TMDB gave (joined with kCreditSeparator), at most three, then how many more. Empty when there are none.
+QString creditText(const QString &names);
 
 QString runtimeText(int minutes);
 

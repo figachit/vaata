@@ -24,6 +24,8 @@ FocusScope {
     // Gamepad button that triggers this action ("A", "B", "Y", …). Shown as
     // the device's glyph in place of the icon, like button prompts in games.
     property string hint
+    // The icon turns while something is under way (a search being answered). Still with Reduce motion.
+    property bool spinIcon: false
     // Show the glyph only as extra help (after unexpected key presses, see
     // Main.qml); the icon is shown otherwise.
     property bool hintOnDemand: false
@@ -61,9 +63,9 @@ FocusScope {
     Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
 
     implicitWidth: iconOnly || collapsed ? implicitHeight
-                 : subtle ? row.x + row.implicitWidth + Theme.px(18)
-                 : row.implicitWidth + Theme.px(36)
-    implicitHeight: Theme.px(44)
+                 : subtle ? row.x + row.implicitWidth + Theme.pad(18)
+                 : row.implicitWidth + 2 * Theme.pad(18)
+    implicitHeight: Theme.controlH
     Behavior on implicitWidth { enabled: root.subtle; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
     // The label of a subtle button is cut off while the pill is narrow.
     clip: subtle
@@ -100,7 +102,7 @@ FocusScope {
         // and lets the label grow to the right of it.
         x: root.subtle ? Math.round((root.implicitHeight - iconItem.size) / 2) : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Theme.px(8)
+        spacing: Theme.pad(8)
         ButtonGlyph {
             visible: root.hintShown
             btn: root.hint
@@ -115,12 +117,14 @@ FocusScope {
             size: root.iconSize
             stroke: root.iconStroke
             anchors.verticalCenter: parent.verticalCenter
+            NumberAnimation on rotation { running: root.spinIcon && !Theme.reduceMotion; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+            Connections { target: root; function onSpinIconChanged() { if (!root.spinIcon) iconItem.rotation = 0 } }
         }
         Text {
             visible: !root.hintShown && root.icon !== "" && !iconItem.visible
             text: root.icon
             color: root.fgNow
-            font.pixelSize: Theme.fontButton
+            font.pixelSize: Theme.fontBody
             anchors.verticalCenter: parent.verticalCenter
         }
         Text {
@@ -131,7 +135,7 @@ FocusScope {
             text: root.text
             color: root.fgNow
             font.family: Theme.font
-            font.pixelSize: Theme.fontButton
+            font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -146,24 +150,23 @@ FocusScope {
     }
     Timer { id: tipTimer; interval: root.tipDelay; onTriggered: root.tipShown = root.tipWanted }
 
-    Rectangle {
+    // The tip is the button's name, set under it as a caption. `tipLeft` starts it at the button's left edge (a long one at the screen's edge runs inwards).
+    property bool tipLeft: false
+    property real tipGap: Theme.pad(8)    // from the button; a larger button overhangs its row, so it takes less and its label shares the others' line
+    Text {
+        id: tipText
         visible: opacity > 0
         opacity: root.tipShown ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: root.tipShown ? 150 : 80 } }
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.px(10) }
-        width: tipText.implicitWidth + Theme.px(16)
-        height: tipText.implicitHeight + Theme.px(8)
-        radius: Theme.px(6)
-        color: "#E6161A21"
-        Text {
-            id: tipText
-            anchors.centerIn: parent
-            text: root.tip
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
-            font.weight: Font.DemiBold
-        }
+        Behavior on opacity { NumberAnimation { duration: Theme.move(root.tipShown ? 160 : 80) } }
+        x: root.tipLeft ? 0 : Math.round((root.width - width) / 2)
+        y: root.height + root.tipGap
+        text: root.tip
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: Theme.fontCaption
+        font.weight: Font.DemiBold
+        style: Text.Raised
+        styleColor: Theme.textShadow
     }
 
     // Auto-repeat is ignored: a held A that opened a menu must not press its first button. With `holdKeys`, the keys report the press (with repeats) and the release instead, for buttons that act while held. A click still activates.

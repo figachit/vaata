@@ -192,8 +192,8 @@ LibraryPage {
         // Bottom of the screen, over the dark fade: above the hints for a movie, above the season tabs and episodes for a show.
         anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
                   bottom: page.hasStrip ? seasonsCol.top : hints.top
-                  bottomMargin: page.hasStrip ? Theme.px(24) : Theme.px(20) }
-        spacing: Theme.px(32)
+                  bottomMargin: page.hasStrip ? Theme.gap(24) : Theme.gap(20) }
+        spacing: Theme.space(32)
         opacity: page.infoIn
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.infoIn) * Theme.px(24) }
 
@@ -220,14 +220,13 @@ LibraryPage {
             id: infoCol
             // Room for the widest cover the info can ask for, not the cover's own width: the cover follows the column height, which follows its wrapping, which would follow its width (a loop).
             width: info.width - (poster.visible ? Theme.px(270) + info.spacing : 0)
-            spacing: Theme.px(12)
+            spacing: Theme.pad(12)
             anchors.bottom: parent.bottom
 
             TitleLogo {
                 width: parent.width
                 title: page.d.title || ""
                 logo: page.d.logo || ""
-                useLogo: settings.titleLogos === "both" || settings.titleLogos === "details"
             }
             // One line and one description under the logo: the focused episode's while moving through episodes, else the title's. Never both.
             Text {
@@ -235,6 +234,17 @@ LibraryPage {
                 text: page.textEpisode ? Theme.episodeLine(page.textEpisode)
                                           : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
                 // Plain text colour; the accent is kept for the rating.
+                textFormat: Text.StyledText
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                elide: Text.ElideRight
+            }
+            // Who directed or created it: the label dim, the names in the text colour. It stays while moving through episodes, since it is the series' credit.
+            Text {
+                width: parent.width
+                visible: text !== ""
+                text: page.d.credit ? Theme.mute(page.d.creditLabel) + " " + Theme.escapeHtml(page.d.credit) : ""
                 textFormat: Text.StyledText
                 color: Theme.text
                 font.family: Theme.font
@@ -314,7 +324,7 @@ LibraryPage {
             // Actions. If they don't fit beside the cover, the row scrolls in its own box and fades out at the side that hides buttons.
             Item {
                 width: parent.width
-                height: Theme.px(44)
+                height: Theme.controlH
                 clip: true
                 ListView {
                     id: actions
@@ -322,7 +332,7 @@ LibraryPage {
                     layer.enabled: actionEdges.active
                     layer.effect: actionEdges.effect
                     orientation: ListView.Horizontal
-                    spacing: Theme.px(12)
+                    spacing: Theme.pad(12)
                     focus: true
                     interactive: false
                     keyNavigationEnabled: true
@@ -377,8 +387,8 @@ LibraryPage {
     Column {
         id: seasonsCol
         visible: page.hasStrip
-        anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.px(16) }
-        spacing: Theme.px(14)
+        anchors { left: parent.left; right: parent.right; bottom: hints.top; bottomMargin: Theme.gap(16) }
+        spacing: Theme.pad(14)
         opacity: page.listIn
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.listIn) * Theme.px(16) }
 
@@ -387,9 +397,9 @@ LibraryPage {
             visible: page.isShow   // a film's parts have no seasons
             x: Theme.gutter
             width: parent.width - Theme.gutter * 2
-            height: Theme.px(40)
+            height: Theme.tabH
             orientation: ListView.Horizontal
-            spacing: Theme.px(8)
+            spacing: Theme.pad(8)
             model: page.d.seasons || []
             currentIndex: page.tabIndex
             keyNavigationEnabled: false
@@ -432,7 +442,7 @@ LibraryPage {
             width: parent.width
             height: Theme.px(135) + Theme.px(56)
             orientation: ListView.Horizontal
-            spacing: Theme.px(16)
+            spacing: Theme.gap(16)
             leftMargin: Theme.gutter
             rightMargin: Theme.gutter
             preferredHighlightBegin: Theme.gutter
@@ -499,7 +509,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: descBox.activeFocus
                ? [{ btn: "▲▼", text: qsTr("Scroll") }, { btn: "B", text: qsTr("Back") }]
                : episodeList.activeFocus

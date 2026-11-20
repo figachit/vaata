@@ -21,7 +21,7 @@ LibraryPage {
     }
     Text {
         id: sub
-        anchors { left: heading.left; top: heading.bottom; topMargin: Theme.px(6) }
+        anchors { left: heading.left; top: heading.bottom; topMargin: Theme.pad(6) }
         width: parent.width - Theme.gutter * 2
         wrapMode: Text.Wrap
         text: qsTr("These files and folders are skipped when the library is scanned. Put one back to see it again.")
@@ -32,10 +32,10 @@ LibraryPage {
 
     ListView {
         id: list
-        anchors { top: sub.bottom; topMargin: Theme.px(18); bottom: hints.top; bottomMargin: Theme.px(10); horizontalCenter: parent.horizontalCenter }
+        anchors { top: sub.bottom; topMargin: Theme.gap(18); bottom: hints.top; bottomMargin: Theme.pad(10); horizontalCenter: parent.horizontalCenter }
         width: Math.min(parent.width - Theme.gutter * 2, Theme.px(900))
         clip: true
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         model: page.paths
         delegate: SettingRow {
             width: list.width
@@ -70,7 +70,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: [{ btn: "A", text: qsTr("Put back") }, { btn: "B", text: qsTr("Back") }]
     }
 

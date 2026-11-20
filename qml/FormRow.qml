@@ -21,6 +21,11 @@ Rectangle {
     readonly property string value: r.value ? r.value() : ""
     readonly property string detail: typeof r.detail === "function" ? r.detail() : (r.detail || "")
     readonly property string status: r.status ? r.status() : ""
+    // A setting that differs from its default says what the default is, at the end of its help line.
+    readonly property bool changed: r.changed ? r.changed() : false
+    readonly property string detailStyled: Theme.escapeHtml(detail)
+        + (changed ? (detail !== "" ? "&nbsp;&nbsp;·&nbsp;&nbsp;" : "")
+                     + "<font color=\"" + (cur ? Theme.bg : Theme.textDim) + "\">" + Theme.escapeHtml(qsTr("Default: %1").arg(r.defaultText)) + "</font>" : "")
     // A plain action ("Add folder…", "Rescan library"): a button at the left, no label.
     readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
     readonly property color ink: cur ? Theme.bg : Theme.text
@@ -29,30 +34,31 @@ Rectangle {
     // A choice with few, short options shows them all side by side (r.options() and r.choose(i); the text of each is what r.value() returns when it is picked). More than maxSegments, or wider than maxSegmentsWidth (long labels, a larger text size), and it keeps ◀ value ▶: a crowded bar is harder to read than cycling.
     readonly property int maxSegments: 4
     readonly property real maxSegmentsWidth: Theme.px(380)
+    readonly property int segInset: Theme.pad(2)   // the lit segment sits this far inside its pill
     readonly property var options: r.options ? r.options() : []
     readonly property int optionIndex: options.indexOf(value)
     readonly property bool segmented: r.adjustable === true && !!r.choose && options.length >= 2 && options.length <= maxSegments
-                                      && measure.width + 2 * Theme.px(3) <= maxSegmentsWidth
+                                      && measure.width + 2 * segInset <= maxSegmentsWidth
     // The width the segments would take, measured whether or not they show.
     Row {
         id: measure
         visible: false
-        spacing: Theme.px(2)
+        spacing: Theme.pad(2)
         Repeater {
             model: formRow.options
             Text { required property string modelData; text: modelData; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
-                   width: implicitWidth + 2 * Theme.px(12) }
+                   width: implicitWidth + 2 * Theme.pad(12) }
         }
     }
 
     width: formRow.list.width
-    height: Math.max(Theme.px(52), (isButton ? 0 : texts.height + Theme.px(18)), control.height + Theme.px(20))
+    height: Theme.even(Math.max(Theme.controlH + Theme.pad(8), (isButton ? 0 : texts.height + 2 * Theme.pad(10)), control.height + 2 * Theme.pad(10)))
     radius: Theme.radius
     color: cur ? Theme.text : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
 
     // Divider under each row (not under the highlighted one).
     Rectangle {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.px(12); rightMargin: Theme.px(12) }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.pad(12); rightMargin: Theme.pad(12) }
         height: 1
         color: Theme.hairline
         visible: !formRow.cur && formRow.index < formRow.list.count - 1
@@ -62,8 +68,8 @@ Rectangle {
     Column {
         id: texts
         visible: !formRow.isButton
-        anchors { left: parent.left; leftMargin: Theme.px(14); right: control.left; rightMargin: Theme.px(24); verticalCenter: parent.verticalCenter }
-        spacing: Theme.px(2)
+        anchors { left: parent.left; leftMargin: Theme.pad(14); right: control.left; rightMargin: Theme.pad(24); verticalCenter: parent.verticalCenter }
+        spacing: Theme.pad(2)
         Text {
             width: parent.width
             text: formRow.r.label
@@ -74,13 +80,14 @@ Rectangle {
         }
         Text {
             width: parent.width
-            visible: text !== ""
-            text: formRow.detail
+            visible: formRow.detail !== "" || formRow.changed
+            text: formRow.detailStyled
+            textFormat: Text.StyledText
             color: formRow.cur ? Theme.inkOnLight : Theme.textFaint
             font.family: Theme.font
-            font.pixelSize: Theme.fontSmall
+            font.pixelSize: Theme.fontCaption
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-            maximumLineCount: 2
+            maximumLineCount: formRow.changed ? 3 : 2
             elide: Text.ElideRight
         }
     }
@@ -88,9 +95,9 @@ Rectangle {
     // A plain action: a button.
     Rectangle {
         visible: formRow.isButton
-        anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-        width: buttonText.implicitWidth + Theme.px(32)
-        height: Theme.px(34)
+        anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+        width: buttonText.implicitWidth + 2 * Theme.pad(16)
+        height: Theme.controlH - Theme.pad(10)
         radius: height / 2
         color: formRow.cur ? Qt.rgba(0, 0, 0, 0.08) : Theme.fillControl
         Text {
@@ -108,20 +115,20 @@ Rectangle {
     // The control, at the right edge.
     Row {
         id: control
-        anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-        spacing: Theme.px(12)
+        anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+        spacing: Theme.pad(12)
 
         // On/off: a switch.
         Rectangle {
             visible: formRow.isToggle
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.px(46); height: Theme.px(26); radius: height / 2
+            width: Theme.px(48); height: Theme.px(28); radius: height / 2
             color: formRow.on ? Theme.accent : formRow.cur ? Qt.rgba(0, 0, 0, 0.18) : Theme.track
             Behavior on color { ColorAnimation { duration: Theme.anim } }
             Rectangle {
-                width: Theme.px(20); height: width; radius: width / 2
+                width: Theme.px(24); height: width; radius: width / 2
                 anchors.verticalCenter: parent.verticalCenter
-                x: formRow.on ? parent.width - width - Theme.px(3) : Theme.px(3)
+                x: formRow.on ? parent.width - width - Theme.px(2) : Theme.px(2)
                 Behavior on x { NumberAnimation { duration: Theme.move(140); easing.type: Easing.OutCubic } }
                 color: "white"
             }
@@ -131,15 +138,15 @@ Rectangle {
         Rectangle {
             visible: formRow.segmented
             anchors.verticalCenter: parent.verticalCenter
-            width: segRow.width + 2 * Theme.px(3)
-            height: Theme.px(34)
+            width: segRow.width + 2 * formRow.segInset
+            height: Theme.controlH - Theme.pad(10)
             radius: height / 2
             color: formRow.cur ? Qt.rgba(0, 0, 0, 0.12) : Theme.fillControl
             Row {
                 id: segRow
-                x: Theme.px(3)
+                x: formRow.segInset
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.px(2)
+                spacing: Theme.pad(2)
                 Repeater {
                     model: formRow.options
                     Rectangle {
@@ -147,8 +154,8 @@ Rectangle {
                         required property string modelData
                         required property int index
                         readonly property bool picked: index === formRow.optionIndex
-                        width: segText.implicitWidth + 2 * Theme.px(12)
-                        height: Theme.px(28)
+                        width: segText.implicitWidth + 2 * Theme.pad(12)
+                        height: Theme.controlH - Theme.pad(10) - 2 * formRow.segInset
                         radius: height / 2
                         color: picked ? (formRow.cur ? Theme.bg : Theme.text) : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.anim } }
@@ -172,12 +179,12 @@ Rectangle {
         Row {
             visible: formRow.r.adjustable === true && !formRow.segmented
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.px(12)
-            Text { text: "◀"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontSmall; anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.pad(12)
+            Text { text: "◀"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
                    MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { formRow.selected(); formRow.r.adjust(-1) } } }
             Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                    anchors.verticalCenter: parent.verticalCenter }
-            Text { text: "▶"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontSmall; anchors.verticalCenter: parent.verticalCenter
+            Text { text: "▶"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
                    MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { formRow.selected(); formRow.r.adjust(1) } } }
         }
 
@@ -185,14 +192,14 @@ Rectangle {
         Row {
             visible: !formRow.isToggle && !formRow.r.adjustable && !formRow.isButton
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.px(8)
+            spacing: Theme.pad(8)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: ["valid", "invalid", "offline", "error"].indexOf(formRow.status) >= 0
                 text: formRow.status === "valid" ? "✓" : "✕"
                 color: formRow.status === "valid" ? Theme.good : Theme.danger
                 font.pixelSize: Theme.fontBody
-                font.bold: true
+                font.weight: Font.DemiBold
             }
             Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                    anchors.verticalCenter: parent.verticalCenter }

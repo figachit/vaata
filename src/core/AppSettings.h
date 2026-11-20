@@ -55,6 +55,8 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, accentColor, AccentColor, "ui/accent", QStringLiteral("amber"))
     // Title and year under each cover in the grids; off shows covers only.
     KZ_SETTING(bool, coverTitles, CoverTitles, "ui/coverTitles", true)
+    // Start fullscreen (Desktop Mode; Gaming Mode is always fullscreen). F11 and the Settings row change it.
+    KZ_SETTING(bool, fullscreen, Fullscreen, "ui/fullscreen", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
     // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
@@ -73,15 +75,12 @@ class AppSettings : public QObject {
     // Player volume button: "auto" (hidden on a TV, whose remote sets the volume), "on", "off".
     KZ_SETTING(QString, volumeButton, VolumeButton, "player/volumeButton", QStringLiteral("auto"))
     // Open Steam's on-screen keyboard automatically for text fields.
-    KZ_SETTING(bool, steamKeyboard, SteamKeyboard, "input/steamKeyboard", false)
     // Version of the title-matching rules last applied to unmatched titles.
     KZ_SETTING(int, matcherVersion, MatcherVersion, "library/matcherVersion", 0)
     // Files and folders removed from the library (scans skip them).
     KZ_SETTING(QStringList, excludedPaths, ExcludedPaths, "library/excluded", QStringList())
     // TMDB size the cached backdrops were fetched at ("w1280" or "original").
     KZ_SETTING(QString, backdropSize, BackdropSize, "library/backdropSize", QStringLiteral("w1280"))
-    // Where a title's logo replaces its name: "both", "home", "details" or "off".
-    KZ_SETTING(QString, titleLogos, TitleLogos, "ui/titleLogos", QStringLiteral("both"))
     KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
 
 public:

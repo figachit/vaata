@@ -28,7 +28,7 @@ LibraryPage {
     }
     Text {
         id: sub
-        anchors { left: heading.left; top: heading.bottom; topMargin: Theme.px(6) }
+        anchors { left: heading.left; top: heading.bottom; topMargin: Theme.pad(6) }
         text: qsTr("Hidden titles don't appear on the home screen, in categories or in search.")
         color: Theme.textDim
         font.family: Theme.font
@@ -38,7 +38,7 @@ LibraryPage {
     CoverGrid {
         id: grid
         span: page.width - Theme.gutter * 2
-        anchors { top: sub.bottom; topMargin: Theme.px(20) - layout.cardY + Theme.px(10); bottom: hints.top; bottomMargin: Theme.px(8) }
+        anchors { top: sub.bottom; topMargin: Theme.gap(20) - layout.cardY + Theme.pad(10); bottom: hints.top; bottomMargin: Theme.pad(8) }
         clip: true
         focus: true
         model: keys
@@ -57,7 +57,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: [{ btn: "A", text: qsTr("Options") }, { btn: "B", text: qsTr("Back") }]
     }
 

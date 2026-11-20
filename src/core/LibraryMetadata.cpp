@@ -45,7 +45,12 @@ void Library::metaTaskDone()
 {
     if (--m_metaPending <= 0) {
         m_metaPending = 0;
+        m_detailsRunning = false;
         setStatus(QString());
+        if (m_detailsAgain) {
+            m_detailsAgain = false;
+            QTimer::singleShot(0, this, &Library::updateDetails);
+        }
         if (m_metaAgain) {
             m_metaAgain = false;
             QTimer::singleShot(0, this, &Library::startMetadata);
@@ -244,7 +249,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
                {logo, logo, trailer, kExtrasVersion, id});
 }
 
-// Backfills logos, trailers and backdrop paths for titles matched earlier.
+// Backfills logos, trailers, backdrop paths and credits for titles matched earlier.
 void Library::fetchExtras()
 {
     if (!m_tmdb.isConfigured())
@@ -265,8 +270,14 @@ void Library::fetchExtras()
             m_extrasPending.insert(key);
             auto done = [this, table, id, key](bool ok, const QJsonObject &json) {
                 m_extrasPending.remove(key);
-                if (ok)
+                if (ok) {
                     applyExtras(table, id, json);
+                    // The same request carries the credits, which titles matched before they were kept lack.
+                    const bool show = table == QLatin1String("shows");
+                    if (const QString names = creditNames(json, show); !names.isEmpty())
+                        m_db.write(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, show ? "creators" : "directors"),
+                                   {names, id});
+                }
                 scheduleChanged();
             };
             if (table == QLatin1String("items"))
@@ -522,14 +533,8 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
                            {title, title, sortKey(title), year, year, m.value("overview").toString(), m.value("runtime").toInt(),
                             m.value("runtime").toInt(), m.value("vote_average").toDouble(), genres, id});
             }
-            QStringList directors;
-            const QJsonArray crew = m.value("credits").toObject().value("crew").toArray();
-            for (const auto &c : crew)
-                if (c.toObject().value("job").toString() == QLatin1String("Director"))
-                    directors.append(c.toObject().value("name").toString());
-            directors.removeDuplicates();
-            if (!directors.isEmpty())
-                m_db.write("UPDATE items SET directors=? WHERE id=?", {directors.join(", "), id});
+            if (const QString directors = creditNames(m, false); !directors.isEmpty())
+                m_db.write("UPDATE items SET directors=? WHERE id=?", {directors, id});
             const QString poster = m.value("poster_path").toString();
             if (!(r.value("art_locked").toInt() & 1)
                 && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
@@ -566,12 +571,8 @@ void Library::fetchShow(int showId, int tmdbId, bool refresh)
                            {title, title, sortKey(title), t.value("overview").toString(), t.value("vote_average").toDouble(),
                             genres, showId});
             }
-            QStringList creators;
-            const QJsonArray createdBy = t.value("created_by").toArray();
-            for (const auto &c : createdBy)
-                creators.append(c.toObject().value("name").toString());
-            if (!creators.isEmpty())
-                m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators.join(", "), showId});
+            if (const QString creators = creditNames(t, true); !creators.isEmpty())
+                m_db.write("UPDATE shows SET creators=? WHERE id=?", {creators, showId});
             const QString poster = t.value("poster_path").toString();
             if (!(r.value("art_locked").toInt() & 1)
                 && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
@@ -895,6 +896,30 @@ void Library::reidentifyAll()
     scheduleChanged();
 }
 
+void Library::updateDetails()
+{
+    if (!m_tmdb.isConfigured() || m_tmdbKeyStatus != QLatin1String("valid") || m_detailsRunning)
+        return;
+    // Titles already being looked up would be asked for twice; go once they are done.
+    if (m_metaPending > 0 || m_localLookup) {
+        m_detailsAgain = true;
+        return;
+    }
+    m_detailsRunning = true;
+    const QVariantList movies
+        = m_db.rows("SELECT id, tmdb_id FROM items WHERE kind='movie' AND missing=0 AND tmdb_id>0 AND meta_state=?", {MetaDone});
+    const QVariantList shows = m_db.rows("SELECT id, tmdb_id FROM shows WHERE tmdb_id>0 AND meta_state=? "
+                                         "AND id IN (SELECT show_id FROM items WHERE missing=0)",
+                                         {MetaDone});
+    for (const QVariant &v : movies)
+        fetchMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
+    for (const QVariant &v : shows)
+        fetchShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
+    // Nothing to fetch: no lookup will end the run.
+    if (m_metaPending == 0)
+        m_detailsRunning = false;
+}
+
 QStringList Library::sourceNames(const QString &type, int id)
 {
     QStringList raw;
@@ -941,7 +966,51 @@ void Library::identifySearch(const QString &type, const QString &query, int year
     if (cleaned.year > 0)
         add(cleaned.title, cleaned.year);
     add(cleaned.title, 0);
+    m_directorAsked.clear();
     runIdentifySearch(type == "movie" ? "movie" : "tv", queries, ++m_identifyGeneration);
+}
+
+void Library::loadGenreNames(const QString &kind, const std::function<void()> &then)
+{
+    m_tmdb.genres(kind == QLatin1String("tv"), [this, kind, then](bool ok, const QJsonObject &json) {
+        if (ok) {
+            QHash<int, QString> names;
+            for (const auto &g : json.value("genres").toArray())
+                names.insert(g.toObject().value("id").toInt(), g.toObject().value("name").toString());
+            m_genreNames.insert(kind, names);
+        }
+        then();
+    });
+}
+
+void Library::loadIdentifyDirector(int tmdbId)
+{
+    if (tmdbId <= 0 || m_directorAsked.contains(tmdbId))
+        return;
+    m_directorAsked.insert(tmdbId);
+    const bool tv = m_identifyKind == QLatin1String("tv");
+    const int generation = m_identifyGeneration;
+    // A film's director is in its credits; a series has creators, in its details.
+    m_tmdb.get(tv ? QStringLiteral("/tv/%1").arg(tmdbId) : QStringLiteral("/movie/%1/credits").arg(tmdbId), {},
+               [this, tmdbId, tv, generation](bool ok, const QJsonObject &json) {
+                   if (!ok || generation != m_identifyGeneration)
+                       return;
+                   QStringList names;
+                   if (tv) {
+                       for (const auto &c : json.value("created_by").toArray())
+                           names << c.toObject().value("name").toString();
+                   } else {
+                       for (const auto &c : json.value("crew").toArray()) {
+                           const QJsonObject o = c.toObject();
+                           if (o.value("job").toString() == QLatin1String("Director")
+                               && !names.contains(o.value("name").toString()))
+                               names << o.value("name").toString();
+                       }
+                   }
+                   names.removeAll(QString());
+                   if (!names.isEmpty())
+                       emit identifyDirector(tmdbId, names.mid(0, 2).join(QStringLiteral(", ")));
+               });
 }
 
 void Library::cancelIdentifySearch()
@@ -960,26 +1029,47 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
     auto handle = [this, kind, tv, queries, generation](bool ok, const QJsonObject &json) {
         if (generation != m_identifyGeneration)
             return;
-        QVariantList out;
-        if (ok) {
-            const QJsonArray results = json.value("results").toArray();
-            for (const auto &v : results) {
-                const QJsonObject r = v.toObject();
-                out.append(QVariantMap{
-                    {"tmdbId", r.value("id").toInt()},
-                    {"title", r.value(tv ? "name" : "title").toString()},
-                    {"year", yearOf(r.value(tv ? "first_air_date" : "release_date").toString())},
-                    {"overview", r.value("overview").toString()},
-                    {"poster", TmdbClient::imageUrl(r.value("poster_path").toString(), "w185")},
-                });
-                if (out.size() >= 12)
-                    break;
+        auto finish = [this, kind, tv, queries, generation, ok, json]() {
+            if (generation != m_identifyGeneration)
+                return;
+            const QHash<int, QString> names = m_genreNames.value(kind);
+            QVariantList out;
+            if (ok) {
+                const QJsonArray results = json.value("results").toArray();
+                for (const auto &v : results) {
+                    const QJsonObject r = v.toObject();
+                    QStringList genres;
+                    for (const auto &g : r.value("genre_ids").toArray())
+                        if (names.contains(g.toInt()))
+                            genres << names.value(g.toInt());
+                    out.append(QVariantMap{
+                        {"tmdbId", r.value("id").toInt()},
+                        {"title", r.value(tv ? "name" : "title").toString()},
+                        {"year", yearOf(r.value(tv ? "first_air_date" : "release_date").toString())},
+                        {"overview", r.value("overview").toString()},
+                        {"poster", TmdbClient::imageUrl(r.value("poster_path").toString(), "w185")},
+                        {"rating", r.value("vote_average").toDouble()},
+                        {"genres", genres.join(QStringLiteral(", "))},
+                    });
+                    if (out.size() >= 12)
+                        break;
+                }
             }
-        }
-        if (ok && out.isEmpty() && !queries.isEmpty())
-            runIdentifySearch(kind, queries, generation);
-        else
+            if (ok && out.isEmpty() && !queries.isEmpty()) {
+                runIdentifySearch(kind, queries, generation);
+                return;
+            }
+            m_identifyKind = kind;
             emit identifyResults(out);
+            // The search answer has no director: the first rows ask for theirs now, the rest when the page reaches them.
+            for (int i = 0; i < out.size() && i < 6; ++i)
+                loadIdentifyDirector(out.at(i).toMap().value("tmdbId").toInt());
+        };
+        // Results name their genres by number: the list comes first, once. Without it the rows simply show no genres.
+        if (ok && !json.value("results").toArray().isEmpty() && !m_genreNames.contains(kind))
+            loadGenreNames(kind, finish);
+        else
+            finish();
     };
     if (tv)
         m_tmdb.searchTv(query, year, handle);

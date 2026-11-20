@@ -9,12 +9,15 @@ Window {
     visible: true
     color: Theme.bg
     title: appName
-    visibility: startFullScreen ? Window.FullScreen : Window.Windowed
+    visibility: startFullScreen && settings.fullscreen ? Window.FullScreen : Window.Windowed
 
     // Player volume, kept between videos for this session.
     property real volume: 100
     property bool muted: false
     property bool showRemaining: true   // player shows remaining (or total) time
+    // The built-in keyboard is hidden unless a TV remote may be in use (a CEC adapter is open); the button in a text field turns it on or off, until the app closes.
+    property bool builtinKeyboard: cec.connected
+    Connections { target: cec; function onStatusChanged() { if (cec.connected) app.builtinKeyboard = true } }
 
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
@@ -26,10 +29,10 @@ Window {
     readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && onDeckScreen)
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    // Text size: Auto is Larger on a TV and Default on the Deck.
+    // Text size: Auto is Large on a TV and Default on the Deck. Larger is 1.2 (see Theme.fs for what each role takes of it).
     readonly property string textSize: settings.textSize === "auto" || !settings.textSize
-                                       ? (onDeckScreen ? "default" : "larger") : settings.textSize
-    Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.3 : app.textSize === "large" ? 1.15 : 1.0 }
+                                       ? (onDeckScreen ? "default" : "large") : settings.textSize
+    Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.2 : app.textSize === "large" ? 1.1 : 1.0 }
 
     // Always the title page; an episode opens its show's, on that episode.
     function openCard(card) { stack.push(detailsComp, { type: card.type, itemId: card.id }) }
@@ -323,8 +326,11 @@ Window {
         }
     }
 
+    // Remembered for the next start, except in Gaming Mode, where the window is always fullscreen.
     function toggleFullScreen() {
-        app.visibility = app.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
+        var on = app.visibility !== Window.FullScreen
+        if (!gamingMode) settings.fullscreen = on
+        app.visibility = on ? Window.FullScreen : Window.Windowed
     }
     Shortcut { sequences: ["F11"]; onActivated: app.toggleFullScreen() }
 }

@@ -14,7 +14,7 @@ Item {
         id: browseAll
         anchors.bottom: parent.bottom
         width: parent.width
-        spacing: Theme.px(8)
+        spacing: Theme.pad(8)
         opacity: info.featuredRow.activeFocus && info.page.onBrowseAll ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         TitleLogo {
@@ -45,7 +45,7 @@ Item {
         id: titleInfo
         anchors.bottom: parent.bottom
         width: parent.width
-        spacing: Theme.px(8)
+        spacing: Theme.pad(8)
         opacity: info.featuredRow.activeFocus && info.page.focusedCard && info.page.infoCard ? info.page.infoIn : 0
         Behavior on opacity { enabled: !info.swapping; NumberAnimation { duration: Theme.anim } }
         transform: Translate { y: (1 - info.page.infoIn) * (Theme.reduceMotion ? 0 : Theme.px(8)) }
@@ -54,8 +54,8 @@ Item {
             width: parent.width
             title: parent.c ? parent.c.title : ""
             logo: parent.c && parent.c.logo ? parent.c.logo : ""
-            useLogo: settings.titleLogos === "both" || settings.titleLogos === "home"
             raised: true
+            matchTextGap: true
         }
         Text {
             width: parent.width

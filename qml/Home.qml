@@ -180,7 +180,7 @@ FocusScope {
     readonly property Item drivePill: notices.drive
     readonly property Item tabsFocus: catBar.tabsItem
     // Corner buttons sit at the same height on the hero and in the category bar. The bar is fixed, so cornerY is the one source.
-    readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.px(44)) / 2
+    readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.controlH) / 2
     readonly property Item settingsBtn: gear   // Settings, top right (see gearBox)
     readonly property Item searchBtn: search   // Search, top left
     // Nothing to search in an empty library (or with every drive unplugged): the button and its keys go.
@@ -270,7 +270,7 @@ FocusScope {
             HomeNotices { id: notices; page: home; featuredRow: row }
 
             HeroInfo {
-                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.px(34) }
+                anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.space(34) }
                 width: Math.round(parent.width * 0.5)
                 page: home
                 featuredRow: row
@@ -435,7 +435,7 @@ FocusScope {
         id: hints
         // Browsing: left of the bottom strip. Hero: top centre, between Search and Settings (both widen when their key hints show).
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)   // between Search and Settings, which widen with their hints
-        y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.px(44) - height) / 2)
+        y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.controlH - height) / 2)
         visible: home.browsing || row.activeFocus || drivePill.activeFocus
         // Search, Sort and the category keys show their own button hints.
         hints: drivePill.activeFocus

@@ -30,6 +30,32 @@ QString fileUrl(const QString &path)
     return path.isEmpty() ? QString() : QUrl::fromLocalFile(path).toString();
 }
 
+QString creditNames(const QJsonObject &json, bool show)
+{
+    QStringList names;
+    if (show) {
+        for (const auto &c : json.value("created_by").toArray())
+            names.append(c.toObject().value("name").toString());
+    } else {
+        for (const auto &c : json.value("credits").toObject().value("crew").toArray())
+            if (c.toObject().value("job").toString() == QLatin1String("Director"))
+                names.append(c.toObject().value("name").toString());
+    }
+    names.removeDuplicates();
+    return names.join(kCreditSeparator);
+}
+
+QString creditText(const QString &names)
+{
+    const QStringList list = names.split(kCreditSeparator, Qt::SkipEmptyParts);
+    if (list.isEmpty())
+        return {};
+    QString text = list.mid(0, 3).join(QStringLiteral(", "));
+    if (list.size() > 3)
+        text += QStringLiteral(" +%1").arg(list.size() - 3);
+    return text;
+}
+
 QString mountParent(const QString &path, const QStringList &bases)
 {
     if (QFileInfo(path).isDir())

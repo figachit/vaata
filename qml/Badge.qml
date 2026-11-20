@@ -8,8 +8,8 @@ Rectangle {
     property bool shown: true
 
     readonly property bool isFavorite: kind === "favorite"
-    height: Theme.px(22)
-    width: isFavorite ? height : Math.max(height, label.implicitWidth + Theme.px(16))
+    height: Theme.chipH
+    width: isFavorite ? height : Math.max(height, label.implicitWidth + 2 * Theme.pad(8))
     radius: height / 2
     color: kind === "current" || kind === "new" ? Theme.accent
          : isFavorite ? Theme.danger
@@ -23,10 +23,10 @@ Rectangle {
     Behavior on opacity { NumberAnimation { duration: root.shown ? 150 : 100 } }
     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-    Text {
+    CapText {
         id: label
         visible: !root.isFavorite
-        anchors.centerIn: parent
+        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         text: root.text
         color: root.kind === "current" || root.kind === "new" ? Theme.accentText : Theme.text
         font.family: Theme.font

@@ -56,6 +56,7 @@ QtObject {
     readonly property color fillSelected: Qt.rgba(1, 1, 1, 0.16)  // selected while focus is elsewhere; hover
     readonly property color fillStrong: Qt.rgba(1, 1, 1, 0.24)    // button hover, focused quiet tile
     readonly property color track: Qt.rgba(1, 1, 1, 0.25)         // empty part of progress bars
+    readonly property color trackLit: Qt.rgba(1, 1, 1, 0.5)   // the seek bar piece of the selected chapter
     readonly property color trackOnArt: Qt.rgba(0.5, 0.5, 0.5, 0.6)    // mid grey: black vanished on dark art, white on light; this shows on both
     // Notices floating over artwork (top left of Home): dark glass that
     // still shows on a dark backdrop.
@@ -75,12 +76,18 @@ QtObject {
     // A metadata line (e.g. "2020 · 1h 25m · ★ 6.6 · Drama") as styled text:
     // the parts in the text colour, only the rating in the accent.
     function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    // The dot between the parts of a metadata line, with the same room on both sides everywhere. A part that has dots
+    // of its own ("2010 · 2h 28m", as the library writes it) gets the same room, so no pair of neighbours sits closer.
+    readonly property string metaSep: "&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;"
+    // A piece of a styled line in the dim text colour.
+    function mute(s) { return "<font color=\"" + textDim + "\">" + escapeHtml(s) + "</font>" }
+    function metaPart(s) { return escapeHtml(s).split(" · ").join(metaSep) }
     function metaLine(first, rating, last) {
         var p = []
-        if (first) p.push(escapeHtml(first))
+        if (first) p.push(metaPart(first))
         if (rating > 0) p.push("<font color=\"" + accent + "\">★ " + rating.toFixed(1) + "</font>")
-        if (last) p.push(escapeHtml(last))
-        return p.join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
+        if (last) p.push(metaPart(last))
+        return p.join(metaSep)
     }
 
     // The line under the logo for an episode, as StyledText: "S1:E3  Title
@@ -91,23 +98,23 @@ QtObject {
         if (ep.episodeTitle) head += "&nbsp;&nbsp;" + escapeHtml(ep.episodeTitle)
         return [head,
             ep.rating > 0 ? "<font color=\"" + accent + "\">★ " + ep.rating.toFixed(1) + "</font>" : "",
-            escapeHtml(episodeFacts(ep))].filter(function(s) { return s !== "" }).join("&nbsp;&nbsp;&nbsp;·&nbsp;&nbsp;&nbsp;")
+            metaPart(episodeFacts(ep))].filter(function(s) { return s !== "" }).join(metaSep)
     }
 
     readonly property string font: "Inter"
-    // Scale on top of the layout's: 1 on the Deck, larger on a TV (Main sets it from Settings → Text size). Larger puts body text near tvOS's 29 pt minimum at 1080p.
+    // --- Type ---
+    // Five roles, each a Deck pixel size: caption 13, body 16, title 22, page 32, display 46. Weight, tracking and colour
+    // go with the role (DESIGN.md, Typography).
+    // Text size (Settings → Appearance): 1.0 Default, 1.1 Large, 1.2 Larger; Auto is Large off the Deck's own screen
+    // (Main sets textScale). A role takes a share of that growth: small text all of it, since it is read from a
+    // distance, big text less, since it is already big.
     property real textScale: 1.0
-    function fs(v) { return Math.round(px(v) * textScale) }
-    readonly property int fontCaption: fs(12)   // badges, metadata under covers, timecodes
-    readonly property int fontSmall: fs(13)
-    readonly property int fontBody: fs(16)
-    // Button labels: the body size, a tenth less once the text is scaled up. A pill is not a place to read from across a room, and at the large sizes a full-size label crowds it.
-    readonly property int fontButton: textScale > 1 ? Math.round(fontBody * 0.9) : fontBody
-    readonly property int fontTitle: fs(22)
-    readonly property int fontPage: fs(32)      // page titles (Settings, Search, Artwork, …)
-    // Title names without a logo: at least 1.15× even on the Deck, where the
-    // name has to carry the hero the way a logo would; Larger on a TV as is.
-    readonly property int fontHero: Math.round(px(40) * Math.max(textScale, 1.15))
+    function fs(v, share) { return Math.round(px(v) * Math.pow(textScale, share === undefined ? 1 : share)) }
+    readonly property int fontCaption: fs(13)             // help lines, hints, badges, timecodes, metadata, caps labels
+    readonly property int fontBody: fs(16)                // buttons, rows, values, descriptions, tabs
+    readonly property int fontTitle: fs(22, 0.75)         // dialog, pane and section titles
+    readonly property int fontPage: fs(32, 0.5)           // page titles (Settings, Search, Artwork, …)
+    readonly property int fontDisplay: fs(46, 0.5)        // names without a logo, big digits
     // Letter spacing for all-caps labels, which read cramped without it.
     readonly property real capsSpacing: px(1)
     // Large text reads too loose at Inter's default spacing: tighten it by
@@ -115,12 +122,34 @@ QtObject {
     // from 22 px up). Body and smaller text stay at 0.
     function displaySpacing(size) { return -0.02 * size }
 
+    // --- Space ---
+    // Space follows type, more gently, in three tiers. `growth` is how much body text has grown over the Deck's 16 px
+    // (screen scale × text size); a tier takes a share k of that growth: 1 + k × (growth - 1).
+    //   pad:   inside a control (a button, a row, a chip, an icon's gap): k = 0.2, nearly static.
+    //   gap:   between a title and its text, between rows, cards and columns: k = 0.6.
+    //   space: page gutters, dialog padding, hero margins: k = 1, as much as the type.
+    // Values are written on a 2 px grid (never 3 or 9) and come out as whole, even pixels, so halves (centring) stay
+    // whole. `px()` stays for sizes that only follow the screen: covers, icons, bars, radii.
+    readonly property real growth: scale * textScale
+    function even(v) { return v <= 0 ? 0 : Math.max(2, 2 * Math.round(v / 2)) }
+    function pad(v) { return even(v * (1 + 0.2 * (growth - 1))) }
+    function gap(v) { return even(v * (1 + 0.6 * (growth - 1))) }
+    function space(v) { return even(v * (1 + (growth - 1))) }
+    // A control is a line of body text with pad(12) above and below: 44 px on the Deck, taller as the text grows.
+    readonly property int lineBody: even(fontBody * 1.25)
+    readonly property int controlH: lineBody + 2 * pad(12)
+    // Tab pills and notice pills: a line of body text in a smaller pill than a button.
+    readonly property int tabH: lineBody + 2 * pad(10)
+    readonly property int pillH: lineBody + 2 * pad(6)
+    // A badge or a count chip: a line of caption text in a pill.
+    readonly property int chipH: even(fontCaption * 1.7)
+
     // TV safe area (tvOS guide: 60 pt top and bottom, 80 pt sides of a 1920×1080 picture). Backdrops and video still fill the screen; text and controls stay in. Main sets it from Settings → Appearance.
     property real safeX: 0
     property real safeY: 0
-    readonly property int gutter: Math.round(Math.max(px(48), safeX))
+    readonly property int gutter: even(Math.max(space(48), safeX))
     // Where content starts below the top edge. Button hints stay at the edge: on-demand help, not content.
-    readonly property int edgeTop: Math.round(Math.max(px(32), safeY))
+    readonly property int edgeTop: even(Math.max(space(32), safeY))
     readonly property int radius: px(8)
     // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
     readonly property int coverRadius: px(4)

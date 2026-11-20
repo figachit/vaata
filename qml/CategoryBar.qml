@@ -67,18 +67,18 @@ FocusScope {
     ButtonGlyph {
         visible: catBar.page.browsing && app.hintsShown && !keyInjector.mouseActive
         btn: "LB"
-        anchors { right: tabs.left; rightMargin: Theme.px(16); verticalCenter: barBody.verticalCenter }
+        anchors { right: tabs.left; rightMargin: Theme.gap(16); verticalCenter: barBody.verticalCenter }
     }
     ButtonGlyph {
         visible: catBar.page.browsing && app.hintsShown && !keyInjector.mouseActive
         btn: "RB"
-        anchors { left: tabs.right; leftMargin: Theme.px(16); verticalCenter: barBody.verticalCenter }
+        anchors { left: tabs.right; leftMargin: Theme.gap(16); verticalCenter: barBody.verticalCenter }
     }
     Row {
         id: tabs
         visible: catBar.featuredRow.count > 0
         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: barBody.verticalCenter }
-        spacing: Theme.px(10)
+        spacing: Theme.pad(10)
         Repeater {
             model: catBar.page.categories
             TabPill {
@@ -97,9 +97,9 @@ FocusScope {
                 pressedLook: tabMouse.pressedLook
                 caps: true
                 chip: true   // the number in its own solid chip, as on season tabs: readable over any backdrop
-                fontSize: Theme.px(17)
-                height: Theme.px(44)
-                padding: Theme.px(44)
+                fontSize: Theme.fontBody
+                height: Theme.controlH
+                padding: Theme.space(44)
                 // Hold A on the lit tab, or press and hold it: the accent
                 // draws round the pill and Sort & filter opens.
                 HoldRing {

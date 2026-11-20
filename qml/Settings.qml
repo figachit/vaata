@@ -8,9 +8,6 @@ LibraryPage {
     readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
 
-    readonly property var logoModes: [{ k: "both", t: qsTr("Home and title page") }, { k: "home", t: qsTr("Home only") },
-                                      { k: "details", t: qsTr("Title page only") }, { k: "off", t: qsTr("Off") }]
-
     function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
     readonly property var subFonts: [
         { key: "dejavu", name: "DejaVu Sans" }, { key: "sans", name: qsTr("Sans-serif") }, { key: "inter", name: "Inter" },
@@ -92,7 +89,13 @@ LibraryPage {
                          { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
-        r.push({ label: qsTr("Metadata language"), value: function() { return settings.metadataLanguage }, adjustable: true,
+        // Ratings, descriptions, credits and artwork again, keeping every match (quicker than re-identifying, which matches again).
+        r.push({ label: qsTr("Update details"),
+                 action: function() {
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
+                     library.updateDetails(); app.toast(qsTr("Updating details…"))
+                 } })
+        r.push({ label: qsTr("Metadata language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
                  adjust: function(dir) { settings.metadataLanguage = Theme.cycle(page.languages, settings.metadataLanguage, dir) } })
         // Artwork and video stills kept on the device. Details and artwork
         // refresh by themselves now and then; clearing just starts over.
@@ -108,44 +111,44 @@ LibraryPage {
     function playbackRows() {
         var r = []
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
-        r.push({ label: qsTr("Subtitle languages"), value: function() { return settings.subtitleLanguages || qsTr("Any") },
+        r.push({ label: qsTr("Subtitle languages"), defaultText: "en,eng", changed: function() { return settings.subtitleLanguages !== "en,eng" }, value: function() { return settings.subtitleLanguages || qsTr("Any") },
                  detail: qsTr("Comma separated, in order of preference (e.g. en,uk)"),
                  action: function() { editor.edit(qsTr("Subtitle languages"), settings.subtitleLanguages, function(v) { settings.subtitleLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Audio languages"), value: function() { return settings.audioLanguages || qsTr("Original") },
+        r.push({ label: qsTr("Audio languages"), defaultText: "en,eng", changed: function() { return settings.audioLanguages !== "en,eng" }, value: function() { return settings.audioLanguages || qsTr("Original") },
                  action: function() { editor.edit(qsTr("Audio languages"), settings.audioLanguages, function(v) { settings.audioLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Autoplay next episode"), toggle: function() { return settings.autoplayNext },
+        r.push({ label: qsTr("Autoplay next episode"), defaultText: qsTr("On"), changed: function() { return settings.autoplayNext !== true }, toggle: function() { return settings.autoplayNext },
                  action: function() { settings.autoplayNext = !settings.autoplayNext } })
-        r.push({ label: qsTr("Skip intros automatically"), toggle: function() { return settings.skipIntro },
+        r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, toggle: function() { return settings.skipIntro },
                  detail: qsTr("When the file has an intro chapter"),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
-        r.push({ label: qsTr("Pause when away"), toggle: function() { return settings.pauseWhenAway },
+        r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pause while the Steam menu or another app is open, and play on when you're back"),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
         // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
-        r.push({ label: qsTr("Subtitle font"), adjustable: true,
+        r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
                  options: function() { return page.subFonts.map(function(f) { return f.name }) },
                  choose: function(i) { settings.subFont = page.subFonts[i].key },
                  adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "dejavu", dir) } })
-        r.push({ label: qsTr("Subtitle size"), adjustable: true,
+        r.push({ label: qsTr("Subtitle size"), defaultText: "100%", changed: function() { return settings.subScale !== 1.0 }, adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
                  adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
-        r.push({ label: qsTr("Subtitle line height"), adjustable: true,
+        r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, adjustable: true,
                  value: function() { return settings.subLeading.toFixed(2) },
                  detail: qsTr("Space between lines, as a multiple of the letter size"),
                  adjust: function(dir) { settings.subLeading = Math.round(Math.max(1.0, Math.min(2.0, settings.subLeading + dir * 0.05)) * 100) / 100 } })
-        r.push({ label: qsTr("Subtitle position"), adjustable: true,
+        r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, adjustable: true,
                  value: function() { return settings.subLift + "%" },
                  detail: qsTr("Height above the bottom of the screen, where plain subtitles sit. 0% is the very bottom"),
                  adjust: function(dir) { settings.subLift = Math.max(0, Math.min(50, settings.subLift + dir)) } })
-        r.push({ label: qsTr("Volume button"), adjustable: true,
+        r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
                  detail: qsTr("In the player. Auto: hidden on a TV, where its remote sets the volume"),
                  options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
                  choose: function(i) { settings.volumeButton = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.volumeButton = Theme.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
-        r.push({ label: qsTr("Night mode"), toggle: function() { return settings.nightMode },
+        r.push({ label: qsTr("Night mode"), defaultText: qsTr("Off"), changed: function() { return settings.nightMode !== false }, toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
                  action: function() { settings.nightMode = !settings.nightMode } })
         return r
@@ -170,13 +173,7 @@ LibraryPage {
     function appearanceRows() {
         var r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
-        r.push({ label: qsTr("Title logos"),
-                 value: function() { return (page.logoModes.filter(function(m) { return m.k === settings.titleLogos })[0] || page.logoModes[0]).t },
-                 detail: qsTr("Show a title's logo instead of its name, when TMDB has one"), adjustable: true,
-                 options: function() { return page.logoModes.map(function(m) { return m.t }) },
-                 choose: function(i) { settings.titleLogos = page.logoModes[i].k },
-                 adjust: function(dir) { settings.titleLogos = Theme.cycle(page.logoModes.map(function(m) { return m.k }), settings.titleLogos, dir) } })
-        r.push({ label: qsTr("Accent color"), adjustable: true,
+        r.push({ label: qsTr("Accent color"), defaultText: qsTr("Amber"), changed: function() { return settings.accentColor !== "amber" }, adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  adjust: function(dir) {
@@ -187,28 +184,32 @@ LibraryPage {
                      var ks = Theme.accents.map(function(a) { return a.k })
                      settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
-        r.push({ label: qsTr("Titles under covers"), toggle: function() { return settings.coverTitles },
+        r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, toggle: function() { return settings.coverTitles },
                  detail: qsTr("Off shows only the covers in the grids"),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
-        r.push({ label: qsTr("Text size"), adjustable: true,
+        r.push({ label: qsTr("Text size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
                  value: function() {
                      var k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
-                 detail: qsTr("Larger reads better from across a room. Auto: Larger on a TV, Default on the Deck's own screen"),
+                 detail: qsTr("Larger reads better from across a room. Auto: Large on a TV, Default on the Deck's own screen"),
                  options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
                  choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
                  adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
-        r.push({ label: qsTr("TV safe area"), adjustable: true,
+        r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
                  choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
-        r.push({ label: qsTr("Interface sounds"), toggle: function() { return settings.uiSounds },
+        if (!gamingMode)
+            r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, toggle: function() { return app.visibility === Window.FullScreen },
+                     detail: qsTr("Off shows a window you can move and resize. F11 does the same anywhere"),
+                     action: function() { app.toggleFullScreen() } })
+        r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
                  action: function() { settings.uiSounds = !settings.uiSounds } })
-        r.push({ label: qsTr("Reduce motion"), toggle: function() { return settings.reduceMotion },
+        r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade instead of sliding, popping and zooming"),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
@@ -222,14 +223,8 @@ LibraryPage {
     function inputRows() {
         var r = []
         r.push({ header: true, label: qsTr("Remote & controller"), icon: "keyboard" })
-        r.push({ label: qsTr("HDMI-CEC TV remote"), toggle: function() { return settings.cecEnabled },
+        r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
-        r.push({ label: qsTr("Text input"), value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
-                 adjustable: true, adjust: function() { settings.steamKeyboard = !settings.steamKeyboard },
-                 options: function() { return [qsTr("Built-in keyboard"), qsTr("Steam keyboard")] },
-                 choose: function(i) { settings.steamKeyboard = i === 1 },
-                 detail: qsTr("Which keyboard search and text fields use. Steam keyboard: Steam's own keyboard opens by itself. STEAM + X opens it anytime"),
-                 action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
         r.push({ label: qsTr("Controller"), detail: qsTr("Detected controller (information only); button labels in hints follow it"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
         return r
     }
@@ -277,10 +272,10 @@ LibraryPage {
         }
         ListView {
             id: nav
-            anchors { top: heading.bottom; topMargin: Theme.px(22); left: parent.left; leftMargin: Theme.gutter - Theme.px(14)
-                      right: parent.right; rightMargin: Theme.px(16); bottom: parent.bottom }
+            anchors { top: heading.bottom; topMargin: Theme.gap(22); left: parent.left; leftMargin: Theme.gutter - Theme.pad(14)
+                      right: parent.right; rightMargin: Theme.gap(16); bottom: parent.bottom }
             interactive: false
-            spacing: Theme.px(2)
+            spacing: Theme.pad(2)
             model: page.sections
             currentIndex: page.section
             delegate: Rectangle {
@@ -290,13 +285,13 @@ LibraryPage {
                 readonly property bool sel: index === page.section
                 readonly property bool lit: sel && nav.activeFocus
                 width: nav.width
-                height: Theme.px(46)
+                height: Theme.controlH + Theme.pad(2)
                 radius: Theme.radius
                 color: lit ? Theme.text : sel ? Theme.fillSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillSubtle : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 Row {
-                    anchors { left: parent.left; leftMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-                    spacing: Theme.px(12)
+                    anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+                    spacing: Theme.pad(12)
                     Icon {
                         anchors.verticalCenter: parent.verticalCenter
                         name: modelData.icon
@@ -309,7 +304,6 @@ LibraryPage {
                         color: navRow.lit ? Theme.bg : navRow.sel ? Theme.text : Theme.textDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontBody
-                        font.weight: navRow.sel ? Font.DemiBold : Font.Normal
                     }
                 }
                 MouseArea {
@@ -347,21 +341,21 @@ LibraryPage {
             id: paneHead
             x: pane.listX + Theme.px(14)   // level with the rows' text
             y: Theme.edgeTop + Theme.px(8)
-            spacing: Theme.px(2)
+            spacing: Theme.pad(2)
             Text {
                 text: page.current.title
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle
                 font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
             }
             Text {
                 visible: text !== ""
                 text: page.current.note || ""
                 color: Theme.textFaint
                 font.family: Theme.font
-                font.pixelSize: Theme.fontSmall
+                font.pixelSize: Theme.fontCaption
             }
         }
 
@@ -369,7 +363,7 @@ LibraryPage {
             id: rowList
             x: pane.listX
             width: pane.listWidth
-            anchors { top: paneHead.bottom; topMargin: Theme.px(18); bottom: parent.bottom; bottomMargin: Theme.px(10) }
+            anchors { top: paneHead.bottom; topMargin: Theme.gap(18); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
             clip: true
             model: page.current.rows
             highlightMoveDuration: 120
@@ -412,7 +406,7 @@ LibraryPage {
 
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]
@@ -447,35 +441,54 @@ LibraryPage {
         Column {
             id: editCol
             anchors.centerIn: parent
-            spacing: Theme.px(18)
+            spacing: Theme.gap(18)
             Text {
                 text: editor.title
-                color: Theme.textDim
+                color: Theme.text
                 font.family: Theme.font
-                font.pixelSize: Theme.fontBody
+                font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+                font.weight: Font.DemiBold
             }
-            Rectangle {
+            EntryField {
+                id: efield
                 width: ekb.width
-                height: Theme.px(52)
-                radius: Theme.radius
-                color: Theme.surfaceHi
-                Text {
-                    anchors { fill: parent; leftMargin: Theme.px(14); rightMargin: Theme.px(14) }
-                    verticalAlignment: Text.AlignVCenter
-                    text: editor.secret ? ekb.displayMasked() : ekb.displayText
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontTitle
-                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                    elide: Text.ElideLeft
-                }
+                board: ekb
+                fill: Theme.surfaceHi
+                secret: editor.secret
+                onButtonDown: if (ekb.shown) ekb.forceActiveFocus(); else saveBtn.forceActiveFocus()
             }
             OnScreenKeyboard {
                 id: ekb
-                doneLabel: qsTr("Save")
                 onDone: editor.finish(true)
+                onExitDown: saveBtn.forceActiveFocus()
+                // Shown: the keyboard button is above the keys.
+                onExitUp: if (shown) efield.button.forceActiveFocus()
             }
-            HintBar { hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }] }
+            // Cancel and Save, side by side under the input. ☰ saves too.
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Theme.pad(10)
+                Button {
+                    id: cancelBtn
+                    width: (ekb.width - Theme.pad(10)) / 2
+                    text: qsTr("Cancel")
+                    onActivated: editor.finish(false)
+                    KeyNavigation.right: saveBtn
+                    Keys.onUpPressed: ekb.forceActiveFocus()
+                }
+                Button {
+                    id: saveBtn
+                    width: cancelBtn.width
+                    text: qsTr("Save")
+                    // The main action is lit amber while it has focus only, as in the dialogs.
+                    primary: activeFocus
+                    onActivated: editor.finish(true)
+                    KeyNavigation.left: cancelBtn
+                    Keys.onUpPressed: ekb.forceActiveFocus()
+                }
+            }
+            HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) }) }
         }
         Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) finish(false) }
     }

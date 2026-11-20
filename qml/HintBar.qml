@@ -18,7 +18,7 @@ Row {
     readonly property bool built: shown || opacity > 0
     // The pages anchor to the bar: it keeps its height (a glyph's) with no items.
     height: built ? implicitHeight : Theme.px(24)
-    spacing: Theme.px(22)
+    spacing: Theme.pad(22)
 
     readonly property var buttonKeys: ({ "A": Qt.Key_Return, "B": Qt.Key_Escape, "X": Qt.Key_F2, "Y": Qt.Key_F1,
                                          "☰": Qt.Key_Menu, "VIEW": Qt.Key_F3, "LB": Qt.Key_PageUp, "RB": Qt.Key_PageDown })
@@ -34,7 +34,7 @@ Row {
 
             Row {
                 id: content
-                spacing: Theme.px(8)
+                spacing: Theme.pad(8)
                 ButtonGlyph {
                     btn: modelData.btn
                     anchors.verticalCenter: parent.verticalCenter
@@ -43,7 +43,7 @@ Row {
                     text: modelData.text
                     color: (hintMouse.containsMouse && app.hoverAt(hintMouse)) ? Theme.text : Theme.textDim
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontSmall
+                    font.pixelSize: Theme.fontCaption
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }

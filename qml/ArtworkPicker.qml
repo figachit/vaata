@@ -104,7 +104,7 @@ LibraryPage {
         Row {
             id: label
             x: Theme.gutter
-            spacing: Theme.px(10)
+            spacing: Theme.pad(10)
             Text {
                 id: headingText
                 text: rowRoot.heading
@@ -112,7 +112,7 @@ LibraryPage {
                 font.family: Theme.font
                 font.pixelSize: Theme.fontTitle
                 font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.Bold
+                font.weight: Font.DemiBold
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
             }
             Text {
@@ -130,12 +130,12 @@ LibraryPage {
 
         ListView {
             id: list
-            anchors { top: label.bottom; topMargin: Theme.px(14) }
+            anchors { top: label.bottom; topMargin: Theme.pad(14) }
             width: parent.width
             // Room for the focused tile's zoom and ring.
             height: rowRoot.thumbH + Theme.px(20)
             orientation: ListView.Horizontal
-            spacing: Theme.px(20)
+            spacing: Theme.gap(20)
             leftMargin: Theme.gutter
             rightMargin: Theme.gutter
             focus: true
@@ -207,7 +207,7 @@ LibraryPage {
                     Column {
                         visible: !!cell.item && cell.item.none === true
                         anchors.centerIn: parent
-                        spacing: Theme.px(8)
+                        spacing: Theme.pad(8)
                         Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "close"; size: Theme.px(32); color: Theme.textDim }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -232,14 +232,14 @@ LibraryPage {
                         kind: "current"
                         text: qsTr("In use")
                         shown: page.inUse(rowRoot.kind, cell.item)
-                        anchors { top: parent.top; right: parent.right; margins: Theme.px(6) }
+                        anchors { top: parent.top; right: parent.right; margins: Theme.pad(6) }
                     }
                     // Full size of the image on TMDB, e.g. 3840 × 2160.
                     Badge {
                         kind: "neutral"
                         text: cell.item ? cell.item.width + " × " + cell.item.height : ""
                         shown: !!cell.item && cell.item.width > 0
-                        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.px(6) }
+                        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.pad(6) }
                     }
                     // Focus ring.
                     Rectangle {
@@ -294,8 +294,8 @@ LibraryPage {
 
     Column {
         id: rows
-        anchors { top: heading.bottom; topMargin: Theme.px(24); left: parent.left; right: parent.right }
-        spacing: Theme.px(28)
+        anchors { top: heading.bottom; topMargin: Theme.gap(24); left: parent.left; right: parent.right }
+        spacing: Theme.gap(28)
         ArtRow {
             id: coverRow
             kind: 0
@@ -325,7 +325,7 @@ LibraryPage {
     }
 
     HintBar {
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.px(16) }
+        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: [{ btn: "A", text: qsTr("Use this") }, { btn: "X", text: qsTr("Use default") },
                 { btn: "B", text: qsTr("Back") }]
     }

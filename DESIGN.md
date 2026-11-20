@@ -37,7 +37,8 @@ Current moments:
 
 ## Sizing
 
-Designed for the Steam Deck (1280×800, 7"), scaled by `Theme.px()` for TVs. Check every change fullscreen at
+Designed for the Steam Deck (1280×800, 7"), scaled by `Theme.px()` for TVs (type and space have their own rules, see
+Typography). Check every change fullscreen at
 1280×800. A desktop window (1280×722) hides problems.
 
 ## Colour
@@ -77,7 +78,8 @@ Translucent white fills, by role. Never write `Qt.rgba` in a screen:
 | `fillSelected` | 0.16 | Selected while focus is elsewhere; hover on stronger items |
 | `fillStrong` | 0.24 | Button hover, focused quiet tile |
 | `track` | 0.25 | Empty part of progress and volume bars |
-| `trackOnArt` | black 0.45 | Empty part of progress bars over art, with a dark hairline |
+| `trackLit` | 0.50 | The seek bar's piece for the chapter tile selected in the strip |
+| `trackOnArt` | mid grey 0.6 | Empty part of progress bars over art: black vanished on dark art and white on light, this shows on both |
 | `glass` | `surfaceHi` 0.78 | Notices over artwork (Home, top left) |
 | `hairline` | 0.12 | Thin borders on dark panels |
 
@@ -107,41 +109,70 @@ Checked with computed ratios: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bo
 
 ### Family and weights
 
-Inter, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font.
+Inter, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font. No text item sets its own family.
 
-- **Bold:** page and row titles, category tabs, badges.
-- **SemiBold** (`Font.DemiBold`): buttons, cover titles, setting values, labels.
+- **Bold:** page titles and display text.
+- **SemiBold** (`Font.DemiBold`): titles, buttons, setting values, labels, badges, tabs.
 - **Regular:** body and secondary text.
 - **Medium:** the application font when text size is Large or Larger (or Auto on a TV), so unweighted text reads
   better across a room.
 
-No other weights. Anything else is synthesized.
+No other weights. A state (focus, selected, current) never changes a text's weight: that would change its width and
+shift what is next to it. State shows in colour, fill or a badge.
 
 ### Scale
 
-| Token | px at 1280×800 | Role |
+Five roles. Weight, tracking and colour go with the role, so the same role looks the same on every screen.
+
+| Token | px at 1280×800 | Role | Weight | Tracking |
+|---|---|---|---|---|
+| `fontCaption` | 13 | Help lines, hints, badges, timecodes, metadata, all-caps labels | Regular (SemiBold on badges and labels) | 0 (caps +1 px) |
+| `fontBody` | 16 | Buttons, rows, values, descriptions, tabs, keyboard keys | Regular, SemiBold for controls and values | 0 |
+| `fontTitle` | 22 | Dialog, pane and section titles | SemiBold | −2% |
+| `fontPage` | 32 | Page titles (Settings, Search, Artwork, Identify) | Bold | −2% |
+| `fontDisplay` | 46 | Names without a logo, big digits | Bold | −2% |
+
+Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), not type roles.
+
+### Text size and big screens
+
+A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance → Text
+size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large off the Deck's own screen (the TV safe-area test) and Default on
+the Deck. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
+0.75, page and display 0.5 (already big).
+
+| | Deck | 1080p, Large | 4K, Large |
+|---|---|---|---|
+| Caption | 13 | 20 | 39 |
+| Body | 16 | 24 | 48 |
+| Title | 22 | 32 | 64 |
+| Page | 32 | 45 | 91 |
+| Display | 46 | 65 | 130 |
+
+### Space
+
+Type establishes scale, space establishes density: space follows type, more gently, in three tiers. `growth` is
+screen scale × text size (1 on the Deck at Default); a tier takes a share k of it, `1 + k × (growth − 1)`.
+
+| Tier | k | Use |
 |---|---|---|
-| `fontCaption` | 12 | Badges, metadata under covers, timecodes, the player's codec line |
-| `fontSmall` | 13 | Hints, section headers, setting descriptions (smallest reading text) |
-| `fontBody` | 16 | Body, buttons, list rows, descriptions |
-| `fontTitle` | 22 | Row and section titles, dialog titles |
-| `fontPage` | 32 | Page titles (Settings, Search, Artwork, Identify) |
-| `fontHero` | 46 | Title names without a logo (52 on a TV at Larger) |
+| `pad(v)` | 0.2 | Inside a control: button, row, chip, tab, an icon's gap. Nearly static. |
+| `gap(v)` | 0.6 | Between a title and its text, rows, cards, columns, the parts of a dialog. |
+| `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), hero margins. As much as the type. |
 
-Exceptions: category tabs 17 px Bold (not text-scaled), cover placeholder titles 18 px, the pause glyph 30 px.
-
-### Text size (TV)
-
-Every font size is multiplied by `Theme.textScale` through `Theme.fs(v)`. A font size never uses `px()` directly.
-Settings → Appearance → Text size: Default 1.0, Large 1.15, Larger 1.3. Auto is Larger off the Deck's own screen
-(the TV safe-area test) and Default on the Deck.
-
-Target: tvOS minimums (body 29 pt, titles 48 pt) at 2.5–3.5 m on a 1080p TV. Larger brings body to ~28 px and
-titles to ~39 px. Layout boxes (rows, pills, buttons) don't grow with it; they are sized to fit Larger text.
+- Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …), never 3 or 9, and come
+  out as **whole, even pixels** (`Theme.even`), so halves (centring) stay whole.
+- Controls get their height from text: `Theme.controlH` = a line of body text + 2 × `pad(12)` (44 px on the Deck, 58 at
+  1080p Large). Tabs are `tabH`, notice pills `pillH`, badges and count chips `chipH`. A row is its text plus
+  `pad(10)` above and below, so bigger text always gets its room.
+- `px()` stays for sizes that follow only the screen: covers, icons, bars, radii, hit areas.
+- One dialog pattern (`Modal`): the card padding is `inset` (`space(32)`) on all sides, the parts of its content are
+  `section` (`gap(20)`) apart, titles are `fontTitle`, text is `fontBody`, buttons are `Button`. `ConfirmDialog`,
+  `GridOptions`, `FileInfoDialog` and `TimeDialog` all use it.
 
 ### Rules
 
-- Reading text is never below 13 px. 12 px is for captions and data only.
+- Reading text is never below 13 px. 
 - Descriptions run about 65 characters per line (`fontBody * 34` on the title page), `lineHeight: 1.15`.
 - All-caps labels get `Theme.capsSpacing` (1 px).
 - Changing or aligned numbers (times, counts) use `font.features: { "tnum": 1 }`.
@@ -188,12 +219,14 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 
 ## Layout
 
-- `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. All sizes go through it.
+- `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. Sizes go through it;
+  spacing goes through `pad`, `gap` and `space` (Typography, Space).
 - **Whole pixels only** for anything that rests on screen: no half-pixel sizes, borders or offsets, and no ratio
   `scale` on a focused or selected item (edges land between pixels and blur or leave seams). Round computed sizes and
   centring with `Math.round`; grow an item by whole pixels with `PixelScale`. Brief press and enter scales
   (`0.97`, `0.96`) are fine.
-- `gutter` 48 px on the sides of every screen. `radius` 8 px for tiles, panels and buttons.
+- `gutter` is `space(48)` on the sides of every screen (the TV safe area can make it larger). `radius` 8 px for tiles,
+  panels and buttons.
 - **Home grid** fills the width between the gutters. Covers stay nearest 150 px, then whole-pixel cells stretch them
   under ±8% so the columns end exactly at both gutters. Fractional cell widths drop a column.
 - **Covers** are 2:3, backdrops and stills 16:9. Images decode at their shown size (`sourceSize.width` ≈ shown × 1.15).
@@ -231,7 +264,7 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 
 `Badge`: one size and shape (22 px pill, 12 px semi-bold, tabular figures, 6 px from the edge), four kinds.
 
-- **Current** (accent, dark text): the one in use. "Now" on a chapter, "In use" on artwork.
+- **Current** (accent, dark text): the one in use. "In use" on artwork.
 - **New** (amber): arrived since you last looked. The word or the "+" says which kind of new.
 - **Favorite:** red circle with a white ♥.
 - **Neutral** (`bg` at 80%, hairline edge, white text): information. An image's size, a season's watched of all.
@@ -239,6 +272,19 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 Placement by meaning: state at the top right, the heart always in the very corner, other state to its left. Facts
 at the bottom right. Progress bar along the bottom. The top left stays empty, since posters often put their own
 title art there.
+
+### Progress on a picture
+
+`EdgeProgress`: the one bar for progress shown on an image. 6 px, flush with the picture's bottom edge, only the
+bottom corners follow the picture's radius (`cornerRadius`), `trackOnArt` for the empty part and `accent` for the
+filled part. Every `PosterCard` uses it (covers, featured tiles and the episode strip: how far into a film or
+episode, or the episodes watched of a show under way), and so does the playing chapter's tile in the player (how far
+into the chapter). Any new place that shows progress on a picture uses this component, with no bar of its own.
+Progress that is not on a picture (the seek bar, volume, settings) has its own bars on `track`.
+
+### Text entry
+
+`EntryField` is the one place typed text shows: the keyboard button, the text and Clear, for the search box, Identify and the Settings editor (which has Cancel and Save buttons under its keyboard). The field spans exactly the keyboard's width, so its edges line up with the keys. Clear shows only while the field has text; the keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on), and the focused one fills white and names itself (no hover on the Deck). The focused field lifts a notch (no outline) and its caret takes the accent. The built-in keyboard (`OnScreenKeyboard`) is hidden by default and starts visible only when an HDMI-CEC adapter is open, because a TV remote has no other keyboard. The button turns it on or off until the app closes. A on the field opens Steam's keyboard when the app was started by Steam, and does nothing elsewhere. Focus stops, left to right: the keyboard button, the field, Clear. With the caret at either end of the text (where typing leaves it) ◀ ▶ leave the field, so no one steps through the text to reach a button. While the keys show, the field is no stop. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons (arrow-big-up, filled while shift is on; arrow-left and arrow-right; space; backspace; clipboard) at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), digits on top, and a typing row (⇧ ◀ ▶ , Space . Paste ⌫). Paste is there only while the clipboard has text. There is no done key: ☰ (or Enter after typing) does that, and on Identify the Search button. The Search page's filters (All, Movies, Series, Other) are tabs like Home's categories, each with the number of titles it finds for the text in a chip (none for an empty filter unless it is the selected one). Identify is two panels: on the left the title with Movie and Series beside it (what to search as), the file's and folder's names as plain text (A puts one in the field), the input, the keyboard, then full-width Search and “Use … as title” buttons; on the right the results (a cover, the title with its year, one line of rating, genres and director, and the overview). While TMDB is asked, a magnifier breathes in the results panel (the player's loading pulse); covers still loading show the artwork picker's shimmer, and the picture icon only for a missing or failed one. The director comes in a moment after the results: the first six rows ask for it with the search, the others when the focus reaches them.
 
 ### New titles and episodes
 
@@ -265,7 +311,12 @@ title art there.
 - **Player controls:** playback on the left (play, ±10 s, chapters, next episode, what happens after the episode);
   picture and sound on the right. The seek bar is white, accent only while focused or hovered. While scrubbing, a
   pill above the knob shows the target time; focus alone shows none. After a seek the bar holds the target until mpv
-  reports it (at most 800 ms), so the knob never flicks back. Volume shows a level bar above its button while
+  reports it (at most 800 ms), so the knob never flicks back. With chapters the bar is one piece per chapter, cut by a
+  2 px gap at each chapter start, with square ends (no tick marks); a gap is left out where its piece would be under 8 px wide, so a
+  very short chapter or very many never turn it into dust. The fill runs through the gaps. While a tile is selected in the
+  chapter strip, its piece grows by 4 px and takes `trackLit`. The strip's playing chapter shows its progress with
+  `EdgeProgress`, with no "Now" badge: the bar marks it.
+  Volume shows a level bar above its button while
   focused (▲▼ change, A mutes; a mouse can drag).
 - **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default (or Sans-serif, Inter, Serif, Monospace; Settings), size 44
   at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom (a setting). Styled ASS
@@ -290,8 +341,13 @@ title art there.
   one as a list on the right, flush left under its title: the label with its help text under it, the control on the
   right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them
   all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A
-  value that opens an editor or page ends in ›. A plain action is a button at the left. B goes back to the list,
+  value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help
+  line, in a dimmer tone: "… · Default: Auto" (no other mark; the row gives `defaultText` and `changed()`). A plain action is a button at the left. B goes back to the list,
   then out.
+- **Metadata line** on the title page and the Home hero: parts are separated by a dot with three spaces on each side
+  (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). Under it, the label dim and the names in the text colour, who made it:
+  "Directed by …" for a film, "Created by …" for a show (at most three names, then "+N"). It stays while moving through
+  episodes, since it is the series' credit; a title without credits shows no line.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its
   episodes never shifts the page. A cut description is focused with ▲ from the buttons and expanded with A. Only the
   text grows, downwards, to just above the hint bar (more scrolls with ▲▼). The buttons and episode strip move down
