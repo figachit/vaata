@@ -43,7 +43,7 @@ function(kinazala_dev_options target)
     endif()
 endfunction()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Multimedia Test)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Multimedia Test QuickTest)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
@@ -239,3 +239,17 @@ foreach(t tst_input tst_player tst_opensubtitles)
     kinazala_dev_options(${t})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
+
+# Qt Quick Tests for the QML logic with no C++ behind it. They run copies of the real Theme.qml and HoldAction.qml as
+# one module (KinazalaUnderTest), because the app's own module is built into the executable.
+set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
+configure_file(qml/Theme.qml ${QMLTEST_DIR}/KinazalaUnderTest/Theme.qml COPYONLY)
+configure_file(qml/HoldAction.qml ${QMLTEST_DIR}/KinazalaUnderTest/HoldAction.qml COPYONLY)
+configure_file(tests/qml/qmldir ${QMLTEST_DIR}/KinazalaUnderTest/qmldir COPYONLY)
+add_executable(tst_qml tests/tst_qml.cpp)
+target_link_libraries(tst_qml PRIVATE Qt6::QuickTest Qt6::Quick)
+target_compile_definitions(tst_qml PRIVATE
+    KINAZALA_QMLTEST_DIR="${QMLTEST_DIR}" QUICK_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}/tests/qml")
+kinazala_dev_options(tst_qml)
+add_test(NAME tst_qml COMMAND tst_qml)
+set_tests_properties(tst_qml PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
