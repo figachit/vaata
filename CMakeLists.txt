@@ -224,7 +224,7 @@ install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolo
 
 enable_testing()
 foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
-        tst_tmdbpicks)
+        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     kinazala_dev_options(${t})
