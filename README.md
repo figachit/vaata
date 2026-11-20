@@ -269,8 +269,8 @@ and unformatted code can't be pushed.
 Presets are in `CMakePresets.json` (CMake 3.25+). Build with `cmake --preset <name> && cmake --build --preset <name>`,
 output in `build/<name>/`.
 
-- `dev`: Debug, everyday builds. `ci`: the same with warnings as errors, as in CI.
-- `asan`: AddressSanitizer and UBSan.
+- `dev`: Debug, everyday builds. `ci`: the same with warnings as errors and the sanitizers, as in CI (one build for the checks and the tests).
+- `asan`: AddressSanitizer and UBSan alone (what `ci` adds to its warnings).
 - `tsan`: ThreadSanitizer, local only. Qt isn't built with it, so it reports false alarms inside Qt. Known ones are
   in `tests/sanitizers/tsan.supp`.
 - `coverage`: then `scripts/check.sh coverage` writes `build/coverage/coverage.html`.
