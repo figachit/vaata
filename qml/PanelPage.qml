@@ -27,7 +27,7 @@ FocusScope {
     visible: shown > 0
     enabled: active
 
-    Component.onCompleted: { shown = active ? 1 : 0; moved = shown }
+    Component.onCompleted: { shown = active ? 1 : 0; moved = shown; if (active) host.pageHeight = wanted }
     onActiveChanged: {
         slide.stop()
         side = active ? host.direction : -host.direction

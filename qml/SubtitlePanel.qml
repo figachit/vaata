@@ -39,7 +39,7 @@ SidePanel {
         if (page === "root") rootList.forceActiveFocus()
         else if (page === "tracks") trackList.focusStart()
         else if (page === "look") lookList.forceActiveFocus()
-        else if (onlineRows.length > 0) onlineList.forceActiveFocus()
+        else if (onlineKind === "" && onlineRows.length > 0) onlineList.forceActiveFocus()
         else panel.forceActiveFocus()   // nothing to pick: keys still reach the panel (B goes back)
     }
     onPageChanged: Qt.callLater(focusPage)
@@ -78,7 +78,7 @@ SidePanel {
         for (var i = 0; i < tracks.length; ++i) if (isPicked(tracks[i])) return i
         return 0
     }
-    function pickTrack(t) { mpv.setProp("sid", t.id === "no" ? "no" : t.id) }
+    function pickTrack(t) { mpv.setProp("sid", t.id) }
     function cycleTrack(dir) { pickTrack(tracks[(trackIndex() + dir + tracks.length) % tracks.length]) }
 
     // --- Root ----------------------------------------------------------------
@@ -234,7 +234,18 @@ SidePanel {
             panel.onlineKind = items.length ? "" : "none"
             if (panel.page === "online") Qt.callLater(panel.focusPage)
         }
-        function onError(message) { panel.onlineStatus = message; panel.onlineKind = "error" }
+        function onError(message) {
+            if (panel.downloadFor !== "") {
+                // A download's error: the results stay, to pick another one. While the client is still busy it is
+                // only a warning (the login failed, the download goes on anonymously).
+                panel.onlineStatus = message
+                if (!opensubs.busy) panel.downloadFor = ""
+                return
+            }
+            if (panel.searchFor !== (panel.info.path || "")) return   // a search for the previous video
+            panel.onlineStatus = message
+            panel.onlineKind = "error"
+        }
         function onDownloaded(path) {
             const forVideo = panel.downloadFor
             panel.downloadFor = ""

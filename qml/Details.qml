@@ -251,7 +251,7 @@ LibraryPage {
                 font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
-            // The description: focusable when cut (▲ from the buttons). A expands it in place; A, B or ▼ collapses it.
+            // The description: focusable when cut (▲ from the buttons). Focus expands it in place; B or ▼ collapses it.
             FocusScope {
                 id: descBox
                 // A readable measure (about 65 characters per line), not the full width.
@@ -484,7 +484,7 @@ LibraryPage {
                 id: episodeHold
                 scope: episodeList
                 onTap: if (episodeList.currentIndex >= 0) app.playItem(page.episodes[episodeList.currentIndex].id)
-                onHeld: app.episodeMenu(page.episodes[episodeList.currentIndex])
+                onHeld: if (episodeList.currentIndex >= 0) app.episodeMenu(page.episodes[episodeList.currentIndex])
             }
             Keys.onUpPressed: page.isShow ? seasonTabs.forceActiveFocus() : actions.forceActiveFocus()
             Keys.onReturnPressed: (e) => episodeHold.pressed(e)

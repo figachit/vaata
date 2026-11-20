@@ -48,7 +48,10 @@ FocusScope {
         HoldAction {
             id: tabHold
             scope: tabsFocus
-            onTap: if (catBar.gridView.count > 0) catBar.gridView.forceActiveFocus()
+            onTap: {
+                if (catBar.gridView.count > 0) catBar.gridView.forceActiveFocus()
+                else if (catBar.page.browsing && catBar.gridEmptyNotice.actionText !== "") catBar.gridEmptyNotice.forceActiveFocus()   // as ▼
+            }
             onHeld: catBar.page.openOptions(0)
         }
         Keys.onReturnPressed: (e) => tabHold.pressed(e)
@@ -110,12 +113,12 @@ FocusScope {
                     id: tabMouse
                     anchors.fill: parent
                     onClicked: {
-                        if (!catBar.page.browsing) catBar.page.enterBrowse(modelData.k)
-                        else { catBar.page.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
+                        if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.modelData.k)
+                        else { catBar.page.setCategory(tabPill.modelData.k); tabsFocus.forceActiveFocus() }
                     }
                     onHeld: {
-                        if (!catBar.page.browsing) catBar.page.enterBrowse(modelData.k)
-                        else { catBar.page.setCategory(modelData.k); tabsFocus.forceActiveFocus() }
+                        if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.modelData.k)
+                        else { catBar.page.setCategory(tabPill.modelData.k); tabsFocus.forceActiveFocus() }
                         catBar.page.openOptions(0)
                     }
                 }
@@ -131,8 +134,6 @@ FocusScope {
         if (catBar.page.browsing && catBar.gridView.count > 0) catBar.gridView.forceActiveFocus()
         else if (catBar.page.browsing && catBar.gridEmptyNotice.actionText !== "") catBar.gridEmptyNotice.forceActiveFocus()
     }
-    Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; if (catBar.page.browsing && catBar.gridView.count > 0) catBar.gridView.forceActiveFocus() }
-    Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; if (catBar.page.browsing && catBar.gridView.count > 0) catBar.gridView.forceActiveFocus() }
     Keys.onPressed: (e) => {
         // On the hero screen Y is Search (Home's own handler), not Sort.
         if (!catBar.page.browsing) return

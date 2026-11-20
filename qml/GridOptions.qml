@@ -71,10 +71,11 @@ Modal {
         // Which titles: all, or only unwatched / watched / favorites (X opens here).
         { key: "show", label: qsTr("Show"), value: function() { return panel.showName(panel.showFilter) },
           adjust: function(d) {
+              var from = panel.showFilter   // read before hideWatched goes: it may be what shows "Unwatched"
               var o = Object.assign({}, panel.opts)
               delete o.hideWatched   // the older on/off filter, now one of these
               panel.opts = o
-              panel.setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], panel.showFilter, d))
+              panel.setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], from, d))
           } },
         { key: "genre", label: qsTr("Genre"),
           detail: function() { return panel.facets.genres.length === 0 ? qsTr("Genres come from TMDB metadata") : "" },

@@ -155,8 +155,8 @@ Item {   // (an Item only to hold the Connections below)
             return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
                 // A show moved to Movies is probably a film in parts, or a
                 // movie misread as a show: offer to make it movies for real.
-                if (type === "show" && c.k === "movies") app.showToMoviesMenu(id, title)
-                else if (type === "movie" && c.k === "shows") app.movieToShowMenu(id, title)
+                if (type === "show" && c.k === "movies") actions.showToMoviesMenu(id, title)
+                else if (type === "movie" && c.k === "shows") actions.movieToShowMenu(id, title)
                 else library.setCategory(type, id, c.k)
             } }
         }))

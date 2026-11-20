@@ -32,7 +32,7 @@ Rectangle {
         interval: 1000
         repeat: true
         // Once, not on every later tick.
-        onTriggered: if (--nextCard.countdown == 0) nextCard.playback.playNext()
+        onTriggered: if (--nextCard.countdown === 0) nextCard.playback.playNext()
     }
     // Clicks on the card do not pause the video.
     MouseArea { anchors.fill: parent }

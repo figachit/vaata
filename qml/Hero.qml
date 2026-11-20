@@ -41,9 +41,25 @@ Item {
         // card turns out not to change).
         Qt.callLater(function() { root.animated = true })
     }
+    // Shows the card's picture: after the timer, or at once for a cut.
+    function swap() {
+        var c = root.card
+        root.pending = c
+        var src = c ? (c.fanart || c.still || "") : ""
+        // Also when there is a picture: the aurora stands in if it fails to load.
+        var tint = c ? Theme.tint(c.title || "") : "transparent"
+        var front = root.flip ? b : a
+        if (front.src === src && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
+        var back = root.flip ? a : b
+        back.tint = tint
+        back.src = src
+        root.flip = !root.flip
+        arriveTimer.restart()
+        if (back.shown) root.announce()
+    }
     onCardChanged: {
         if (!animated && card) {
-            swapTimer.triggered()
+            root.swap()
             Qt.callLater(function() { root.animated = true })
         } else {
             swapTimer.restart()
@@ -54,21 +70,7 @@ Item {
     Timer {
         id: swapTimer
         interval: 180
-        onTriggered: {
-            var c = root.card
-            root.pending = c
-            var src = c ? (c.fanart || c.still || "") : ""
-            // Also when there is a picture: the aurora stands in if it fails to load.
-            var tint = c ? Theme.tint(c.title || "") : "transparent"
-            var front = root.flip ? b : a
-            if (front.src === src && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
-            var back = root.flip ? a : b
-            back.tint = tint
-            back.src = src
-            root.flip = !root.flip
-            arriveTimer.restart()
-            if (back.shown) root.announce()
-        }
+        onTriggered: root.swap()
     }
 
     component Layer: Item {

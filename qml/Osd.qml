@@ -70,7 +70,7 @@ FocusScope {
         b.push(back30Btn, playBtn, fwd30Btn)
         if (hasChapters) b.push(chapterNextBtn)
         if (hasNext) b.push(nextBtn)
-        if (volumeBtn.visible) b.push(volumeBtn)
+        if (app.volumeButton) b.push(volumeBtn)   // the setting, not visible: that is false while the overlay fades in
         if (showTrackButtons) b.push(subsBtn, audioBtn)
         return b
     }
@@ -81,7 +81,7 @@ FocusScope {
         else if (z === "bar") barZone.forceActiveFocus()
         else if (z === "controls") playBtn.forceActiveFocus()
         else {
-            var named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: volumeBtn.visible ? volumeBtn : null,
+            var named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: app.volumeButton ? volumeBtn : null,
                           next: nextBtn, goto: posItem }
             ;(named[z] || playBtn).forceActiveFocus()
         }

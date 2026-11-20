@@ -151,6 +151,7 @@ LibraryPage {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
+                    textFormat: Text.PlainText   // names and text from outside, shown as they are
                     color: parent.cur ? Theme.bg : Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)
@@ -299,6 +300,7 @@ LibraryPage {
                         id: titleText
                         width: Math.min(implicitWidth, parent.width - yearText.width - Theme.pad(8))
                         text: row.title
+                        textFormat: Text.PlainText   // names and text from outside, shown as they are
                         color: row.cur ? Theme.bg : Theme.text
                         font.family: Theme.font
                         font.pixelSize: Theme.fs(18)
@@ -336,6 +338,7 @@ LibraryPage {
                 Text {
                     width: parent.width
                     text: row.overview
+                    textFormat: Text.PlainText   // names and text from outside, shown as they are
                     color: row.cur ? Theme.inkOnLight : Theme.textSoft
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)

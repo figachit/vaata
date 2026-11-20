@@ -582,7 +582,7 @@ ShowEndCard {
         }
         if (nextCard.visible) {
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { player.playNext(); e.accepted = true; return }
-            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back) { player.nextDismissed = true; e.accepted = true; return }
+            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { player.nextDismissed = true; e.accepted = true; return }
         }
         if (skipIntro.visible && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
             player.nextChapter(); e.accepted = true; return

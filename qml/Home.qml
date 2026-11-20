@@ -296,7 +296,7 @@ FocusScope {
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()
-                Keys.onUpPressed: searchBtn.forceActiveFocus()
+                Keys.onUpPressed: (home.searchable ? searchBtn : settingsBtn).forceActiveFocus()   // Search is hidden in an empty library
             }
         }
 
@@ -399,7 +399,12 @@ FocusScope {
             subtle: true
             onActivated: app.openSettings()
             Keys.onLeftPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.searchable) searchBtn.forceActiveFocus() }
-            Keys.onDownPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (row.count > 0) row.forceActiveFocus() }
+            Keys.onDownPressed: {
+                if (home.browsing) tabsFocus.forceActiveFocus()
+                else if (drivePill.visible) drivePill.forceActiveFocus()
+                else if (row.count > 0) row.forceActiveFocus()
+                else emptyState.forceActiveFocus()
+            }
             Rectangle {
                 id: keyBadge
                 readonly property bool shown: library.tmdbKeyStatus === "none" || library.tmdbKeyStatus === "invalid"

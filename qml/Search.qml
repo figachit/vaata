@@ -195,14 +195,14 @@ LibraryPage {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: grid.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
-               : filters.activeFocus
+               : filters.activeFocus || recent.activeFocus
                ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }].filter(function(h) { return h.btn !== "A" || (!kb.shown && launchedFromSteam) })
     }
 
     Keys.onEscapePressed: (e) => {
         if (e.isAutoRepeat) return
-        if (grid.activeFocus || filters.activeFocus || field.controlFocused) kb.forceActiveFocus()
+        if (grid.activeFocus || filters.activeFocus || recent.activeFocus || field.controlFocused) kb.forceActiveFocus()
         else app.back()
     }
 }

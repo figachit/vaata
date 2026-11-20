@@ -61,14 +61,15 @@ FocusScope {
 
     // A to Z in order, seven to a row. With a D-pad that is fewer moves per letter than QWERTY (about 18% fewer on English text) and no hunting for a key. Digits on top as a row of ten; comma and period either side of Space, as on a phone. Paste is a key only while the clipboard has text.
     readonly property var actionKeys: canPaste ? ["⇧", "◀", "▶", ",", "space", ".", "paste", "⌫"] : ["⇧", "◀", "▶", ",", "space", ".", "⌫"]
-    readonly property var layout: [
+    // The character rows never change; kept apart from the action row, so a clipboard change (Paste comes and goes) rebuilds that row's keys only.
+    readonly property var charRows: [
         "1234567890".split(""),
         "abcdefg".split(""),
         "hijklmn".split(""),
         "opqrstu".split(""),
         "vwxyz'-".split(""),
-        actionKeys,
     ]
+    readonly property var layout: charRows.concat([actionKeys])
     // Share of a row's width: equal, except in the typing row.
     readonly property var specialWeights: ({ "⇧": 1.2, "space": 3, "paste": 2, "⌫": 1.3 })
     readonly property real keySize: Theme.controlH
@@ -144,13 +145,13 @@ FocusScope {
         visible: kb.shown
         spacing: kb.gap
         Repeater {
-            model: kb.layout.length
+            model: kb.charRows.length + 1
             Row {
                 id: keyRow
                 property int r: index
                 spacing: kb.gap
                 Repeater {
-                    model: kb.layout[keyRow.r]
+                    model: keyRow.r < kb.charRows.length ? kb.charRows[keyRow.r] : kb.actionKeys
                     Rectangle {
                         id: keyRect
                         readonly property bool cur: kb.shown && kb.activeFocus && kb.row === keyRow.r && kb.col === index

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Window
 import QtQuick.Controls as QQC
 
 Window {
@@ -46,10 +45,11 @@ Window {
     function back() { if (stack.depth > 1) stack.pop() }
     // Back out of this page and the title's own page under it (the title changed kind, so its page no longer exists).
     function backPast(type, id) {
-        back()
-        var cur = stack.currentItem
-        // Any page can be on top, so this is a dynamic lookup.
-        if (cur && cur.itemId === id && cur.type === type && stack.depth > 1) back() // qmllint disable missing-property
+        if (stack.depth <= 1) return
+        // Both pages go in one pop, so one page-close sound. Any page can be under, so this is a dynamic lookup.
+        var under = stack.get(stack.depth - 2)
+        if (under && under.itemId === id && under.type === type && stack.depth > 2) stack.pop(stack.get(stack.depth - 3)) // qmllint disable missing-property
+        else stack.pop()
     }
     function toast(msg, ms) { toastItem.show(msg, ms) }
 
@@ -239,8 +239,10 @@ Window {
         initialItem: homeComp
         focus: true
         // A page opening or closing has its own sound, instead of the press or B that did it.
-        property int lastDepth: 1
-        onDepthChanged: { sounds.play(depth > lastDepth ? "page-open" : "page-close"); lastDepth = depth }
+        // Starts at 0 and is set once the first page is in, so pushing it at startup is no sound.
+        property int lastDepth: 0
+        Component.onCompleted: lastDepth = depth
+        onDepthChanged: { if (lastDepth > 0) sounds.play(depth > lastDepth ? "page-open" : "page-close"); lastDepth = depth }
         onCurrentItemChanged: if (currentItem) currentItem.forceActiveFocus()
 
         // The page underneath stays opaque while the new one fades in over it, so the app background never shows through. The fading page is drawn as a layer: faded part by part, its backdrop would brighten the page below before its shading covered it again.

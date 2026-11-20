@@ -43,7 +43,7 @@ Column {
         // A dismissed drive that came back is forgotten, so its
         // notice shows again the next time it goes.
         onAwayChanged: {
-            if (library.scanning) return
+            if (library.scanning || notices.featuredRow.count === 0) return   // no answer now, not "every drive is back"
             var keep = settings.dismissedDrives.filter(function(d) { return drivePill.away.indexOf(d) >= 0 })
             if (keep.length !== settings.dismissedDrives.length) settings.dismissedDrives = keep
         }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 // Modal choice dialog. open(title, message, [{text, action}], cancelAction, options)
@@ -121,6 +122,8 @@ Modal {
             keyNavigationWraps: true
             delegate: Button {
                 id: choice
+                required property var modelData
+                required property int index
                 readonly property bool hold: modelData.hold === true
                 property real progress: 0
                 width: buttons.width
@@ -144,7 +147,7 @@ Modal {
                 onActiveFocusChanged: if (!activeFocus) stopHold()
                 // A click on a hold button does nothing: the pointer holds too (below).
                 onActivated: if (!hold) choose()
-                NumberAnimation { id: fill; target: choice; property: "progress"; from: 0; to: 1; duration: modelData.holdTime || Theme.holdTime; onFinished: choice.choose() }
+                NumberAnimation { id: fill; target: choice; property: "progress"; from: 0; to: 1; duration: choice.modelData.holdTime || Theme.holdTime; onFinished: choice.choose() }
                 // The hold's progress: the pill fills from the left..
                 Rectangle {
                     visible: choice.progress > 0
@@ -165,7 +168,10 @@ Modal {
         }
     }
 
-    Keys.onEscapePressed: (e) => {
+    // B, as on every panel: Escape (the gamepad), Back and Backspace.
+    Keys.onPressed: (e) => {
+        if (e.key !== Qt.Key_Escape && e.key !== Qt.Key_Back && e.key !== Qt.Key_Backspace) return
+        e.accepted = true
         if (e.isAutoRepeat) return
         var c = onCancel
         close()
