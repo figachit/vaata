@@ -259,7 +259,7 @@ private:
     QHash<QString, QHash<int, QString>> m_genreNames;
     QString m_identifyKind; // "movie" or "tv": what the latest search found
     QSet<int> m_directorAsked; // results whose director was already asked for in this search
-    void loadGenreNames(const QString &kind, std::function<void()> then);
+    void loadGenreNames(const QString &kind, const std::function<void()> &then);
     int m_artworkGeneration = 0;
     ImageCache m_images;
     ImageCache m_previews;

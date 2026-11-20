@@ -970,7 +970,7 @@ void Library::identifySearch(const QString &type, const QString &query, int year
     runIdentifySearch(type == "movie" ? "movie" : "tv", queries, ++m_identifyGeneration);
 }
 
-void Library::loadGenreNames(const QString &kind, std::function<void()> then)
+void Library::loadGenreNames(const QString &kind, const std::function<void()> &then)
 {
     m_tmdb.genres(kind == QLatin1String("tv"), [this, kind, then](bool ok, const QJsonObject &json) {
         if (ok) {
