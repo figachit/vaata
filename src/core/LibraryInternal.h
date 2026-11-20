@@ -20,6 +20,21 @@ inline constexpr double kWatchedThreshold = 0.90;
 // Bump to fetch logos/trailers/backdrop paths (and the credits) again for matched titles.
 inline constexpr int kExtrasVersion = 2;
 
+// Hand-picked artwork and locked matches stay. Add "WHERE ..." after each.
+// Hand-picked artwork and locked matches stay.
+inline constexpr char kResetMovieSql[]
+    = "UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
+      "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
+      "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
+      "runtime=0, year=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
+inline constexpr char kResetShowSql[]
+    = "UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
+      "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
+      "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
+      "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
+inline constexpr char kResetEpisodesSql[]
+    = "UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 ";
+
 // Episode totals for show cards; add " WHERE ..." or " WHERE ... GROUP BY show_id".
 inline constexpr char kShowCountsSql[]
     = "SELECT show_id, COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons, "

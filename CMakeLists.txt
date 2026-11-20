@@ -67,8 +67,10 @@ add_library(kinazala_core STATIC
     src/core/ImageCache.cpp
     src/core/TmdbClient.cpp
     src/core/Library.cpp
+    src/core/LibraryArtwork.cpp
     src/core/LibraryCards.cpp
     src/core/LibraryFiles.cpp
+    src/core/LibraryIdentify.cpp
     src/core/LibraryInternal.cpp
     src/core/LibraryMetadata.cpp
     src/core/LibraryPlayback.cpp
