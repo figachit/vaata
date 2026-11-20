@@ -3,10 +3,20 @@
 // context properties the app provides.
 #include <QQmlContext>
 #include <QQmlEngine>
-#include <QQmlPropertyMap>
 #include <QtQuickTest>
 
 namespace {
+// `app`: HoldAction only writes holdKeyAt.
+class AppStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(double holdKeyAt MEMBER m_holdKeyAt)
+public:
+    using QObject::QObject;
+
+private:
+    double m_holdKeyAt = 0;
+};
+
 // What HoldAction asks of `sounds`: it only has to count the calls.
 class SoundsStub : public QObject {
     Q_OBJECT
@@ -33,10 +43,7 @@ public slots:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->addImportPath(QStringLiteral(KINAZALA_QMLTEST_DIR));
-        // `app` only needs the property HoldAction writes.
-        auto *app = new QQmlPropertyMap(engine);
-        app->insert(QStringLiteral("holdKeyAt"), 0);
-        engine->rootContext()->setContextProperty(QStringLiteral("app"), app);
+        engine->rootContext()->setContextProperty(QStringLiteral("app"), new AppStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("sounds"), new SoundsStub(engine));
     }
 };
