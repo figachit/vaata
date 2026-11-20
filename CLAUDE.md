@@ -40,7 +40,7 @@ run it yourself after touching `CMakeLists.txt`.
 Never push to `main`: push a branch and open a pull request, so CI runs before the change lands (every check must
 pass, and one failing step hides the ones after it). Before pushing, build with the `ci` preset and run
 `BUILD=build/ci scripts/check.sh` (deps, format, tidy, clazy, qml, test) on that build, and fix everything it reports, also
-findings in code you didn't touch. If a tool is missing (clazy, clang-format 18.1.8), install it rather than skip
+findings in code you didn't touch. If a tool is missing (clazy, clang-format 23.1.5), install it rather than skip
 the check.
 
 ## CI minutes
@@ -66,13 +66,13 @@ build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`ts
 - clazy: Qt checks, `level0,level1` without `qstring-ref` (it suggests Qt 5 API).
 - Sanitizers: `tsan` is local only (Qt isn't built with TSan, so CI would see false alarms inside Qt). A TSan
   false alarm from an uninstrumented library goes in `tests/sanitizers/tsan.supp` with a reason.
-- C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 18.1.8 exactly (other
+- C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 23.1.5 exactly (other
   versions format differently). All developer tools, pinned: `pip install --user -r requirements-dev.txt`.
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user -r requirements-dev.txt && lefthook install`.
   Commits then format their C++ files automatically, and a push with unformatted code or a dependency CI
   doesn't install is refused.
 - Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
-  (`scripts/claude-format-hook.sh`, clang-format 18.1.8; without it, a note says the file wasn't formatted).
+  (`scripts/claude-format-hook.sh`, clang-format 23.1.5; without it, a note says the file wasn't formatted).
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
 - qmllint: `.qmllint.ini`; runs the `all_qmllint` build target, and any warning fails. Unqualified access is
   off because the C++ objects are context properties. For a lookup that is dynamic on purpose, end the line
