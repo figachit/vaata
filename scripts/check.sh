@@ -28,7 +28,7 @@ what=${1:-all}
 cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp'; }
 
 # The same clang-format as CI, so formatting doesn't depend on the machine.
-CLANG_FORMAT_VERSION=18.1.8
+CLANG_FORMAT_VERSION=23.1.5
 need_clang_format() {
     if ! command -v clang-format >/dev/null 2>&1 \
         || ! clang-format --version | grep -q " $CLANG_FORMAT_VERSION"; then
