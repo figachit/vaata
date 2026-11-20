@@ -12,6 +12,9 @@ Rectangle {
     property bool selected: false     // radio-style pick: a check at the right edge, so every label starts at the same left edge
     property bool adjustable: false
     property bool header: false
+    property bool separator: false    // a thin line between groups of rows
+    property bool chevron: false      // › at the right edge: A opens a list or page
+    readonly property bool plain: header || separator
     readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)
     signal clicked()
     // ◀▶ on a value (subtitle size, delay, …) ticks; a radio-style pick chooses.
@@ -20,23 +23,25 @@ Rectangle {
     signal adjust(int dir)
 
     // A long description wraps to a second line. A header has room above it so groups read as groups; its label sits at the bottom, next to its rows.
-    height: header ? Theme.even(Theme.controlH * 1.2)
-          : detail !== "" ? Theme.even(Theme.controlH + Theme.pad(18) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount)))
+    height: separator ? Theme.px(18)
+          : header ? Theme.even(Theme.controlH * 1.2)
+          : detail !== "" ? Theme.even(Theme.controlH + Theme.pad(14) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount)))
           : Theme.controlH + Theme.pad(4)
     radius: Theme.radius
-    color: current ? Theme.text : mouse.pressed && !header ? Theme.fillSelected : hovered && !header ? Theme.fillSubtle : "transparent"
+    color: current ? Theme.text : mouse.pressed && !plain ? Theme.fillSelected : hovered && !plain ? Theme.fillSubtle : "transparent"
 
     MouseArea {
         id: mouse
         anchors.fill: parent
-        enabled: !root.header
+        enabled: !root.plain
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 
     Text {
-        anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueText.left; rightMargin: Theme.pad(10)
+        id: labelText
+        anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueRow.left; rightMargin: Theme.pad(10)
                   top: parent.top; topMargin: root.detail !== "" ? Theme.pad(8) : 0
                   bottom: root.detail !== "" ? undefined : parent.bottom; bottomMargin: root.header ? Theme.pad(8) : 0 }
         verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
@@ -53,7 +58,7 @@ Rectangle {
     Text {
         id: detailText
         visible: root.detail !== ""
-        anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueText.left; rightMargin: Theme.pad(10)
+        anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueRow.left; rightMargin: Theme.pad(10)
                   bottom: parent.bottom; bottomMargin: Theme.pad(8) }
         text: root.detail
         color: root.current ? Theme.inkOnLight : Theme.textFaint
@@ -63,14 +68,45 @@ Rectangle {
         maximumLineCount: 2
         elide: Text.ElideRight
     }
-    Text {
-        id: valueText
-        anchors { right: parent.right; rightMargin: Theme.pad(14) + (root.selected ? tick.width + Theme.pad(8) : 0); verticalCenter: parent.verticalCenter }
-        text: root.adjustable && (root.current || root.hovered) ? "◀  " + root.value + "  ▶" : root.value
-        color: root.current ? Theme.bg : Theme.text   // values read as content, not as actions
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
-        font.weight: Font.DemiBold
+    // The ◀ ▶ are small beside the value: they point at it, they are not the value.
+    // The value gives way before the label: a long one (a track named "English – Оригинальная дорожка") is cut with …, and the label keeps at least its own width.
+    // Where the value ends: the row's padding plus the check or › after it.
+    readonly property real rightEdge: Theme.pad(14) + (selected ? tick.width + Theme.pad(8) : 0) + (chevron ? next.width + Theme.pad(6) : 0)
+    readonly property bool showArrows: adjustable && (current || hovered)
+    Row {
+        id: valueRow
+        anchors { right: parent.right; rightMargin: root.rightEdge; verticalCenter: parent.verticalCenter }
+        spacing: Theme.pad(8)
+        Text {
+            id: arrowLeft
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.showArrows
+            text: "◀"
+            color: valueText.color
+            font.family: Theme.font
+            font.pixelSize: Theme.fontCaption
+            font.weight: Font.Normal
+        }
+        Text {
+            id: valueText
+            width: Math.min(implicitWidth, Math.max(Theme.px(96), root.width - Theme.pad(14) - root.rightEdge - Theme.pad(10) - labelText.implicitWidth
+                                                              - (root.showArrows ? 2 * (arrowLeft.implicitWidth + valueRow.spacing) : 0)))
+            text: root.value
+            elide: Text.ElideRight
+            color: root.current ? Theme.bg : Theme.text   // values read as content, not as actions
+            font.family: Theme.font
+            font.pixelSize: Theme.fontBody
+            font.weight: Font.DemiBold
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.showArrows
+            text: "▶"
+            color: valueText.color
+            font.family: Theme.font
+            font.pixelSize: Theme.fontCaption
+            font.weight: Font.Normal
+        }
     }
 
     // The picked row's mark: a shape, not only a colour, dark on the lit row.
@@ -82,17 +118,32 @@ Rectangle {
         color: root.current ? Theme.bg : Theme.accent
     }
 
+    Icon {
+        id: next
+        visible: root.chevron
+        anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+        name: "chevron"
+        size: Theme.px(18)
+        color: root.current ? Theme.inkOnLight : Theme.textFaint
+    }
+    Rectangle {
+        visible: root.separator
+        anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+        height: 1
+        color: Theme.hairline
+    }
+
     // Click targets over the ◀ / ▶ arrows.
     MouseArea {
-        visible: root.adjustable && (root.current || root.hovered)
-        anchors { left: valueText.left; top: parent.top; bottom: parent.bottom }
+        visible: root.showArrows
+        anchors { left: valueRow.left; top: parent.top; bottom: parent.bottom }
         width: Theme.px(30)
         cursorShape: Qt.PointingHandCursor
         onClicked: root.adjust(-1)
     }
     MouseArea {
-        visible: root.adjustable && (root.current || root.hovered)
-        anchors { right: valueText.right; top: parent.top; bottom: parent.bottom }
+        visible: root.showArrows
+        anchors { right: valueRow.right; top: parent.top; bottom: parent.bottom }
         width: Theme.px(30)
         cursorShape: Qt.PointingHandCursor
         onClicked: root.adjust(1)

@@ -145,6 +145,9 @@ qt_add_qml_module(kinazala
         qml/VolumePopup.qml
         qml/ChapterStrip.qml
         qml/SidePanel.qml
+        qml/PanelPage.qml
+        qml/PanelList.qml
+        qml/EdgeProgress.qml
         qml/SubtitlePanel.qml
         qml/AudioPanel.qml
         qml/OnScreenKeyboard.qml

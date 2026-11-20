@@ -1,5 +1,6 @@
 #include "MpvNode.h"
 
+#include <QJSValue>
 #include <QVariantList>
 #include <QVariantMap>
 #include <cmath>
@@ -52,6 +53,11 @@ static char *dupString(const QVariant &v)
 
 void Builder::set(mpv_node *dst, const QVariant &src)
 {
+    // A JavaScript array or object passed from QML (audio-files) arrives wrapped, not as a QVariantList.
+    if (src.metaType() == QMetaType::fromType<QJSValue>()) {
+        set(dst, src.value<QJSValue>().toVariant());
+        return;
+    }
     switch (src.typeId()) {
     case QMetaType::QString:
         dst->format = MPV_FORMAT_STRING;

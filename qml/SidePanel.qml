@@ -62,20 +62,117 @@ FocusScope {
         color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.96)
     }
 
-    Text {
-        id: heading
-        anchors { left: parent.left; leftMargin: Theme.gap(28); top: parent.top; topMargin: Theme.gap(28) }
-        text: root.title
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontTitle
-        font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-        font.weight: Font.DemiBold
+    // Pages: the panel starts on "root"; push() opens a page that slides in from the right, pop() goes back. The title shows where you are: a back chip, the page before, then this page.
+    property string page: "root"
+    property string pageTitle: title
+    property var pageStack: []          // the pages below this one: [{ name, title }]
+    readonly property int depth: pageStack.length
+    property int direction: 1           // which way the last page change went: 1 deeper, -1 back, 0 none
+    property real hintRoom: 0           // the bottom of the card the hint bar takes, while it shows
+    property real pageHeight: 0         // what the page on show needs (its PanelPage `wanted`)
+    function push(name, pageTitleText) {
+        pageStack = pageStack.concat([{ name: page, title: pageTitle }])
+        pageTitle = pageTitleText
+        direction = 1
+        page = name
+    }
+    function pop() {
+        if (depth === 0) return false
+        var e = pageStack[depth - 1]
+        pageStack = pageStack.slice(0, depth - 1)
+        pageTitle = e.title
+        direction = -1
+        page = e.name
+        return true
+    }
+    // The panel gives the page on show its focus (its list); the breadcrumb asks for it back with ▼.
+    signal focusPageRequested()
+    function resetPages() {
+        pageStack = []
+        pageTitle = title
+        direction = 0
+        page = "root"
     }
 
+    // The title follows the pages: on a page below the root, the root title turns faint, becomes the breadcrumb that goes back (click it, or ▲ from the first row and A), and "› Track" slides in after it. Going back plays it in reverse. Two levels at most.
+    property string shownPage: ""       // the page title while it is on show, kept while it fades out
+    onPageTitleChanged: if (depth > 0) shownPage = pageTitle
+    function focusCrumb() { if (depth > 0) crumbFocus.forceActiveFocus() }
     Item {
-        id: body
-        anchors { left: parent.left; right: parent.right; top: heading.bottom; bottom: parent.bottom
-                  leftMargin: Theme.gap(20); rightMargin: Theme.gap(20); topMargin: Theme.gap(16); bottomMargin: Theme.gap(20) }
+        id: heading
+        anchors { left: parent.left; leftMargin: Theme.gap(28); top: parent.top; topMargin: Theme.gap(28) }
+        height: rootText.implicitHeight
+        readonly property bool deep: root.depth > 0
+        // 0 on the root page, 1 on a page below it; everything else follows this one value.
+        property real t: deep ? 1 : 0
+        Behavior on t { NumberAnimation { duration: Theme.move(240); easing.type: Theme.enterEasing } }
+
+        // The breadcrumb's highlight: lit while it has focus, light under the mouse. It reaches past the text so the letters keep their place.
+        Rectangle {
+            x: -Theme.pad(10)
+            y: -Theme.pad(2)
+            width: rootText.width + 2 * Theme.pad(10)
+            height: rootText.height + 2 * Theme.pad(2)
+            radius: Theme.radius
+            opacity: heading.t
+            visible: opacity > 0
+            color: crumbFocus.activeFocus ? Theme.text : crumbMouse.containsMouse ? Theme.fillControl : "transparent"
+            MouseArea {
+                id: crumbMouse
+                anchors.fill: parent
+                enabled: heading.deep
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.pop()
+            }
+        }
+        Item {
+            id: crumbFocus
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) root.pop() }
+            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) root.pop() }
+            Keys.onDownPressed: root.focusPageRequested()
+        }
+        Text {
+            id: rootText
+            text: root.title
+            color: crumbFocus.activeFocus ? Theme.bg : Qt.tint(Theme.text, Qt.rgba(Theme.textFaint.r, Theme.textFaint.g, Theme.textFaint.b, heading.t))
+            font.family: Theme.font
+            font.pixelSize: Theme.fontTitle
+            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+            font.weight: Font.DemiBold
+        }
+        Icon {
+            x: Math.round(rootText.width + Theme.pad(14) + (1 - heading.t) * Theme.px(16))
+            anchors.verticalCenter: parent.verticalCenter
+            name: "chevron"
+            size: Theme.px(18)
+            color: Theme.textFaint
+            opacity: heading.t
+            visible: opacity > 0
+        }
+        Text {
+            x: Math.round(rootText.width + Theme.pad(14) + Theme.px(18) + Theme.pad(10) + (1 - heading.t) * Theme.px(24))
+            text: root.shownPage
+            color: Theme.text
+            opacity: heading.t
+            visible: opacity > 0
+            font.family: Theme.font
+            font.pixelSize: Theme.fontTitle
+            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+            font.weight: Font.DemiBold
+        }
+    }
+
+    // Pages slide inside this clip, so one that leaves stays within the card.
+    Item {
+        anchors.fill: parent
+        clip: true
+        Item {
+            id: body
+            x: Theme.gap(20)
+            y: heading.y + heading.height + Theme.gap(16)
+            width: parent.width - 2 * Theme.gap(20)
+            height: parent.height - y - Theme.gap(20)
+        }
     }
 }

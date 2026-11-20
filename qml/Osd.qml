@@ -236,8 +236,8 @@ FocusScope {
     Item {
         id: bottomBar
         width: parent.width
-        // The last 24 px is the bottom edge; a TV's safe area may want more.
-        readonly property real baseH: Theme.px(26 + 8 + 30 + 18 + 48) + Math.max(Theme.px(24), Theme.safeY)
+        // Under the buttons: room for the caption of the focused one (8 px gap + a 13 px line) and then the bottom edge, which a TV's safe area may want more of.
+        readonly property real baseH: Theme.px(26 + 8 + 30 + 18 + 48) + Math.max(Theme.px(36), Theme.safeY + Theme.px(22))
         readonly property real stripH: osd.hasChapters ? Theme.px(210) : 0
         height: baseH + stripH
         y: osd.height - baseH - (osd.chaptersOpen ? stripH : 0)
@@ -314,7 +314,6 @@ FocusScope {
                 focus: !osd.canGoto
                 anchors.right: parent.right
                 anchors.rightMargin: -Theme.px(8)
-                dim: true
                 text: osd.showRemaining ? "-" + Theme.formatTime(bottomBar.dur - bottomBar.pos) : Theme.formatTime(bottomBar.dur)
                 onClicked: osd.toggleRemaining()
             }
@@ -344,6 +343,7 @@ FocusScope {
                 icon: osd.autoplay ? "autoplay" : "stopAfter"
                 tip: osd.autoplay ? qsTr("After this episode: play the next") : qsTr("After this episode: stop")
                 tipDelay: 0   // a live value: shown as soon as you move here
+                tipLeft: true
                 onActivated: osd.action("autoplay")
             }
 
@@ -369,7 +369,7 @@ FocusScope {
                 // Play is the main control: a little larger than the rest, in a wider slot so the others keep their spacing.
                 Slot {
                     width: Theme.controlH + Theme.pad(12)
-                    Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
+                    Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); tipGap: Theme.pad(4); icon: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
                 }
                 Slot {
                     Button {

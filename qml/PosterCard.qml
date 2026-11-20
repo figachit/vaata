@@ -126,22 +126,9 @@ Item {
 
         // Progress: a thin bar flush with the bottom edge. A film or episode shows how far in it is. A show shows episodes watched, only while under way. The dark track keeps it readable on light covers.
         readonly property bool progressShown: root.showProgress && (root.card.progress || 0) > 0
-        Rectangle {
-            id: progressTrack
+        EdgeProgress {
             visible: frame.progressShown
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Theme.px(6)
-            // A plain rectangle; only the bottom corners follow the cover's own.
-            bottomLeftRadius: Theme.coverRadius
-            bottomRightRadius: Theme.coverRadius
-            color: Theme.trackOnArt
-            Rectangle {
-                width: Math.max(1, Math.round(parent.width * Math.min(1, root.card.progress || 0)))
-                height: parent.height
-                bottomLeftRadius: parent.bottomLeftRadius
-                bottomRightRadius: width >= parent.width ? parent.bottomRightRadius : 0
-                color: Theme.accent
-            }
+            value: root.card.progress || 0
         }
 
         // Badges: state at the top right. The heart sits in the corner; other state to its left.

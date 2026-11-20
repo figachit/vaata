@@ -1,32 +1,36 @@
 import QtQuick
 
-// Audio track choice, night mode, speed and audio delay. Moving only
-// highlights; A (or a click) switches track, ◀▶ adjust options.
+// Audio track, night mode, speed and audio delay. Moving only highlights; ◀▶
+// change the track (or the option) in place, A opens the list of tracks when
+// there are several and picks in it. B goes back, then closes.
 SidePanel {
     id: panel
     title: qsTr("Audio")
     // The hints take room only while they show (they're on demand).
-    bodyHeight: list.contentHeight + (hint.shown ? hint.height + Theme.px(12) : 0)
+    hintRoom: hint.shown ? hint.height + Theme.px(12) : 0
+    bodyHeight: pageHeight + hintRoom
     property var mpv
     signal closed()
     onDismissRequested: close()
 
     function show() {
+        resetPages()
         open = true
-        var sel = -1
-        for (var i = 0; i < rows.length; ++i) {
-            if (rows[i].kind === "track" && String(rows[i].id) === mpv.aid) { sel = i; break }
-            if (sel < 0 && rows[i].kind !== "header") sel = i   // else the first row that isn't a heading
-        }
-        list.currentIndex = Math.max(0, sel)
-        list.forceActiveFocus()
+        rootList.focusStart()
     }
     function close() { open = false; closed() }
+    function focusPage() {
+        if (!open) return
+        if (page === "root") rootList.forceActiveFocus()
+        else trackList.focusStart()
+    }
+    onPageChanged: Qt.callLater(focusPage)
+    onFocusPageRequested: focusPage()
 
     readonly property var speeds: [0.75, 0.9, 1.0, 1.1, 1.25, 1.5]
     property real audioDelay: 0
 
-    readonly property var rows: {
+    readonly property var tracks: {
         var out = []
         var list = mpv ? mpv.tracks : []
         for (var i = 0; i < list.length; ++i) {
@@ -38,26 +42,40 @@ SidePanel {
             if (ch) tags.push(ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : ch + " ch")
             if (t.external) tags.push(qsTr("External"))
             if (t["default"]) tags.push(qsTr("Default"))
-            out.push({ kind: "track", id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " – " + t.title : ""), detail: tags.join(" · ") })
+            out.push({ id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " – " + t.title : ""), detail: tags.join(" · ") })
         }
-        // The heading names the options below the tracks; with no tracks it would head the whole list.
-        if (out.length > 0) out.push({ kind: "header", label: qsTr("Options") })
-        out.push({ kind: "night", label: qsTr("Night mode"), detail: qsTr("Evens out loud and quiet scenes") })
-        out.push({ kind: "speed", label: qsTr("Speed") })
-        out.push({ kind: "delay", label: qsTr("Audio delay") })
         return out
     }
-
-    function valueFor(r) {
-        switch (r.kind) {
-        case "night": return settings.nightMode ? qsTr("On") : qsTr("Off")
-        case "speed": return mpv.speed.toFixed(2).replace(/0$/, "") + "×"
-        case "delay": return (audioDelay > 0 ? "+" : "") + audioDelay.toFixed(2) + " s"
-        }
-        return ""
+    function trackIndex() {
+        for (var i = 0; i < tracks.length; ++i) if (String(tracks[i].id) === mpv.aid) return i
+        return 0
     }
-    function adjust(r, dir) {
-        switch (r.kind) {
+    function trackLabel() { return tracks.length ? tracks[trackIndex()].label : "" }
+    function cycleTrack(dir) {
+        if (tracks.length < 2) return
+        mpv.setProp("aid", tracks[(trackIndex() + dir + tracks.length) % tracks.length].id)
+    }
+
+    readonly property var rootRows: {
+        var r = []
+        if (tracks.length === 0) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this file") })
+        else if (tracks.length === 1) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: tracks[0].label, detail: tracks[0].detail })
+        else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: true, value: function() { return panel.trackLabel() } })
+        r.push({ id: "sep", kind: "separator" })
+        r.push({ id: "night", label: qsTr("Night mode"), detail: qsTr("Evens out loud and quiet scenes"),
+                 value: function() { return settings.nightMode ? qsTr("On") : qsTr("Off") } })
+        r.push({ id: "speed", label: qsTr("Speed"), adjustable: true, value: function() { return mpv.speed.toFixed(2).replace(/0$/, "") + "×" } })
+        r.push({ id: "delay", label: qsTr("Audio delay"), adjustable: true,
+                 value: function() { return (panel.audioDelay > 0 ? "+" : "") + panel.audioDelay.toFixed(2) + " s" } })
+        return r
+    }
+    readonly property var trackRows: tracks.map(function(t) {
+        return { id: "t" + t.id, kind: "opt", label: t.label, detail: t.detail, selected: function() { return String(t.id) === panel.mpv.aid } }
+    })
+
+    function adjust(row, dir) {
+        switch (row.id) {
+        case "track": cycleTrack(dir); break
         case "night": settings.nightMode = !settings.nightMode; break
         case "speed":
             var idx = speeds.indexOf(Math.round(mpv.speed * 100) / 100)
@@ -71,39 +89,32 @@ SidePanel {
         }
     }
 
-    ListView {
-        id: list
-        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
-        clip: true
-        spacing: Theme.pad(2)
-        model: panel.rows
-        delegate: SettingRow {
-            width: list.width
-            header: modelData.kind === "header"
-            label: modelData.label
-            detail: modelData.detail || ""
-            value: panel.valueFor(modelData)
-            adjustable: modelData.kind === "speed" || modelData.kind === "delay"
-            selected: modelData.kind === "track" && String(modelData.id) === panel.mpv.aid
-            current: ListView.isCurrentItem && list.activeFocus && modelData.kind !== "header"
-            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
-            onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; panel.adjust(panel.rows[index], dir) }
+    PanelPage {
+        host: panel
+        name: "root"
+        wanted: rootList.contentHeight
+        PanelList {
+            id: rootList
+            anchors.fill: parent
+            onUpAtTop: panel.focusCrumb()
+            rows: panel.rootRows
+            onActivated: (row) => {
+                if (row.id === "track") panel.push("tracks", qsTr("Track"))
+                else panel.adjust(row, 1)
+            }
+            onAdjusted: (row, dir) => panel.adjust(row, dir)
         }
-        function step(dir) {
-            var i = currentIndex + dir
-            while (i >= 0 && i < count && panel.rows[i].kind === "header") i += dir
-            if (i >= 0 && i < count) currentIndex = i
-        }
-        Keys.onUpPressed: step(-1)
-        Keys.onDownPressed: step(1)
-        Keys.onLeftPressed: panel.adjust(panel.rows[currentIndex], -1)
-        Keys.onRightPressed: panel.adjust(panel.rows[currentIndex], 1)
-        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; activate() }
-        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; activate() }
-        function activate() {
-            var r = panel.rows[currentIndex]
-            if (r.kind === "track") panel.mpv.setProp("aid", r.id)
-            else panel.adjust(r, 1)
+    }
+    PanelPage {
+        host: panel
+        name: "tracks"
+        wanted: trackList.contentHeight
+        PanelList {
+            id: trackList
+            anchors.fill: parent
+            onUpAtTop: panel.focusCrumb()
+            rows: panel.trackRows
+            onActivated: (row) => { for (var i = 0; i < panel.tracks.length; ++i) if ("t" + panel.tracks[i].id === row.id) panel.mpv.setProp("aid", panel.tracks[i].id) }
         }
     }
 
@@ -111,11 +122,14 @@ SidePanel {
         id: hint
         visible: shown
         anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
-        hints: [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
+        hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+                                     : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace || e.key === Qt.Key_F2) close()
+        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat && !pop()) close() }
+        else if (e.key === Qt.Key_Up && depth > 0) focusCrumb()
+        else if (e.key === Qt.Key_F2) close()
         else app.keyMissed(e)
         // Keep every key inside the panel (see SubtitlePanel).
         e.accepted = true

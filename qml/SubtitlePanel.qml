@@ -1,20 +1,18 @@
 import QtQuick
 
-// Subtitle picker beside the playing video. Moving through the list only
-// highlights; A (or a click) switches to that track and the panel stays open
-// so the result is visible. B closes. LB/RB or ▲ to the tab row switch tabs.
+// Subtitle picker beside the playing video. The first page is short: the
+// track (◀▶ change it in place, A opens the list when there are several),
+// Find online, and, while a subtitle is on, its delay and Appearance. A list
+// or page slides in from the right; moving only highlights, A picks and the
+// panel stays open so the result is visible. B goes back, then closes.
 SidePanel {
     id: panel
     title: qsTr("Subtitles")
-    // The card fits the open tab and grows or shrinks when the tab changes.
-    bodyHeight: tabRow.height + (tab === 0 ? Theme.px(14) + trackList.contentHeight
-                                 : tab === 1 ? Theme.px(14) + styleList.contentHeight
-                                 : onlineEmpty.visible ? Theme.px(14) + onlineEmpty.height
-                                 : onlineList.anchors.topMargin + Math.max(onlineList.contentHeight, 0))
-                + (hint.shown ? hint.height + Theme.px(12) : 0)
+    // The card fits the page on show and grows or shrinks when the page changes.
+    hintRoom: hint.shown ? hint.height + Theme.px(12) : 0
+    bodyHeight: pageHeight + hintRoom
     property var mpv
     property var info: ({})
-    property int tab: 0                // 0 tracks, 1 style, 2 online
     property var onlineResults: []
     property string onlineStatus: ""
     // Why there are no online results, for an illustrated state: "nokey",
@@ -28,25 +26,31 @@ SidePanel {
     onDismissRequested: close()
 
     function show() {
-        tab = 0
+        resetPages()
         open = true
-        var sel = 0
-        for (var i = 0; i < tracks.length; ++i)
-            if (String(tracks[i].id) === mpv.sid) sel = i
-        trackList.currentIndex = sel
-        trackList.forceActiveFocus()
+        rootList.focusStart()
     }
     function close() {
         open = false
         closed()
     }
+    function focusPage() {
+        if (!open) return
+        if (page === "root") rootList.forceActiveFocus()
+        else if (page === "tracks") trackList.focusStart()
+        else if (page === "look") lookList.forceActiveFocus()
+        else if (onlineRows.length > 0) onlineList.forceActiveFocus()
+        else panel.forceActiveFocus()   // nothing to pick: keys still reach the panel (B goes back)
+    }
+    onPageChanged: Qt.callLater(focusPage)
+    onFocusPageRequested: focusPage()
     // A new video (Play next): the old search results are for the old one.
     onInfoChanged: {
         searchedOnline = false
         onlineResults = []
         onlineKind = ""
         onlineStatus = ""
-        if (tab === 2 && open) searchOnline()
+        if (page === "online" && open) searchOnline()
     }
 
     readonly property var tracks: {
@@ -66,88 +70,18 @@ SidePanel {
         }
         return out
     }
+    readonly property bool hasSubs: tracks.length > 1
+    // Delay and Appearance do nothing without a subtitle, so they show only with one.
+    readonly property bool subOn: hasSubs && !!mpv && mpv.sid !== "no" && mpv.sid !== ""
+    function isPicked(t) { return String(t.id) === mpv.sid || (t.id === "no" && (mpv.sid === "no" || mpv.sid === "")) }
+    function trackIndex() {
+        for (var i = 0; i < tracks.length; ++i) if (isPicked(tracks[i])) return i
+        return 0
+    }
+    function pickTrack(t) { mpv.setProp("sid", t.id === "no" ? "no" : t.id) }
+    function cycleTrack(dir) { pickTrack(tracks[(trackIndex() + dir + tracks.length) % tracks.length]) }
 
-    // --- Tabs ----------------------------------------------------------------
-    Row {
-        id: tabRow
-        spacing: Theme.pad(6)
-        ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "LB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
-        Repeater {
-            model: [qsTr("Tracks"), qsTr("Style"), qsTr("Online")]
-            Rectangle {
-                readonly property bool sel: index === panel.tab
-                height: Theme.controlH - Theme.pad(10)
-                width: tabLabel.implicitWidth + Theme.px(24)
-                radius: height / 2
-                color: sel && tabFocus.activeFocus ? Theme.text : sel ? Theme.fillSelected : "transparent"
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { panel.switchTab(index - panel.tab); panel.focusContent() }
-                    hoverEnabled: true
-                }
-                Text {
-                    id: tabLabel
-                    anchors.centerIn: parent
-                    text: modelData
-                    color: parent.sel && tabFocus.activeFocus ? Theme.bg : parent.sel ? Theme.text : Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
-                    font.weight: Font.DemiBold
-                }
-            }
-        }
-        ButtonGlyph { visible: app.hintsShown && !keyInjector.mouseActive; btn: "RB"; size: Theme.px(22); anchors.verticalCenter: parent.verticalCenter }
-    }
-    // Focus target for the tab row (the pills highlight while it has focus).
-    Item {
-        id: tabFocus
-        Keys.onLeftPressed: panel.switchTab(-1)
-        Keys.onRightPressed: panel.switchTab(1)
-        Keys.onDownPressed: panel.focusContent()
-        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; panel.focusContent() }
-        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; panel.focusContent() }
-    }
-
-    function switchTab(delta) {
-        var t = Math.max(0, Math.min(2, tab + delta))
-        if (t === tab) return
-        tab = t
-        if (tab === 2 && !searchedOnline) searchOnline()
-    }
-    function focusContent() {
-        if (tab === 0) trackList.forceActiveFocus()
-        else if (tab === 1) styleList.forceActiveFocus()
-        else onlineList.forceActiveFocus()
-    }
-
-    // --- Tracks --------------------------------------------------------------
-    ListView {
-        id: trackList
-        visible: panel.tab === 0
-        anchors { top: tabRow.bottom; topMargin: Theme.pad(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
-        clip: true
-        spacing: Theme.pad(2)
-        model: panel.tracks
-        highlightMoveDuration: 120
-        delegate: SettingRow {
-            width: trackList.width
-            label: modelData.label
-            detail: modelData.detail
-            selected: String(modelData.id) === panel.mpv.sid || (modelData.id === "no" && (panel.mpv.sid === "no" || panel.mpv.sid === ""))
-            current: ListView.isCurrentItem && trackList.activeFocus
-            onClicked: { trackList.forceActiveFocus(); trackList.currentIndex = index; trackList.activate() }
-        }
-        Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        function activate() {
-            var t = panel.tracks[currentIndex]
-            if (t) panel.mpv.setProp("sid", t.id === "no" ? "no" : t.id)
-        }
-        Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; activate() }
-        Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; activate() }
-    }
-
-    // --- Style ---------------------------------------------------------------
+    // --- Root ----------------------------------------------------------------
     readonly property var colors: [
         { name: qsTr("White"), value: "#FFFFFFFF" }, { name: qsTr("Yellow"), value: "#FFFFE14D" },
         { name: qsTr("Cyan"), value: "#FF7FE6FF" }, { name: qsTr("Green"), value: "#FF9BF29B" },
@@ -159,20 +93,70 @@ SidePanel {
         return 0
     }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
+    function delayText() { var d = mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s" }
 
-    readonly property var styleRows: [
-        { key: "delay", label: qsTr("Delay") },
-        { key: "size", label: qsTr("Size") },
-        { key: "leading", label: qsTr("Line height") },
-        { key: "pos", label: qsTr("Position") },
-        { key: "color", label: qsTr("Color") },
-        { key: "bg", label: qsTr("Background") },
-        { key: "place", label: qsTr("Ignore embedded styling") },
-        { key: "reset", label: qsTr("Reset to defaults") },
-    ]
+    readonly property var rootRows: {
+        var r = []
+        // Off and one subtitle: ◀▶ or A flips between them, there is no list to open.
+        if (!hasSubs) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this file") })
+        else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: tracks.length > 2,
+                      value: function() { return panel.tracks[panel.trackIndex()].label } })
+        r.push({ id: "online", label: qsTr("Find online"), chevron: true,
+                 detail: function() { return opensubs.configured ? "" : qsTr("Needs a free API key") } })
+        if (subOn) {
+            r.push({ id: "sep", kind: "separator" })
+            r.push({ id: "delay", label: qsTr("Delay"), adjustable: true, value: function() { return panel.delayText() } })
+            r.push({ id: "look", label: qsTr("Appearance"), chevron: true,
+                     value: function() { return Math.round(settings.subScale * 100) + "% · " + panel.colors[panel.colorIndex()].name } })
+        }
+        return r
+    }
+    function openOnline() {
+        push("online", qsTr("Find online"))
+        if (!searchedOnline || onlineKind === "nokey") searchOnline()
+    }
+
+    PanelPage {
+        host: panel
+        name: "root"
+        wanted: rootList.contentHeight
+        PanelList {
+            id: rootList
+            anchors.fill: parent
+            onUpAtTop: panel.focusCrumb()
+            rows: panel.rootRows
+            onActivated: (row) => {
+                if (row.id === "track") { if (panel.tracks.length > 2) panel.push("tracks", qsTr("Track")); else panel.cycleTrack(1) }
+                else if (row.id === "online") panel.openOnline()
+                else if (row.id === "look") panel.push("look", qsTr("Appearance"))
+            }
+            onAdjusted: (row, dir, fast) => {
+                if (row.id === "track") panel.cycleTrack(dir)
+                else if (row.id === "delay") panel.mpv.setProp("sub-delay", Math.round((panel.mpv.subDelay + dir * (fast ? 0.5 : 0.1)) * 10) / 10)
+            }
+        }
+    }
+
+    // --- Tracks --------------------------------------------------------------
+    readonly property var trackRows: tracks.map(function(t) {
+        return { id: "t" + t.id, kind: "opt", label: t.label, detail: t.detail, selected: function() { return panel.isPicked(t) } }
+    })
+    PanelPage {
+        host: panel
+        name: "tracks"
+        wanted: trackList.contentHeight
+        PanelList {
+            id: trackList
+            anchors.fill: parent
+            onUpAtTop: panel.focusCrumb()
+            rows: panel.trackRows
+            onActivated: (row) => { for (var i = 0; i < panel.tracks.length; ++i) if ("t" + panel.tracks[i].id === row.id) panel.pickTrack(panel.tracks[i]) }
+        }
+    }
+
+    // --- Appearance ----------------------------------------------------------
     function styleValue(key) {
         switch (key) {
-        case "delay": var d = panel.mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s"
         case "size": return Math.round(settings.subScale * 100) + "%"
         case "leading": return settings.subLeading.toFixed(2)
         case "pos": return settings.subLift + "%"
@@ -182,9 +166,8 @@ SidePanel {
         }
         return ""
     }
-    function adjust(key, dir, fast) {
+    function adjust(key, dir) {
         switch (key) {
-        case "delay": mpv.setProp("sub-delay", Math.round((mpv.subDelay + dir * (fast ? 0.5 : 0.1)) * 10) / 10); break
         case "size": settings.subScale = Math.round(clamp(settings.subScale + dir * 0.1, 0.5, 2.5) * 10) / 10; break
         case "leading": settings.subLeading = Math.round(clamp(settings.subLeading + dir * 0.05, 1.0, 2.0) * 100) / 100; break
         case "pos": settings.subLift = clamp(settings.subLift + dir, 0, 50); break
@@ -193,37 +176,35 @@ SidePanel {
         case "place": settings.subStandardPlacement = !settings.subStandardPlacement; break
         }
     }
-
-    ListView {
-        id: styleList
-        visible: panel.tab === 1
-        anchors { top: tabRow.bottom; topMargin: Theme.pad(14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
-        clip: true
-        spacing: Theme.pad(2)
-        model: panel.styleRows
-        delegate: SettingRow {
-            width: styleList.width
-            label: modelData.label
-            value: panel.styleValue(modelData.key)
-            adjustable: modelData.key !== "reset"
-            current: ListView.isCurrentItem && styleList.activeFocus
-            onClicked: { styleList.forceActiveFocus(); styleList.currentIndex = index; styleList.activate() }
-            onAdjust: (dir) => { styleList.forceActiveFocus(); styleList.currentIndex = index; panel.adjust(panel.styleRows[index].key, dir, false) }
-        }
-        Keys.onUpPressed: if (currentIndex === 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        Keys.onLeftPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, -1, e.isAutoRepeat)
-        Keys.onRightPressed: (e) => panel.adjust(panel.styleRows[currentIndex].key, 1, e.isAutoRepeat)
-        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
-        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-        function activate() {
-            if (panel.styleRows[currentIndex].key === "reset") {
-                mpv.setProp("sub-delay", 0)
-                settings.subScale = 1.0; settings.subLift = 7
-                settings.subLeading = 1.4   // (the font is chosen in Settings only)
-                settings.subColor = "#FFFFFFFF"; settings.subBackground = 0
-                settings.subStandardPlacement = false
-            } else {
-                panel.adjust(panel.styleRows[currentIndex].key, 1, false)
+    readonly property var lookRows: {
+        var keys = [["size", qsTr("Size")], ["leading", qsTr("Line height")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
+                    ["bg", qsTr("Background")], ["place", qsTr("Ignore embedded styling")]]
+        var r = keys.map(function(k) {
+            return { id: k[0], label: k[1], adjustable: true, value: function() { return panel.styleValue(k[0]) } }
+        })
+        r.push({ id: "reset", label: qsTr("Reset to defaults") })
+        return r
+    }
+    PanelPage {
+        host: panel
+        name: "look"
+        wanted: lookList.contentHeight
+        PanelList {
+            id: lookList
+            anchors.fill: parent
+            onUpAtTop: panel.focusCrumb()
+            rows: panel.lookRows
+            onAdjusted: (row, dir) => { if (row.id !== "reset") panel.adjust(row.id, dir) }
+            onActivated: (row) => {
+                if (row.id === "reset") {
+                    panel.mpv.setProp("sub-delay", 0)
+                    settings.subScale = 1.0; settings.subLift = 7
+                    settings.subLeading = 1.4   // (the font is chosen in Settings only)
+                    settings.subColor = "#FFFFFFFF"; settings.subBackground = 0
+                    settings.subStandardPlacement = false
+                } else {
+                    panel.adjust(row.id, 1)
+                }
             }
         }
     }
@@ -251,6 +232,7 @@ SidePanel {
             panel.onlineResults = items
             panel.onlineStatus = ""
             panel.onlineKind = items.length ? "" : "none"
+            if (panel.page === "online") Qt.callLater(panel.focusPage)
         }
         function onError(message) { panel.onlineStatus = message; panel.onlineKind = "error" }
         function onDownloaded(path) {
@@ -259,57 +241,117 @@ SidePanel {
             if (forVideo !== panel.info.path) return   // video changed meanwhile; the file is kept next to it
             panel.onlineStatus = qsTr("Downloaded")
             panel.subtitleAdded(path)
+            if (panel.open && panel.page === "online") panel.pop()   // the new subtitle is on; show it on the first page
         }
     }
+    readonly property var onlineRows: onlineResults.map(function(res, i) {
+        return { id: "r" + i, label: mpv.languageName(res.language) + (res.hashMatch ? "  ★" : ""), detail: res.name,
+                 value: res.downloads > 1000 ? Math.round(res.downloads / 1000) + "k" : String(res.downloads) }
+    })
 
-    EmptyState {
-        id: onlineEmpty
-        visible: panel.tab === 2 && panel.onlineKind !== "" && !opensubs.busy
-        anchors { top: tabRow.bottom; topMargin: Theme.pad(14); horizontalCenter: parent.horizontalCenter }
-        width: parent.width
-        compact: true
-        art: panel.onlineKind === "error" ? "offline" : "subtitles"
-        error: panel.onlineKind === "error"
-        title: panel.onlineKind === "nokey" ? qsTr("Online subtitles are off")
-             : panel.onlineKind === "none" ? qsTr("No subtitles found")
-             : qsTr("Couldn't search OpenSubtitles")
-        message: panel.onlineKind === "nokey" ? qsTr("Add an OpenSubtitles API key in Settings to search online.")
-               : panel.onlineKind === "none" ? qsTr("OpenSubtitles has nothing for this video yet.")
-               : panel.onlineStatus
-    }
-    Text {
-        visible: panel.tab === 2 && panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
-        anchors { top: tabRow.bottom; topMargin: Theme.gap(18); left: parent.left; right: parent.right; leftMargin: Theme.pad(14) }
-        text: opensubs.busy ? qsTr("Working…") : panel.onlineStatus
-        color: Theme.textDim
-        wrapMode: Text.Wrap
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
-    }
-    ListView {
-        id: onlineList
-        visible: panel.tab === 2
-        anchors { top: tabRow.bottom; topMargin: Theme.px(panel.onlineStatus !== "" ? 60 : 14); left: parent.left; right: parent.right; bottom: hint.shown ? hint.top : parent.bottom }
-        clip: true
-        spacing: Theme.pad(2)
-        model: panel.onlineResults
-        delegate: SettingRow {
-            width: onlineList.width
-            label: panel.mpv.languageName(modelData.language) + (modelData.hashMatch ? "  ★" : "")
-            detail: modelData.name
-            value: modelData.downloads > 1000 ? Math.round(modelData.downloads / 1000) + "k" : modelData.downloads
-            current: ListView.isCurrentItem && onlineList.activeFocus
-            onClicked: { onlineList.forceActiveFocus(); onlineList.currentIndex = index; onlineList.activate() }
+    PanelPage {
+        id: onlinePage
+        host: panel
+        name: "online"
+        wanted: panel.onlineKind === "nokey" ? keyCard.height
+              : onlineEmpty.visible ? onlineEmpty.height
+              : (statusText.visible ? statusText.height + Theme.pad(14) : 0) + onlineList.contentHeight
+
+        // No key: what online subtitles are and how to turn them on.
+        Column {
+            id: keyCard
+            visible: panel.onlineKind === "nokey"
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
+            spacing: Theme.gap(14)
+            Text {
+                width: parent.width
+                text: qsTr("Online subtitles are off")
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+            }
+            Text {
+                width: parent.width
+                text: qsTr("Kinazala can search OpenSubtitles for this video. It needs a free API key, once.")
+                color: Theme.textDim
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                lineHeight: 1.15
+                wrapMode: Text.Wrap
+            }
+            Repeater {
+                model: [qsTr("Create a free account at opensubtitles.com, then get an API key at opensubtitles.com/consumers."),
+                        qsTr("In Settings, under Online subtitles, paste it into API key."),
+                        qsTr("Come back here. The search starts by itself.")]
+                Item {
+                    width: keyCard.width
+                    height: Math.max(Theme.chipH, stepText.implicitHeight)
+                    Rectangle {
+                        width: Theme.chipH
+                        height: width
+                        radius: width / 2
+                        color: Theme.fillControl
+                        Text {
+                            anchors.centerIn: parent
+                            text: index + 1
+                            color: Theme.text
+                            font.family: Theme.font
+                            font.pixelSize: Theme.fontCaption
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    Text {
+                        id: stepText
+                        anchors { left: parent.left; leftMargin: Theme.chipH + Theme.pad(10); right: parent.right }
+                        text: modelData
+                        color: Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontBody
+                        lineHeight: 1.15
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
         }
-        Keys.onUpPressed: if (currentIndex <= 0) tabFocus.forceActiveFocus(); else decrementCurrentIndex()
-        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
-        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-        function activate() {
-            var r = panel.onlineResults[currentIndex]
-            if (r && !opensubs.busy) {
-                panel.onlineStatus = qsTr("Downloading…")
-                panel.downloadFor = panel.info.path
-                opensubs.download(r.fileId, panel.info.path, r.language)
+
+        EmptyState {
+            id: onlineEmpty
+            visible: (panel.onlineKind === "none" || panel.onlineKind === "error") && !opensubs.busy
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width
+            compact: true
+            art: panel.onlineKind === "error" ? "offline" : "subtitles"
+            error: panel.onlineKind === "error"
+            title: panel.onlineKind === "none" ? qsTr("No subtitles found") : qsTr("Couldn't search OpenSubtitles")
+            message: panel.onlineKind === "none" ? qsTr("OpenSubtitles has nothing for this video yet.") : panel.onlineStatus
+        }
+        Text {
+            id: statusText
+            visible: panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14) }
+            text: opensubs.busy ? qsTr("Working…") : panel.onlineStatus
+            color: Theme.textDim
+            wrapMode: Text.Wrap
+            font.family: Theme.font
+            font.pixelSize: Theme.fontBody
+        }
+        PanelList {
+            id: onlineList
+            visible: panel.onlineKind === ""
+            y: statusText.visible ? statusText.height + Theme.pad(14) : 0
+            width: parent.width
+            height: parent.height - y
+            onUpAtTop: panel.focusCrumb()
+            rows: panel.onlineRows
+            onActivated: (row) => {
+                var res = panel.onlineResults[panel.onlineRows.indexOf(row)]
+                if (res && !opensubs.busy) {
+                    panel.onlineStatus = qsTr("Downloading…")
+                    panel.downloadFor = panel.info.path
+                    opensubs.download(res.fileId, panel.info.path, res.language)
+                }
             }
         }
     }
@@ -318,15 +360,17 @@ SidePanel {
         id: hint
         visible: shown   // takes room only while it shows (hints are on demand)
         anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
-        hints: panel.tab === 1
-               ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
-               : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Close") }]
+        hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+             : panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Back") }]
+             : panel.page === "online" && panel.onlineRows.length > 0 ? [{ btn: "A", text: qsTr("Download") }, { btn: "B", text: qsTr("Back") }]
+             : panel.page === "online" ? [{ btn: "B", text: qsTr("Back") }]
+             : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_PageUp) { switchTab(-1); focusContent(); e.accepted = true }
-        else if (e.key === Qt.Key_PageDown) { switchTab(1); focusContent(); e.accepted = true }
-        else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace || e.key === Qt.Key_F1) close()
+        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat && !pop()) close() }
+        else if (e.key === Qt.Key_Up && depth > 0) focusCrumb()   // a page with nothing to pick (no key yet)
+        else if (e.key === Qt.Key_F1) close()
         else app.keyMissed(e)
         // Everything else stops here: unhandled arrows must not seek the
         // video or move focus to the player controls behind the panel.

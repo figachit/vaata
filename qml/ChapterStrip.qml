@@ -2,14 +2,15 @@ import QtQuick
 import QtQuick.Window
 
 // The chapter row under the player's controls: a frame from the start of
-// each chapter (taken in the background), the playing one marked. A (or a
+// each chapter (taken in the background), the playing one marked by its progress bar. A (or a
 // click) jumps to a chapter.
 ListView {
     id: chapterList
     property var overlay        // the Osd
-    property var bar             // its bottom block: stripH
+    property var bar             // its bottom block: baseH, stripH
     property Item buttonsRow     // the row above: the strip sits under it
-    y: chapterList.buttonsRow.y + chapterList.buttonsRow.height + Theme.px(28)
+    // Under the buttons and their caption, and never above the bar's own height: closed, the strip must lie wholly below the screen edge.
+    y: Math.max(chapterList.buttonsRow.y + chapterList.buttonsRow.height + Theme.px(28), chapterList.bar.baseH)
     width: parent.width
     height: chapterList.bar.stripH - Theme.px(36)
     orientation: ListView.Horizontal
@@ -37,6 +38,10 @@ ListView {
         required property var modelData
         readonly property bool isCurrent: ListView.isCurrentItem && chapterList.activeFocus
         readonly property bool isPlaying: chapterList.overlay.mpv && chapterList.overlay.mpv.chapter === index
+        // How far the playing chapter has come: from its start to the next chapter's (or the end).
+        readonly property real chapterEnd: chapterList.overlay.mpv ? (index + 1 < chapterList.count ? chapterList.model[index + 1].time : chapterList.overlay.mpv.duration) : 0
+        readonly property real fraction: !isPlaying || chapterEnd <= modelData.time ? 0
+            : Math.max(0, Math.min(1, (chapterList.overlay.mpv.position - modelData.time) / (chapterEnd - modelData.time)))
         property string thumb: ""
         width: Theme.px(220)
         height: chapterList.height
@@ -61,11 +66,11 @@ ListView {
                 asynchronous: true
                 sourceSize.width: width * Screen.devicePixelRatio // not the full video frame
             }
-            Badge {
-                kind: "current"
-                text: qsTr("Now")
-                shown: chapterTile.isPlaying
-                anchors { top: parent.top; right: parent.right; margins: Theme.pad(6) }
+            // How far into the playing chapter (the same bar as on the covers).
+            EdgeProgress {
+                visible: chapterTile.isPlaying
+                value: chapterTile.fraction
+                cornerRadius: Theme.radius
             }
             Rectangle {
                 anchors { fill: parent; margins: -Theme.px(3) }
