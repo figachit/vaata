@@ -148,6 +148,9 @@ qt_add_qml_module(kinazala
         qml/PanelPage.qml
         qml/PanelList.qml
         qml/EdgeProgress.qml
+        qml/CapText.qml
+        qml/EntryField.qml
+        qml/FieldAction.qml
         qml/SubtitlePanel.qml
         qml/AudioPanel.qml
         qml/OnScreenKeyboard.qml

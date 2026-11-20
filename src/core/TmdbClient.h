@@ -31,6 +31,8 @@ public:
     void season(int tvId, int season, Callback cb);
     // All posters and backdrops: textless ones, the metadata language and English.
     void images(bool tv, int id, Callback cb);
+    // The genre list (id and name, in the metadata language) that search results refer to by number.
+    void genres(bool tv, Callback cb);
 
     // Checks a key against /authentication; cb gets the HTTP status (0 = no network).
     void verify(const QString &key, const std::function<void(int status)> &cb);

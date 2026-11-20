@@ -11,8 +11,12 @@ Item {
     property bool raised: false
     property bool centered: false   // centre the logo/name in the width
 
+    // The text ends below its last baseline (descenders, line spacing), so the words above something look further from it than a logo's cut edge does. With this on, a logo leaves the same room below it, and the two read alike.
+    property bool matchTextGap: false
+    readonly property real belowBaseline: label.lineCount > 0 ? label.implicitHeight / label.lineCount - label.baselineOffset : 0
+
     readonly property bool showingLogo: logo !== "" && img.status === Image.Ready
-    implicitHeight: showingLogo ? img.paintedHeight : label.implicitHeight
+    implicitHeight: showingLogo ? img.paintedHeight + (matchTextGap ? Math.round(belowBaseline) : 0) : label.implicitHeight
     height: implicitHeight
 
     Image {

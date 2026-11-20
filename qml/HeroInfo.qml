@@ -55,6 +55,7 @@ Item {
             title: parent.c ? parent.c.title : ""
             logo: parent.c && parent.c.logo ? parent.c.logo : ""
             raised: true
+            matchTextGap: true
         }
         Text {
             width: parent.width

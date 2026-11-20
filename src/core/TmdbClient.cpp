@@ -40,6 +40,11 @@ void TmdbClient::images(bool tv, int id, Callback cb)
     get(QStringLiteral("/%1/%2/images").arg(tv ? "tv" : "movie").arg(id), q, std::move(cb));
 }
 
+void TmdbClient::genres(bool tv, Callback cb)
+{
+    get(QStringLiteral("/genre/%1/list").arg(tv ? "tv" : "movie"), {}, std::move(cb));
+}
+
 void TmdbClient::verify(const QString &rawKey, const std::function<void(int)> &cb)
 {
     const QString key = rawKey.trimmed();

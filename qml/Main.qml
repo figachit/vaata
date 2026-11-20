@@ -9,12 +9,15 @@ Window {
     visible: true
     color: Theme.bg
     title: appName
-    visibility: startFullScreen ? Window.FullScreen : Window.Windowed
+    visibility: startFullScreen && settings.fullscreen ? Window.FullScreen : Window.Windowed
 
     // Player volume, kept between videos for this session.
     property real volume: 100
     property bool muted: false
     property bool showRemaining: true   // player shows remaining (or total) time
+    // The built-in keyboard is hidden unless a TV remote may be in use (a CEC adapter is open); the button in a text field turns it on or off, until the app closes.
+    property bool builtinKeyboard: cec.connected
+    Connections { target: cec; function onStatusChanged() { if (cec.connected) app.builtinKeyboard = true } }
 
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
@@ -323,8 +326,11 @@ Window {
         }
     }
 
+    // Remembered for the next start, except in Gaming Mode, where the window is always fullscreen.
     function toggleFullScreen() {
-        app.visibility = app.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen
+        var on = app.visibility !== Window.FullScreen
+        if (!gamingMode) settings.fullscreen = on
+        app.visibility = on ? Window.FullScreen : Window.Windowed
     }
     Shortcut { sequences: ["F11"]; onActivated: app.toggleFullScreen() }
 }

@@ -20,8 +20,17 @@ LibraryPage {
     }
     // keepPlace: the library changed under the results (a title hidden, say):
     // the grid stays on the same title. A new search starts at the top.
+    // How many titles each filter finds for the text: the number on its pill, as on Home's categories and a show's seasons.
+    property var counts: ({})
     function refresh(keepPlace) {
-        results = library.search(kb.text, filter)
+        var found = {}, n = {}
+        for (var i = 0; i < Theme.allCategories.length; ++i) {
+            var k = Theme.allCategories[i].k
+            found[k] = library.search(kb.text, k)
+            n[k] = found[k].length
+        }
+        counts = n
+        results = found[filter]
         if (keepPlace === true) Theme.syncView(grid, resultKeys, results, Theme.cardKey)
         else Theme.syncKeys(resultKeys, results, Theme.cardKey)
     }
@@ -33,6 +42,8 @@ LibraryPage {
         kb.forceActiveFocus()
     }
     ListModel { id: resultKeys }
+    // The field and the recent searches fill what the keys leave, or the whole width while they are hidden.
+    readonly property real fieldWidth: page.width - Theme.gutter * 2 - (kb.shown ? kb.width + top.spacing : 0)
 
     Row {
         id: top
@@ -43,8 +54,7 @@ LibraryPage {
         OnScreenKeyboard {
             id: kb
             focus: true
-            doneLabel: qsTr("Results")
-            wrapRight: false   // ▶ from the last key goes to the filters
+            wrapRight: false   // ▶ from the last key goes to the filters, or to the keyboard button from the top row
             // Typing waits for a short pause, so the results don't rebuild
             // on every letter; Results applies it at once.
             onTextChanged: searchTimer.restart()
@@ -52,49 +62,68 @@ LibraryPage {
                 if (searchTimer.running) { searchTimer.stop(); page.refresh() }
                 if (grid.count > 0) grid.forceActiveFocus()
             }
-            onExitDown: if (grid.count > 0) grid.forceActiveFocus()
-            onExitRight: filters.forceActiveFocus()
+            onExitDown: if (!shown) filters.forceActiveFocus(); else if (grid.count > 0) grid.forceActiveFocus()
+            // Hidden keys: EntryField moves ▶ on to its buttons itself. Shown: the keyboard button is beside the top row.
+            onExitRight: if (shown) { if (row === 0) field.button.forceActiveFocus(); else filters.forceActiveFocus() }
         }
 
         Column {
             spacing: Theme.pad(14)
-            Text {
-                width: page.width - kb.width - Theme.gutter * 2 - top.spacing
-                text: kb.text === "" ? qsTr("Search movies and shows") : kb.displayText
-                color: kb.text === "" ? Theme.textFaint : Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontPage
-                font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-                font.weight: Font.Bold
-                elide: Text.ElideLeft
-            }
-            Text {
-                text: page.results.length === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(page.results.length)
-                color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
+            EntryField {
+                id: field
+                width: page.fieldWidth
+                board: kb
+                placeholder: qsTr("Search movies and shows")
+                onButtonDown: filters.forceActiveFocus()
+                // Shown, the keys are to its left: their top row ends here.
+                onButtonLeft: if (kb.shown) { kb.row = 0; kb.col = kb.layout[0].length - 1; kb.forceActiveFocus() }
             }
             ListView {
                 id: filters
-                width: Theme.px(480)
-                height: Theme.controlH
+                width: Math.min(contentWidth, page.fieldWidth)
+                height: Theme.tabH
                 orientation: ListView.Horizontal
                 spacing: Theme.pad(8)
                 interactive: false
                 // ListView only handles arrow keys while interactive unless asked.
                 keyNavigationEnabled: true
                 model: Theme.allCategories
-                delegate: Button {
-                    text: modelData.t
-                    checked: page.filter === modelData.k
+                // Tabs like Home's categories: the selected one filled, the focused one lit, the count in a chip.
+                delegate: FocusScope {
+                    id: tab
+                    required property var modelData
+                    required property int index
+                    readonly property int n: page.counts[modelData.k] || 0
+                    width: pill.width
+                    height: pill.height
                     focus: ListView.isCurrentItem
-                    onActivated: { filters.currentIndex = index; page.filter = modelData.k; page.refresh() }
+                    function choose() {
+                        sounds.play("activate")
+                        filters.currentIndex = index
+                        page.filter = modelData.k
+                        page.refresh()
+                    }
+                    TabPill {
+                        id: pill
+                        label: tab.modelData.t
+                        // A filter with nothing in it shows no number, unless it is the one being looked at.
+                        count: tab.n > 0 || sel ? String(tab.n) : ""
+                        chip: true
+                        sel: page.filter === tab.modelData.k
+                        lit: tab.activeFocus
+                        hovered: tabMouse.containsMouse && app.hoverAt(pill)
+                        pressedLook: tabMouse.pressed
+                    }
+                    MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tab.choose() }
+                    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) tab.choose() }
+                    Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) tab.choose() }
                 }
                 Keys.onDownPressed: {
                     if (recent.visible) recent.forceActiveFocus()
                     else if (grid.count > 0) grid.forceActiveFocus()
                     else kb.forceActiveFocus()
                 }
+                Keys.onUpPressed: (kb.shown ? field.button : kb).forceActiveFocus()
                 Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
             }
             // Recent searches (ones that led to a title), while the field is
@@ -102,7 +131,7 @@ LibraryPage {
             ListView {
                 id: recent
                 visible: kb.text === "" && count > 0
-                width: page.width - kb.width - Theme.gutter * 2 - top.spacing
+                width: page.fieldWidth
                 height: Theme.controlH - Theme.pad(8)
                 orientation: ListView.Horizontal
                 spacing: Theme.pad(8)
@@ -168,12 +197,12 @@ LibraryPage {
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus
                ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }].filter(function(h) { return h.btn !== "A" || (!kb.shown && launchedFromSteam) })
     }
 
     Keys.onEscapePressed: (e) => {
         if (e.isAutoRepeat) return
-        if (grid.activeFocus || filters.activeFocus) kb.forceActiveFocus()
+        if (grid.activeFocus || filters.activeFocus || field.controlFocused) kb.forceActiveFocus()
         else app.back()
     }
 }

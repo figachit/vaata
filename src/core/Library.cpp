@@ -99,8 +99,10 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
         emit statusChanged();
     });
     verifyTmdbKey();
-    connect(m_settings, &AppSettings::metadataLanguageChanged, this,
-            [this]() { m_tmdb.setLanguage(m_settings->metadataLanguage()); });
+    connect(m_settings, &AppSettings::metadataLanguageChanged, this, [this]() {
+        m_tmdb.setLanguage(m_settings->metadataLanguage());
+        m_genreNames.clear();
+    });
 
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
     m_tmdb.setLanguage(m_settings->metadataLanguage());

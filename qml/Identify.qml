@@ -1,7 +1,7 @@
 import QtQuick
 
 // Fix a wrong or missing match: type a title (optionally ending in a year),
-// search TMDB and pick a result, or just save the typed title.
+// search TMDB and pick a result, or just save the typed title. Two panels: the input on the left, the results on the right.
 LibraryPage {
     id: page
     property string type: "movie"
@@ -11,17 +11,33 @@ LibraryPage {
     property bool searching: false
     property bool searched: false        // a search has answered (for "no matches")
     property string searchedFor: ""
+    // Covers still arriving: while there are any, one clock drives every cover's shimmer (see Shimmer), so they sweep together. Flat with Reduce motion.
+    property int loadingCovers: 0
+    property real shimmerPhase: 0
+    NumberAnimation on shimmerPhase {
+        running: page.visible && page.loadingCovers > 0 && !Theme.reduceMotion
+        from: 0.001; to: 1; duration: 1400; loops: Animation.Infinite
+    }
+    // The rows. A ListModel, so a director that arrives later changes its row without resetting the list.
+    ListModel { id: resultModel }
+    function setResults(list) {
+        results = list
+        resultModel.clear()
+        for (var i = 0; i < list.length; ++i)
+            resultModel.append({ tmdbId: list[i].tmdbId, title: list[i].title, year: list[i].year, overview: list[i].overview,
+                                 poster: list[i].poster, rating: list[i].rating || 0, genres: list[i].genres || "", director: "" })
+    }
     // What to look for. A show can be searched as a movie: picking a result
     // then makes its files movies (a film in parts, say).
     property string searchAs: type === "movie" ? "movie" : "show"
-    onSearchAsChanged: { results = []; searched = false; if (kb.text.trim() !== "") search() }
+    onSearchAsChanged: { setResults([]); searched = false; if (kb.text.trim() !== "") search() }
     // Original file / folder names, in case the cleaned-up title lost something.
     readonly property var origins: library.sourceNames(type, itemId)
+    // Puts one of the names in the field; searching is the Search button's.
     function useOrigin(name) {
         kb.text = name
         kb.typing = true
-        if (library.metadataOnline) search()
-        else kb.forceActiveFocus()
+        kb.forceActiveFocus()
     }
 
     readonly property var parsed: {
@@ -42,16 +58,20 @@ LibraryPage {
     function search() {
         if (!library.metadataOnline || parsed.title === "") return
         searching = true
-        results = []
+        setResults([])
         searchedFor = parsed.title
         library.identifySearch(searchAs, parsed.title, parsed.year)
     }
     Connections {
         target: library
+        function onIdentifyDirector(tmdbId, director) {
+            for (var i = 0; i < resultModel.count; ++i)
+                if (resultModel.get(i).tmdbId === tmdbId) { resultModel.setProperty(i, "director", director); break }
+        }
         function onIdentifyResults(list) {
             page.searching = false
             page.searched = true
-            page.results = list
+            page.setResults(list)
             if (list.length > 0) resultList.forceActiveFocus()
         }
     }
@@ -59,113 +79,134 @@ LibraryPage {
     // An answer that comes after the page is gone is for nobody (or for the next Identify page).
     Component.onDestruction: library.cancelIdentifySearch()
 
+    // What ☰ (and Enter after typing) does: look the title up online, or, with no TMDB key, just keep the typed title.
+    function submit() { library.metadataOnline ? search() : saveTitle() }
+    function focusType() { (page.searchAs === "movie" ? asMovie : asShow).forceActiveFocus() }
+    function focusAboveField() {
+        if (nameList.count > 0) { nameList.currentIndex = nameList.count - 1; nameList.forceActiveFocus() }
+        else focusType()
+    }
+    function focusButtons() { (searchBtn.visible ? searchBtn : typedBtn).forceActiveFocus() }
+
+    // Two panels: what you type on the left, what TMDB found on the right.
     Column {
         id: left
         x: Theme.gutter
         y: Theme.edgeTop   // below a TV's cropped edge
-        spacing: Theme.gap(16)
+        width: kb.width
+        spacing: Theme.gap(14)
 
-        Text {
-            text: page.type === "movie" ? qsTr("Identify movie") : qsTr("Identify series")
-            color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
-        }
-        // A show can be searched as a movie (it may be one film in parts),
-        // and a movie as a series (episodes taken for films).
+        // The title, and what to search as right beside it. A show can be searched as a movie (it may be one film in parts), and a movie as a series (episodes taken for films).
         Row {
-            id: asRow
-            spacing: Theme.pad(8)
+            spacing: Theme.gap(18)
             Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Search as")
-                color: Theme.textFaint
+                id: pageTitle
+                text: qsTr("Identify")
+                color: Theme.text
                 font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
+                font.pixelSize: Theme.fontPage
+                font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
+                font.weight: Font.Bold
             }
-            Button {
-                id: asShow
-                text: qsTr("Series")
-                checked: page.searchAs === "show"
-                onActivated: page.searchAs = "show"
-                KeyNavigation.right: asMovie
-                Keys.onDownPressed: kb.forceActiveFocus()
+            Row {
+                anchors.verticalCenter: pageTitle.verticalCenter
+                spacing: Theme.pad(8)
+                Button {
+                    id: asMovie
+                    text: qsTr("Movie")
+                    checked: page.searchAs === "movie"
+                    onActivated: page.searchAs = "movie"
+                    KeyNavigation.right: asShow
+                    Keys.onDownPressed: if (nameList.count > 0) nameList.forceActiveFocus(); else kb.forceActiveFocus()
+                }
+                Button {
+                    id: asShow
+                    text: qsTr("Series")
+                    checked: page.searchAs === "show"
+                    onActivated: page.searchAs = "show"
+                    KeyNavigation.left: asMovie
+                    Keys.onDownPressed: if (nameList.count > 0) nameList.forceActiveFocus(); else kb.forceActiveFocus()
+                    Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
+                }
             }
-            Button {
-                id: asMovie
-                text: qsTr("Movie")
-                checked: page.searchAs === "movie"
-                onActivated: page.searchAs = "movie"
-                KeyNavigation.left: asShow
-                Keys.onDownPressed: kb.forceActiveFocus()
-            }
         }
-        Text {
-            width: kb.width
-            text: kb.displayText
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.DemiBold
-            elide: Text.ElideLeft
-        }
-        OnScreenKeyboard {
-            id: kb
-            focus: true
-            doneLabel: library.metadataOnline ? qsTr("Search") : qsTr("Save")
-            wrapRight: false   // ▶ from the last key goes to the results
-            onDone: library.metadataOnline ? page.search() : page.saveTitle()
-            onExitDown: originList.count > 0 ? originList.forceActiveFocus() : saveBtn.forceActiveFocus()
-            onExitRight: if (resultList.count > 0) resultList.forceActiveFocus()
-            onExitUp: if (asRow.visible) (page.searchAs === "movie" ? asMovie : asShow).forceActiveFocus()
-        }
-        Text {
-            visible: originList.count > 0
-            text: qsTr("Original name")
-            color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
-            font.capitalization: Font.AllUppercase
-            font.letterSpacing: Theme.capsSpacing
-        }
+        // The file's and its folder's own names, as plain text: A puts one in the field, in case the cleaned-up title lost something.
         ListView {
-            id: originList
-            width: kb.width
+            id: nameList
+            // Wider than the panel by the highlight's padding on each side, so the text lines up with the title.
+            x: -Theme.pad(10)
+            width: left.width + 2 * Theme.pad(10)
             height: contentHeight
             interactive: false
             keyNavigationEnabled: true
-            spacing: Theme.pad(4)
+            spacing: Theme.pad(2)
             model: page.origins
             delegate: Rectangle {
-                readonly property bool cur: ListView.isCurrentItem && originList.activeFocus
-                width: originList.width
-                height: Theme.tabH
+                readonly property bool cur: ListView.isCurrentItem && nameList.activeFocus
+                width: nameList.width
+                height: Theme.even(Theme.fs(14) * 1.9)
                 radius: Theme.radius
-                color: cur ? Theme.text : (originMouse.containsMouse && app.hoverAt(originMouse)) ? Theme.fillSelected : Theme.fillSubtle
+                color: cur ? Theme.text : (nameMouse.containsMouse && app.hoverAt(nameMouse)) ? Theme.fillSubtle : "transparent"
                 Text {
-                    anchors { fill: parent; leftMargin: Theme.pad(12); rightMargin: Theme.pad(12) }
+                    anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
-                    color: parent.cur ? Theme.bg : Theme.text
+                    color: parent.cur ? Theme.bg : Theme.textDim
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
+                    font.pixelSize: Theme.fs(14)
                     elide: Text.ElideMiddle
                 }
-                MouseArea { id: originMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                MouseArea { id: nameMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: page.useOrigin(modelData) }
             }
-            Keys.onUpPressed: { if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus() }
-            Keys.onDownPressed: { if (currentIndex < count - 1) incrementCurrentIndex(); else saveBtn.forceActiveFocus() }
+            Keys.onUpPressed: { if (currentIndex > 0) decrementCurrentIndex(); else page.focusType() }
+            Keys.onDownPressed: { if (currentIndex < count - 1) incrementCurrentIndex(); else kb.forceActiveFocus() }
             Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; page.useOrigin(page.origins[currentIndex]) }
             Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; page.useOrigin(page.origins[currentIndex]) }
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
+        EntryField {
+            id: field
+            width: kb.width
+            board: kb
+            placeholder: qsTr("Title")
+            onButtonUp: page.focusAboveField()
+            onButtonDown: if (kb.shown) kb.forceActiveFocus(); else page.focusButtons()
+            onButtonRight: if (resultList.count > 0) resultList.forceActiveFocus()
+        }
+        OnScreenKeyboard {
+            id: kb
+            focus: true
+            wrapRight: false   // ▶ from the last key goes to the results
+            onDone: page.submit()
+            onExitUp: if (shown) field.button.forceActiveFocus(); else page.focusAboveField()
+            onExitDown: page.focusButtons()
+            // Hidden keys: EntryField moves ▶ on through its buttons, and from the last one to the results. Shown: the keyboard button is above the keys, the buttons below them.
+            onExitRight: if (shown && resultList.count > 0) resultList.forceActiveFocus()
+        }
+        // Search, and the quieter way out: keep the typed title as it is. The buttons are as wide as the field.
         Button {
-            id: saveBtn
+            id: searchBtn
+            visible: library.metadataOnline
+            width: left.width
+            primary: true
+            text: qsTr("Search")
+            icon: page.searching ? "restart" : "search"
+            spinIcon: page.searching
+            opacity: page.searching ? 0.6 : 1
+            onActivated: if (!page.searching) page.search()
+            Keys.onUpPressed: kb.forceActiveFocus()
+            Keys.onDownPressed: typedBtn.forceActiveFocus()
+            Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
+        }
+        Button {
+            id: typedBtn
+            width: left.width
+            // With no TMDB key this is the only action: lit like the main one.
+            primary: !library.metadataOnline
             text: qsTr("Use “%1” as title").arg(page.parsed.title)
             onActivated: page.saveTitle()
-            Keys.onUpPressed: originList.count > 0 ? originList.forceActiveFocus() : kb.forceActiveFocus()
+            Keys.onUpPressed: (searchBtn.visible ? searchBtn : kb).forceActiveFocus()
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
         Text {
@@ -179,55 +220,125 @@ LibraryPage {
         }
     }
 
+    Text {
+        id: countText
+        anchors { left: left.right; leftMargin: Theme.space(32) + Theme.px(10); top: parent.top; topMargin: Theme.edgeTop }  // the covers' left edge
+        visible: resultList.count > 0
+        text: resultList.count === 1 ? qsTr("1 result for “%1”").arg(page.searchedFor) : qsTr("%1 results for “%2”").arg(resultList.count).arg(page.searchedFor)
+        color: Theme.textDim
+        font.family: Theme.font
+        font.pixelSize: Theme.fontBody
+    }
     ListView {
         id: resultList
-        anchors { left: left.right; leftMargin: Theme.space(36); right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Theme.edgeTop; bottom: parent.bottom; bottomMargin: Theme.space(56) }
+        anchors { left: left.right; leftMargin: Theme.space(32); right: parent.right; rightMargin: Theme.gutter; top: countText.bottom; topMargin: Theme.pad(10); bottom: parent.bottom; bottomMargin: Theme.space(56) }
         clip: true
-        spacing: Theme.pad(8)
-        model: page.results
+        spacing: Theme.pad(6)
+        model: resultModel
+        // The first rows asked for their director with the search; the others do when the focus reaches them.
+        onCurrentIndexChanged: if (currentIndex >= 0 && currentIndex < count) library.loadIdentifyDirector(resultModel.get(currentIndex).tmdbId)
         delegate: Rectangle {
+            id: row
+            required property int index
+            required property string title
+            required property int year
+            required property string overview
+            required property string poster
+            required property real rating
+            required property string genres
+            required property string director
             readonly property bool cur: ListView.isCurrentItem && resultList.activeFocus
+            readonly property string who: director ? (page.searchAs === "show" ? qsTr("Created by %1") : qsTr("Dir. %1")).arg(director) : ""
             width: resultList.width
-            height: Theme.px(118)
+            height: Theme.px(140)
             radius: Theme.radius
-            color: cur ? Theme.surfaceHi : "transparent"
-            border.width: cur ? Theme.px(2) : 0
-            border.color: Theme.text
-            Image {
-                id: thumb
+            color: cur ? Theme.text : "transparent"
+            Item {
+                id: cover
                 x: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
-                width: Theme.px(66); height: Theme.px(99)
-                sourceSize.width: width * 2
-                source: modelData.poster
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                // No poster, or it didn't load: a placeholder, not an empty box.
+                width: Theme.px(80); height: Theme.px(120)
+                // Until the picture has arrived: the shimmer. Without one, or when it failed: the icon.
+                readonly property bool pending: row.poster !== "" && (thumb.status === Image.Loading || thumb.status === Image.Null)
+                readonly property bool missing: row.poster === "" || thumb.status === Image.Error
+                onPendingChanged: page.loadingCovers += pending ? 1 : -1
+                Component.onCompleted: if (pending) page.loadingCovers++
+                Component.onDestruction: if (pending) page.loadingCovers--
+                Rectangle { anchors.fill: parent; radius: Theme.coverRadius; color: Theme.surfaceHi }
+                Image {
+                    id: thumb
+                    anchors.fill: parent
+                    sourceSize.width: width * 2
+                    source: row.poster
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    opacity: status === Image.Ready ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
+                }
+                Shimmer {
+                    anchors.fill: parent
+                    phase: page.shimmerPhase
+                    opacity: cover.pending ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
+                }
                 Icon {
                     anchors.centerIn: parent
-                    visible: thumb.status !== Image.Ready
+                    visible: cover.missing
                     name: "image"
                     size: Theme.px(26)
                     color: Theme.textFaint
                 }
             }
             Column {
-                anchors { left: thumb.right; leftMargin: Theme.pad(14); right: parent.right; rightMargin: Theme.pad(12); verticalCenter: parent.verticalCenter }
+                anchors { left: cover.right; leftMargin: Theme.pad(14); right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(4)
+                Item {
+                    width: parent.width
+                    height: titleText.implicitHeight
+                    Text {
+                        id: titleText
+                        width: Math.min(implicitWidth, parent.width - yearText.width - Theme.pad(8))
+                        text: row.title
+                        color: row.cur ? Theme.bg : Theme.text
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fs(18)
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        id: yearText
+                        anchors { left: titleText.right; leftMargin: Theme.pad(8); baseline: titleText.baseline }
+                        visible: row.year > 0
+                        text: "(" + row.year + ")"
+                        color: row.cur ? Theme.inkOnLight : Theme.textDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fs(18)
+                    }
+                }
+                // One line of facts: the rating, genres, and the director when known.
                 Text {
                     width: parent.width
-                    text: modelData.title + (modelData.year ? "  (" + modelData.year + ")" : "")
-                    color: Theme.text
+                    visible: text !== ""
+                    textFormat: Text.StyledText
+                    text: {
+                        var p = []
+                        if (row.rating > 0)
+                            p.push(row.cur ? "★ " + row.rating.toFixed(1) : "<font color=\"" + Theme.accent + "\">★ " + row.rating.toFixed(1) + "</font>")
+                        if (row.genres) p.push(Theme.escapeHtml(row.genres))
+                        if (row.who !== "") p.push(Theme.escapeHtml(row.who))
+                        return p.join("  ·  ")
+                    }
+                    color: row.cur ? Theme.inkOnLight : Theme.textDim
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    font.weight: Font.DemiBold
+                    font.pixelSize: Theme.fs(14)
                     elide: Text.ElideRight
                 }
                 Text {
                     width: parent.width
-                    text: modelData.overview
-                    color: Theme.textDim
+                    text: row.overview
+                    color: row.cur ? Theme.inkOnLight : Theme.textSoft
                     font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
+                    font.pixelSize: Theme.fs(14)
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
@@ -267,10 +378,37 @@ LibraryPage {
         app.back()
     }
 
+    // Waiting for TMDB: a magnifier breathes in the results panel, as the player's logo does while a file opens (opacity 1 to 0.25 and back, 1.4 s each way; held at half with Reduce motion).
+    Column {
+        anchors.centerIn: resultList
+        visible: page.searching
+        spacing: Theme.gap(14)
+        Icon {
+            id: breath
+            anchors.horizontalCenter: parent.horizontalCenter
+            name: "search"
+            size: Theme.px(40)
+            color: Theme.textDim
+            opacity: 0.5
+            SequentialAnimation on opacity {
+                running: page.searching && !Theme.reduceMotion
+                loops: Animation.Infinite
+                NumberAnimation { from: 1; to: 0.25; duration: 1400; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 0.25; to: 1; duration: 1400; easing.type: Easing.InOutSine }
+            }
+        }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: qsTr("Looking up “%1”…").arg(page.searchedFor)
+            color: Theme.textFaint
+            font.family: Theme.font
+            font.pixelSize: Theme.fontBody
+        }
+    }
     Text {
         anchors.centerIn: resultList
-        visible: page.searching || (resultList.count === 0 && library.metadataOnline && !page.searched)
-        text: page.searching ? qsTr("Searching…") : qsTr("Edit the title and press Search")
+        visible: !page.searching && resultList.count === 0 && library.metadataOnline && !page.searched
+        text: qsTr("Edit the title and press Search")
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
@@ -292,6 +430,7 @@ LibraryPage {
 
     HintBar {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
-        hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
+        hints: nameList.activeFocus ? [{ btn: "A", text: qsTr("Put in the field") }, { btn: "B", text: qsTr("Back") }]
+                                    : [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
 }

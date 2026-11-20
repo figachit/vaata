@@ -259,7 +259,7 @@ void Library::markMissing(ScanState &st)
         const QString root = driveRoot(it.key());
         auto there = rootThere.find(root);
         if (there == rootThere.end())
-            there = rootThere.insert(root, root.isEmpty() || QFileInfo::exists(root));
+            there = rootThere.insert(root, root.isEmpty() || !driveAway(root));
         if (!*there) {
             if (it->kind == QLatin1String("movie"))
                 ++st.goneMovies;

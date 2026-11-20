@@ -545,6 +545,17 @@ private slots:
         QVERIFY(Library::driveRoot("/home/deck/Movies/a.mkv").isEmpty());
     }
 
+    // An unmounted network share leaves its mount point behind as an empty folder: that is as away as an unplugged drive.
+    void emptyMountPointIsAway()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(Library::driveAway(dir.path() + "/gone"));
+        QVERIFY(Library::driveAway(dir.path()));
+        QVERIFY(QFile(dir.path() + "/Alien.mkv").open(QIODevice::WriteOnly));
+        QVERIFY(!Library::driveAway(dir.path()));
+    }
+
     void deletingShowInSharedFolderKeepsOtherFiles()
     {
         // Loose episodes in "Downloads" next to a movie: removing the show

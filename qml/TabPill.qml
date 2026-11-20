@@ -32,8 +32,9 @@ Rectangle {
         id: row
         anchors.centerIn: parent
         spacing: Theme.pad(8)
-        Text {
+        CapText {
             id: name
+            anchors.verticalCenter: parent.verticalCenter
             text: pill.label
             color: pill.lit ? Theme.bg : pill.sel || pill.hovered ? Theme.text : Theme.textDim
             Behavior on color { ColorAnimation { duration: Theme.anim } }
@@ -43,7 +44,7 @@ Rectangle {
             font.capitalization: pill.caps ? Font.AllUppercase : Font.MixedCase
             font.letterSpacing: pill.caps ? Theme.capsSpacing : 0
         }
-        Text {
+        CapText {
             visible: !pill.chip && pill.count !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: pill.count
@@ -59,11 +60,11 @@ Rectangle {
             text: "+" + pill.news
             shown: pill.news > 0
             visible: opacity > 0 && pill.news > 0   // takes no room otherwise
-            anchors.verticalCenter: name.verticalCenter
+            anchors.verticalCenter: parent.verticalCenter
         }
         Rectangle {
             visible: pill.chip && pill.count !== ""
-            anchors.verticalCenter: name.verticalCenter
+            anchors.verticalCenter: parent.verticalCenter
             height: Theme.chipH
             width: Math.max(height, chipText.implicitWidth + 2 * Theme.pad(8))
             radius: height / 2
@@ -72,9 +73,9 @@ Rectangle {
             // (white) tab, a shade of it.
             color: pill.countAccent && pill.lit ? Theme.accent : pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
             Behavior on color { ColorAnimation { duration: Theme.anim } }
-            Text {
+            CapText {
                 id: chipText
-                anchors.centerIn: parent
+                anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 text: pill.count
                 color: pill.countAccent && pill.lit ? Theme.accentText : pill.lit ? Qt.rgba(0, 0, 0, 0.7) : pill.sel ? Theme.text : Theme.textDim
                 Behavior on color { ColorAnimation { duration: Theme.anim } }

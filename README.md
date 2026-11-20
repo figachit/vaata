@@ -15,7 +15,7 @@ so every format mpv plays works, with VAAPI hardware decoding on the Deck.
   resolution on screens larger than 1280 px, and **Trailer** plays the YouTube trailer through the bundled yt-dlp.
 - **Playback:** resume position, watched state (automatic at 90%), favorites, next-episode autoplay, skip intro.
   Leaving mid-video (the Steam menu, another app) pauses it (Settings → Playback → Pause when away).
-  Watch state follows moved or renamed files. Titles on an unplugged drive are hidden and return with their state.
+  Watch state follows moved or renamed files. Titles on an unplugged drive or an unmounted network share are hidden and return with their state.
 - **Subtitles:** embedded tracks and files next to the video are found automatically. The side panel adjusts delay,
   size, line height (1.40 × the letter size by default), position, colour, background and ignore embedded styling (puts every line in your style and the usual place, instead of the
   file's own), and searches
@@ -146,8 +146,9 @@ Hidden titles leave home, the categories and search. **Settings → Hidden title
 Removed titles** restores it. *Delete files from disk…* removes the video, its subtitles and artwork (or the whole
 show folder, or a movie's own folder), after a second confirmation.
 
-**Typing.** The on-screen keyboard has ◀ ▶ keys for the cursor, a **Paste** key (Ctrl+V / Shift+Insert), and LB (or
-Ctrl+Backspace) deletes a word. On a physical keyboard, the arrow keys, Home, End and Delete work while you type.
+**Typing.** The on-screen keyboard runs A to Z in order, with ◀ ▶ keys for the cursor, a **Paste** key (Ctrl+V /
+Shift+Insert; it shows while the clipboard has text), and LB (or Ctrl+Backspace) deletes a word. In the field, ⌨ on the
+left turns the keyboard on or off, and ✕ clears the text. On the Identify page, the **Search** button under the field, or ☰, searches. On a physical keyboard, the arrow keys, Home, End and Delete work while you type.
 For **Steam's keyboard**, press ⌨ or STEAM + X. Settings → **Text input → Steam keyboard** opens it automatically
 when a text field is focused. With the search field empty, **Recent** lists the last searches that led to a title
 (up to six). One press searches again.
@@ -187,7 +188,7 @@ episodes are dimmed everywhere until focused.
 - Click a poster, button, row or an on-screen hint. Right-click or the mouse's Back button goes back.
 - Adjustable rows show clickable ◀ ▶ arrows. In the player, move the mouse to show the controls, click the video to
   pause, double-click for fullscreen, click or drag the seek bar, and use the wheel for volume.
-- Start typing on the home screen to search. F11 toggles fullscreen, F10 opens Settings or the player controls,
+- Start typing on the home screen to search. F11 toggles fullscreen (also Settings → Appearance → Fullscreen in Desktop Mode), F10 opens Settings or the player controls,
   Backspace goes back.
 - Buttons can show the control that presses them: Y on Search and Sort, View on Settings, L1/R1 at the ends of tab
   bars, A/B in dialogs. The glyphs follow the input you used last (Steam Deck, Xbox, PlayStation, Nintendo, keyboard
@@ -204,7 +205,7 @@ Deck's built-in controller is never reconfigured, and Desktop Mode's trackpad ke
 
 Start/☰ on the home screen opens Settings.
 
-- **Library folders:** add with the D-pad folder picker. SD cards and USB drives under `/run/media` are listed. Each
+- **Library folders:** add with the D-pad folder picker. SD cards, USB drives (`/run/media`) and mounted network shares (see *Network shares*) are listed. Each
   folder is *Auto* (default), *Movies*, *TV shows* or *Other*.
 - **TMDB API key:** free from themoviedb.org → Settings → API. Or set `KINAZALA_TMDB_KEY`. Keys are checked when
   entered: a green ✓ means accepted, a red ✕ says why not. The OpenSubtitles key and login are checked the same way.
@@ -219,6 +220,32 @@ Start/☰ on the home screen opens Settings.
   download limit.
 - Preferred subtitle and audio languages (English by default), autoplay, skip intros, night mode, home sorting, HDMI-CEC.
 - **Sort & filter** per category: sort, genre, decade, hide watched, or fade watched titles instead.
+
+## Network shares (SMB)
+
+Kinazala reads local folders only, so a share on a NAS or another PC has to be mounted by the system first. Mount it
+under `/mnt` (or `/media`, `/run/media`), which the app can see, and add the folder like any other. Mounted shares are
+listed in the folder picker with a server icon. A scan, the poster grid and playback then work as with a local disk;
+the first scan of a big share over Wi-Fi is slow, later ones only read what changed.
+
+One way on Linux and SteamOS (needs `cifs-utils`, which provides `mount.cifs`):
+
+1. Make the mount folder: `sudo mkdir -p /mnt/nas`.
+2. Put the login in a file only you can read, `~/.smbcredentials`, then `chmod 600 ~/.smbcredentials`:
+   ```
+   username=me
+   password=secret
+   ```
+3. Add one line to `/etc/fstab` (the first part is the server and share):
+   ```
+   //192.168.1.10/media  /mnt/nas  cifs  credentials=/home/deck/.smbcredentials,uid=1000,gid=1000,ro,vers=3.0,_netdev,nofail,noauto,x-systemd.automount,x-systemd.idle-timeout=60,x-systemd.mount-timeout=10  0  0
+   ```
+   `ro` keeps the library read-only. `x-systemd.automount` mounts it on first use and `nofail` keeps boot working when the
+   server is off. After a SteamOS update, check that the line is still there.
+4. `sudo systemctl daemon-reload`, then add `/mnt/nas` in Settings → Library folders.
+
+When the share is not mounted (server off, no network), its titles are hidden and the home screen says the share isn't
+connected, the same as an unplugged drive. They return with their watch state once it is back.
 
 ## HDMI-CEC
 

@@ -23,10 +23,10 @@ Rectangle {
     Behavior on opacity { NumberAnimation { duration: root.shown ? 150 : 100 } }
     Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
-    Text {
+    CapText {
         id: label
         visible: !root.isFavorite
-        anchors.centerIn: parent
+        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         text: root.text
         color: root.kind === "current" || root.kind === "new" ? Theme.accentText : Theme.text
         font.family: Theme.font

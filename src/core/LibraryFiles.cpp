@@ -201,6 +201,11 @@ QString Library::driveRoot(const QString &path)
     return {};
 }
 
+bool Library::driveAway(const QString &root)
+{
+    return !QFileInfo::exists(root) || QDir(root).isEmpty();
+}
+
 QStringList Library::absentDrives()
 {
     QStringList names;
@@ -211,7 +216,7 @@ QStringList Library::absentDrives()
         if (root.isEmpty() || roots.contains(root))
             continue;
         roots.insert(root);
-        if (!QFileInfo::exists(root))
+        if (driveAway(root))
             names.append(driveName(path));
     }
     return names;
@@ -223,7 +228,7 @@ QVariantMap Library::fileState(int itemId)
     if (path.isEmpty() || QFileInfo::exists(path))
         return {{"state", "ok"}};
     const QString root = driveRoot(path);
-    if (!root.isEmpty() && !QFileInfo::exists(root))
+    if (!root.isEmpty() && driveAway(root))
         return {{"state", "drive"}, {"drive", driveName(path)}, {"path", path}};
     return {{"state", "missing"}, {"path", path}};
 }
@@ -237,19 +242,27 @@ QString Library::driveName(const QString &path)
 QVariantList Library::quickLocations()
 {
     QVariantList out;
-    auto add = [&out](const QString &name, const QString &path) {
+    // `icon` names an Icon: a drive, the home folder, or a plain folder.
+    auto add = [&out](const QString &name, const QString &path, const QString &icon) {
         if (QFileInfo(path).isDir())
-            out.append(QVariantMap{{"name", name}, {"path", path}});
+            out.append(QVariantMap{{"name", name}, {"path", path}, {"icon", icon}});
     };
-    // SD cards and USB drives first: a Deck's library usually lives there.
+    // SD cards, USB drives and network shares first: a Deck's library usually lives there.
+    static const QSet<QByteArray> networkTypes{"cifs", "smb3", "smbfs", "nfs", "nfs4", "fuse.sshfs"};
     for (const QStorageInfo &s : QStorageInfo::mountedVolumes()) {
         const QString root = s.rootPath();
-        if (root.startsWith("/run/media/") || root.startsWith("/media/") || root.startsWith("/mnt/"))
-            add(s.displayName().isEmpty() ? root : s.displayName(), root);
+        if (!root.startsWith("/run/media/") && !root.startsWith("/media/") && !root.startsWith("/mnt/"))
+            continue;
+        const bool network = networkTypes.contains(s.fileSystemType());
+        // A share's own name is "//server/share": its folder name reads better.
+        const QString name = s.displayName().isEmpty() || (network && s.displayName().startsWith(QLatin1Char('/')))
+            ? QFileInfo(root).fileName()
+            : s.displayName();
+        add(name, root, network ? QStringLiteral("network") : QStringLiteral("drive"));
     }
     const QString home = QDir::homePath();
-    add(tr("Home"), home);
-    add(tr("Videos"), QStandardPaths::writableLocation(QStandardPaths::MoviesLocation));
-    add(tr("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation));
+    add(tr("Home"), home, QStringLiteral("home"));
+    add(tr("Videos"), QStandardPaths::writableLocation(QStandardPaths::MoviesLocation), QStringLiteral("folder"));
+    add(tr("Downloads"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("folder"));
     return out;
 }

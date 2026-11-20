@@ -202,6 +202,10 @@ LibraryPage {
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
                  choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
+        if (!gamingMode)
+            r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, toggle: function() { return app.visibility === Window.FullScreen },
+                     detail: qsTr("Off shows a window you can move and resize. F11 does the same anywhere"),
+                     action: function() { app.toggleFullScreen() } })
         r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
                  action: function() { settings.uiSounds = !settings.uiSounds } })
@@ -221,12 +225,6 @@ LibraryPage {
         r.push({ header: true, label: qsTr("Remote & controller"), icon: "keyboard" })
         r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
-        r.push({ label: qsTr("Text input"), defaultText: qsTr("Built-in keyboard"), changed: function() { return settings.steamKeyboard !== false }, value: function() { return settings.steamKeyboard ? qsTr("Steam keyboard") : qsTr("Built-in keyboard") },
-                 adjustable: true, adjust: function() { settings.steamKeyboard = !settings.steamKeyboard },
-                 options: function() { return [qsTr("Built-in keyboard"), qsTr("Steam keyboard")] },
-                 choose: function(i) { settings.steamKeyboard = i === 1 },
-                 detail: qsTr("Which keyboard search and text fields use. Steam keyboard: Steam's own keyboard opens by itself. STEAM + X opens it anytime"),
-                 action: function() { settings.steamKeyboard = !settings.steamKeyboard } })
         r.push({ label: qsTr("Controller"), detail: qsTr("Detected controller (information only); button labels in hints follow it"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
         return r
     }
@@ -446,32 +444,51 @@ LibraryPage {
             spacing: Theme.gap(18)
             Text {
                 text: editor.title
-                color: Theme.textDim
+                color: Theme.text
                 font.family: Theme.font
-                font.pixelSize: Theme.fontBody
+                font.pixelSize: Theme.fontTitle
+                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
+                font.weight: Font.DemiBold
             }
-            Rectangle {
+            EntryField {
+                id: efield
                 width: ekb.width
-                height: Theme.controlH + Theme.pad(8)
-                radius: Theme.radius
-                color: Theme.surfaceHi
-                Text {
-                    anchors { fill: parent; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
-                    verticalAlignment: Text.AlignVCenter
-                    text: editor.secret ? ekb.displayMasked() : ekb.displayText
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontTitle
-                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                    elide: Text.ElideLeft
-                }
+                board: ekb
+                fill: Theme.surfaceHi
+                secret: editor.secret
+                onButtonDown: if (ekb.shown) ekb.forceActiveFocus(); else saveBtn.forceActiveFocus()
             }
             OnScreenKeyboard {
                 id: ekb
-                doneLabel: qsTr("Save")
                 onDone: editor.finish(true)
+                onExitDown: saveBtn.forceActiveFocus()
+                // Shown: the keyboard button is above the keys.
+                onExitUp: if (shown) efield.button.forceActiveFocus()
             }
-            HintBar { hints: [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }] }
+            // Cancel and Save, side by side under the input. ☰ saves too.
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: Theme.pad(10)
+                Button {
+                    id: cancelBtn
+                    width: (ekb.width - Theme.pad(10)) / 2
+                    text: qsTr("Cancel")
+                    onActivated: editor.finish(false)
+                    KeyNavigation.right: saveBtn
+                    Keys.onUpPressed: ekb.forceActiveFocus()
+                }
+                Button {
+                    id: saveBtn
+                    width: cancelBtn.width
+                    text: qsTr("Save")
+                    // The main action is lit amber while it has focus only, as in the dialogs.
+                    primary: activeFocus
+                    onActivated: editor.finish(true)
+                    KeyNavigation.left: cancelBtn
+                    Keys.onUpPressed: ekb.forceActiveFocus()
+                }
+            }
+            HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) }) }
         }
         Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) finish(false) }
     }

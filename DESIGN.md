@@ -79,7 +79,7 @@ Translucent white fills, by role. Never write `Qt.rgba` in a screen:
 | `fillStrong` | 0.24 | Button hover, focused quiet tile |
 | `track` | 0.25 | Empty part of progress and volume bars |
 | `trackLit` | 0.50 | The seek bar's piece for the chapter tile selected in the strip |
-| `trackOnArt` | black 0.45 | Empty part of progress bars over art, with a dark hairline |
+| `trackOnArt` | mid grey 0.6 | Empty part of progress bars over art: black vanished on dark art and white on light, this shows on both |
 | `glass` | `surfaceHi` 0.78 | Notices over artwork (Home, top left) |
 | `hairline` | 0.12 | Thin borders on dark panels |
 
@@ -264,7 +264,7 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 
 `Badge`: one size and shape (22 px pill, 12 px semi-bold, tabular figures, 6 px from the edge), four kinds.
 
-- **Current** (accent, dark text): the one in use. "Now" on a chapter, "In use" on artwork.
+- **Current** (accent, dark text): the one in use. "In use" on artwork.
 - **New** (amber): arrived since you last looked. The word or the "+" says which kind of new.
 - **Favorite:** red circle with a white ♥.
 - **Neutral** (`bg` at 80%, hairline edge, white text): information. An image's size, a season's watched of all.
@@ -272,6 +272,19 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
 Placement by meaning: state at the top right, the heart always in the very corner, other state to its left. Facts
 at the bottom right. Progress bar along the bottom. The top left stays empty, since posters often put their own
 title art there.
+
+### Progress on a picture
+
+`EdgeProgress`: the one bar for progress shown on an image. 6 px, flush with the picture's bottom edge, only the
+bottom corners follow the picture's radius (`cornerRadius`), `trackOnArt` for the empty part and `accent` for the
+filled part. Every `PosterCard` uses it (covers, featured tiles and the episode strip: how far into a film or
+episode, or the episodes watched of a show under way), and so does the playing chapter's tile in the player (how far
+into the chapter). Any new place that shows progress on a picture uses this component, with no bar of its own.
+Progress that is not on a picture (the seek bar, volume, settings) has its own bars on `track`.
+
+### Text entry
+
+`EntryField` is the one place typed text shows: the keyboard button, the text and Clear, for the search box, Identify and the Settings editor (which has Cancel and Save buttons under its keyboard). The field spans exactly the keyboard's width, so its edges line up with the keys. Clear shows only while the field has text; the keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on), and the focused one fills white and names itself (no hover on the Deck). The focused field lifts a notch (no outline) and its caret takes the accent. The built-in keyboard (`OnScreenKeyboard`) is hidden by default and starts visible only when an HDMI-CEC adapter is open, because a TV remote has no other keyboard. The button turns it on or off until the app closes. A on the field opens Steam's keyboard when the app was started by Steam, and does nothing elsewhere. Focus stops, left to right: the keyboard button, the field, Clear. With the caret at either end of the text (where typing leaves it) ◀ ▶ leave the field, so no one steps through the text to reach a button. While the keys show, the field is no stop. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons (arrow-big-up, filled while shift is on; arrow-left and arrow-right; space; backspace; clipboard) at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), digits on top, and a typing row (⇧ ◀ ▶ , Space . Paste ⌫). Paste is there only while the clipboard has text. There is no done key: ☰ (or Enter after typing) does that, and on Identify the Search button. The Search page's filters (All, Movies, Series, Other) are tabs like Home's categories, each with the number of titles it finds for the text in a chip (none for an empty filter unless it is the selected one). Identify is two panels: on the left the title with Movie and Series beside it (what to search as), the file's and folder's names as plain text (A puts one in the field), the input, the keyboard, then full-width Search and “Use … as title” buttons; on the right the results (a cover, the title with its year, one line of rating, genres and director, and the overview). While TMDB is asked, a magnifier breathes in the results panel (the player's loading pulse); covers still loading show the artwork picker's shimmer, and the picture icon only for a missing or failed one. The director comes in a moment after the results: the first six rows ask for it with the search, the others when the focus reaches them.
 
 ### New titles and episodes
 
@@ -301,7 +314,9 @@ title art there.
   reports it (at most 800 ms), so the knob never flicks back. With chapters the bar is one piece per chapter, cut by a
   2 px gap at each chapter start, with square ends (no tick marks); a gap is left out where its piece would be under 8 px wide, so a
   very short chapter or very many never turn it into dust. The fill runs through the gaps. While a tile is selected in the
-  chapter strip, its piece grows by 4 px and takes `trackLit`. Volume shows a level bar above its button while
+  chapter strip, its piece grows by 4 px and takes `trackLit`. The strip's playing chapter shows its progress with
+  `EdgeProgress`, with no "Now" badge: the bar marks it.
+  Volume shows a level bar above its button while
   focused (▲▼ change, A mutes; a mouse can drag).
 - **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default (or Sans-serif, Inter, Serif, Monospace; Settings), size 44
   at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom (a setting). Styled ASS

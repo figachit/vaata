@@ -1,7 +1,7 @@
 import QtQuick
 
 // Pick a library folder with the D-pad. A opens a folder, "Use this folder"
-// adds it, B goes up a level (or closes at the top).
+// adds it, B goes up a level (or closes at the top). Every row has an icon in one fixed column, so the labels line up.
 LibraryPage {
     id: page
     backKeys: false   // its own Back handling, below
@@ -10,14 +10,14 @@ LibraryPage {
         var out = []
         if (path === "") {
             var q = library.quickLocations()
-            for (var i = 0; i < q.length; ++i) out.push({ kind: "dir", name: q[i].name, path: q[i].path, detail: q[i].path })
+            for (var i = 0; i < q.length; ++i) out.push({ kind: "dir", group: "places", icon: q[i].icon, name: q[i].name, path: q[i].path, detail: q[i].path })
             return out
         }
-        out.push({ kind: "use", name: qsTr("Use this folder"), path: path })
+        out.push({ kind: "use", group: "actions", icon: "check", name: qsTr("Use this folder"), path: path })
         if (path !== "/")
-            out.push({ kind: "up", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
+            out.push({ kind: "up", group: "actions", icon: "arrowUp", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
         var d = library.listDirs(path)
-        for (var j = 0; j < d.length; ++j) out.push({ kind: "dir", name: d[j].name, path: d[j].path })
+        for (var j = 0; j < d.length; ++j) out.push({ kind: "dir", group: "folders", icon: "folder", name: d[j].name, path: d[j].path })
         return out
     }
     function open(p) { path = p; list.currentIndex = 0 }
@@ -55,12 +55,69 @@ LibraryPage {
         preferredHighlightBegin: height * 0.3
         preferredHighlightEnd: height * 0.7
         highlightRangeMode: ListView.ApplyRange
-        delegate: SettingRow {
+        // A thin line sets the folders apart from the two actions above them.
+        section.property: "group"
+        section.criteria: ViewSection.FullString
+        section.delegate: Item {
+            required property string section
             width: list.width
-            label: (modelData.kind === "use" ? "✓  " : modelData.kind === "up" ? "↑  " : "▸  ") + modelData.name
-            detail: modelData.detail || ""
-            current: ListView.isCurrentItem && list.activeFocus
-            onClicked: { list.forceActiveFocus(); list.currentIndex = index; list.activate() }
+            height: section === "folders" ? Theme.px(14) : 0
+            Rectangle { visible: parent.height > 0; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) } height: 1; color: Theme.hairline }
+        }
+        delegate: Rectangle {
+            id: row
+            required property var modelData
+            required property int index
+            readonly property bool current: ListView.isCurrentItem && list.activeFocus
+            readonly property bool hovered: rowMouse.containsMouse && app.hoverAt(row)
+            width: list.width
+            height: Theme.controlH + Theme.pad(4)
+            radius: Theme.radius
+            color: current ? Theme.text : rowMouse.pressed ? Theme.fillSelected : hovered ? Theme.fillSubtle : "transparent"
+            MouseArea {
+                id: rowMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { list.forceActiveFocus(); list.currentIndex = row.index; list.activate() }
+            }
+            Icon {
+                id: glyph
+                x: Theme.pad(14)
+                anchors.verticalCenter: parent.verticalCenter
+                name: row.modelData.icon
+                size: Theme.px(24)
+                color: row.current ? Theme.bg : row.modelData.kind === "use" ? Theme.accent : Theme.textDim
+            }
+            Text {
+                anchors { left: glyph.right; leftMargin: Theme.pad(14); right: tail.left; rightMargin: Theme.pad(10); verticalCenter: parent.verticalCenter }
+                text: row.modelData.name
+                color: row.current ? Theme.bg : row.modelData.kind === "use" ? Theme.accent : Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontBody
+                elide: Text.ElideMiddle
+            }
+            // The path of a place, and a chevron on whatever opens.
+            Row {
+                id: tail
+                anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+                spacing: Theme.pad(10)
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: text !== ""
+                    text: row.modelData.detail || ""
+                    color: row.current ? Theme.inkOnLight : Theme.textFaint
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontCaption
+                }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: row.modelData.kind === "dir"
+                    name: "chevron"
+                    size: Theme.px(20)
+                    color: row.current ? Theme.inkOnLight : Theme.textFaint
+                }
+            }
         }
         // Held A must not keep opening folders.
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }

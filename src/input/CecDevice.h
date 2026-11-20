@@ -11,12 +11,15 @@ class KeyInjector;
 class CecDevice : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    // An adapter is open: a TV remote may be in use, so the built-in keyboard starts visible.
+    Q_PROPERTY(bool connected READ connected NOTIFY statusChanged)
 
 public:
     CecDevice(KeyInjector *keys, QObject *parent = nullptr);
     ~CecDevice() override;
 
     QString status() const { return m_status; }
+    bool connected() const { return m_fd >= 0; }
 
     Q_INVOKABLE void start();
     Q_INVOKABLE void stop();

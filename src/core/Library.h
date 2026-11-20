@@ -92,6 +92,8 @@ public:
     Q_INVOKABLE QStringList absentDrives();
     // Mount folder of the path's drive; empty on the internal disk.
     static QString driveRoot(const QString &path);
+    // The drive's mount folder is gone, or there but empty: an unplugged drive, or a network share that is not mounted (its mount point stays behind as an empty folder).
+    static bool driveAway(const QString &root);
     // {paths, files, bytes}.
     Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
     // Probed in the background; answers with fileInfoReady.
@@ -116,6 +118,8 @@ public:
     // Only the newest search is answered; an older one is dropped.
     Q_INVOKABLE void identifySearch(const QString &type, const QString &query, int year);
     Q_INVOKABLE void cancelIdentifySearch();
+    // The director (a series: its creators) of a result, answered by identifyDirector(). Asked for the first results by the search itself, for the others when the page needs them; each only once per search.
+    Q_INVOKABLE void loadIdentifyDirector(int tmdbId);
     Q_INVOKABLE void applyMatch(const QString &type, int id, int tmdbId);
     Q_INVOKABLE void setManualTitle(const QString &type, int id, const QString &title, int year);
     Q_INVOKABLE void refreshMetadata(const QString &type, int id);
@@ -165,6 +169,7 @@ signals:
     // `source` is the kept file's URL, or the original one when saving failed.
     void artworkPreviewReady(const QString &thumbUrl, const QString &source);
     void identifyResults(const QVariantList &results);
+    void identifyDirector(int tmdbId, const QString &director);
     // drive: name of the drive that came back, or empty.
     void titlesReturned(int titles, const QString &drive);
     // Its titles stay hidden until it is back.
@@ -250,6 +255,11 @@ private:
     QNetworkAccessManager m_nam;
     TmdbClient m_tmdb;
     int m_identifyGeneration = 0;
+    // Genre names by id for "movie" and "tv", fetched when an Identify search first needs them and kept until the language changes.
+    QHash<QString, QHash<int, QString>> m_genreNames;
+    QString m_identifyKind; // "movie" or "tv": what the latest search found
+    QSet<int> m_directorAsked; // results whose director was already asked for in this search
+    void loadGenreNames(const QString &kind, std::function<void()> then);
     int m_artworkGeneration = 0;
     ImageCache m_images;
     ImageCache m_previews;
