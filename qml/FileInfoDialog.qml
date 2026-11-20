@@ -29,7 +29,7 @@ Modal {
     }
 
     readonly property string fileName: String(info.path || "").split("/").pop()
-    readonly property string folder: { var p = String(info.path || "").split("/"); p.pop(); return p.join("/") }
+    readonly property string folder: { let p = String(info.path || "").split("/"); p.pop(); return p.join("/") }
     readonly property bool readable: !!info.container
     readonly property var facts: !readable ? [] : [
         { value: Theme.formatSize(info.size || 0), label: qsTr("Size") },
@@ -39,7 +39,7 @@ Modal {
         { value: String(info.container).split(/ \/ |, /)[0], label: qsTr("Container") },
     ]
     function videoDetail(t) {
-        var p = [t.width + "×" + t.height]
+        let p = [t.width + "×" + t.height]
         if (t.fps > 0) p.push(Math.round(t.fps * 1000) / 1000 + " fps")
         if (t.hdr) p.push("HDR")
         return p.join(" · ")
@@ -64,15 +64,15 @@ Modal {
     FontMetrics { id: fmSmall; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
     readonly property real factGap: Theme.px(32)
     readonly property real contentWidth: {
-        var w = Math.max(fmTitle.advanceWidth(title), Theme.px(300))
-        var facts = 0
-        for (var i = 0; i < root.facts.length; ++i)
+        let w = Math.max(fmTitle.advanceWidth(title), Theme.px(300))
+        let facts = 0
+        for (let i = 0; i < root.facts.length; ++i)
             facts += Math.max(fmFact.advanceWidth(root.facts[i].value), fmSmall.advanceWidth(root.facts[i].label)) + (i > 0 ? factGap : 0)
         w = Math.max(w, facts)
-        for (var s = 0; s < sections.length; ++s) {
-            var rows = sections[s].rows
-            for (var r = 0; r < rows.length; ++r) {
-                var x = Theme.px(12) + fmBody.advanceWidth(rows[r].main)
+        for (let s = 0; s < sections.length; ++s) {
+            const rows = sections[s].rows
+            for (let r = 0; r < rows.length; ++r) {
+                const x = Theme.px(12) + fmBody.advanceWidth(rows[r].main)
                       + (rows[r].sub ? Theme.px(10) + fmSmall.advanceWidth(rows[r].sub) : 0)
                       + Theme.px(32) + fmSmall.advanceWidth(rows[r].detail) + Theme.px(12)
                       + (rows[r].isDefault ? fmSmall.advanceWidth(qsTr("Default")) + Theme.px(24) : 0)

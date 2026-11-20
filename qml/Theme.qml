@@ -26,7 +26,7 @@ QtObject {
         { k: "mint",   t: qsTr("Mint"),   c: "#2FD4A0" },
     ]
     function accentEntry(k) {
-        for (var i = 0; i < accents.length; ++i) if (accents[i].k === k) return accents[i]
+        for (let i = 0; i < accents.length; ++i) if (accents[i].k === k) return accents[i]
         return accents[0]
     }
     readonly property color accent: accentEntry(accentName).c
@@ -37,12 +37,12 @@ QtObject {
 
     // WCAG relative luminance and contrast ratio.
     function luminance(c) {
-        var col = Qt.color(c)
+        const col = Qt.color(c)
         function ch(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
         return 0.2126 * ch(col.r) + 0.7152 * ch(col.g) + 0.0722 * ch(col.b)
     }
     function contrast(a, b) {
-        var la = luminance(a), lb = luminance(b)
+        let la = luminance(a), lb = luminance(b)
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
     }
     readonly property color danger: "#E5484D"        // red text and icons
@@ -83,7 +83,7 @@ QtObject {
     function mute(s) { return "<font color=\"" + textDim + "\">" + escapeHtml(s) + "</font>" }
     function metaPart(s) { return escapeHtml(s).split(" · ").join(metaSep) }
     function metaLine(first, rating, last) {
-        var p = []
+        const p = []
         if (first) p.push(metaPart(first))
         if (rating > 0) p.push("<font color=\"" + accent + "\">★ " + rating.toFixed(1) + "</font>")
         if (last) p.push(metaPart(last))
@@ -94,7 +94,7 @@ QtObject {
     // · ★ 7.8 · 12 Oct 1978 · 45m" (the rating only when there is one).
     function episodeLine(ep) {
         if (!ep) return ""
-        var head = escapeHtml(ep.code || "")
+        let head = escapeHtml(ep.code || "")
         if (ep.episodeTitle) head += "&nbsp;&nbsp;" + escapeHtml(ep.episodeTitle)
         return [head,
             ep.rating > 0 ? "<font color=\"" + accent + "\">★ " + ep.rating.toFixed(1) + "</font>" : "",
@@ -172,16 +172,16 @@ QtObject {
 
     // Stable colour for title cards without artwork.
     function tint(str) {
-        var h = 0
-        for (var i = 0; i < str.length; ++i)
+        let h = 0
+        for (let i = 0; i < str.length; ++i)
             h = (h * 31 + str.charCodeAt(i)) % 360
         return Qt.hsla(h / 360, 0.45, 0.28, 1)
     }
 
     // Keeps a ListModel of {uid} in step with a JS array. Delegates read their data by index, so when only values change the view keeps its delegates, focus and scroll. Returns true when the model was rebuilt.
     function syncKeys(model, arr, keyFn) {
-        var same = model.count === arr.length
-        for (var i = 0; same && i < arr.length; ++i)
+        let same = model.count === arr.length
+        for (let i = 0; same && i < arr.length; ++i)
             if (model.get(i).uid !== keyFn(arr[i])) same = false
         if (same)
             return false
@@ -192,22 +192,22 @@ QtObject {
     }
     // syncKeys for a view: after a rebuild the view keeps its place, by key, or by position when that key is gone.
     function syncView(view, model, arr, keyFn) {
-        var was = view.currentIndex
-        var keep = was >= 0 && was < model.count ? model.get(was).uid : ""
+        const was = view.currentIndex
+        const keep = was >= 0 && was < model.count ? model.get(was).uid : ""
         if (!syncKeys(model, arr, keyFn)) return false
-        var at = -1
-        for (var j = 0; keep !== "" && at < 0 && j < arr.length; ++j)
+        let at = -1
+        for (let j = 0; keep !== "" && at < 0 && j < arr.length; ++j)
             if (keyFn(arr[j]) === keep) at = j
         view.currentIndex = arr.length === 0 ? -1 : at >= 0 ? at : Math.max(0, Math.min(was, arr.length - 1))
         return true
     }
     // Shows tile `index` `at` pixels from the list's left, clamped to its ends, at once. positionViewAtIndex ignores the list's margins, so it cannot be used.
     function placeAt(list, index, tileW, count, at) {
-        var duration = list.highlightMoveDuration
+        const duration = list.highlightMoveDuration
         list.highlightMoveDuration = 0
         list.currentIndex = index
-        var step = tileW + list.spacing
-        var span = count * step - list.spacing
+        const step = tileW + list.spacing
+        const span = count * step - list.spacing
         list.contentX = Math.max(-list.leftMargin, Math.min(index * step - at, span + list.rightMargin - list.width))
         list.highlightMoveDuration = duration
     }
@@ -215,7 +215,7 @@ QtObject {
     // The value after (dir 1) or before (dir -1) `value` in `list`, wrapping:
     // what ◀ ▶ does on a setting.
     function cycle(list, value, dir) {
-        var i = list.indexOf(value)
+        let i = list.indexOf(value)
         return list[(i + dir + list.length) % list.length]
     }
 
@@ -228,7 +228,7 @@ QtObject {
     // "1978-10-12" → "12 Oct 1978" (empty for a missing or partial date).
     function formatDate(iso) {
         if (!iso || iso.length < 10) return ""
-        var d = Date.fromLocaleString(Qt.locale("C"), iso.slice(0, 10), "yyyy-MM-dd")
+        const d = Date.fromLocaleString(Qt.locale("C"), iso.slice(0, 10), "yyyy-MM-dd")
         return isNaN(d.getTime()) ? "" : d.toLocaleDateString(Qt.locale(), "d MMM yyyy")
     }
     // An episode's date and runtime: "12 Oct 1978 · 7m".
@@ -240,8 +240,8 @@ QtObject {
     function formatTime(sec) {
         if (!(sec > 0)) sec = 0
         sec = Math.floor(sec)
-        var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60
-        var mm = (h > 0 && m < 10 ? "0" : "") + m
+        let h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60
+        const mm = (h > 0 && m < 10 ? "0" : "") + m
         return (h > 0 ? h + ":" : "") + mm + ":" + (s < 10 ? "0" : "") + s
     }
 }

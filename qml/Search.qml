@@ -12,9 +12,9 @@ LibraryPage {
 
     // A search that led to a title goes to the front of the recent ones.
     function remember() {
-        var q = kb.text.trim()
+        const q = kb.text.trim()
         if (q === "") return
-        var list = settings.recentSearches.filter(function(s) { return s.toLowerCase() !== q.toLowerCase() })
+        const list = settings.recentSearches.filter(function(s) { return s.toLowerCase() !== q.toLowerCase() })
         list.unshift(q)
         settings.recentSearches = list.slice(0, 6)
     }
@@ -23,9 +23,9 @@ LibraryPage {
     // How many titles each filter finds for the text: the number on its pill, as on Home's categories and a show's seasons.
     property var counts: ({})
     function refresh(keepPlace) {
-        var found = {}, n = {}
-        for (var i = 0; i < Theme.allCategories.length; ++i) {
-            var k = Theme.allCategories[i].k
+        let found = {}, n = {}
+        for (let i = 0; i < Theme.allCategories.length; ++i) {
+            const k = Theme.allCategories[i].k
             found[k] = library.search(kb.text, k)
             n[k] = found[k].length
         }
@@ -174,7 +174,7 @@ LibraryPage {
         onUpFromTop: kb.forceActiveFocus()
         // (☰ is the grid's own.)
         Keys.onPressed: (e) => {
-            var c = page.results[currentIndex]
+            const c = page.results[currentIndex]
             if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
             else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
             else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }

@@ -39,15 +39,15 @@ Column {
     // One pill in two parts, a hairline of clear space between: the notice, and its ✕. ▲ from the row focuses the ✕ only; A (or a click on it) dismisses.
     FocusScope {
         id: drivePill
-        readonly property var away: notices.featuredRow.count > 0 && !library.scanning ? notices.page.absentDrives : []
+        readonly property list<string> away: notices.featuredRow.count > 0 && !library.scanning ? notices.page.absentDrives : []
         // A dismissed drive that came back is forgotten, so its
         // notice shows again the next time it goes.
         onAwayChanged: {
             if (library.scanning || notices.featuredRow.count === 0) return   // no answer now, not "every drive is back"
-            var keep = settings.dismissedDrives.filter(function(d) { return drivePill.away.indexOf(d) >= 0 })
+            const keep = settings.dismissedDrives.filter(function(d) { return drivePill.away.indexOf(d) >= 0 })
             if (keep.length !== settings.dismissedDrives.length) settings.dismissedDrives = keep
         }
-        readonly property var shown: away.filter(function(d) { return settings.dismissedDrives.indexOf(d) < 0 })
+        readonly property list<string> shown: away.filter(function(d) { return settings.dismissedDrives.indexOf(d) < 0 })
         visible: shown.length > 0
         onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
         width: driveRow.width

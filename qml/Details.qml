@@ -17,7 +17,7 @@ LibraryPage {
     // Episodes that arrived since the page was last looked at. Focused ones are cleared by the library; this keeps the page in step without a reload.
     property var seenNew: ({})
     function newIn(season) {
-        var eps = season && season.episodes ? season.episodes : []
+        const eps = season && season.episodes ? season.episodes : []
         return eps.filter(function(e) { return e.isNew && !seenNew[e.id] }).length
     }
     property int seasonIndex: 0
@@ -28,13 +28,13 @@ LibraryPage {
     readonly property var textEpisode: isShow ? focusedEpisode : null
 
     function refresh() {
-        var first = d.id === undefined
+        const first = d.id === undefined
         keepFocusedAction()
         // The season shown, by number. The Favorites tab (-1) comes and goes, shifting the tabs after it.
-        var shown = season ? season.season : undefined
+        const shown = season ? season.season : undefined
         d = library.details(type, itemId)
         if (!first && isShow && d.seasons && shown !== undefined) {
-            var at = d.seasons.findIndex(function(s) { return s.season === shown })
+            let at = d.seasons.findIndex(function(s) { return s.season === shown })
             seasonIndex = at >= 0 ? at : Math.min(seasonIndex, d.seasons.length - 1)
         }
         if (first && hasStrip) placeToPlay()
@@ -49,22 +49,22 @@ LibraryPage {
     function placeToPlay() {
         placedPlayId = d.playId
         if (isShow && d.seasons)
-            for (var i = 0; i < d.seasons.length; ++i)
+            for (let i = 0; i < d.seasons.length; ++i)
                 if (d.seasons[i].season === d.playSeason) seasonIndex = i
         Qt.callLater(function() {
-            for (var j = 0; j < page.episodes.length; ++j)
+            for (let j = 0; j < page.episodes.length; ++j)
                 if (page.episodes[j].id === d.playId) page.placeInStrip(j)
         })
     }
     // A season's strip starts on its first unwatched episode (watched ones sit a ◀ away), or on the first when all are watched.
     function firstUnwatched(eps) {
-        for (var i = 0; i < eps.length; ++i)
+        for (let i = 0; i < eps.length; ++i)
             if (!eps[i].watched) return i
         return 0
     }
     // Selects a tile and scrolls it into place before the page shows. A series opens on the next episode to watch. A film's parts open where they fit, else at the resting spot. The strip never scrolls past its last episode.
     function placeInStrip(j) {
-        var at = page.isShow ? episodeList.preferredHighlightBegin                   // first, at the left margin
+        let at = page.isShow ? episodeList.preferredHighlightBegin                   // first, at the left margin
                              : episodeList.preferredHighlightEnd - page.stripTileW // furthest a tile's start may sit
         Theme.placeAt(episodeList, j, page.stripTileW, page.episodes.length, at)
     }
@@ -90,7 +90,7 @@ LibraryPage {
 
     // The action buttons. The list changes only when a button comes or goes (Resume after watching, a trailer found). A string notifies only when it changes, so Watched or Favorite flipping does not rebuild the buttons.
     readonly property string actionKeys: {
-        var a = [d.resume ? "resume" : "play"]
+        const a = [d.resume ? "resume" : "play"]
         if (d.resume) a.push("restart")
         if (d.trailer) a.push("trailer")
         a.push("watched", "favorite")
@@ -98,16 +98,16 @@ LibraryPage {
         a.push("more")
         return a.join(",")
     }
-    readonly property var actionList: actionKeys.split(",")
+    readonly property list<string> actionList: actionKeys.split(",")
     // Focus stays on the same button when others come or go. The key is taken before `d` changes (a new model resets the list). Play and Resume stand in for each other.
     property string restoreKey: ""
     function keepFocusedAction() {
-        var i = actions.currentIndex
+        let i = actions.currentIndex
         restoreKey = i >= 0 && i < actionList.length ? actionList[i] : ""
     }
     onActionKeysChanged: Qt.callLater(function() {
-        var k = page.restoreKey
-        var i = page.actionList.indexOf(k)
+        const k = page.restoreKey
+        let i = page.actionList.indexOf(k)
         if (i < 0 && (k === "play" || k === "restart")) i = page.actionList.indexOf("resume")
         if (i < 0 && k === "resume") i = page.actionList.indexOf("play")
         actions.currentIndex = Math.max(0, i)
@@ -148,7 +148,7 @@ LibraryPage {
         ScriptAction {
             script: {
                 page.seasonIndex = page.pendingSeason
-                var at = page.firstUnwatched(page.episodes)
+                let at = page.firstUnwatched(page.episodes)
                 if (at > 0) {
                     page.placeInStrip(at)
                 } else {
@@ -307,8 +307,8 @@ LibraryPage {
                 EdgeMask { id: descEdges; view: descFlick; vertical: true; fade: descBox.lineH }
                 TapHandler { enabled: page.descCut; onTapped: descBox.forceActiveFocus() }
                 function scroll(dir) {
-                    var max = Math.max(0, descFlick.contentHeight - descFlick.height)
-                    var to = Math.max(0, Math.min(max, descFlick.contentY + dir * lineH * 2))
+                    const max = Math.max(0, descFlick.contentHeight - descFlick.height)
+                    const to = Math.max(0, Math.min(max, descFlick.contentY + dir * lineH * 2))
                     if (to === descFlick.contentY) return false
                     descFlick.contentY = to
                     return true
@@ -466,7 +466,7 @@ LibraryPage {
                 artWidth: page.stripTileW   // placeInStrip counts on it
                 card: page.episodes[index] || ({})
                 showNew: !page.seenNew[card.id]
-                onNewSeen: { var s = Object.assign({}, page.seenNew); s[card.id] = true; page.seenNew = s }
+                onNewSeen: { const s = Object.assign({}, page.seenNew); s[card.id] = true; page.seenNew = s }
                 focused: ListView.isCurrentItem && episodeList.activeFocus
                 holding: focused && episodeHold.down
                 pressed: epMouse.pressedLook
@@ -491,7 +491,7 @@ LibraryPage {
             Keys.onEnterPressed: (e) => episodeHold.pressed(e)
             Keys.onReleased: (e) => episodeHold.keyReleased(e)
             Keys.onPressed: (e) => {
-                var ep = page.episodes[currentIndex]
+                const ep = page.episodes[currentIndex]
                 if (e.key === Qt.Key_F2 && ep) {
                     library.setWatched("episode", ep.id, !ep.watched)
                     e.accepted = true

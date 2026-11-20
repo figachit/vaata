@@ -27,9 +27,9 @@ Item {
     property string maskKey: ""
     function updateMask() {
         if (width < 1 || height < 1) return
-        var key = MaskPool.keyFor(width, height, radius)
+        const key = MaskPool.keyFor(width, height, radius)
         if (key === maskKey) return
-        var old = maskKey
+        const old = maskKey
         mask = MaskPool.acquire(key, width, height, radius)
         maskKey = mask ? key : ""
         if (old !== "") MaskPool.release(old)

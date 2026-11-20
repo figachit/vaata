@@ -40,7 +40,7 @@ Modal {
         buttons.forceActiveFocus()
     }
     onDismissed: {
-        var c = root.onCancel
+        let c = root.onCancel
         root.close()
         if (c) c()
     }
@@ -136,7 +136,7 @@ Modal {
                 hintOnDemand: true
                 focus: ListView.isCurrentItem
                 function choose() {
-                    var act = modelData.action
+                    const act = modelData.action
                     root.close()
                     if (act) act()
                 }
@@ -173,7 +173,7 @@ Modal {
         if (e.key !== Qt.Key_Escape && e.key !== Qt.Key_Back && e.key !== Qt.Key_Backspace) return
         e.accepted = true
         if (e.isAutoRepeat) return
-        var c = onCancel
+        let c = onCancel
         close()
         if (c) c()
     }

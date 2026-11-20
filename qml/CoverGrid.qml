@@ -33,7 +33,7 @@ GridView {
     preferredHighlightEnd: height - Theme.px(10)
 
     function activate(i) {
-        var c = items[i]
+        let c = items[i]
         if (!c) return
         if (menuOnTap) app.titleMenu(c)
         else opened(c)
@@ -58,7 +58,7 @@ GridView {
     Keys.onEnterPressed: (e) => hold.pressed(e)
     Keys.onReleased: (e) => hold.keyReleased(e)
     Keys.onPressed: (e) => {
-        var c = grid.items[grid.currentIndex]
+        let c = grid.items[grid.currentIndex]
         if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) { app.titleMenu(c); e.accepted = true }
     }
 

@@ -92,7 +92,7 @@ ListView {
         onTap: if (row.currentIndex >= 0) row.page.openFeatured(row.page.featured[row.currentIndex])
         // Browse all has no title menu: holding it opens it like a tap.
         onHeld: {
-            var c = row.page.featured[row.currentIndex]
+            let c = row.page.featured[row.currentIndex]
             if (c && c.type === "more") row.page.openFeatured(c)
             else app.titleMenu(c)
         }
@@ -103,7 +103,7 @@ ListView {
     Keys.onDownPressed: row.page.enterBrowse()
     Keys.onUpPressed: (row.page.drivePill.visible ? row.page.drivePill : row.page.searchBtn).forceActiveFocus()
     Keys.onPressed: (e) => {
-        var c = row.page.featured[currentIndex]
+        let c = row.page.featured[currentIndex]
         // ☰ on Browse all does nothing (it has no menu) rather
         // than falling through to Settings.
         if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {

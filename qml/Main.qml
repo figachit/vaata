@@ -47,7 +47,7 @@ Window {
     function backPast(type, id) {
         if (stack.depth <= 1) return
         // Both pages go in one pop, so one page-close sound. Any page can be under, so this is a dynamic lookup.
-        var under = stack.get(stack.depth - 2)
+        const under = stack.get(stack.depth - 2)
         if (under && under.itemId === id && under.type === type && stack.depth > 2) stack.pop(stack.get(stack.depth - 3)) // qmllint disable missing-property
         else stack.pop()
     }
@@ -57,14 +57,14 @@ Window {
     Connections {
         target: library
         function onTitlesReturned(titles, drive) {
-            var what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
+            let what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
             sounds.notify("connect")
             app.toast(drive !== "" ? qsTr("%1 is back: %2, with your progress").arg(drive).arg(what)
                                    : qsTr("%1 back, with your progress").arg(what), 6000)
         }
         // ...and when it goes, so the titles don't seem lost.
         function onTitlesGone(titles, drive) {
-            var what = titles === 1 ? qsTr("1 title hidden") : qsTr("%1 titles hidden").arg(titles)
+            let what = titles === 1 ? qsTr("1 title hidden") : qsTr("%1 titles hidden").arg(titles)
             sounds.notify("disconnect")
             app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what), 6000)
         }
@@ -77,7 +77,7 @@ Window {
 
     // Ask resume / start over when there is a saved position.
     function playItem(itemId, card) {
-        var info = library.playInfo(itemId)
+        const info = library.playInfo(itemId)
         if (!info.path) return
         if (info.position > 30) {
             dialog.open(info.title, info.subtitle || "", [
@@ -91,7 +91,7 @@ Window {
     }
     // Before the player opens: is the file still there? A drive that is not connected, or a moved file, gets its own message instead of a player that fails.
     function startPlayer(itemId, position) {
-        var f = library.fileState(itemId)
+        const f = library.fileState(itemId)
         if (f.state === "drive") {
             dialog.open(qsTr("%1 isn't connected").arg(f.drive),
                         qsTr("This title is on that drive. Plug it in, then try again."), [
@@ -107,7 +107,7 @@ Window {
             return
         }
         // Home focuses this title when it shows again (see Home.refresh).
-        var p = library.playInfo(itemId)
+        let p = library.playInfo(itemId)
         lastPlayed = p.kind === "episode" ? { show: p.showId } : { movie: itemId }
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
@@ -126,7 +126,7 @@ Window {
     // Back when the page on top is a title's own page and the title was just removed. Focus goes to the page on top when a dialog's target is gone.
     function focusPage() { if (stack.currentItem) stack.currentItem.forceActiveFocus() }
     function leaveTitlePage() {
-        var cur = stack.currentItem
+        const cur = stack.currentItem
         // Any page can be on top, so this is a dynamic lookup.
         if (cur && cur.itemId !== undefined && stack.depth > 1) back() // qmllint disable missing-property
     }
@@ -147,7 +147,7 @@ Window {
     readonly property bool pointerShown: cursorTimer.running
     function hoverAt(item) {
         if (!pointerShown || !item) return false
-        var p = item.mapFromItem(null, pointerPos.x, pointerPos.y)
+        let p = item.mapFromItem(null, pointerPos.x, pointerPos.y)
         return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height
     }
     // Once a button acts, the hints go soon after (not at once). Only for action buttons: d-pad moves are often still looking.
@@ -174,7 +174,7 @@ Window {
         default:
             return
         }
-        var at = Date.now()
+        let at = Date.now()
         // Delivery happens right after this; a press no page took is a miss.
         Qt.callLater(function() {
             if (app.lastMissAt < at && app.hintsShown) { hintsTimer.interval = 1500; hintsTimer.restart() }
@@ -182,9 +182,9 @@ Window {
     }
     function soundFor(key) {
         sounds.input()
-        var at = Date.now()
+        let at = Date.now()
         Qt.callLater(function() {
-            var missed = app.lastMissAt >= at
+            const missed = app.lastMissAt >= at
             switch (key) {
             case Qt.Key_Left: case Qt.Key_Right: case Qt.Key_Up: case Qt.Key_Down:
                 sounds.play(missed ? "edge" : "move"); break
@@ -206,7 +206,7 @@ Window {
             }
         })
     }
-    property var missedKeys: []
+    property list<real> missedKeys: []
     function keyMissed(e) {
         if (e.isAutoRepeat) return
         switch (e.key) {
@@ -215,7 +215,7 @@ Window {
         case Qt.Key_VolumeUp: case Qt.Key_VolumeDown: case Qt.Key_VolumeMute:
             return
         }
-        var now = Date.now()
+        const now = Date.now()
         lastMissAt = now
         missedKeys = missedKeys.filter(function(t) { return now - t < 4000 }).concat([now])
         if (hintsShown || missedKeys.length >= 2) {
@@ -291,7 +291,7 @@ Window {
             // Qt also sends hover updates when content moves under a resting cursor. Only real movement counts.
             property point last: Qt.point(-1, -1)
             onPointChanged: {
-                var p = point.scenePosition
+                let p = point.scenePosition
                 if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 3) return
                 last = p
                 cursorTimer.restart()
@@ -330,7 +330,7 @@ Window {
 
     // Remembered for the next start, except in Gaming Mode, where the window is always fullscreen.
     function toggleFullScreen() {
-        var on = app.visibility !== Window.FullScreen
+        const on = app.visibility !== Window.FullScreen
         if (!gamingMode) settings.fullscreen = on
         app.visibility = on ? Window.FullScreen : Window.Windowed
     }

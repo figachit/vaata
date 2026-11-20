@@ -5,7 +5,7 @@ import QtQuick.Effects
 Rectangle {
     id: nextCard
     property var playback      // the Player
-    property var video         // its MpvItem
+    property MpvItem video         // its MpvItem
     property var controls      // its Osd
     function focusIn() { cardNext.forceActiveFocus() }
     visible: nextCard.playback.started && nextCard.playback.hasNext && !nextCard.playback.nextDismissed && nextCard.playback.panel === "" && !nextCard.controls.chaptersOpen
@@ -69,9 +69,9 @@ Rectangle {
             width: parent.width
             textFormat: Text.StyledText
             text: {
-                var n = nextCard.playback.nextInfo
+                const n = nextCard.playback.nextInfo
                 // A film in parts: "UP NEXT   PART 2".
-                var ep = n.part > 0 ? Theme.escapeHtml(qsTr("Part %1").arg(n.part))
+                const ep = n.part > 0 ? Theme.escapeHtml(qsTr("Part %1").arg(n.part))
                        : n.season > 0 ? (nextCard.newSeason ? "<font color=\"" + Theme.accent + "\">"
                                                                + Theme.escapeHtml(qsTr("Season %1").arg(n.season)) + "</font>"
                                                              : Theme.escapeHtml(qsTr("S%1").arg(n.season)))

@@ -47,14 +47,14 @@ Modal {
         closed()
     }
     function setOpt(key, value) {
-        var o = Object.assign({}, opts)
+        let o = Object.assign({}, opts)
         if (value === undefined || value === "" || value === 0 || value === false) delete o[key]
         else o[key] = value
         opts = o
         settings.setGridOptions(category, o)
     }
     function orderText() {
-        var r = opts.reverse === true
+        let r = opts.reverse === true
         switch (sort) {
         case "title": return r ? qsTr("Z–A") : qsTr("A–Z")
         case "year": case "added": return r ? qsTr("Oldest first") : qsTr("Newest first")
@@ -71,8 +71,8 @@ Modal {
         // Which titles: all, or only unwatched / watched / favorites (X opens here).
         { key: "show", label: qsTr("Show"), value: function() { return panel.showName(panel.showFilter) },
           adjust: function(d) {
-              var from = panel.showFilter   // read before hideWatched goes: it may be what shows "Unwatched"
-              var o = Object.assign({}, panel.opts)
+              const from = panel.showFilter   // read before hideWatched goes: it may be what shows "Unwatched"
+              let o = Object.assign({}, panel.opts)
               delete o.hideWatched   // the older on/off filter, now one of these
               panel.opts = o
               panel.setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], from, d))
@@ -81,12 +81,12 @@ Modal {
           detail: function() { return panel.facets.genres.length === 0 ? qsTr("Genres come from TMDB metadata") : "" },
           value: function() { return panel.opts.genre || qsTr("Any") },
           adjust: function(d) {
-              var names = [""].concat(panel.facets.genres.map(function(g) { return g.name }))
+              const names = [""].concat(panel.facets.genres.map(function(g) { return g.name }))
               panel.setOpt("genre", Theme.cycle(names, panel.opts.genre || "", d))
           } },
         { key: "decade", label: qsTr("Decade"), value: function() { return panel.opts.decade ? panel.opts.decade + "s" : qsTr("Any") },
           adjust: function(d) {
-              var ds = [0].concat(panel.facets.decades.map(function(x) { return x.decade }))
+              const ds = [0].concat(panel.facets.decades.map(function(x) { return x.decade }))
               panel.setOpt("decade", Theme.cycle(ds, panel.opts.decade || 0, d))
           } },
         { key: "reset", label: qsTr("Reset to defaults"), value: function() { return "" },
@@ -137,14 +137,14 @@ Modal {
                 onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; modelData.adjust(dir) }
             }
             function activate() {
-                var r = panel.rows[currentIndex]
+                let r = panel.rows[currentIndex]
                 if (r.action) r.action()
                 else if (r.adjust) r.adjust(1)
             }
             Keys.onUpPressed: currentIndex = (currentIndex - 1 + count) % count
             Keys.onDownPressed: currentIndex = (currentIndex + 1) % count
-            Keys.onLeftPressed: { var r = panel.rows[currentIndex]; if (r.adjust) r.adjust(-1) }
-            Keys.onRightPressed: { var r = panel.rows[currentIndex]; if (r.adjust) r.adjust(1) }
+            Keys.onLeftPressed: { let r = panel.rows[currentIndex]; if (r.adjust) r.adjust(-1) }
+            Keys.onRightPressed: { let r = panel.rows[currentIndex]; if (r.adjust) r.adjust(1) }
             Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
         }

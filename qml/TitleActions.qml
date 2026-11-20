@@ -11,24 +11,24 @@ Item {   // (an Item only to hold the Connections below)
         // Often after a long press: its menu still answers it.
         sounds.input()
         if (!card || card.type === "more") return
-        var type = card.type === "movie" ? "movie" : "show"
-        var id = card.type === "episode" ? card.showId : card.id
-        var d = library.details(type, id)
+        const type = card.type === "movie" ? "movie" : "show"
+        const id = card.type === "episode" ? card.showId : card.id
+        const d = library.details(type, id)
         if (d.id === undefined) return
         if (fromDetails) {
             // The title page's ⋯ button: only what the page has no button for
             // (play, watched, favorite and Identify are there already), and
             // the More… items directly, not one menu deeper.
-            var rest = []
+            const rest = []
             if (d.matched)
                 rest.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
             app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)), null, { plain: true })
             return
         }
-        var playId = card.type === "episode" ? card.id : d.playId
-        var pos = playId > 0 ? (library.playInfo(playId).position || 0) : 0
-        var label = card.type === "episode" ? card.code : (type === "show" ? d.playLabel : "")
-        var list = []
+        const playId = card.type === "episode" ? card.id : d.playId
+        let pos = playId > 0 ? (library.playInfo(playId).position || 0) : 0
+        const label = card.type === "episode" ? card.code : (type === "show" ? d.playLabel : "")
+        let list = []
         if (playId > 0) {
             if (pos > 30) {
                 list.push({ text: label ? qsTr("Resume %1").arg(label) : qsTr("Resume from %1").arg(Theme.formatTime(pos)),
@@ -57,8 +57,8 @@ Item {   // (an Item only to hold the Connections below)
         // Often after a long press: its menu still answers it.
         sounds.input()
         if (!ep || ep.id === undefined) return
-        var pos = library.playInfo(ep.id).position || 0
-        var list = []
+        let pos = library.playInfo(ep.id).position || 0
+        let list = []
         if (pos > 30) {
             list.push({ text: qsTr("Resume from %1").arg(Theme.formatTime(pos)), action: function() { app.startPlayer(ep.id, pos) } })
             list.push({ text: qsTr("Start over"), action: function() { app.startPlayer(ep.id, 0) } })
@@ -90,8 +90,8 @@ Item {   // (an Item only to hold the Connections below)
         function onFileInfoReady(itemId, info) {
             if (itemId !== actions.fileInfoId) return
             actions.fileInfoId = 0
-            var p = library.playInfo(itemId)
-            var title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
+            const p = library.playInfo(itemId)
+            const title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
             app.openFileInfo(title, info)
         }
     }
@@ -100,11 +100,11 @@ Item {   // (an Item only to hold the Connections below)
     // directly in the title page's ⋯ menu).
     function moreMenu(type, id, d) { app.confirm(d.title, d.subtitle || "", actions.moreItems(type, id, d), null, { plain: true }) }
     function moreItems(type, id, d) {
-        var list = []
+        let list = []
         if (d.matched)
             list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
         // A show's file: the episode Play would start.
-        var fileId = type === "movie" ? id : (d.playId || 0)
+        const fileId = type === "movie" ? id : (d.playId || 0)
         if (fileId > 0)
             list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(fileId) } })
         list.push({ text: qsTr("Move to category…"), action: function() { actions.categoryMenu(type, id, d.title, d.category || "") } })
@@ -119,9 +119,9 @@ Item {   // (an Item only to hold the Connections below)
     // Remove a title for good: out of the library (files kept, never re-added),
     // or with its files deleted from disk, a second prompt that is confirmed by holding A.
     function removeMenu(type, id, title) {
-        var info = library.removalInfo(type, id)
+        const info = library.removalInfo(type, id)
         // Don't stay on the page of a title that no longer exists.
-        var leave = function() { app.leaveTitlePage() }
+        const leave = function() { app.leaveTitlePage() }
         app.confirm(qsTr("Remove “%1”?").arg(title),
                     qsTr("It disappears from %1 and isn't added back when the library is scanned. The files stay on disk; Settings → Removed titles brings it back.").arg(appName), [
             { text: qsTr("Remove from library"), action: function() {
@@ -150,7 +150,7 @@ Item {   // (an Item only to hold the Connections below)
         ])
     }
     function categoryMenu(type, id, title, current) {
-        var cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)
+        const cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)
         app.confirm(qsTr("Move “%1” to").arg(title), "", cats.map(function(c) {
             return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
                 // A show moved to Movies is probably a film in parts, or a
@@ -165,7 +165,7 @@ Item {   // (an Item only to hold the Connections below)
         app.confirm(qsTr("Make “%1” movies?").arg(title),
                     qsTr("Each of its files becomes a movie and is looked up again. Watch state is kept, and a rescan won't make it a series again."), [
             { text: qsTr("Make movies"), action: function() {
-                var n = library.convertToMovies(id, 0).length
+                const n = library.convertToMovies(id, 0).length
                 if (n === 0) return   // not saved: the library error says why
                 app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(title) : qsTr("“%1” is now %2 movies").arg(title).arg(n))
                 app.backPast("show", id)
@@ -178,7 +178,7 @@ Item {   // (an Item only to hold the Connections below)
         app.confirm(qsTr("Make “%1” a series?").arg(title),
                     qsTr("It and the other videos in its folder become episodes of one series, looked up again. Watch state is kept, and a rescan won't make them movies again."), [
             { text: qsTr("Make a series"), action: function() {
-                var showId = library.convertToShow(id, 0)
+                const showId = library.convertToShow(id, 0)
                 if (showId <= 0) return
                 app.toast(qsTr("“%1” is now a series").arg(title))
                 app.backPast("movie", id)

@@ -9,7 +9,7 @@ SidePanel {
     // The hints take room only while they show (they're on demand).
     hintRoom: hint.shown ? hint.height + Theme.px(12) : 0
     bodyHeight: pageHeight + hintRoom
-    property var mpv
+    property MpvItem mpv
     signal closed()
     onDismissRequested: close()
 
@@ -31,14 +31,14 @@ SidePanel {
     property real audioDelay: 0
 
     readonly property var tracks: {
-        var out = []
-        var list = mpv ? mpv.tracks : []
-        for (var i = 0; i < list.length; ++i) {
-            var t = list[i]
+        const out = []
+        const list = mpv ? mpv.tracks : []
+        for (let i = 0; i < list.length; ++i) {
+            const t = list[i]
             if (t.type !== "audio") continue
-            var tags = []
+            const tags = []
             if (t.codec) tags.push(String(t.codec).toUpperCase())
-            var ch = t["demux-channel-count"] || t["audio-channels"]
+            const ch = t["demux-channel-count"] || t["audio-channels"]
             if (ch) tags.push(ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : ch + " ch")
             if (t.external) tags.push(qsTr("External"))
             if (t["default"]) tags.push(qsTr("Default"))
@@ -47,7 +47,7 @@ SidePanel {
         return out
     }
     function trackIndex() {
-        for (var i = 0; i < tracks.length; ++i) if (String(tracks[i].id) === mpv.aid) return i
+        for (let i = 0; i < tracks.length; ++i) if (String(tracks[i].id) === mpv.aid) return i
         return 0
     }
     function trackLabel() { return tracks.length ? tracks[trackIndex()].label : "" }
@@ -57,7 +57,7 @@ SidePanel {
     }
 
     readonly property var rootRows: {
-        var r = []
+        const r = []
         if (tracks.length === 0) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this file") })
         else if (tracks.length === 1) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: tracks[0].label, detail: tracks[0].detail })
         else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: true, value: function() { return panel.trackLabel() } })
@@ -78,7 +78,7 @@ SidePanel {
         case "track": cycleTrack(dir); break
         case "night": settings.nightMode = !settings.nightMode; break
         case "speed":
-            var idx = speeds.indexOf(Math.round(mpv.speed * 100) / 100)
+            let idx = speeds.indexOf(Math.round(mpv.speed * 100) / 100)
             if (idx < 0) idx = 2
             mpv.setProp("speed", speeds[Math.max(0, Math.min(speeds.length - 1, idx + dir))])
             break
@@ -114,7 +114,7 @@ SidePanel {
             anchors.fill: parent
             onUpAtTop: panel.focusCrumb()
             rows: panel.trackRows
-            onActivated: (row) => { for (var i = 0; i < panel.tracks.length; ++i) if ("t" + panel.tracks[i].id === row.id) panel.mpv.setProp("aid", panel.tracks[i].id) }
+            onActivated: (row) => { for (let i = 0; i < panel.tracks.length; ++i) if ("t" + panel.tracks[i].id === row.id) panel.mpv.setProp("aid", panel.tracks[i].id) }
         }
     }
 
