@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "brand": {
+    "name": "KINAZALA",
+    "tagline": "A fullscreen media library for the TV, driven by a gamepad or remote. Made for SteamOS, runs on any Linux with Flatpak.",
+    "eyebrow": "FIGACHIT · KINAZALA",
+    "homepage": "https://github.com/figachit/urban-octo-fiesta",
+    "palette": {
+      "groundDeep": "#0B0D11",
+      "groundMid": "#222833",
+      "ground": "#161A21",
+      "waveNear": "#07080B",
+      "waveFar": "#050608",
+      "text": "#F2F4F7",
+      "textMuted": "#A3ACB9",
+      "rim": "#7E8796",
+      "accent": "#F5A524",
+      "accentAlt": "#FF6B5B",
+      "accentSoft": "#BEC5CF",
+      "pillAccentBg": "#8A5200",
+      "pillAccentFg": "#FFFFFF",
+      "pillAltBg": "#FEF3C7",
+      "pillAltFg": "#92400E"
+    }
+  },
+  "paletteSource": { "kind": "custom" },
+  "pills": [
+    { "file": "version.svg", "label": "VERSION", "value": "0.1.0", "scheme": "alt", "href": "CHANGELOG.md",
+      "source": { "file": "CMakeLists.txt", "match": "project\\(kinazala VERSION ([0-9.]+)" } },
+    { "file": "license.svg", "label": "LICENSE", "value": "GPL-3.0-or-later", "scheme": "accent", "href": "LICENSE",
+      "source": { "file": "packaging/org.kinazala.Kinazala.metainfo.xml", "match": "<project_license>([^<]+)</project_license>" } },
+    { "file": "qt.svg", "label": "QT", "value": "6.11", "scheme": "accent",
+      "source": { "file": "org.kinazala.Kinazala.yml", "match": "runtime-version: '([0-9.]+)'" } }
+  ],
+  "banners": []
+}

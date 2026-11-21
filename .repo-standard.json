@@ -39,7 +39,9 @@
     "exempt": [],
     "extraBanned": []
   },
-  "assets": false,
+  "assets": {
+    "dir": ".github/assets"
+  },
   "ignore": {
     "generated": [],
     "allowExamples": []

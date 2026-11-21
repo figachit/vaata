@@ -16,7 +16,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Added
 
-- Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, and the `next` branch workflow in CONTRIBUTING.md.
+- Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, a generated README banner with version, license and Qt pills, and the `next` branch workflow in CONTRIBUTING.md.
 
 ### Changed
 

@@ -6,8 +6,8 @@ build on a gap or a duplicate.
 
 ## 1. What this project is (and is not)
 
-Kinazala is a controller-first movie and TV library for the Steam Deck's Gaming Mode, shipped as a per-user
-Flatpak. It scans folders of video files, matches them to TMDB, and plays them through libmpv with a gamepad and an
+Kinazala is a fullscreen media library for the TV, made for SteamOS (including the Steam Deck's Gaming Mode) and shipped
+as a per-user Flatpak that runs on any Linux with Flatpak. It scans folders of video files, matches them to TMDB, and plays them through libmpv with a gamepad and an
 HDMI-CEC remote. It is not a media server (nothing is streamed to other devices), not a transcoder, and not a
 downloader: it reads files you already have, and its only network calls are metadata, artwork, trailers and
 subtitles.
@@ -96,6 +96,13 @@ published specs, not invented here:
 - **No unfinished scaffolds.** No `TODO(scaffold)` marker and no unfilled double-braced
   template token survives in a governed doc: the lint reddens on either, so a half-written or
   hand-copied scaffold cannot pass CI while looking done.
+
+**Generated artwork.** The README banner and pills in `.github/assets/` are generated, never drawn by hand. Edit
+`.github/assets/manifest.json` and run `node .github/assets/generate.mjs` from the repo root, then commit both: a
+hand-edited SVG is overwritten by the next run, and the lint fails when the artwork and the manifest disagree. Every
+pill is re-read from a real file (version from `CMakeLists.txt`, license from the metainfo file, Qt from the Flatpak
+manifest), so a pill goes stale loudly. The palette is a custom one taken by hand from `qml/Theme.qml`, which the lint
+cannot re-read: when the theme colors change, update the manifest palette too.
 
 The lint is installed and updated by
 [`repo-standard-toolkit`](https://github.com/runverdict/repo-standard-toolkit); this repo owns
