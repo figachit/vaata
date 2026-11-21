@@ -11,6 +11,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)   # for clang-tidy, clazy and clangd
 option(KINAZALA_WARNINGS_AS_ERRORS "Treat warnings in the app's own code as errors" OFF)
 set(KINAZALA_SANITIZE "" CACHE STRING "Sanitizers for the app and tests, e.g. address,undefined or thread")
 option(KINAZALA_COVERAGE "Instrument for test coverage (gcov / gcovr)" OFF)
+# Compiling the QML to C++ at build time makes the shipped app start faster, but it is about half of all compile time.
+# CI never runs the app, so the ci preset turns it off.
+option(KINAZALA_QML_CACHEGEN "Compile the QML files to C++ at build time" ON)
 option(KINAZALA_FAST_TOOLS "Use ccache and the mold linker when they are installed" ON)
 
 if(KINAZALA_FAST_TOOLS)
@@ -116,10 +119,15 @@ qt_add_executable(kinazala
     src/player/MpvItem.cpp
 )
 
+if(NOT KINAZALA_QML_CACHEGEN)
+    set(KINAZALA_NO_CACHEGEN NO_CACHEGEN)
+endif()
+
 set_source_files_properties(qml/Theme.qml qml/IconData.qml qml/MaskPool.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kinazala
     URI Kinazala
     VERSION 1.0
+    ${KINAZALA_NO_CACHEGEN}
     QML_FILES
         qml/Main.qml
         qml/Theme.qml

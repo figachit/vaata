@@ -23,7 +23,7 @@ Rectangle {
     Text {
         id: volText
         anchors { top: parent.top; topMargin: Theme.pad(10); horizontalCenter: parent.horizontalCenter }
-        text: volumePop.overlay.muted ? "—" : Math.round(volumePop.overlay.volume)
+        text: volumePop.overlay.muted ? "\u2014" : Math.round(volumePop.overlay.volume)
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontCaption

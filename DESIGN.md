@@ -1,4 +1,4 @@
-# Kinazala design
+# Design
 
 Values live in `qml/Theme.qml`. This file gives the roles and rules behind them. Update both together.
 
@@ -97,7 +97,7 @@ Checked with computed ratios: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bo
 |---|---|
 | `text` / `textDim` / `textFaint` on `bg` | 17.6 / 8.5 / 5.4 |
 | `textFaint` on `surface` / `surfaceHi` | 4.8 / 4.1 (captions on raised surfaces only) |
-| `accentText` (dark) on the six accents | 5.9 – 9.8 |
+| `accentText` (dark) on the six accents | 5.9 to 9.8 |
 | White on `dangerFill` | 4.9 |
 | Count on the focused tab pill (black 60%) | 5.5 |
 

@@ -1,4 +1,4 @@
-# Kinazala
+# Project instructions
 
 Controller-first movie and TV library for the Steam Deck (Gaming Mode), built as a per-user Flatpak.
 Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB and OpenSubtitles.
@@ -15,10 +15,12 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 ## Build and test
 
 - Flatpak: `./build.sh install` builds and installs on the device; `./build.sh` writes the single-file
-  installer `kinazala.flatpak`. Developer loop inside the SDK: see README, Development.
+  installer `kinazala.flatpak`. Developer loop inside the SDK (after a one-time
+  `flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml`):
+  `flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake --preset dev && cmake --build --preset dev && ctest --preset dev"`.
 - Plain CMake (needs Qt 6.5+ with Qt Multimedia, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
-  Other presets: `ci` (-Werror, sanitizers, coverage), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
+  Other presets: `ci` (-Werror, sanitizers, coverage, no QML cache), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
   `release`. ccache and mold are used when installed.
 - App test script: `kinazala --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 
@@ -37,8 +39,9 @@ run it yourself after touching `CMakeLists.txt`.
 
 ## Before pushing
 
-Never push to `main`: push a branch and open a pull request, so CI runs before the change lands (every check must
-pass, and one failing step hides the ones after it). Before pushing, build with the `ci` preset and run
+Never push to `main` or `next`: push a branch and open a pull request, so CI runs before the change lands (every check
+must pass, and one failing step hides the ones after it). Open it against `next`: `main` is released code and only takes
+a release (`next` into `main`) or a hotfix. See `CONTRIBUTING.md`. Before pushing, build with the `ci` preset and run
 `BUILD=build/ci scripts/check.sh` (deps, format, tidy, clazy, qml, test) on that build, and fix everything it reports, also
 findings in code you didn't touch. If a tool is missing (clazy, clang-format 23.1.5), install it rather than skip
 the check.
@@ -46,7 +49,7 @@ the check.
 ## CI minutes
 
 The repository is private, so GitHub bills every job minute (2000 a month on the free plan). Keep CI cheap: one run and
-one build per push, nothing for docs-only changes (`paths-ignore`), ccache in the setup action, clang-tidy and clazy
+one build per push, only the docs standard for docs-only changes (the Scope step in `checks.yml`), ccache in the setup action, clang-tidy and clazy
 (and their install) only when C++ or the build changed, and only on the changed files of a pull request (`TIDY_BASE`,
 see `scripts/check.sh`). No scheduled runs. Caches made on a branch are seen only by it and by `main`: run Checks by
 hand on `main` now and then to make new branches start warm. Open a pull request as a draft (`gh pr create --draft`) while it is not ready: a draft is not checked, and marking it
@@ -56,9 +59,9 @@ workflow must use `./.github/actions/setup` (`scripts/check.sh deps` checks it) 
 
 ## Code checks
 
-Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
+Run `scripts/check.sh` (all) or `deps` / `docs` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
 (`build/dev` by default, `BUILD=` for another). CI (`checks.yml`) runs the same on pull requests, in one job and one
-build (the `ci` preset: Debug, -Werror, ASan + UBSan, coverage, so the tests run under the sanitizers too), and every
+build (the `ci` preset: Debug, -Werror, ASan + UBSan, coverage, no QML cache, so the tests run under the sanitizers too), and every
 check must pass. `main` is not checked again after a merge. The coverage number is in the summary of each Checks run
 (never a gate); the HTML report (`coverage.yml`) only runs when started by hand. A local `ci`
 build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that is the sandbox, not CI.
@@ -71,6 +74,9 @@ build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`ts
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user -r requirements-dev.txt && lefthook install`.
   Commits then format their C++ files automatically, and a push with unformatted code or a dependency CI
   doesn't install is refused.
+- Docs standard: `acceptance/test-repo-standard.mjs` (config `.repo-standard.json`) holds README, CHANGELOG, CONVENTIONS,
+  CONTRIBUTING and LICENSE to a fixed shape; `scripts/check.sh docs` runs it (needs Node). A user-facing change adds a
+  CHANGELOG entry under `[Unreleased]`. Never hand-edit the lint; the plugin that installed it regenerates it.
 - Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
   (`scripts/claude-format-hook.sh`, clang-format 23.1.5; without it, a note says the file wasn't formatted).
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).

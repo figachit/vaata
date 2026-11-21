@@ -50,8 +50,8 @@ QString cleanTitle(QString t)
     t.replace(openBracket, " ");
     t.replace(spaces, " ");
     t = t.trimmed();
-    static const QRegularExpression trailing(R"([\s\-–—:,]+$)");
-    static const QRegularExpression leading(R"(^[\s\-–—:,]+)");
+    static const QRegularExpression trailing(R"([\s\-\x{2013}\x{2014}:,]+$)");
+    static const QRegularExpression leading(R"(^[\s\-\x{2013}\x{2014}:,]+)");
     t.remove(trailing);
     t.remove(leading);
     return t;

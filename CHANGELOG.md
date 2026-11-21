@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to this project are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/).
+
+Maintenance rule: every user-facing change lands an entry under `[Unreleased]` in the matching
+category (**Added · Changed · Deprecated · Removed · Fixed · Security**), grouped one heading
+per category. Cutting a release renames `[Unreleased]` to `[x.y.z] - YYYY-MM-DD`, bumps the
+version manifest in the same commit, and opens a fresh `[Unreleased]`. A pulled release keeps
+its section, tagged `[YANKED]` after the date. Pre-first-release there
+are no dated version sections: per Keep a Changelog, version headings correspond to real tagged
+releases, so unreleased work stays under `[Unreleased]` until the first tag is cut.
+
+## [Unreleased]
+
+### Added
+
+- Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, a generated README banner with version, license and Qt pills, and the `next` branch workflow in CONTRIBUTING.md.
+
+### Changed
+
+- README shortened to install, usage, caveats, contributing and license. The controls manual, settings, network share and HDMI-CEC how-tos and the development notes were removed (the development notes now live in `CLAUDE.md`).

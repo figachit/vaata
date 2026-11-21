@@ -42,7 +42,7 @@ SidePanel {
             if (ch) tags.push(ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : ch + " ch")
             if (t.external) tags.push(qsTr("External"))
             if (t["default"]) tags.push(qsTr("Default"))
-            out.push({ id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " – " + t.title : ""), detail: tags.join(" · ") })
+            out.push({ id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " \u2013 " + t.title : ""), detail: tags.join(" · ") })
         }
         return out
     }
