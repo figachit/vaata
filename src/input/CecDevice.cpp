@@ -87,8 +87,8 @@ void CecDevice::start()
         announceActiveSource();
         return;
     }
-    setStatus(devices.isEmpty() ? tr("No TV control adapter found. Your TV remote won't work.")
-                                : tr("Can't use the TV control adapter. Check that it's plugged in."));
+    setStatus(devices.isEmpty() ? tr("No HDMI-CEC adapter found. Your TV remote won't work.")
+                                : tr("Can't use the HDMI-CEC adapter. Check that it's plugged in."));
 }
 
 void CecDevice::stop()

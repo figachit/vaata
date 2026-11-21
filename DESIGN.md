@@ -185,7 +185,8 @@ Plain, short, US English ("favorites", "color"), sentence case, no exclamation m
   folder (not location); "saved images", covers and backdrops (not cache or posters); sign in (not log in);
   "your library". Hide is reversible, Remove leaves the library and keeps the files, Delete removes the files, and
   each dialog says which. No developer words (metadata, scan, cache); a row that states a measurement keeps its
-  technical name (Bitrate, Track).
+  technical name (Bitrate, Track). Names people may know from their TV stay, with a plain explanation
+  beside them: "HDMI-CEC adapter", "your TV remote".
 - **Dialogs:** the title is the question or what happened ("Remove “Gilda”?", "Couldn't play this video"). The
   confirm button repeats its verb ("Remove", "Delete permanently"). **Cancel** abandons a pending action; **Close**
   ends a panel or an error; **Back** goes up one level. No "Yes/No", no bare "OK".
