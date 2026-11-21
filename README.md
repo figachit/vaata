@@ -1,4 +1,4 @@
-# [![KINAZALA: A fullscreen media library for the TV, driven by a gamepad or remote. Made for SteamOS, runs on any Linux with Flatpak.](.github/assets/banner.svg)](https://github.com/figachit/urban-octo-fiesta)
+# [![KINAZALA: A media library for the couch: pick with a controller, press play. Made for SteamOS, runs on any Linux with Flatpak.](.github/assets/banner.svg)](https://github.com/figachit/urban-octo-fiesta)
 
 <div align="center">
 
@@ -8,7 +8,7 @@
 
 </div>
 
-**A fullscreen media library for the TV, driven by a gamepad or remote. Made for SteamOS, runs on any Linux with Flatpak.**
+**A media library for the couch: pick with a controller, press play. Made for SteamOS, runs on any Linux with Flatpak.**
 
 Qt 6 / QML interface on **libmpv**, so every format mpv plays works, with VAAPI hardware decoding on the Deck.
 

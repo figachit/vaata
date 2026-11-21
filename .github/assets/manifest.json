@@ -2,7 +2,7 @@
   "version": 1,
   "brand": {
     "name": "KINAZALA",
-    "tagline": "A fullscreen media library for the TV, driven by a gamepad or remote. Made for SteamOS, runs on any Linux with Flatpak.",
+    "tagline": "A media library for the couch: pick with a controller, press play. Made for SteamOS, runs on any Linux with Flatpak.",
     "eyebrow": "FIGACHIT · KINAZALA",
     "homepage": "https://github.com/figachit/urban-octo-fiesta",
     "palette": {
