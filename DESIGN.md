@@ -240,7 +240,7 @@ Interface sounds are quiet confirmations, never decoration.
 - **Pills** (tabs, selections): focused = `text` fill with dark text; selected while focus is elsewhere =
   `fillSelected`; hover = `fillControl`.
 - **List rows** (Settings rows and categories, player panel rows, pickers, Identify lists): focused = a faint fill
-  (`fillRow`, 5%) and a 2 px light ring inside the edge (`ringRow`). The text keeps its colors, the help text steps up
+  (`fillRow`, 5%) and a 2 px soft grey ring inside the edge (`ringRow`, `textDim` at 80%). The text keeps its colors, the help text steps up
   one level (`textFaint` to `textDim`) so it stays readable, and the controls in the row keep their normal look. A
   row that is selected while focus is elsewhere uses `fillSelected`, hover `fillSubtle`.
 - **Glass bars** (`GlassPanel`): the Home category bar and the hint strip while browsing. A blurred, tinted live
@@ -289,7 +289,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do, at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
 - **TV safe area:** text and controls keep tvOS margins, 80 pt from the sides and 60 pt from top and bottom of a 1920×1080 picture (scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and the old one must not show through when the fade ends.
-- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action is a button at the left.
+- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action is a button at the left.
 - **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
 

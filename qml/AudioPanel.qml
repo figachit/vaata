@@ -39,7 +39,7 @@ SidePanel {
             const tags = []
             if (t.codec) tags.push(String(t.codec).toUpperCase())
             const ch = t["demux-channel-count"] || t["audio-channels"]
-            if (ch) tags.push(ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : qsTr("%1 channels").arg(ch))
+            if (ch) tags.push(ch === 1 ? qsTr("Mono") : ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : qsTr("%1 channels").arg(ch))
             if (t.external) tags.push(qsTr("External"))
             if (t["default"]) tags.push(qsTr("Default"))
             out.push({ id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " \u2013 " + t.title : ""), detail: tags.join(" · ") })
@@ -63,7 +63,7 @@ SidePanel {
         else r.push({ id: "track", label: qsTr("Audio track"), adjustable: true, chevron: true, value: function() { return panel.trackLabel() } })
         r.push({ id: "sep", kind: "separator" })
         r.push({ id: "night", label: qsTr("Night mode"), detail: qsTr("Evens out loud and quiet scenes"),
-                 value: function() { return settings.nightMode ? qsTr("On") : qsTr("Off") } })
+                 toggle: function() { return settings.nightMode } })
         r.push({ id: "speed", label: qsTr("Playback speed"), adjustable: true, value: function() { return mpv.speed.toFixed(2).replace(/0$/, "") + "×" } })
         r.push({ id: "delay", label: qsTr("Audio delay"), adjustable: true,
                  value: function() { return (panel.audioDelay > 0 ? "+" : "") + panel.audioDelay.toFixed(2) + " s" } })
@@ -102,7 +102,7 @@ SidePanel {
                 if (row.id === "track") panel.push("tracks", qsTr("Audio track"))
                 else panel.adjust(row, 1)
             }
-            onAdjusted: (row, dir) => panel.adjust(row, dir)
+            onAdjusted: (row, dir) => { if (row.id !== "night") panel.adjust(row, dir) }   // a switch flips with A only
         }
     }
     PanelPage {

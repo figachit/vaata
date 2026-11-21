@@ -155,7 +155,7 @@ QtObject {
     readonly property int coverRadius: px(4)
     // The focused row of a list (Settings, panels, pickers): a faint fill and a light 2 px ring inside its edge, with the text left as it is.
     readonly property color fillRow: Qt.rgba(1, 1, 1, 0.05)
-    readonly property color ringRow: Qt.rgba(text.r, text.g, text.b, 0.9)
+    readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)   // 5.5:1 on the background, softer than white
     readonly property int ringRowWidth: even(px(2))
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
