@@ -374,12 +374,17 @@ LibraryPage {
             highlightRangeMode: ListView.ApplyRange
             // Rows are rebuilt when library folders change, and a new model resets the list to the top: go back to the row the user was on.
             property int keepIndex: 0
-            onModelChanged: Qt.callLater(function() {
+            onModelChanged: { editing = false; Qt.callLater(function() {
                 rowList.currentIndex = Math.max(0, Math.min(rowList.keepIndex, rowList.count - 1))
                 rowList.positionViewAtIndex(rowList.currentIndex, ListView.Contain)
-            })
+            }) }
 
+            // A on a row you can adjust opens it for changing: ◀▶ change the value and A or B close it. Outside that, ◀ goes back to the categories.
+            property bool editing: false
+            onCurrentIndexChanged: editing = false
+            onActiveFocusChanged: if (!activeFocus) editing = false
             delegate: FormRow {
+                editing: rowList.editing && ListView.isCurrentItem
                 onSelected: rowList.select(index)
                 onActivated: { rowList.select(index); rowList.activate() }
             }
@@ -393,12 +398,18 @@ LibraryPage {
             }
             Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1
             Keys.onDownPressed: if (currentIndex < count - 1) currentIndex = keepIndex = currentIndex + 1
-            // ◀ changes a choice; anywhere else it goes back to the categories.
-            Keys.onLeftPressed: { var r = page.current.rows[currentIndex]; if (r && r.adjust) r.adjust(-1); else nav.forceActiveFocus() }
-            Keys.onRightPressed: { var r = page.current.rows[currentIndex]; if (r && r.adjust) r.adjust(1) }
-            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
-            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-            Keys.onEscapePressed: nav.forceActiveFocus()
+            // A from the keys: closes an open row, opens one you can adjust, or does what the row does. (A click, through activate(), steps the value.)
+            function press() {
+                var r = page.current.rows[currentIndex]
+                if (editing) editing = false
+                else if (r && r.adjustable && r.adjust) editing = true   // their own action is the click: it steps the value
+                else activate()
+            }
+            Keys.onLeftPressed: { if (editing) page.current.rows[currentIndex].adjust(-1); else nav.forceActiveFocus() }
+            Keys.onRightPressed: { if (editing) page.current.rows[currentIndex].adjust(1) }
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) press() }
+            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) press() }
+            Keys.onEscapePressed: { if (editing) editing = false; else nav.forceActiveFocus() }
             Keys.onPressed: (e) => {
                 var r = page.current.rows[currentIndex]
                 if (e.key === Qt.Key_F2 && r && r.remove) { r.remove(); e.accepted = true }
@@ -411,7 +422,9 @@ LibraryPage {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]
+               : rowList.editing
+               ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "A", text: qsTr("Done") }, { btn: "B", text: qsTr("Done") }]
+               : [{ btn: "A", text: qsTr("Change") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }]
     }
 
     // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.
