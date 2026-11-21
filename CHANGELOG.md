@@ -20,4 +20,5 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Changed
 
+- The focused row in Settings, the player panels, the folder picker and Identify is now a faint fill with a light ring, not a solid white bar.
 - README shortened to install, usage, caveats, contributing and license. The controls manual, settings, network share and HDMI-CEC how-tos and the development notes were removed (the development notes now live in `CLAUDE.md`).

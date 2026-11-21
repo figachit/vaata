@@ -28,7 +28,9 @@ Rectangle {
           : detail !== "" ? Theme.even(Theme.controlH + Theme.pad(14) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount)))
           : Theme.controlH + Theme.pad(4)
     radius: Theme.radius
-    color: current ? Theme.text : mouse.pressed && !plain ? Theme.fillSelected : hovered && !plain ? Theme.fillSubtle : "transparent"
+    border.width: current ? Theme.ringRowWidth : 0
+    border.color: Theme.ringRow
+    color: current ? Theme.fillRow : mouse.pressed && !plain ? Theme.fillSelected : hovered && !plain ? Theme.fillSubtle : "transparent"
 
     MouseArea {
         id: mouse
@@ -47,7 +49,7 @@ Rectangle {
         verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
         height: root.detail !== "" ? implicitHeight : undefined
         text: root.label
-        color: root.header ? Theme.textFaint : root.current ? Theme.bg : Theme.text
+        color: root.header ? Theme.textFaint : Theme.text
         font.family: Theme.font
         font.pixelSize: root.header ? Theme.fontCaption : Theme.fontBody
         font.weight: root.header ? Font.DemiBold : Font.Normal
@@ -61,7 +63,7 @@ Rectangle {
         anchors { left: parent.left; leftMargin: Theme.pad(14); right: valueRow.left; rightMargin: Theme.pad(10)
                   bottom: parent.bottom; bottomMargin: Theme.pad(8) }
         text: root.detail
-        color: root.current ? Theme.inkOnLight : Theme.textFaint
+        color: root.current ? Theme.textDim : Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontCaption   // reading text: not smaller than 13 px
         wrapMode: Text.Wrap
@@ -93,7 +95,7 @@ Rectangle {
                                                               - (root.showArrows ? 2 * (arrowLeft.implicitWidth + valueRow.spacing) : 0)))
             text: root.value
             elide: Text.ElideRight
-            color: root.current ? Theme.bg : Theme.text   // values read as content, not as actions
+            color: Theme.text   // values read as content, not as actions
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
@@ -109,13 +111,13 @@ Rectangle {
         }
     }
 
-    // The picked row's mark: a shape, not only a colour, dark on the lit row.
+    // The picked row's mark: a shape, not only a colour.
     Icon {
         id: tick
         visible: root.selected
         anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
         name: "check"
-        color: root.current ? Theme.bg : Theme.accent
+        color: Theme.accent
     }
 
     Icon {
@@ -124,7 +126,7 @@ Rectangle {
         anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
         name: "chevron"
         size: Theme.px(18)
-        color: root.current ? Theme.inkOnLight : Theme.textFaint
+        color: root.current ? Theme.textSoft : Theme.textFaint
     }
     Rectangle {
         visible: root.separator

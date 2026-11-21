@@ -287,7 +287,9 @@ LibraryPage {
                 width: nav.width
                 height: Theme.controlH + Theme.pad(2)
                 radius: Theme.radius
-                color: lit ? Theme.text : sel ? Theme.fillSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillSubtle : "transparent"
+                border.width: lit ? Theme.ringRowWidth : 0
+                border.color: Theme.ringRow
+                color: lit ? Theme.fillRow : sel ? Theme.fillSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillSubtle : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 Row {
                     anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
@@ -296,12 +298,12 @@ LibraryPage {
                         anchors.verticalCenter: parent.verticalCenter
                         name: modelData.icon
                         size: Theme.px(20)
-                        color: navRow.lit ? Theme.bg : navRow.sel ? Theme.text : Theme.textDim
+                        color: navRow.lit || navRow.sel ? Theme.text : Theme.textDim
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.title
-                        color: navRow.lit ? Theme.bg : navRow.sel ? Theme.text : Theme.textDim
+                        color: navRow.lit || navRow.sel ? Theme.text : Theme.textDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fontBody
                     }

@@ -73,7 +73,9 @@ LibraryPage {
             width: list.width
             height: Theme.controlH + Theme.pad(4)
             radius: Theme.radius
-            color: current ? Theme.text : rowMouse.pressed ? Theme.fillSelected : hovered ? Theme.fillSubtle : "transparent"
+            border.width: current ? Theme.ringRowWidth : 0
+            border.color: Theme.ringRow
+            color: current ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : hovered ? Theme.fillSubtle : "transparent"
             MouseArea {
                 id: rowMouse
                 anchors.fill: parent
@@ -87,12 +89,12 @@ LibraryPage {
                 anchors.verticalCenter: parent.verticalCenter
                 name: row.modelData.icon
                 size: Theme.px(24)
-                color: row.current ? Theme.bg : row.modelData.kind === "use" ? Theme.accent : Theme.textDim
+                color: row.modelData.kind === "use" ? Theme.accent : row.current ? Theme.text : Theme.textDim
             }
             Text {
                 anchors { left: glyph.right; leftMargin: Theme.pad(14); right: tail.left; rightMargin: Theme.pad(10); verticalCenter: parent.verticalCenter }
                 text: row.modelData.name
-                color: row.current ? Theme.bg : row.modelData.kind === "use" ? Theme.accent : Theme.text
+                color: row.modelData.kind === "use" ? Theme.accent : Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
                 elide: Text.ElideMiddle
@@ -106,7 +108,7 @@ LibraryPage {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text !== ""
                     text: row.modelData.detail || ""
-                    color: row.current ? Theme.inkOnLight : Theme.textFaint
+                    color: row.current ? Theme.textDim : Theme.textFaint
                     font.family: Theme.font
                     font.pixelSize: Theme.fontCaption
                 }
@@ -115,7 +117,7 @@ LibraryPage {
                     visible: row.modelData.kind === "dir"
                     name: "chevron"
                     size: Theme.px(20)
-                    color: row.current ? Theme.inkOnLight : Theme.textFaint
+                    color: row.current ? Theme.textSoft : Theme.textFaint
                 }
             }
         }
