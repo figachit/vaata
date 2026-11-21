@@ -242,7 +242,7 @@ Interface sounds are quiet confirmations, never decoration.
 - **List rows** (Settings rows and categories, player panel rows, pickers, Identify lists): focused = a faint fill
   (`fillRow`, 5%) and a 2 px light ring inside the edge (`ringRow`). The text keeps its colors, the help text steps up
   one level (`textFaint` to `textDim`) so it stays readable, and the controls in the row keep their normal look. A
-  row that is selected while focus is elsewhere uses `fillSelected`, hover `fillSubtle`. A row opened for changing (A on a choice or a value in Settings) turns its ring and its ◀ ▶ to the accent.
+  row that is selected while focus is elsewhere uses `fillSelected`, hover `fillSubtle`.
 - **Glass bars** (`GlassPanel`): the Home category bar and the hint strip while browsing. A blurred, tinted live
   copy of the grid (half resolution, `bg` base, tint `bg` at 62%). Margins keep the focused cover and the first
   and last rows clear of the bars.

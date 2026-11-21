@@ -8,7 +8,6 @@ Rectangle {
     readonly property ListView list: ListView.view   // the list it's in
     signal selected()    // a click on it: it becomes the current row
     signal activated()   // a click on its button or the row itself
-    property bool editing: false   // A has opened this row for changing: ◀▶ now change the value (otherwise ◀ goes back to the categories)
     required property var modelData
     required property int index
     readonly property var r: modelData
@@ -58,7 +57,7 @@ Rectangle {
     color: cur ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
 
     border.width: cur ? Theme.ringRowWidth : 0
-    border.color: editing ? Theme.accent : Theme.ringRow
+    border.color: Theme.ringRow
 
     // Divider under each row (not under the highlighted one).
     Rectangle {
@@ -184,11 +183,11 @@ Rectangle {
             visible: formRow.r.adjustable === true && !formRow.segmented
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.pad(12)
-            Text { text: "◀"; color: formRow.editing ? Theme.accent : formRow.cur ? Theme.textDim : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
+            Text { text: "◀"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
                    MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { formRow.selected(); formRow.r.adjust(-1) } } }
             Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                    anchors.verticalCenter: parent.verticalCenter }
-            Text { text: "▶"; color: formRow.editing ? Theme.accent : formRow.cur ? Theme.textDim : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
+            Text { text: "▶"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
                    MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { formRow.selected(); formRow.r.adjust(1) } } }
         }
 

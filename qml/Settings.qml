@@ -38,6 +38,11 @@ LibraryPage {
     }
 
     // Every row of every section, in order: a section starts at its header. Each section is its own function, so the binding follows the settings it reads.
+    // The neighbor of cur in list, or null past either end: no wrap, so ◀ on the first value can go back.
+    function stepKey(list, cur, dir) {
+        const i = list.indexOf(cur) + dir
+        return i >= 0 && i < list.length ? list[i] : null
+    }
     readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), aboutRows())
     function libraryRows() {
         let r = []
@@ -50,8 +55,10 @@ LibraryPage {
                          options: function() { return page.kinds.map(function(k) { return k.t }) },
                          choose: function(i) { settings.setRootKind(idx, page.kinds[i].k) },
                          adjust: function(dir) {
-                             let ks = page.kinds.map(function(k) { return k.k })
-                             settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
+                             const n = page.stepKey(page.kinds.map(function(k) { return k.k }), root.kind, dir)
+                             if (n === null) return false
+                             settings.setRootKind(idx, n)
+                             return true
                          },
                          remove: function() {
                              app.confirm(qsTr("Remove this folder?"), root.path + "\n" + qsTr("Your files stay on the drive. Watch history is kept if you add it back."), [
@@ -96,7 +103,12 @@ LibraryPage {
                      library.updateDetails(); app.toast(qsTr("Updating title info…"))
                  } })
         r.push({ label: qsTr("Info language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
-                 adjust: function(dir) { settings.metadataLanguage = Theme.cycle(page.languages, settings.metadataLanguage, dir) } })
+                 adjust: function(dir) {
+                     const n = page.stepKey(page.languages, settings.metadataLanguage, dir)
+                     if (n === null) return false
+                     settings.metadataLanguage = n
+                     return true
+                 } })
         // Artwork and video stills kept on the device. Details and artwork
         // refresh by themselves now and then; clearing just starts over.
         r.push({ label: qsTr("Saved images"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
@@ -130,24 +142,49 @@ LibraryPage {
                  detail: qsTr("Applies to simple subtitles. Fancy subtitles keep their own font."),
                  options: function() { return page.subFonts.map(function(f) { return f.name }) },
                  choose: function(i) { settings.subFont = page.subFonts[i].key },
-                 adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "dejavu", dir) } })
+                 adjust: function(dir) {
+                     const n = page.stepKey(page.subFonts.map(function(f) { return f.key }), settings.subFont || "dejavu", dir)
+                     if (n === null) return false
+                     settings.subFont = n
+                     return true
+                 } })
         r.push({ label: qsTr("Subtitle size"), defaultText: "100%", changed: function() { return settings.subScale !== 1.0 }, adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
-                 adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
+                 adjust: function(dir) {
+                     const v = Math.round((settings.subScale + dir * 0.1) * 10) / 10
+                     if (v < 0.5 || v > 2.5) return false
+                     settings.subScale = v
+                     return true
+                 } })
         r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, adjustable: true,
                  value: function() { return settings.subLeading.toFixed(2) },
                  detail: qsTr("How far apart lines sit. Higher means more space."),
-                 adjust: function(dir) { settings.subLeading = Math.round(Math.max(1.0, Math.min(2.0, settings.subLeading + dir * 0.05)) * 100) / 100 } })
+                 adjust: function(dir) {
+                     const v = Math.round((settings.subLeading + dir * 0.05) * 100) / 100
+                     if (v < 1.0 || v > 2.0) return false
+                     settings.subLeading = v
+                     return true
+                 } })
         r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, adjustable: true,
                  value: function() { return settings.subLift + "%" },
                  detail: qsTr("How high subtitles sit above the bottom edge. 0% is the very bottom."),
-                 adjust: function(dir) { settings.subLift = Math.max(0, Math.min(50, settings.subLift + dir)) } })
+                 adjust: function(dir) {
+                     const v = settings.subLift + dir
+                     if (v < 0 || v > 50) return false
+                     settings.subLift = v
+                     return true
+                 } })
         r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
                  detail: qsTr("Shows a volume button in the player. Auto hides it on a TV, where the remote sets volume."),
                  options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
                  choose: function(i) { settings.volumeButton = ["auto", "on", "off"][i] },
-                 adjust: function(dir) { settings.volumeButton = Theme.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
+                 adjust: function(dir) {
+                     const n = page.stepKey(["auto", "on", "off"], settings.volumeButton || "auto", dir)
+                     if (n === null) return false
+                     settings.volumeButton = n
+                     return true
+                 } })
         r.push({ label: qsTr("Night mode"), defaultText: qsTr("Off"), changed: function() { return settings.nightMode !== false }, toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. Also in the player's Audio menu."),
                  action: function() { settings.nightMode = !settings.nightMode } })
@@ -177,8 +214,10 @@ LibraryPage {
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  adjust: function(dir) {
-                     let ks = Theme.accents.map(function(a) { return a.k })
-                     settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, dir)
+                     const n = page.stepKey(Theme.accents.map(function(a) { return a.k }), Theme.accentEntry(settings.accentColor).k, dir)
+                     if (n === null) return false
+                     settings.accentColor = n
+                     return true
                  },
                  action: function() {
                      let ks = Theme.accents.map(function(a) { return a.k })
@@ -195,13 +234,23 @@ LibraryPage {
                  detail: qsTr("Larger is easier to read from the couch. Auto uses Large on a TV and Default on the Deck."),
                  options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
                  choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
-                 adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
+                 adjust: function(dir) {
+                     const n = page.stepKey(["auto", "default", "large", "larger"], settings.textSize || "auto", dir)
+                     if (n === null) return false
+                     settings.textSize = n
+                     return true
+                 } })
         r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on for TVs."),
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
                  choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
-                 adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
+                 adjust: function(dir) {
+                     const n = page.stepKey(["auto", "on", "off"], settings.tvSafeArea || "auto", dir)
+                     if (n === null) return false
+                     settings.tvSafeArea = n
+                     return true
+                 } })
         if (!gamingMode)
             r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, toggle: function() { return app.visibility === Window.FullScreen },
                      detail: qsTr("Turn off to use a movable window. F11 switches it anywhere."),
@@ -374,20 +423,12 @@ LibraryPage {
             highlightRangeMode: ListView.ApplyRange
             // Rows are rebuilt when library folders change, and a new model resets the list to the top: go back to the row the user was on.
             property int keepIndex: 0
-            onModelChanged: { editing = false; Qt.callLater(function() {
+            onModelChanged: Qt.callLater(function() {
                 rowList.currentIndex = Math.max(0, Math.min(rowList.keepIndex, rowList.count - 1))
                 rowList.positionViewAtIndex(rowList.currentIndex, ListView.Contain)
-            }) }
+            })
 
-            // A on a row you can adjust opens it for changing: ◀▶ change the value and A or B close it. Outside that, ◀ goes back to the categories.
-            property bool editing: false
-            // A choice shown as segments needs no A first: ◀ ▶ move through the options right away, and ◀ past the first goes back to the categories.
-            readonly property FormRow curRow: currentItem as FormRow
-            readonly property bool onSegments: curRow !== null && curRow.segmented
-            onCurrentIndexChanged: editing = false
-            onActiveFocusChanged: if (!activeFocus) editing = false
             delegate: FormRow {
-                editing: rowList.editing && ListView.isCurrentItem
                 onSelected: rowList.select(index)
                 onActivated: { rowList.select(index); rowList.activate() }
             }
@@ -401,23 +442,18 @@ LibraryPage {
             }
             Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1
             Keys.onDownPressed: if (currentIndex < count - 1) currentIndex = keepIndex = currentIndex + 1
-            // A from the keys: closes an open row, opens one you can adjust, or does what the row does. (A click, through activate(), steps the value.)
-            function press() {
-                let r = page.current.rows[currentIndex]
-                if (editing) editing = false
-                else if (r && r.adjustable && r.adjust && !onSegments) editing = true   // their own action is the click: it steps the value
-                else activate()
-            }
+            // ◀ ▶ step a value; ◀ on the first value, or on a row with no value, goes back to the categories (B does too). A flips a switch, runs a button, opens a page, or steps a value on.
             Keys.onLeftPressed: {
-                if (editing || (onSegments && curRow.optionIndex > 0)) page.current.rows[currentIndex].adjust(-1)
-                else nav.forceActiveFocus()
+                let r = page.current.rows[currentIndex]
+                if (!(r && r.adjust && r.adjust(-1))) nav.forceActiveFocus()
             }
             Keys.onRightPressed: {
-                if (editing || (onSegments && curRow.optionIndex < curRow.options.length - 1)) page.current.rows[currentIndex].adjust(1)
+                let r = page.current.rows[currentIndex]
+                if (r && r.adjust) r.adjust(1)
             }
-            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) press() }
-            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) press() }
-            Keys.onEscapePressed: { if (editing) editing = false; else nav.forceActiveFocus() }
+            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
+            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
+            Keys.onEscapePressed: nav.forceActiveFocus()
             Keys.onPressed: (e) => {
                 let r = page.current.rows[currentIndex]
                 if (e.key === Qt.Key_F2 && r && r.remove) { r.remove(); e.accepted = true }
@@ -430,9 +466,8 @@ LibraryPage {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
-               : rowList.editing
-               ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "A", text: qsTr("Done") }, { btn: "B", text: qsTr("Done") }]
-               : (rowList.onSegments ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
+               : ((page.current.rows[rowList.currentIndex] || {}).adjust
+                  ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
                  .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])
                  .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
     }
