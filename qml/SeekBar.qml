@@ -26,22 +26,22 @@ FocusScope {
         // The bar is one piece per chapter, cut by a small gap at each chapter start. A gap is left out where its piece
         // would be too narrow, so a very short chapter, or very many, never turn the bar into dust.
         readonly property var pieces: {
-            var w = Math.round(width), dur = barZone.bar.dur, min = Theme.px(8) + gap, cuts = [], last = 0
-            for (var i = 0; dur > 0 && i < chapters.length; ++i) {
+            let w = Math.round(width), dur = barZone.bar.dur, min = Theme.px(8) + gap, cuts = [], last = 0
+            for (let i = 0; dur > 0 && i < chapters.length; ++i) {
                 if (chapters[i].time <= 1 || chapters[i].time >= dur) continue
-                var x = Math.round(w * chapters[i].time / dur)
+                let x = Math.round(w * chapters[i].time / dur)
                 if (x - last >= min && w - x >= min) { cuts.push(x); last = x }
             }
-            var out = [], a = 0
-            for (var k = 0; k <= cuts.length; ++k) { var e = k < cuts.length ? cuts[k] : w; out.push({ a: a, b: e }); a = e }
+            let out = [], a = 0
+            for (let k = 0; k <= cuts.length; ++k) { const e = k < cuts.length ? cuts[k] : w; out.push({ a: a, b: e }); a = e }
             return out
         }
         // The piece the selected chapter tile starts in (-1 when the strip isn't being used).
         readonly property int selected: {
-            var c = barZone.overlay.chapterFocus, dur = barZone.bar.dur
+            let c = barZone.overlay.chapterFocus, dur = barZone.bar.dur
             if (c < 0 || c >= chapters.length || dur <= 0) return -1
-            var x = Math.round(width * chapters[c].time / dur)
-            for (var k = 0; k < pieces.length; ++k) if (x < pieces[k].b) return k
+            let x = Math.round(width * chapters[c].time / dur)
+            for (let k = 0; k < pieces.length; ++k) if (x < pieces[k].b) return k
             return pieces.length - 1
         }
         Repeater {

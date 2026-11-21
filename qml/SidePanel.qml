@@ -78,7 +78,7 @@ FocusScope {
     }
     function pop() {
         if (depth === 0) return false
-        var e = pageStack[depth - 1]
+        const e = pageStack[depth - 1]
         pageStack = pageStack.slice(0, depth - 1)
         pageTitle = e.title
         direction = -1

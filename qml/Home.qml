@@ -46,27 +46,27 @@ FocusScope {
         : (row.currentIndex >= 0 && featured[row.currentIndex] && featured[row.currentIndex].type !== "more"
            ? featured[row.currentIndex] : null)
 
-    function categoryIndex(k) { for (var i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
+    function categoryIndex(k) { for (let i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
 
     // Unplugged drives that hold titles. Read here, not on every library change: the check stats each drive.
-    property var absentDrives: []
+    property list<string> absentDrives: []
     function refresh() {
         stale = false
         // Not during a scan: it changes the library every 400 ms, and the pill is hidden then. The scan's last change refreshes it.
         if (!library.scanning) absentDrives = library.absentDrives()
         // Titles move as the row is re-ordered, so keep focus on the same title. Back from playback, focus the title just played.
-        var keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
-        var f = library.featured(maxFeatured)
+        const keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
+        const f = library.featured(maxFeatured)
         if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all") })
         featured = f
         Theme.syncKeys(featuredKeys, f, Theme.cardKey)
-        var at = -1
-        var lp = app.lastPlayed
-        for (var i = 0; lp && i < f.length; ++i)
+        let at = -1
+        const lp = app.lastPlayed
+        for (let i = 0; lp && i < f.length; ++i)
             if ((lp.movie && f[i].type === "movie" && f[i].id === lp.movie)
                     || (lp.show && (f[i].showId === lp.show || (f[i].type === "show" && f[i].id === lp.show)))) { at = i; break }
         if (at >= 0) app.lastPlayed = null
-        for (var j = 0; at < 0 && keep !== "" && j < f.length; ++j)
+        for (let j = 0; at < 0 && keep !== "" && j < f.length; ++j)
             if (Theme.cardKey(f[j]) === keep) at = j
         // The focused title left the row (watched through, or marked watched): start again from the first tile.
         if (at < 0 && keep !== "") at = 0
@@ -94,9 +94,9 @@ FocusScope {
     property var totals: ({})
     property var filtered: ({})
     function refreshCounts() {
-        var opts = {}, none = {}, on = {}
-        for (var i = 0; i < categories.length; ++i) {
-            var k = categories[i].k, o = settings.gridOptions(k)
+        let opts = {}, none = {}, on = {}
+        for (let i = 0; i < categories.length; ++i) {
+            let k = categories[i].k, o = settings.gridOptions(k)
             opts[k] = o
             none[k] = {}
             on[k] = !!(o.show || o.hideWatched || o.genre || o.decade)
@@ -107,7 +107,7 @@ FocusScope {
     }
     // row 0: sort (Y), 2: Show filter (X)
     function openOptions(row) {
-        var from = grid.activeFocus ? grid : tabsFocus
+        const from = grid.activeFocus ? grid : tabsFocus
         gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
     }
     // Library changes while another page is on top are caught up when this page is back.
@@ -162,7 +162,7 @@ FocusScope {
         if (row.count > 0) row.forceActiveFocus(); else emptyState.forceActiveFocus()
     }
     function switchCategory(delta) {
-        var i = categoryIndex(category) + delta
+        let i = categoryIndex(category) + delta
         if (i < 0 || i >= categories.length) return
         setCategory(categories[i].k)
     }
@@ -234,9 +234,9 @@ FocusScope {
         id: welcomeTimer
         interval: 600
         onTriggered: {
-            var n = library.gridCounts({ movies: {}, shows: {}, other: {} })
-            var movies = n.movies, shows = n.shows, other = n.other
-            var parts = []
+            const n = library.gridCounts({ movies: {}, shows: {}, other: {} })
+            let movies = n.movies, shows = n.shows, other = n.other
+            const parts = []
             if (movies > 0) parts.push(movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(movies))
             if (shows > 0) parts.push(shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(shows))
             if (other > 0) parts.push(other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(other))
@@ -285,7 +285,7 @@ FocusScope {
                 id: emptyState
                 anchors.centerIn: parent
                 visible: row.count === 0
-                readonly property var away: visible && !library.scanning ? home.absentDrives : []
+                readonly property list<string> away: visible && !library.scanning ? home.absentDrives : []
                 art: away.length > 0 ? "drive" : "library"
                 title: library.scanning ? qsTr("Scanning your library…")
                      : away.length > 0 ? qsTr("%1 isn't connected").arg(away.join(", "))
@@ -296,7 +296,7 @@ FocusScope {
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()
-                Keys.onUpPressed: searchBtn.forceActiveFocus()
+                Keys.onUpPressed: (home.searchable ? searchBtn : settingsBtn).forceActiveFocus()   // Search is hidden in an empty library
             }
         }
 
@@ -399,7 +399,12 @@ FocusScope {
             subtle: true
             onActivated: app.openSettings()
             Keys.onLeftPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.searchable) searchBtn.forceActiveFocus() }
-            Keys.onDownPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (row.count > 0) row.forceActiveFocus() }
+            Keys.onDownPressed: {
+                if (home.browsing) tabsFocus.forceActiveFocus()
+                else if (drivePill.visible) drivePill.forceActiveFocus()
+                else if (row.count > 0) row.forceActiveFocus()
+                else emptyState.forceActiveFocus()
+            }
             Rectangle {
                 id: keyBadge
                 readonly property bool shown: library.tmdbKeyStatus === "none" || library.tmdbKeyStatus === "invalid"
@@ -471,7 +476,7 @@ FocusScope {
             else app.confirmQuit()
             e.accepted = true; break
         default:
-            var t = e.text
+            const t = e.text
             // Letters (any script) or digits start a search.
             if (searchable && t.length === 1 && (t.toLowerCase() !== t.toUpperCase() || (t >= "0" && t <= "9"))) {
                 app.openSearch(t); e.accepted = true

@@ -93,7 +93,7 @@ Item {
         Keys.onEscapePressed: gridSection.page.tabsFocus.forceActiveFocus()
         onAction: {
             // Keep the order; drop what narrows the list.
-            var o = { sort: opts.sort, reverse: opts.reverse }
+            const o = { sort: opts.sort, reverse: opts.reverse }
             if (!o.sort) delete o.sort
             if (!o.reverse) delete o.reverse
             settings.setGridOptions(gridSection.page.category, o)

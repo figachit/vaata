@@ -1,5 +1,5 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Window
 
 // The chapter row under the player's controls: a frame from the start of
 // each chapter (taken in the background), the playing one marked by its progress bar. A (or a

@@ -7,17 +7,17 @@ LibraryPage {
     backKeys: false   // its own Back handling, below
     property string path: ""
     readonly property var entries: {
-        var out = []
+        const out = []
         if (path === "") {
-            var q = library.quickLocations()
-            for (var i = 0; i < q.length; ++i) out.push({ kind: "dir", group: "places", icon: q[i].icon, name: q[i].name, path: q[i].path, detail: q[i].path })
+            const q = library.quickLocations()
+            for (let i = 0; i < q.length; ++i) out.push({ kind: "dir", group: "places", icon: q[i].icon, name: q[i].name, path: q[i].path, detail: q[i].path })
             return out
         }
         out.push({ kind: "use", group: "actions", icon: "check", name: qsTr("Use this folder"), path: path })
         if (path !== "/")
             out.push({ kind: "up", group: "actions", icon: "arrowUp", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
-        var d = library.listDirs(path)
-        for (var j = 0; j < d.length; ++j) out.push({ kind: "dir", group: "folders", icon: "folder", name: d[j].name, path: d[j].path })
+        const d = library.listDirs(path)
+        for (let j = 0; j < d.length; ++j) out.push({ kind: "dir", group: "folders", icon: "folder", name: d[j].name, path: d[j].path })
         return out
     }
     function open(p) { path = p; list.currentIndex = 0 }
@@ -123,7 +123,7 @@ LibraryPage {
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
         function activate() {
-            var e = page.entries[currentIndex]
+            const e = page.entries[currentIndex]
             if (!e) return
             if (e.kind === "use") {
                 app.toast(settings.addRoot(e.path, "auto") ? qsTr("Added %1").arg(e.path)
@@ -148,7 +148,7 @@ LibraryPage {
         else {
             // Back to the list of places at a place or at "/" (above Home via
             // Up one level), so B always gets out in the end.
-            var quick = library.quickLocations().map(function(q) { return q.path })
+            const quick = library.quickLocations().map(function(q) { return q.path })
             open(quick.indexOf(path) >= 0 || path === "/" ? "" : (path.substring(0, path.lastIndexOf("/")) || "/"))
         }
     }

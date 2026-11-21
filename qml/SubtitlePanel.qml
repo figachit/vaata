@@ -11,7 +11,7 @@ SidePanel {
     // The card fits the page on show and grows or shrinks when the page changes.
     hintRoom: hint.shown ? hint.height + Theme.px(12) : 0
     bodyHeight: pageHeight + hintRoom
-    property var mpv
+    property MpvItem mpv
     property var info: ({})
     property var onlineResults: []
     property string onlineStatus: ""
@@ -39,7 +39,7 @@ SidePanel {
         if (page === "root") rootList.forceActiveFocus()
         else if (page === "tracks") trackList.focusStart()
         else if (page === "look") lookList.forceActiveFocus()
-        else if (onlineRows.length > 0) onlineList.forceActiveFocus()
+        else if (onlineKind === "" && onlineRows.length > 0) onlineList.forceActiveFocus()
         else panel.forceActiveFocus()   // nothing to pick: keys still reach the panel (B goes back)
     }
     onPageChanged: Qt.callLater(focusPage)
@@ -54,13 +54,13 @@ SidePanel {
     }
 
     readonly property var tracks: {
-        var out = [{ id: "no", label: qsTr("Off"), detail: "" }]
-        var list = mpv ? mpv.tracks : []
-        for (var i = 0; i < list.length; ++i) {
-            var t = list[i]
+        const out = [{ id: "no", label: qsTr("Off"), detail: "" }]
+        const list = mpv ? mpv.tracks : []
+        for (let i = 0; i < list.length; ++i) {
+            const t = list[i]
             if (t.type !== "sub") continue
-            var lang = t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")
-            var tags = []
+            const lang = t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")
+            const tags = []
             if (t.codec) tags.push(String(t.codec).toUpperCase().replace("SUBRIP", "SRT").replace("HDMV_PGS_SUBTITLE", "PGS"))
             if (t.external) tags.push(qsTr("External"))
             if (t.forced) tags.push(qsTr("Forced"))
@@ -75,10 +75,10 @@ SidePanel {
     readonly property bool subOn: hasSubs && !!mpv && mpv.sid !== "no" && mpv.sid !== ""
     function isPicked(t) { return String(t.id) === mpv.sid || (t.id === "no" && (mpv.sid === "no" || mpv.sid === "")) }
     function trackIndex() {
-        for (var i = 0; i < tracks.length; ++i) if (isPicked(tracks[i])) return i
+        for (let i = 0; i < tracks.length; ++i) if (isPicked(tracks[i])) return i
         return 0
     }
-    function pickTrack(t) { mpv.setProp("sid", t.id === "no" ? "no" : t.id) }
+    function pickTrack(t) { mpv.setProp("sid", t.id) }
     function cycleTrack(dir) { pickTrack(tracks[(trackIndex() + dir + tracks.length) % tracks.length]) }
 
     // --- Root ----------------------------------------------------------------
@@ -87,16 +87,16 @@ SidePanel {
         { name: qsTr("Cyan"), value: "#FF7FE6FF" }, { name: qsTr("Green"), value: "#FF9BF29B" },
         { name: qsTr("Gray"), value: "#FFC8C8C8" },
     ]
-    readonly property var backgrounds: [qsTr("Outline"), qsTr("Box"), qsTr("None")]
+    readonly property list<string> backgrounds: [qsTr("Outline"), qsTr("Box"), qsTr("None")]
     function colorIndex() {
-        for (var i = 0; i < colors.length; ++i) if (colors[i].value === settings.subColor) return i
+        for (let i = 0; i < colors.length; ++i) if (colors[i].value === settings.subColor) return i
         return 0
     }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
-    function delayText() { var d = mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s" }
+    function delayText() { const d = mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s" }
 
     readonly property var rootRows: {
-        var r = []
+        let r = []
         // Off and one subtitle: ◀▶ or A flips between them, there is no list to open.
         if (!hasSubs) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this file") })
         else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: tracks.length > 2,
@@ -150,7 +150,7 @@ SidePanel {
             anchors.fill: parent
             onUpAtTop: panel.focusCrumb()
             rows: panel.trackRows
-            onActivated: (row) => { for (var i = 0; i < panel.tracks.length; ++i) if ("t" + panel.tracks[i].id === row.id) panel.pickTrack(panel.tracks[i]) }
+            onActivated: (row) => { for (let i = 0; i < panel.tracks.length; ++i) if ("t" + panel.tracks[i].id === row.id) panel.pickTrack(panel.tracks[i]) }
         }
     }
 
@@ -177,9 +177,9 @@ SidePanel {
         }
     }
     readonly property var lookRows: {
-        var keys = [["size", qsTr("Size")], ["leading", qsTr("Line height")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
+        const keys = [["size", qsTr("Size")], ["leading", qsTr("Line height")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
                     ["bg", qsTr("Background")], ["place", qsTr("Ignore embedded styling")]]
-        var r = keys.map(function(k) {
+        let r = keys.map(function(k) {
             return { id: k[0], label: k[1], adjustable: true, value: function() { return panel.styleValue(k[0]) } }
         })
         r.push({ id: "reset", label: qsTr("Reset to defaults") })
@@ -234,7 +234,18 @@ SidePanel {
             panel.onlineKind = items.length ? "" : "none"
             if (panel.page === "online") Qt.callLater(panel.focusPage)
         }
-        function onError(message) { panel.onlineStatus = message; panel.onlineKind = "error" }
+        function onError(message) {
+            if (panel.downloadFor !== "") {
+                // A download's error: the results stay, to pick another one. While the client is still busy it is
+                // only a warning (the login failed, the download goes on anonymously).
+                panel.onlineStatus = message
+                if (!opensubs.busy) panel.downloadFor = ""
+                return
+            }
+            if (panel.searchFor !== (panel.info.path || "")) return   // a search for the previous video
+            panel.onlineStatus = message
+            panel.onlineKind = "error"
+        }
         function onDownloaded(path) {
             const forVideo = panel.downloadFor
             panel.downloadFor = ""
@@ -346,7 +357,7 @@ SidePanel {
             onUpAtTop: panel.focusCrumb()
             rows: panel.onlineRows
             onActivated: (row) => {
-                var res = panel.onlineResults[panel.onlineRows.indexOf(row)]
+                const res = panel.onlineResults[panel.onlineRows.indexOf(row)]
                 if (res && !opensubs.busy) {
                     panel.onlineStatus = qsTr("Downloading…")
                     panel.downloadFor = panel.info.path

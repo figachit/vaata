@@ -5,16 +5,16 @@ LibraryPage {
     id: page
     backKeys: false   // its own Back handling, below
 
-    readonly property var languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
+    readonly property list<string> languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
 
-    function kindLabel(k) { for (var i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
+    function kindLabel(k) { for (let i = 0; i < kinds.length; ++i) if (kinds[i].k === k) return kinds[i].t; return k }
     readonly property var subFonts: [
         { key: "dejavu", name: "DejaVu Sans" }, { key: "sans", name: qsTr("Sans-serif") }, { key: "inter", name: "Inter" },
         { key: "serif", name: qsTr("Serif") }, { key: "mono", name: qsTr("Monospace") },
     ]
     function subFontName() {
-        for (var i = 0; i < subFonts.length; ++i) if (subFonts[i].key === settings.subFont) return subFonts[i].name
+        for (let i = 0; i < subFonts.length; ++i) if (subFonts[i].key === settings.subFont) return subFonts[i].name
         return subFonts[0].name
     }
     function masked(s) { return s ? "••••••" + s.slice(-4) : qsTr("Not set") }
@@ -40,17 +40,17 @@ LibraryPage {
     // Every row of every section, in order: a section starts at its header. Each section is its own function, so the binding follows the settings it reads.
     readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), aboutRows())
     function libraryRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("Library folders"), icon: "grid" })
-        var roots = settings.roots
-        for (var i = 0; i < roots.length; ++i) {
+        const roots = settings.roots
+        for (let i = 0; i < roots.length; ++i) {
             (function(idx, root) {
                 r.push({ label: root.path.split("/").pop() || root.path, value: function() { return page.kindLabel(root.kind) }, adjustable: true,
                          detail: root.path + "  ·  " + qsTr("X removes it"),
                          options: function() { return page.kinds.map(function(k) { return k.t }) },
                          choose: function(i) { settings.setRootKind(idx, page.kinds[i].k) },
                          adjust: function(dir) {
-                             var ks = page.kinds.map(function(k) { return k.k })
+                             let ks = page.kinds.map(function(k) { return k.k })
                              settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
                          },
                          remove: function() {
@@ -66,7 +66,7 @@ LibraryPage {
         return r
     }
     function metadataRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("Metadata"), icon: "image" })
         r.push({ label: qsTr("TMDB API key"),
                  value: function() { return settings.tmdbKey || library.tmdbKeyStatus === "none" ? page.masked(settings.tmdbKey) : qsTr("From environment") },
@@ -109,7 +109,7 @@ LibraryPage {
         return r
     }
     function playbackRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
         r.push({ label: qsTr("Subtitle languages"), defaultText: "en,eng", changed: function() { return settings.subtitleLanguages !== "en,eng" }, value: function() { return settings.subtitleLanguages || qsTr("Any") },
                  detail: qsTr("Comma separated, in order of preference (e.g. en,uk)"),
@@ -154,7 +154,7 @@ LibraryPage {
         return r
     }
     function subtitleRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("Online subtitles"), icon: "subtitles", note: qsTr("From OpenSubtitles.com") })
         r.push({ label: qsTr("API key"), value: function() { return page.masked(settings.osApiKey) },
                  status: function() { return opensubs.keyStatus },
@@ -171,17 +171,17 @@ LibraryPage {
         return r
     }
     function appearanceRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
         r.push({ label: qsTr("Accent color"), defaultText: qsTr("Amber"), changed: function() { return settings.accentColor !== "amber" }, adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  adjust: function(dir) {
-                     var ks = Theme.accents.map(function(a) { return a.k })
+                     let ks = Theme.accents.map(function(a) { return a.k })
                      settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, dir)
                  },
                  action: function() {
-                     var ks = Theme.accents.map(function(a) { return a.k })
+                     let ks = Theme.accents.map(function(a) { return a.k })
                      settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
         r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, toggle: function() { return settings.coverTitles },
@@ -189,7 +189,7 @@ LibraryPage {
                  action: function() { settings.coverTitles = !settings.coverTitles } })
         r.push({ label: qsTr("Text size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
                  value: function() {
-                     var k = settings.textSize || "auto"
+                     const k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
                  detail: qsTr("Larger reads better from across a room. Auto: Large on a TV, Default on the Deck's own screen"),
@@ -221,7 +221,7 @@ LibraryPage {
         return r
     }
     function inputRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("Remote & controller"), icon: "keyboard" })
         r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
@@ -229,7 +229,7 @@ LibraryPage {
         return r
     }
     function aboutRows() {
-        var r = []
+        let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
         r.push({ label: appName, value: function() { return appVersion } })
         return r
@@ -237,8 +237,8 @@ LibraryPage {
 
     // Sections, as in Plasma's System Settings: categories on the left, the chosen one's settings on the right as a list.
     readonly property var sections: {
-        var out = [], cur = null
-        for (var i = 0; i < rows.length; ++i) {
+        let out = [], cur = null
+        for (let i = 0; i < rows.length; ++i) {
             if (rows[i].header) { cur = { title: rows[i].label, icon: rows[i].icon, note: rows[i].note || "", rows: [] }; out.push(cur) }
             else if (cur) cur.rows.push(rows[i])
         }
@@ -384,7 +384,7 @@ LibraryPage {
 
             function select(i) { forceActiveFocus(); currentIndex = keepIndex = i }
             function activate() {
-                var r = page.current.rows[currentIndex]
+                let r = page.current.rows[currentIndex]
                 if (!r) return
                 if (r.action) r.action()
                 else if (r.adjust) r.adjust(1)
@@ -392,13 +392,13 @@ LibraryPage {
             Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1
             Keys.onDownPressed: if (currentIndex < count - 1) currentIndex = keepIndex = currentIndex + 1
             // ◀ changes a choice; anywhere else it goes back to the categories.
-            Keys.onLeftPressed: { var r = page.current.rows[currentIndex]; if (r && r.adjust) r.adjust(-1); else nav.forceActiveFocus() }
-            Keys.onRightPressed: { var r = page.current.rows[currentIndex]; if (r && r.adjust) r.adjust(1) }
+            Keys.onLeftPressed: { let r = page.current.rows[currentIndex]; if (r && r.adjust) r.adjust(-1); else nav.forceActiveFocus() }
+            Keys.onRightPressed: { let r = page.current.rows[currentIndex]; if (r && r.adjust) r.adjust(1) }
             Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
             Keys.onEscapePressed: nav.forceActiveFocus()
             Keys.onPressed: (e) => {
-                var r = page.current.rows[currentIndex]
+                let r = page.current.rows[currentIndex]
                 if (e.key === Qt.Key_F2 && r && r.remove) { r.remove(); e.accepted = true }
             }
         }
@@ -410,6 +410,7 @@ LibraryPage {
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]
+                 .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
     }
 
     // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.

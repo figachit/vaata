@@ -3,7 +3,7 @@ import QtQuick
 // Player overlay. Focus zones, top to bottom: top (Back, title, clock), times (A on the current time goes to a time, on the total switches), bar (◀▶ seek, A play or pause), controls (◀▶ move, A presses), chapters (▼ from the buttons slides up a row of chapter tiles). ▲▼ move between zones; on the volume button they change the volume. B hides the overlay; keys it does not use fall through to the player.
 FocusScope {
     id: osd
-    property var mpv
+    property MpvItem mpv
     property string title
     property bool shown: false
     property bool hasNext: false
@@ -63,14 +63,14 @@ FocusScope {
     readonly property bool hasChapters: mpv && mpv.chapters.length > 1
     // Visible buttons in on-screen order, for ◀▶ navigation.
     readonly property var buttons: {
-        var b = []
+        const b = []
         if (isEpisode) b.push(autoplayBtn)
         if (hasPrev) b.push(prevBtn)
         if (hasChapters) b.push(chapterPrevBtn)
         b.push(back30Btn, playBtn, fwd30Btn)
         if (hasChapters) b.push(chapterNextBtn)
         if (hasNext) b.push(nextBtn)
-        if (volumeBtn.visible) b.push(volumeBtn)
+        if (app.volumeButton) b.push(volumeBtn)   // the setting, not visible: that is false while the overlay fades in
         if (showTrackButtons) b.push(subsBtn, audioBtn)
         return b
     }
@@ -81,27 +81,27 @@ FocusScope {
         else if (z === "bar") barZone.forceActiveFocus()
         else if (z === "controls") playBtn.forceActiveFocus()
         else {
-            var named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: volumeBtn.visible ? volumeBtn : null,
+            const named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: app.volumeButton ? volumeBtn : null,
                           next: nextBtn, goto: posItem }
             ;(named[z] || playBtn).forceActiveFocus()
         }
     }
     property Item lastButton: playBtn
     function focusChapters() {
-        for (var k = 0; k < buttons.length; ++k) if (buttons[k].activeFocus) lastButton = buttons[k]
+        for (let k = 0; k < buttons.length; ++k) if (buttons[k].activeFocus) lastButton = buttons[k]
         chaptersLoaded = true   // the model first: setting it later resets the index to 0
-        var cur = osd.mpv ? osd.mpv.chapter : 0
+        const cur = osd.mpv ? osd.mpv.chapter : 0
         chapterList.currentIndex = Math.max(0, cur)
         chapterList.positionViewAtIndex(chapterList.currentIndex, ListView.Center)
         chapterList.forceActiveFocus()
     }
     function focusLastButton() { buttons[buttons.length - 1].forceActiveFocus() }
     function moveButton(dir) {
-        var list = buttons
-        var i = -1
-        for (var k = 0; k < list.length; ++k) if (list[k].activeFocus) i = k
+        const list = buttons
+        let i = -1
+        for (let k = 0; k < list.length; ++k) if (list[k].activeFocus) i = k
         if (dir > 0 && i === list.length - 1) { osd.edgeRight(); return }
-        var j = Math.max(0, Math.min(list.length - 1, i + dir))
+        const j = Math.max(0, Math.min(list.length - 1, i + dir))
         list[j].forceActiveFocus()
     }
 
@@ -112,7 +112,7 @@ FocusScope {
             if (!e.isAutoRepeat) osd.hideRequested()
             break
         case Qt.Key_Left: case Qt.Key_Right:
-            var dir = e.key === Qt.Key_Left ? -1 : 1
+            const dir = e.key === Qt.Key_Left ? -1 : 1
             if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat, 10)
             else if (zone === "controls") moveButton(dir)
             else if (zone === "times") (dir < 0 ? firstTime : durItem).forceActiveFocus()

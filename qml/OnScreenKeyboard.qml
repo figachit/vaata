@@ -20,7 +20,7 @@ FocusScope {
     function backspace() { if (cursor > 0) edit(text.slice(0, cursor - 1) + text.slice(cursor), cursor - 1) }
     function deleteForward() { if (cursor < text.length) edit(text.slice(0, cursor) + text.slice(cursor + 1), cursor) }
     function deleteWord() {
-        var before = text.slice(0, cursor).replace(/\s*\S+\s*$/, "")
+        const before = text.slice(0, cursor).replace(/\s*\S+\s*$/, "")
         edit(before + text.slice(cursor), before.length)
     }
     function moveCursor(d) { cursor = Math.max(0, Math.min(text.length, cursor + d)) }
@@ -61,14 +61,15 @@ FocusScope {
 
     // A to Z in order, seven to a row. With a D-pad that is fewer moves per letter than QWERTY (about 18% fewer on English text) and no hunting for a key. Digits on top as a row of ten; comma and period either side of Space, as on a phone. Paste is a key only while the clipboard has text.
     readonly property var actionKeys: canPaste ? ["⇧", "◀", "▶", ",", "space", ".", "paste", "⌫"] : ["⇧", "◀", "▶", ",", "space", ".", "⌫"]
-    readonly property var layout: [
+    // The character rows never change; kept apart from the action row, so a clipboard change (Paste comes and goes) rebuilds that row's keys only.
+    readonly property var charRows: [
         "1234567890".split(""),
         "abcdefg".split(""),
         "hijklmn".split(""),
         "opqrstu".split(""),
         "vwxyz'-".split(""),
-        actionKeys,
     ]
+    readonly property var layout: charRows.concat([actionKeys])
     // Share of a row's width: equal, except in the typing row.
     readonly property var specialWeights: ({ "⇧": 1.2, "space": 3, "paste": 2, "⌫": 1.3 })
     readonly property real keySize: Theme.controlH
@@ -101,7 +102,7 @@ FocusScope {
     function paste() {
         clip.text = ""
         clip.paste()
-        var t = clip.text.replace(/[\r\n\t]+/g, " ").trim()
+        const t = clip.text.replace(/[\r\n\t]+/g, " ").trim()
         if (t !== "") { insert(t); typing = true }
     }
     // Whether the clipboard holds text to paste (Qt follows clipboard changes).
@@ -110,10 +111,10 @@ FocusScope {
 
     // Column in the target row closest to the current key's centre.
     function nearestCol(fromRow, fromCol, toRow) {
-        var x = keyCenter(fromRow, fromCol)
-        var best = 0, bestD = 1e9
-        for (var c = 0; c < layout[toRow].length; ++c) {
-            var d = Math.abs(keyCenter(toRow, c) - x)
+        let x = keyCenter(fromRow, fromCol)
+        let best = 0, bestD = 1e9
+        for (let c = 0; c < layout[toRow].length; ++c) {
+            const d = Math.abs(keyCenter(toRow, c) - x)
             if (d < bestD) { bestD = d; best = c }
         }
         return best
@@ -121,13 +122,13 @@ FocusScope {
     function weight(k) { return specialWeights[k] || 1 }
     // Width of the key in the row, so every row fills the keyboard's width.
     function keyWidth(r, k) {
-        var keys = layout[r], total = 0
-        for (var i = 0; i < keys.length; ++i) total += weight(keys[i])
+        let keys = layout[r], total = 0
+        for (let i = 0; i < keys.length; ++i) total += weight(keys[i])
         return (implicitWidth - (keys.length - 1) * gap) * weight(k) / total
     }
     function keyCenter(r, c) {
-        var x = 0
-        for (var i = 0; i < c; ++i) x += keyWidth(r, layout[r][i]) + gap
+        let x = 0
+        for (let i = 0; i < c; ++i) x += keyWidth(r, layout[r][i]) + gap
         return x + keyWidth(r, layout[r][c]) / 2
     }
     // When Paste comes or goes in the typing row, the focus stays on the same key (on Space if its own key went).
@@ -136,7 +137,7 @@ FocusScope {
     onColChanged: heldKey = layout[row] ? layout[row][col] || "" : ""
     onLayoutChanged: {
         if (row !== layout.length - 1) return
-        var i = layout[row].indexOf(heldKey)
+        let i = layout[row].indexOf(heldKey)
         col = i >= 0 ? i : layout[row].indexOf("space")
     }
 
@@ -144,13 +145,13 @@ FocusScope {
         visible: kb.shown
         spacing: kb.gap
         Repeater {
-            model: kb.layout.length
+            model: kb.charRows.length + 1
             Row {
                 id: keyRow
                 property int r: index
                 spacing: kb.gap
                 Repeater {
-                    model: kb.layout[keyRow.r]
+                    model: keyRow.r < kb.charRows.length ? kb.charRows[keyRow.r] : kb.actionKeys
                     Rectangle {
                         id: keyRect
                         readonly property bool cur: kb.shown && kb.activeFocus && kb.row === keyRow.r && kb.col === index

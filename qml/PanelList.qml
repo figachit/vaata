@@ -17,18 +17,18 @@ FocusScope {
 
     function focusable(r) { return !!r && r.kind !== "header" && r.kind !== "separator" && r.kind !== "info" }
     function val(r, key, fallback) {
-        var v = r[key]
+        let v = r[key]
         if (typeof v === "function") v = v()
         return v === undefined ? fallback : v
     }
     function indexOfId(id) {
-        for (var i = 0; i < rows.length; ++i) if (rows[i].id === id) return i
+        for (let i = 0; i < rows.length; ++i) if (rows[i].id === id) return i
         return -1
     }
     // The row to start on: the picked one, else the first that can be focused.
     function startIndex() {
-        for (var i = 0; i < rows.length; ++i) if (focusable(rows[i]) && val(rows[i], "selected", false)) return i
-        for (i = 0; i < rows.length; ++i) if (focusable(rows[i])) return i
+        for (let i = 0; i < rows.length; ++i) if (focusable(rows[i]) && val(rows[i], "selected", false)) return i
+        for (let i = 0; i < rows.length; ++i) if (focusable(rows[i])) return i
         return 0
     }
     function focusStart() {
@@ -38,9 +38,9 @@ FocusScope {
 
     // A new array (rows came or went) resets a ListView to the top; keep the highlighted row instead.
     onRowsChanged: {
-        var id = list.currentIndex >= 0 && list.currentIndex < list.count && list.model[list.currentIndex] ? list.model[list.currentIndex].id : ""
+        const id = list.currentIndex >= 0 && list.currentIndex < list.count && list.model[list.currentIndex] ? list.model[list.currentIndex].id : ""
         list.model = rows
-        var i = indexOfId(id)
+        let i = indexOfId(id)
         list.currentIndex = i >= 0 ? i : startIndex()
     }
     Component.onCompleted: { list.model = rows; list.currentIndex = startIndex() }
@@ -80,19 +80,19 @@ FocusScope {
             onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; root.adjusted(r, dir, false) }
         }
         function step(dir) {
-            var i = currentIndex + dir
+            let i = currentIndex + dir
             while (i >= 0 && i < count && !root.focusable(root.rows[i])) i += dir
             if (i >= 0 && i < count) currentIndex = i
             else if (dir < 0) root.upAtTop()
         }
         Keys.onUpPressed: step(-1)
         Keys.onDownPressed: step(1)
-        Keys.onLeftPressed: (e) => { var r = root.rows[currentIndex]; if (root.focusable(r)) root.adjusted(r, -1, e.isAutoRepeat) }
-        Keys.onRightPressed: (e) => { var r = root.rows[currentIndex]; if (root.focusable(r)) root.adjusted(r, 1, e.isAutoRepeat) }
+        Keys.onLeftPressed: (e) => { let r = root.rows[currentIndex]; if (root.focusable(r)) root.adjusted(r, -1, e.isAutoRepeat) }
+        Keys.onRightPressed: (e) => { let r = root.rows[currentIndex]; if (root.focusable(r)) root.adjusted(r, 1, e.isAutoRepeat) }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
         function activate() {
-            var r = root.rows[currentIndex]
+            let r = root.rows[currentIndex]
             if (root.focusable(r)) root.activated(r)
         }
     }

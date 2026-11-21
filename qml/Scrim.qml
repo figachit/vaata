@@ -11,7 +11,7 @@ Rectangle {
     property bool horizontal: false
 
     function stop(t) {
-        var s = t * t * (3 - 2 * t)
+        const s = t * t * (3 - 2 * t)
         return Qt.rgba(tone.r, tone.g, tone.b, from + (to - from) * s)
     }
     function at(t) { return start + (end - start) * t }

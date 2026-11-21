@@ -24,6 +24,8 @@ Item {
         width: Math.min(root.width, root.maxLogoWidth)
         height: root.maxLogoHeight
         source: root.logo
+        // Decoded at most the size of the box it fits in, not the file's full size (logos come up to 2000 px wide).
+        sourceSize: Qt.size(Math.ceil(root.maxLogoWidth), Math.ceil(root.maxLogoHeight))
         fillMode: Image.PreserveAspectFit
         x: root.centered ? Math.round((root.width - width) / 2) : 0
         horizontalAlignment: root.centered ? Image.AlignHCenter : Image.AlignLeft

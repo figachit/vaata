@@ -98,7 +98,7 @@ PlaybackOverlay {
     })
     readonly property real subEm: 29   // letter size at 720 lines, scaled to the picture
     function applySubStyle() {
-        var f = subFonts[settings.subFont] || subFonts.dejavu
+        let f = subFonts[settings.subFont] || subFonts.dejavu
         mpv.setProp("sub-font", f.family)
         mpv.setProp("sub-font-size", subEm * f.box)
         // libass adds this between line boxes, in the same 720-line units,
@@ -161,10 +161,10 @@ PlaybackOverlay {
 
     // End credits start: a chapter called "Credits", "Ending" or similar, else the last few percent of the running time (30 s to 2 min).
     readonly property real creditsStart: {
-        var d = mpv.duration
+        const d = mpv.duration
         if (!(d > 0)) return 1e12
-        var ch = mpv.chapters
-        for (var i = ch.length - 1; i >= 0; --i)
+        const ch = mpv.chapters
+        for (let i = ch.length - 1; i >= 0; --i)
             if (ch[i].time > d * 0.6 && /credit|ending|outro|^ed\b|end titles|титры/i.test(ch[i].title || ""))
                 return ch[i].time
         // Without a credits chapter, guess only for real episodes (> 5 min).
@@ -176,8 +176,8 @@ PlaybackOverlay {
     property real jumpTarget: 0
     property real jumpAt: 0
     function jump(sec) {
-        var now = Date.now()
-        var base = now - jumpAt < 700 ? jumpTarget : mpv.position
+        let now = Date.now()
+        const base = now - jumpAt < 700 ? jumpTarget : mpv.position
         jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, base + sec))
         jumpAt = now
         mpv.seek(jumpTarget, true)
@@ -197,7 +197,7 @@ PlaybackOverlay {
     property int tapDir: 0
     property int tapStep: 10
     function seekKey(dir, autoRepeat, step) {
-        var now = Date.now()
+        let now = Date.now()
         if (!autoRepeat) {
             if (scrubbing) commitScrub()
             else flushTap()
@@ -215,10 +215,10 @@ PlaybackOverlay {
             scrubStart = now
             lastTick = now
         }
-        var held = (now - scrubStart) / 1000
-        var dt = Math.min(0.25, (now - lastTick) / 1000)
+        const held = (now - scrubStart) / 1000
+        const dt = Math.min(0.25, (now - lastTick) / 1000)
         lastTick = now
-        var speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))
+        const speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))
         scrubPos = Math.max(0, Math.min(mpv.duration - 1, scrubPos + dir * speed * dt))
         osd.seekPreview = scrubPos
         showBar()
@@ -323,8 +323,8 @@ PlaybackOverlay {
             if (player.restored || tracks.length === 0) return
             player.restored = true
             if (player.subFile !== "") {
-                var found = -1
-                for (var i = 0; i < tracks.length; ++i)
+                let found = -1
+                for (let i = 0; i < tracks.length; ++i)
                     if (tracks[i].type === "sub" && tracks[i]["external-filename"] === player.subFile) found = tracks[i].id
                 if (found >= 0) setProp("sid", found)
                 else command(["sub-add", player.subFile, "select"])
@@ -353,7 +353,7 @@ PlaybackOverlay {
                 console.warn("Playback failed:", reason, player.info.path)
                 // Why, so the card can say what to do: the drive went, the
                 // file moved, or the file itself won't play.
-                var f = library.fileState(player.itemId)
+                let f = library.fileState(player.itemId)
                 player.failedDrive = f.drive || ""
                 player.failure = f.state === "drive" || f.state === "missing" ? f.state : "decode"
                 player.hideOsd()
@@ -522,7 +522,7 @@ ShowEndCard {
 
     // What each key does while playing, when no card, panel or dialog takes it: key → function(event).
     readonly property var keyActions: {
-        var t = {}
+        const t = {}
         function on(keys, f) { keys.forEach(function(k) { t[k] = f }) }
         function playPause(paused) {
             if (paused === undefined) mpv.togglePause()
@@ -582,12 +582,12 @@ ShowEndCard {
         }
         if (nextCard.visible) {
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { player.playNext(); e.accepted = true; return }
-            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back) { player.nextDismissed = true; e.accepted = true; return }
+            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { player.nextDismissed = true; e.accepted = true; return }
         }
         if (skipIntro.visible && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
             player.nextChapter(); e.accepted = true; return
         }
-        var act = player.keyActions[e.key]
+        const act = player.keyActions[e.key]
         if (!act) return
         act(e)
         e.accepted = true

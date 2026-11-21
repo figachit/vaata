@@ -4,7 +4,7 @@ import QtQuick
 // the library is rescanned and the title returns.
 LibraryPage {
     id: page
-    readonly property var paths: settings.excludedPaths
+    readonly property list<string> paths: settings.excludedPaths
 
     Component.onCompleted: list.forceActiveFocus()
 
@@ -49,7 +49,7 @@ LibraryPage {
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) page.restore(currentIndex) }
     }
     function restore(i) {
-        var p = paths[i]
+        const p = paths[i]
         if (!p) return
         // The new list resets the view to the top: stay at this position.
         Qt.callLater(function() {

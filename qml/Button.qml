@@ -111,7 +111,7 @@ FocusScope {
         }
         Icon {
             id: iconItem
-            visible: !root.hintShown && root.icon !== "" && has(root.icon)
+            visible: !root.hintShown && root.icon !== "" && iconItem.has(root.icon)
             name: root.icon
             color: root.iconNow
             size: root.iconSize

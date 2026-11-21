@@ -30,12 +30,12 @@ LibraryPage {
     // A row's tiles: a "None" tile first, then TMDB's images.
     function itemsFor(kind) {
         if (!loaded) return []
-        var list = kind === 0 ? posters : backdrops
+        const list = kind === 0 ? posters : backdrops
         return list.length > 0 ? [{ path: "", none: true }].concat(list) : []
     }
     function currentFor(kind) { return kind === 0 ? currentPoster : currentBackdrop }
     function inUse(kind, it) {
-        var cur = currentFor(kind)
+        const cur = currentFor(kind)
         return !!it && (it.none ? cur === "none" : it.path === cur)
     }
     // Each row starts on the image in use.
@@ -95,8 +95,8 @@ LibraryPage {
 
         // Opens on the image in use, centred where the row's ends allow, so nothing moves until you navigate.
         function showInUse() {
-            var i = 0
-            for (var k = 0; k < items.length; ++k) if (page.inUse(kind, items[k])) i = k
+            let i = 0
+            for (let k = 0; k < items.length; ++k) if (page.inUse(kind, items[k])) i = k
             Theme.placeAt(list, i, thumbW, items.length, (list.width - thumbW) / 2)
         }
 
@@ -334,7 +334,7 @@ LibraryPage {
         switch (e.key) {
         case Qt.Key_PageUp: coverRow.forceActiveFocus(); break
         case Qt.Key_PageDown: backdropRow.forceActiveFocus(); break
-        case Qt.Key_F2: page.resetDefault(); break
+        case Qt.Key_F2: if (!e.isAutoRepeat) page.resetDefault(); break
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: if (!e.isAutoRepeat) app.back(); break
         default: return
         }

@@ -23,7 +23,7 @@ LibraryPage {
     function setResults(list) {
         results = list
         resultModel.clear()
-        for (var i = 0; i < list.length; ++i)
+        for (let i = 0; i < list.length; ++i)
             resultModel.append({ tmdbId: list[i].tmdbId, title: list[i].title, year: list[i].year, overview: list[i].overview,
                                  poster: list[i].poster, rating: list[i].rating || 0, genres: list[i].genres || "", director: "" })
     }
@@ -32,7 +32,7 @@ LibraryPage {
     property string searchAs: type === "movie" ? "movie" : "show"
     onSearchAsChanged: { setResults([]); searched = false; if (kb.text.trim() !== "") search() }
     // Original file / folder names, in case the cleaned-up title lost something.
-    readonly property var origins: library.sourceNames(type, itemId)
+    readonly property list<string> origins: library.sourceNames(type, itemId)
     // Puts one of the names in the field; searching is the Search button's.
     function useOrigin(name) {
         kb.text = name
@@ -41,7 +41,7 @@ LibraryPage {
     }
 
     readonly property var parsed: {
-        var m = kb.text.trim().match(/^(.*?)[\s(]*((?:19|20)\d{2})\)?$/)
+        const m = kb.text.trim().match(/^(.*?)[\s(]*((?:19|20)\d{2})\)?$/)
         return m && m[1].length > 0 ? { title: m[1].trim(), year: parseInt(m[2]) } : { title: kb.text.trim(), year: 0 }
     }
 
@@ -65,7 +65,7 @@ LibraryPage {
     Connections {
         target: library
         function onIdentifyDirector(tmdbId, director) {
-            for (var i = 0; i < resultModel.count; ++i)
+            for (let i = 0; i < resultModel.count; ++i)
                 if (resultModel.get(i).tmdbId === tmdbId) { resultModel.setProperty(i, "director", director); break }
         }
         function onIdentifyResults(list) {
@@ -151,6 +151,7 @@ LibraryPage {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
+                    textFormat: Text.PlainText   // names and text from outside, shown as they are
                     color: parent.cur ? Theme.bg : Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)
@@ -299,6 +300,7 @@ LibraryPage {
                         id: titleText
                         width: Math.min(implicitWidth, parent.width - yearText.width - Theme.pad(8))
                         text: row.title
+                        textFormat: Text.PlainText   // names and text from outside, shown as they are
                         color: row.cur ? Theme.bg : Theme.text
                         font.family: Theme.font
                         font.pixelSize: Theme.fs(18)
@@ -321,7 +323,7 @@ LibraryPage {
                     visible: text !== ""
                     textFormat: Text.StyledText
                     text: {
-                        var p = []
+                        const p = []
                         if (row.rating > 0)
                             p.push(row.cur ? "★ " + row.rating.toFixed(1) : "<font color=\"" + Theme.accent + "\">★ " + row.rating.toFixed(1) + "</font>")
                         if (row.genres) p.push(Theme.escapeHtml(row.genres))
@@ -336,6 +338,7 @@ LibraryPage {
                 Text {
                     width: parent.width
                     text: row.overview
+                    textFormat: Text.PlainText   // names and text from outside, shown as they are
                     color: row.cur ? Theme.inkOnLight : Theme.textSoft
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)
@@ -351,11 +354,11 @@ LibraryPage {
         Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; page.apply(currentIndex) }
     }
     function apply(i) {
-        var r = results[i]
+        const r = results[i]
         if (!r) return
         if (type !== "movie" && searchAs === "movie") {
             // The show becomes movies matched to this film; its page is gone.
-            var n = library.convertToMovies(itemId, r.tmdbId).length
+            const n = library.convertToMovies(itemId, r.tmdbId).length
             if (n === 0) return   // not saved: the library error says why
             sounds.play("success")
             app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(r.title) : qsTr("“%1” is now %2 movies").arg(r.title).arg(n))
@@ -364,7 +367,7 @@ LibraryPage {
         }
         if (type === "movie" && searchAs === "show") {
             // The movie (and the others in its folder) become this series.
-            var showId = library.convertToShow(itemId, r.tmdbId)
+            const showId = library.convertToShow(itemId, r.tmdbId)
             if (showId <= 0) return
             sounds.play("success")
             app.toast(qsTr("“%1” is now a series").arg(r.title))

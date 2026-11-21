@@ -4,7 +4,7 @@ import QtQuick.Controls as QQC
 // Base of the two players (films and episodes, trailers): the controls overlay, volume and mute, mouse handling (move shows the controls; click, double-click and wheel signal videoClicked, videoDoubleClicked and volume), and the app's playing state: no screen saver, background work paused, no interface sounds.
 FocusScope {
     id: overlay
-    property var video                 // the page's MpvItem
+    property MpvItem video                 // the page's MpvItem
     property var controls              // the page's Osd
     property bool osdAllowed: true     // false while a panel or dialog is up
     property bool keepOsd: false       // something on the controls wants them kept up
@@ -24,7 +24,7 @@ FocusScope {
     signal scrubCancelled()
 
     // One-shot keys (B, A, pause, go to) must not run again on a real keyboard's repeats. ◀▶ and volume do repeat.
-    readonly property var oneShotKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace,
+    readonly property list<int> oneShotKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace,
         Qt.Key_MediaStop, Qt.Key_MediaPlay, Qt.Key_MediaPause, Qt.Key_MediaTogglePlayPause, Qt.Key_MediaNext,
         Qt.Key_MediaPrevious, Qt.Key_G, Qt.Key_T, Qt.Key_S, Qt.Key_A, Qt.Key_M, Qt.Key_F1, Qt.Key_F2]
     // True (and the key swallowed) for a repeat of a one-shot key.

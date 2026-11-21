@@ -10,7 +10,7 @@ Modal {
     cardHeight: col.implicitHeight + 2 * inset
     property real duration: 0
     property int field: 1              // 0 h, 1 m, 2 s, 3 Go, 4 Cancel
-    property var parts: [0, 0, 0]
+    property list<int> parts: [0, 0, 0]
     property string typed: ""
     signal accepted(real seconds)
     signal closed()
@@ -19,7 +19,7 @@ Modal {
     readonly property bool showHours: duration >= 3600
 
     function show(position) {
-        var p = Math.max(0, Math.floor(position))
+        let p = Math.max(0, Math.floor(position))
         parts = [Math.floor(p / 3600), Math.floor(p % 3600 / 60), p % 60]
         field = 1
         typed = ""
@@ -32,21 +32,21 @@ Modal {
     // straight back to this (now hidden) dialog.
     function close() { shown = false; focus = false; closed() }
     function go() {
-        var t = Math.min(total, Math.max(0, duration - 1))
+        const t = Math.min(total, Math.max(0, duration - 1))
         shown = false
         focus = false
         accepted(t)
     }
     function step(f, dir) {
-        var p = parts.slice()
-        var max = f === 0 ? Math.max(0, Math.floor(duration / 3600)) : 59
+        let p = parts.slice()
+        const max = f === 0 ? Math.max(0, Math.floor(duration / 3600)) : 59
         p[f] = (p[f] + dir + max + 1) % (max + 1)
         parts = p
         typed = ""
     }
     function typeDigit(d) {
         typed = (typed + d).slice(-6)
-        var s = ("000000" + typed).slice(-6)
+        const s = ("000000" + typed).slice(-6)
         parts = [parseInt(s.slice(0, 2)), Math.min(59, parseInt(s.slice(2, 4))), Math.min(59, parseInt(s.slice(4, 6)))]
     }
 
@@ -168,7 +168,7 @@ Modal {
     }
 
     Keys.onPressed: (e) => {
-        var first = root.showHours ? 0 : 1
+        const first = root.showHours ? 0 : 1
         switch (e.key) {
         case Qt.Key_Left: field = Math.max(first, field - 1); typed = ""; break
         case Qt.Key_Right: field = Math.min(4, field + 1); typed = ""; break

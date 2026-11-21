@@ -21,7 +21,7 @@ QtObject {
     // The mask for this size (null before Main has set the holder).
     function acquire(key, w, h, r) {
         if (!holder) return null
-        var e = pool[key]
+        let e = pool[key]
         if (!e) {
             e = { item: maskComp.createObject(holder, { width: Math.round(w), height: Math.round(h), radius: r }), uses: 0 }
             pool[key] = e
@@ -30,7 +30,7 @@ QtObject {
         return e.item
     }
     function release(key) {
-        var e = pool[key]
+        let e = pool[key]
         if (e && --e.uses <= 0) {
             e.item.destroy()
             delete pool[key]
