@@ -1,4 +1,4 @@
-# Kinazala
+# Project instructions
 
 Controller-first movie and TV library for the Steam Deck (Gaming Mode), built as a per-user Flatpak.
 Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB and OpenSubtitles.

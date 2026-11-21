@@ -1,12 +1,12 @@
 # Conventions
 
-House rules for building and maintaining **Kinazala**. Numbered so reviews and commit
+House rules for building and maintaining this project. Numbered so reviews and commit
 messages can cite a rule as §N. Sections are contiguous from §1: the hygiene lint reddens the
 build on a gap or a duplicate.
 
 ## 1. What this project is (and is not)
 
-Kinazala is a fullscreen media library for the TV, made for SteamOS (including the Steam Deck's Gaming Mode) and shipped
+This project is a fullscreen media library for the TV, made for SteamOS (including the Steam Deck's Gaming Mode) and shipped
 as a per-user Flatpak that runs on any Linux with Flatpak. It scans folders of video files, matches them to TMDB, and plays them through libmpv with a gamepad and an
 HDMI-CEC remote. It is not a media server (nothing is streamed to other devices), not a transcoder, and not a
 downloader: it reads files you already have, and its only network calls are metadata, artwork, trailers and

@@ -1,4 +1,4 @@
-# Kinazala design
+# Design
 
 Values live in `qml/Theme.qml`. This file gives the roles and rules behind them. Update both together.
 

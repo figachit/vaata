@@ -1,4 +1,4 @@
-# Contributing to Kinazala
+# Contributing
 
 Thanks for helping. This page says where to send changes and what is checked.
 

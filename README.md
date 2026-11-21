@@ -22,21 +22,21 @@ Qt 6 / QML interface on **libmpv**, so every format mpv plays works, with VAAPI 
 
 ## Install
 
-Kinazala is a per-user **Flatpak** (`org.kinazala.Kinazala`). It brings its own libraries and never touches the
+The app is a per-user **Flatpak** (`org.kinazala.Kinazala`). It brings its own libraries and never touches the
 read-only SteamOS system. Any Linux device with **Flatpak**, **git** and internet can build it.
 
 ### Build on the device
 
 ```sh
-git clone https://github.com/figachit/urban-octo-fiesta.git kinazala
-cd kinazala
+git clone https://github.com/figachit/urban-octo-fiesta.git
+cd urban-octo-fiesta
 ./build.sh install
 ```
 
 `build.sh install` adds the Flathub remote, installs the build tool and the KDE 6.11 SDK and runtime, builds mpv
-and its dependencies, then builds Kinazala for the current user.
+and its dependencies, then builds the app for the current user.
 
-- The first build takes about 15 minutes on a Steam Deck. Later runs rebuild only Kinazala.
+- The first build takes about 15 minutes on a Steam Deck. Later runs rebuild only the app.
 - It needs a few GB, mostly for the KDE SDK.
 - With an SSH key on your GitHub account, clone `git@github.com:figachit/urban-octo-fiesta.git` instead.
 
@@ -64,8 +64,8 @@ This also downloads the KDE runtime (about 1 GB). A bundle runs only on the CPU 
 
 ### Add to Steam / Gaming Mode
 
-1. In Desktop Mode, Steam → **Games → Add a Non-Steam Game to My Library…**, tick **Kinazala**.
-2. Launch it once from Steam. Kinazala then copies its artwork into Steam for that shortcut (capsule, wide capsule,
+1. In Desktop Mode, Steam → **Games → Add a Non-Steam Game to My Library…**, tick the app in the list.
+2. Launch it once from Steam. The app then copies its artwork into Steam for that shortcut (capsule, wide capsule,
    hero, logo at the bottom left of the hero). Steam shows it after its library refreshes. Artwork you set yourself
    is kept.
 3. Switch to Gaming Mode and launch it. The default **Gamepad** layout works as is.
@@ -75,8 +75,8 @@ Artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×430, 
 
 ## Usage
 
-Start Kinazala from Steam in Gaming Mode, or with `flatpak run org.kinazala.Kinazala`. On the first start, open
-Settings, add a library folder and enter a free TMDB API key. Kinazala then scans the folder, matches titles and
+Start the app from Steam in Gaming Mode, or with `flatpak run org.kinazala.Kinazala`. On the first start, open
+Settings, add a library folder and enter a free TMDB API key. It then scans the folder, matches titles and
 fetches posters. On Home, press A on a title to open it and A again to play.
 
 ## Caveats
