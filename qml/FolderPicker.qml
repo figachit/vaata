@@ -13,7 +13,7 @@ LibraryPage {
             for (var i = 0; i < q.length; ++i) out.push({ kind: "dir", group: "places", icon: q[i].icon, name: q[i].name, path: q[i].path, detail: q[i].path })
             return out
         }
-        out.push({ kind: "use", group: "actions", icon: "check", name: qsTr("Use this folder"), path: path })
+        out.push({ kind: "use", group: "actions", icon: "check", name: qsTr("Add this folder"), path: path })
         if (path !== "/")
             out.push({ kind: "up", group: "actions", icon: "arrowUp", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
         var d = library.listDirs(path)
@@ -36,7 +36,7 @@ LibraryPage {
             font.weight: Font.Bold
         }
         Text {
-            text: page.path === "" ? qsTr("Choose a location") : page.path
+            text: page.path === "" ? qsTr("Choose a folder") : page.path
             color: Theme.textDim
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
@@ -126,8 +126,8 @@ LibraryPage {
             var e = page.entries[currentIndex]
             if (!e) return
             if (e.kind === "use") {
-                app.toast(settings.addRoot(e.path, "auto") ? qsTr("Added %1").arg(e.path)
-                                                          : qsTr("%1 is already in the library").arg(e.path))
+                app.toast(settings.addRoot(e.path, "auto") ? qsTr("Added %1 to the library").arg(e.path)
+                                                          : qsTr("%1 is already in your library").arg(e.path))
                 app.back()
             } else {
                 page.open(e.path)
@@ -138,7 +138,7 @@ LibraryPage {
     HintBar {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
-        hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up / Back") }]
+        hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up (or Back at the top)") }]
     }
 
     Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true } }

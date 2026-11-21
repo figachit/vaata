@@ -57,7 +57,7 @@ FocusScope {
         // Titles move as the row is re-ordered, so keep focus on the same title. Back from playback, focus the title just played.
         var keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
         var f = library.featured(maxFeatured)
-        if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all") })
+        if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all titles") })
         featured = f
         Theme.syncKeys(featuredKeys, f, Theme.cardKey)
         var at = -1
@@ -240,7 +240,7 @@ FocusScope {
             if (movies > 0) parts.push(movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(movies))
             if (shows > 0) parts.push(shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(shows))
             if (other > 0) parts.push(other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(other))
-            if (parts.length > 0) app.toast(qsTr("Your library is ready: %1").arg(parts.join(", ")))
+            if (parts.length > 0) app.toast(qsTr("Added %1 to your library").arg(parts.join(", ")))
         }
     }
 
@@ -287,12 +287,12 @@ FocusScope {
                 visible: row.count === 0
                 readonly property var away: visible && !library.scanning ? home.absentDrives : []
                 art: away.length > 0 ? "drive" : "library"
-                title: library.scanning ? qsTr("Scanning your library…")
-                     : away.length > 0 ? qsTr("%1 isn't connected").arg(away.join(", "))
+                title: library.scanning ? qsTr("Finding your titles…")
+                     : away.length > 0 ? qsTr("%1 isn't plugged in").arg(away.join(", "))
                      : qsTr("Your library is empty")
                 message: library.scanning ? qsTr("Titles appear as they're found; a big drive takes a minute.")
-                       : away.length > 0 ? qsTr("Plug it in and your titles come back, with your progress.")
-                       : qsTr("Add a folder with movies or TV shows. %1 groups episodes by show and season automatically.").arg(appName)
+                       : away.length > 0 ? qsTr("Plug the drive back in to get your titles and watch progress.")
+                       : qsTr("Add a folder with your movies or TV shows. %1 sorts the episodes for you.").arg(appName)
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()
@@ -441,12 +441,12 @@ FocusScope {
         hints: drivePill.activeFocus
                ? [{ btn: "A", text: qsTr("Dismiss") }, { btn: "B", text: qsTr("Back") }]
                : row.activeFocus
-               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }]
+               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus
-               ? [{ btn: "A", text: qsTr("Hold: Sort & filter"), key: Qt.Key_F1 }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Hold for sort and filter"), key: Qt.Key_F1 }, { btn: "B", text: qsTr("Back") }]
                : catBar.activeFocus
                ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

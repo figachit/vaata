@@ -185,7 +185,7 @@ void Library::artworkOptions(const QString &type, int id)
     const int row = target.second;
     const int tmdbId = m_db.scalar(QStringLiteral("SELECT tmdb_id FROM %1 WHERE id=?").arg(table), {row}).toInt();
     if (tmdbId <= 0 || !m_tmdb.isConfigured()) {
-        emit artworkOptionsReady({{"error", tr("Identify this title first to choose its artwork.")}});
+        emit artworkOptionsReady({{"error", tr("Identify this title first, then pick its artwork.")}});
         return;
     }
     const QVariantMap cur
@@ -194,7 +194,7 @@ void Library::artworkOptions(const QString &type, int id)
         if (generation != m_artworkGeneration)
             return;
         if (!ok) {
-            emit artworkOptionsReady({{"error", tr("Couldn't load artwork from TMDB.")}});
+            emit artworkOptionsReady({{"error", tr("Couldn't get artwork from TMDB. Check your connection and try again.")}});
             return;
         }
         auto list = [](const QJsonArray &arr, const char *thumbSize) {

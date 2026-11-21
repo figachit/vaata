@@ -19,7 +19,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: Theme.anim } }
         TitleLogo {
             width: parent.width
-            title: qsTr("Browse all")
+            title: qsTr("Browse all titles")
             raised: true
         }
         Text {

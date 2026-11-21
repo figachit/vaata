@@ -36,7 +36,7 @@ Modal {
         { value: info.duration > 0 ? Theme.formatTime(info.duration) : "–", label: qsTr("Duration") },
         { value: info.bitrate > 0 ? (info.bitrate / 1e6).toFixed(1) + " Mb/s" : "–", label: qsTr("Bitrate") },
         // "Matroska / WebM" → "Matroska": the first name is the one people use.
-        { value: String(info.container).split(/ \/ |, /)[0], label: qsTr("Container") },
+        { value: String(info.container).split(/ \/ |, /)[0], label: qsTr("File type") },
     ]
     function videoDetail(t) {
         var p = [t.width + "×" + t.height]
@@ -136,7 +136,7 @@ Modal {
             Text {
                 visible: !root.readable
                 width: parent.width
-                text: qsTr("The file can't be read. Is its drive connected?")
+                text: qsTr("Can't open this file. Connect its drive and try again.")
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody

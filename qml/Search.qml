@@ -185,8 +185,8 @@ LibraryPage {
         anchors.centerIn: grid
         visible: grid.count === 0
         art: "search"
-        title: kb.text === "" ? qsTr("Nothing in this filter") : qsTr("Nothing found for “%1”").arg(kb.text)
-        message: qsTr("Try fewer letters, part of the title, or another filter.")
+        title: kb.text === "" ? qsTr("Nothing here yet") : qsTr("Nothing found for “%1”").arg(kb.text)
+        message: qsTr("Try fewer letters or another filter.")
         compact: true
     }
 

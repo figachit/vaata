@@ -68,7 +68,7 @@ ListView {
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "grid"; size: Theme.px(40) }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: qsTr("Browse all")
+                    text: qsTr("Browse all titles")
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontBody
