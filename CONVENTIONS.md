@@ -104,6 +104,10 @@ pill is re-read from a real file (version from `CMakeLists.txt`, license from th
 manifest), so a pill goes stale loudly. The palette is a custom one taken by hand from `qml/Theme.qml`, which the lint
 cannot re-read: when the theme colors change, update the manifest palette too.
 
+The generator carries one local change: the root banner has no accent bar under the wordmark, which the stock generator
+draws. A newer generator from the toolkit would bring the bar back; re-apply the change (delete the `rect` that fills
+`url(#accent)` under the wordmark, in the root banner template) after any upgrade.
+
 The lint is installed and updated by
 [`repo-standard-toolkit`](https://github.com/runverdict/repo-standard-toolkit); this repo owns
 the enforcement (the committed lint + CI), the plugin only regenerates it. Repo-specific scope

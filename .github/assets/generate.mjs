@@ -389,7 +389,7 @@ ${defs(P, 300, GEOMETRY.rootEdgeDur)}
 
     <g font-family="${SANS}" text-anchor="middle">
       <text x="600" y="152" font-size="${nameSize}" font-weight="800" letter-spacing="10" fill="${P.text}">${escText(wordmark)}</text>
-      <rect x="${barX}" y="170" width="${barWidth}" height="7" rx="3.5" fill="url(#accent)"/>
+      <!-- Local change: no accent bar under the wordmark (the plugin draws one here; see CONVENTIONS, Generated artwork). -->
       <text x="600" y="210" font-size="${subSize}" font-weight="600" letter-spacing="${subTracking}" fill="${P.accentAlt}">${sub}</text>
     </g>
   </g>

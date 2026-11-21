@@ -61,7 +61,7 @@
 
     <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" text-anchor="middle">
       <text x="600" y="152" font-size="112" font-weight="800" letter-spacing="10" fill="#F2F4F7">KINAZALA</text>
-      <rect x="287" y="170" width="626" height="7" rx="3.5" fill="url(#accent)"/>
+      <!-- Local change: no accent bar under the wordmark (the plugin draws one here; see CONVENTIONS, Generated artwork). -->
       <text x="600" y="210" font-size="14" font-weight="600" letter-spacing="0.05" fill="#FF6B5B">A FULLSCREEN MEDIA LIBRARY FOR THE TV, DRIVEN BY A GAMEPAD OR REMOTE. MADE FOR STEAMOS, RUNS ON ANY LINUX WITH FLATPAK.</text>
     </g>
   </g>
