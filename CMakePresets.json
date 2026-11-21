@@ -16,9 +16,9 @@
     },
     {
       "name": "ci",
-      "displayName": "CI: Debug, warnings are errors, AddressSanitizer + UBSan, coverage (one build for the checks and the tests)",
+      "displayName": "CI: Debug, warnings are errors, AddressSanitizer + UBSan, coverage, no QML cache (one build for the checks and the tests)",
       "inherits": "dev",
-      "cacheVariables": { "KINAZALA_WARNINGS_AS_ERRORS": "ON", "KINAZALA_SANITIZE": "address,undefined", "KINAZALA_COVERAGE": "ON" }
+      "cacheVariables": { "KINAZALA_WARNINGS_AS_ERRORS": "ON", "KINAZALA_SANITIZE": "address,undefined", "KINAZALA_COVERAGE": "ON", "KINAZALA_QML_CACHEGEN": "OFF" }
     },
     {
       "name": "asan",

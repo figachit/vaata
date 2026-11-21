@@ -269,7 +269,7 @@ and unformatted code can't be pushed.
 Presets are in `CMakePresets.json` (CMake 3.25+). Build with `cmake --preset <name> && cmake --build --preset <name>`,
 output in `build/<name>/`.
 
-- `dev`: Debug, everyday builds. `ci`: the same with warnings as errors, the sanitizers and coverage, as in CI (one build for the checks and the tests; `scripts/check.sh report` prints the coverage).
+- `dev`: Debug, everyday builds. `ci`: the same with warnings as errors, the sanitizers, coverage and no QML-to-C++ compile (`KINAZALA_QML_CACHEGEN=OFF`, half the build time; the shipped app keeps it), as in CI (one build for the checks and the tests; `scripts/check.sh report` prints the coverage).
 - `asan`: AddressSanitizer and UBSan alone (what `ci` adds to its warnings).
 - `tsan`: ThreadSanitizer, local only. Qt isn't built with it, so it reports false alarms inside Qt. Known ones are
   in `tests/sanitizers/tsan.supp`.
