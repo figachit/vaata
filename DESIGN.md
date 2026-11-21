@@ -4,8 +4,8 @@ Values live in `qml/Theme.qml`. This file gives the roles and rules behind them.
 
 ## The idea
 
-A ten-foot, controller-first library on a dark frame. Artwork carries the colour; the interface stays neutral
-around it, with one accent the user chooses.
+Made for a couch and a controller: large type, one clear focus, and a dark frame so the artwork carries the colour.
+The interface stays neutral around it, with one accent the user chooses.
 
 - **Browsing** (Home, title page, artwork): the art leads. Backdrops fill the screen, covers are the content.
 - **Operating** (Settings, side panels, dialogs, player controls): scanability and clear focus come first.
@@ -23,17 +23,6 @@ Calm and confident, like a good home cinema. The app knows what you watched, wha
 - **Truthful.** Wording never claims more than the app knows.
 - **Own materials.** The show's logo and backdrop, the aurora, the accent, short plain sentences. No whimsy, no
   exclamation marks.
-
-Current moments:
-
-- **End of a season:** the Up next card reads "That's Season 1 · Up next"; autoplay continues.
-- **End of a show:** the last frame dims under the logo and "That's the last episode."; back to the show after a
-  few seconds, or at once with A or B.
-- **Empty library:** the aurora behind "Your library is empty"; the folder picker lists SD cards and USB drives first.
-- **First scan done:** "Your library is ready: 31 movies, 1 series".
-- **Working:** "Getting artwork and details · 12 left". Counts titles, not requests.
-- **Drive back:** "SanDisk is back: 33 titles, with your progress".
-- **Errors:** lead with what happened, then the likely cause.
 
 ## Sizing
 
@@ -86,7 +75,7 @@ Translucent white fills, by role. Never write `Qt.rgba` in a screen:
 ### Where the accent goes
 
 - **Yes:** the primary button (Play, Resume), progress and volume bars, the seek offset while scrubbing, "In use",
-  "Now" and "Up next" labels, the unwatched-episode count, the keyboard's Results key, the ★ rating.
+  "Now" and "Up next" labels, the unwatched-episode count, the ★ rating.
 - **No:** metadata lines (`text`, with only the rating in accent: `Theme.metaLine()`), setting values, paths.
 
 ### Contrast
@@ -208,14 +197,13 @@ adjustable rows) stay font glyphs.
 
 ## Sound
 
-Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings → Appearance → Interface sounds).
+Interface sounds are quiet confirmations, never decoration.
 
 - One sound per press, the most telling one (toggle, remove over a plain move).
 - Only in answer to the user. A page loading stays quiet.
 - Pages, menus and dialogs have open and close sounds, which replace the click or B that caused them. In the
   player, only while paused.
-- Sounds are WAV files named by cue in `sounds/` (UI SFX "zen", CC0). Swap a set by replacing the files.
-- A new interaction reuses an existing cue. A new cue needs a rank in `UiSounds.cpp`.
+- A new interaction reuses an existing cue.
 
 ## Layout
 
@@ -231,8 +219,6 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
   under ±8% so the columns end exactly at both gutters. Fractional cell widths drop a column.
 - **Covers** are 2:3, backdrops and stills 16:9. Images decode at their shown size (`sourceSize.width` ≈ shown × 1.15).
   TMDB posters are fetched at w342, sharp up to ~340 px.
-- **Title page:** the cover is as tall as the info column, so its top meets the logo and its bottom the buttons.
-- **Artwork picker:** two titled rows that scroll sideways, Covers then Backdrops.
 
 ## Surfaces and states
 
@@ -249,16 +235,6 @@ Interface sounds are quiet confirmations, never decoration (`UiSounds`, Settings
   copy of the grid (half resolution, `bg` base, tint `bg` at 62%). Margins keep the focused cover and the first
   and last rows clear of the bars.
 - **Watched:** a dark layer over the art until focused. No badge.
-- **Hints** (button glyphs) stay hidden until they would help (two unhandled presses within 4 s), then fade in.
-
-### Home controls
-
-- Search is a magnifier at the top left, Settings a gear at the top right. Same corners on the hero screen and
-  while browsing, where they ride in the category bar, flat and dim.
-- On the hero screen they have a translucent dark fill (`panel` 45%) and a full-white icon, so they read over any art.
-- The hint bar sits centred between them. Both widen when their key hints show.
-- The categories are a plain centred group. ◀ past the first category reaches Search; ▶ past the last reaches Settings.
-- ▲ from the row reaches Search. Y (or typing) opens Search on the hero screen; View opens Settings.
 
 ### Badges
 
@@ -284,74 +260,26 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 
 ### Text entry
 
-`EntryField` is the one place typed text shows: the keyboard button, the text and Clear, for the search box, Identify and the Settings editor (which has Cancel and Save buttons under its keyboard). The field spans exactly the keyboard's width, so its edges line up with the keys. Clear shows only while the field has text; the keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on), and the focused one fills white and names itself (no hover on the Deck). The focused field lifts a notch (no outline) and its caret takes the accent. The built-in keyboard (`OnScreenKeyboard`) is hidden by default and starts visible only when an HDMI-CEC adapter is open, because a TV remote has no other keyboard. The button turns it on or off until the app closes. A on the field opens Steam's keyboard when the app was started by Steam, and does nothing elsewhere. Focus stops, left to right: the keyboard button, the field, Clear. With the caret at either end of the text (where typing leaves it) ◀ ▶ leave the field, so no one steps through the text to reach a button. While the keys show, the field is no stop. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons (arrow-big-up, filled while shift is on; arrow-left and arrow-right; space; backspace; clipboard) at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), digits on top, and a typing row (⇧ ◀ ▶ , Space . Paste ⌫). Paste is there only while the clipboard has text. There is no done key: ☰ (or Enter after typing) does that, and on Identify the Search button. The Search page's filters (All, Movies, Series, Other) are tabs like Home's categories, each with the number of titles it finds for the text in a chip (none for an empty filter unless it is the selected one). Identify is two panels: on the left the title with Movie and Series beside it (what to search as), the file's and folder's names as plain text (A puts one in the field), the input, the keyboard, then full-width Search and “Use … as title” buttons; on the right the results (a cover, the title with its year, one line of rating, genres and director, and the overview). While TMDB is asked, a magnifier breathes in the results panel (the player's loading pulse); covers still loading show the artwork picker's shimmer, and the picture icon only for a missing or failed one. The director comes in a moment after the results: the first six rows ask for it with the search, the others when the focus reaches them.
+`EntryField` is the one place typed text shows. It spans exactly the keyboard's width, so its edges line up with the keys. The keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on); the focused one fills white and names itself, since the Deck has no hover. The focused field lifts a notch (no outline) and its caret takes the accent. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), with digits on top.
 
 ### New titles and episodes
 
-- **New titles** (arrived in a later scan, never focused; Home grid only): a soft light outline (text at 40%, 2 px,
-  not the accent) on the focus ring's line until first focused. A soft band of light sweeps across the cover once
-  when the grid comes into view (staggered 50 ms per tile, capped; none with Reduce motion). Both end after a month.
-- **New episodes** (unwatched, arrived in a later scan, not yet focused):
-  - A show's cover shows "+2" top right, in amber. It shows no watched count.
-  - A series under way has a progress bar along the bottom (episodes watched of all).
-  - A season's tab shows "+2" before its "3/10" chip. The Favorites tab shows a plain total.
-  - An episode tile in the strip shows "New" top right. A new film in the grid has only the outline.
-- Each new episode stops counting when focused in the strip, watched, or a month old. "+2" becomes "+1", then goes.
-- Focusing the cover only clears its outline, not the count, so scrolling past it doesn't spend it.
+- **New titles** (Home grid): a soft light outline (text at 40%, 2 px, not the accent) on the focus ring's line until first focused. A soft band of light sweeps across the cover once when the grid comes into view (staggered 50 ms per tile, capped; none with Reduce motion).
+- **New episodes:** an amber "+2" at the top right of a show's cover and before a season tab's count chip. An episode tile shows "New" at the top right. A series under way has a progress bar along the bottom of its cover. A new film has only the outline.
 
 ### Controls and dialogs
 
-- **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour (green ✓,
-  red ♥); no accent ring, so amber stays for the main action.
-- **Shading over art** (`Scrim`): fades from dark to clear ease in and out (smoothstep, 11 stops). A straight ramp
-  shows a light band at its kink. Don't hand-write `GradientStop` ramps for shading.
-- **Player cards** (Audio, Subtitles): a rounded card at the right, inset by the gutter, as tall as its content (at
-  most ~70%), growing from the bottom-right button (scale 0.96 + fade). The video isn't dimmed, so changes show live.
-- **Browse all** (the row's last tile) keeps the previous tile's backdrop, dimmed to 45% (the grid's is 88%).
-- **Player controls:** playback on the left (play, ±10 s, chapters, next episode, what happens after the episode);
-  picture and sound on the right. The seek bar is white, accent only while focused or hovered. While scrubbing, a
-  pill above the knob shows the target time; focus alone shows none. After a seek the bar holds the target until mpv
-  reports it (at most 800 ms), so the knob never flicks back. With chapters the bar is one piece per chapter, cut by a
-  2 px gap at each chapter start, with square ends (no tick marks); a gap is left out where its piece would be under 8 px wide, so a
-  very short chapter or very many never turn it into dust. The fill runs through the gaps. While a tile is selected in the
-  chapter strip, its piece grows by 4 px and takes `trackLit`. The strip's playing chapter shows its progress with
-  `EdgeProgress`, with no "Now" badge: the bar marks it.
-  Volume shows a level bar above its button while
-  focused (▲▼ change, A mutes; a mouse can drag).
-- **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default (or Sans-serif, Inter, Serif, Monospace; Settings), size 44
-  at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom (a setting). Styled ASS
-  subtitles keep their own fonts.
-- **Up next** (during credits): the next episode's still under a fade. "UP NEXT" in amber with the episode in dim
-  caps ("S1 · E51"; "Season 2" in amber when a season starts), the title large. Next episode is the light
-  "chosen" pill, not amber. With autoplay, a thin accent line drains along the card's bottom over 15 s, stopping
-  while paused.
-- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one
-  detail in the accent over a soft glow), a title, one sentence saying what to do, at most two actions. Errors use
-  the same layout with the detail in red, never a red screen. Say *why* it's empty: filters ("No favorites in
-  Movies", Clear filters), an unplugged drive ("SanDisk isn't connected"), no search matches, TMDB unreachable.
-  Before playing, the file is checked. A missing drive or moved file gets a dialog (Try again / Rescan library). A file
-  that won't decode gets a card (Try again / Back) that stays until you choose.
-- **TV safe area** (Settings → Appearance; Auto = on off the Deck's screen): text and controls keep tvOS margins,
-  80 pt from the sides and 60 pt from top and bottom of a 1920×1080 picture (scaled). `Theme.gutter`, `edgeTop`,
-  `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px
-  from the edge, as on-demand help.
-- **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and
-  the old one must not show through when the fade ends.
-- **Settings** has categories with icons on the left (▲▼ choose, ▶ or A enter, L1/R1 from anywhere) and the chosen
-  one as a list on the right, flush left under its title: the label with its help text under it, the control on the
-  right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them
-  all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A
-  value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help
-  line, in a dimmer tone: "… · Default: Auto" (no other mark; the row gives `defaultText` and `changed()`). A plain action is a button at the left. B goes back to the list,
-  then out.
-- **Metadata line** on the title page and the Home hero: parts are separated by a dot with three spaces on each side
-  (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). Under it, the label dim and the names in the text colour, who made it:
-  "Directed by …" for a film, "Created by …" for a show (at most three names, then "+N"). It stays while moving through
-  episodes, since it is the series' credit; a title without credits shows no line.
-- **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its
-  episodes never shifts the page. A cut description is focused with ▲ from the buttons and expanded with A. Only the
-  text grows, downwards, to just above the hint bar (more scrolls with ▲▼). The buttons and episode strip move down
-  with it. The cover, logo and meta line stay put, also while collapsing (A, B or ▼).
+- **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour (green ✓, red ♥); no accent ring, so amber stays for the main action.
+- **Shading over art** (`Scrim`): fades from dark to clear ease in and out (smoothstep, 11 stops). A straight ramp shows a light band at its kink. Don't hand-write `GradientStop` ramps for shading.
+- **Player cards** (Audio, Subtitles): a rounded card at the right, inset by the gutter, as tall as its content (at most ~70%), growing from the bottom-right button (scale 0.96 + fade). The video isn't dimmed, so changes show live.
+- **Seek bar:** white, accent only while focused or hovered. While scrubbing, a pill above the knob shows the target time. With chapters the bar is one piece per chapter, cut by a 2 px gap at each chapter start, with square ends (no tick marks). A gap is left out where its piece would be under 8 px wide, so a very short chapter or very many never turn it into dust. The fill runs through the gaps. A selected chapter's piece grows by 4 px and takes `trackLit`. The volume level shows as a bar above its button while focused.
+- **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default, size 44 at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom. Styled ASS subtitles keep their own fonts.
+- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do, at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
+- **TV safe area:** text and controls keep tvOS margins, 80 pt from the sides and 60 pt from top and bottom of a 1920×1080 picture (scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
+- **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and the old one must not show through when the fade ends.
+- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action is a button at the left.
+- **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
+- **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
 
 ## Motion
 
@@ -376,8 +304,6 @@ entrances. No bounce or elastic curves.
   title text and picture change on one timeline (`Theme.beatOut` 120, `beatIn` 300, `beatSettle` 650 ms): the old
   text goes, the new picture cross-fades in at 103% and settles, and the text rises with it. Focus feedback (zoom,
   ring) is not part of it. If the picture is slow, the text waits at most 300 ms. Reduce motion: a plain cross-fade.
-  Tuning: beats in `Theme.qml`; keep `beatSettle` longer than `beatIn`. In `Hero.qml`: `swapTimer.interval`,
-  `settleIn` and `onShownChanged`, `arriveTimer`.
 - **Title page entrance:** the backdrop is up already, so only the info rises 24 px while fading in (450 ms). The
   episodes follow 60 ms later. Going back is a quick fade.
 - **Hold** (A, mouse, finger): the accent draws round the card on the focus ring's line, from the bottom-left up the

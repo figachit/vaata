@@ -75,14 +75,11 @@ Artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×430, 
 
 ## Usage
 
-Start the app from Steam in Gaming Mode, or with `flatpak run org.kinazala.Kinazala`. On the first start, open
-Settings, add a library folder and enter a free TMDB API key. It then scans the folder, matches titles and
-fetches posters. On Home, press A on a title to open it and A again to play.
+Start the app from Steam in Gaming Mode, or with `flatpak run org.kinazala.Kinazala`. It needs a free TMDB API key (add it in Settings) to match titles and fetch posters.
 
 ## Caveats
 
 - A `.flatpak` bundle runs only on the CPU architecture it was built on (x86_64 for the Deck).
-- Matching, posters and summaries come from TMDB and need your own free API key (add it in the app's Settings).
 - Library folders must exist on the device. Titles on an unplugged drive are hidden, not deleted, and come back with
   the drive.
 - Controller, HDMI-CEC and playback behavior is checked by hand on the Deck. The automated tests cover the core
