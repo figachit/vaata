@@ -92,7 +92,6 @@ FocusScope {
                 count: catBar.page.totals[modelData.k] > 0
                        ? (catBar.page.filtered[modelData.k] ? catBar.page.counts[modelData.k] + "/" + catBar.page.totals[modelData.k] : String(catBar.page.counts[modelData.k]))
                        : ""
-                countAccent: catBar.page.filtered[modelData.k] === true
                 sel: catBar.page.category === modelData.k
                 lit: sel && tabsFocus.activeFocus
                 selFill: catBar.page.browsing

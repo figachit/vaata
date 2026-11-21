@@ -88,7 +88,7 @@ Checked with computed ratios: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bo
 | `textFaint` on `surface` / `surfaceHi` | 4.8 / 4.1 (captions on raised surfaces only) |
 | `accentText` (dark) on the six accents | 5.9 to 9.8 |
 | White on `dangerFill` | 4.9 |
-| Count on the focused tab pill (black 60%) | 5.5 |
+| Count on the focused tab pill's chip (`bg` on a black 12% chip) | 13 |
 
 - `accentText` picks dark or white, whichever contrasts more (`Theme.contrast()`). A new accent needs no case.
 - A fill and a text colour are separate tokens when one value can't pass both (`danger` / `dangerFill`).

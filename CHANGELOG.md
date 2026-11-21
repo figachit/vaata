@@ -20,6 +20,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Changed
 
+- The number on the focused category tab is darker so it reads clearly, and a filtered tab shows its "shown/total" count without the accent background.
 - Interface wording: errors now say what happened and what to do instead of showing system or tool messages, developer words (scan, metadata, cache, "Watch state") are gone, and the same idea has one name everywhere (update your library, Series, drive, saved images, sign in). Error dialogs close with Close instead of OK or Back, and the favorite button reads Add to favorites or Remove from favorites.
 - The focused row in Settings, the player panels, the folder picker and Identify is now a faint fill with a light ring, not a solid white bar.
 - In Settings, ◀ ▶ step the value of the focused row, and ◀ on the first value (or on a row with no value, such as a switch) goes back to the categories, as B does. A flips a switch, runs a button or opens a page. Values no longer wrap around at the ends.
