@@ -16,7 +16,7 @@ GitHub's default is `main`, so check the "base" branch when you open a pull requ
 2. Set up the tools once: `pip install --user -r requirements-dev.txt && lefthook install`. The hooks format
    your C++ on commit and refuse a push with unformatted code or a dependency CI doesn't install.
 3. Build and check: `cmake --preset ci && cmake --build --preset ci`, then `BUILD=build/ci scripts/check.sh`.
-   Fix everything it reports. See the README, Development, for the presets.
+   Fix everything it reports. `CLAUDE.md`, Build and test, lists the presets and the Flatpak SDK loop.
 4. Open the pull request against `next` as a **draft**. A draft is not checked. Mark it ready when it should
    be checked.
 5. Keep it small and on one topic. Say what you checked and what you could not (the template asks).

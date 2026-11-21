@@ -15,7 +15,9 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 ## Build and test
 
 - Flatpak: `./build.sh install` builds and installs on the device; `./build.sh` writes the single-file
-  installer `kinazala.flatpak`. Developer loop inside the SDK: see README, Development.
+  installer `kinazala.flatpak`. Developer loop inside the SDK (after a one-time
+  `flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml`):
+  `flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake --preset dev && cmake --build --preset dev && ctest --preset dev"`.
 - Plain CMake (needs Qt 6.5+ with Qt Multimedia, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
   Other presets: `ci` (-Werror, sanitizers, coverage, no QML cache), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
