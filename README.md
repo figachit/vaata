@@ -108,11 +108,11 @@ and setting.
 | Y | Red / Subtitle | F1, S | Search; in the grid: Sort | Subtitle panel |
 | X | Green | F2, A | In the grid: Filter; episodes: toggle watched | Audio panel |
 | LB / RB | Channel − / + | PgUp / PgDn | Page / season | Previous / next chapter (or ±60 s) |
-| LT / RT | Rewind / FF | — | — | Seek ±30 s |
+| LT / RT | Rewind / FF | none | none | Seek ±30 s |
 | Start ☰ | Blue / Menu | Menu, F10 | Title menu on a poster | Show the controls |
-| View ⧉ | Yellow | F3 | Settings (home) | — |
-| — | Volume keys | + / −, M | — | Volume, mute |
-| — | — | G | — | Go to time |
+| View ⧉ | Yellow | F3 | Settings (home) | none |
+| none | Volume keys | + / −, M | none | Volume, mute |
+| none | none | G | none | Go to time |
 
 **Seeking.** A tap on ◀▶ jumps 10 s when you let go. Holding ◀▶ for about half a second moves a preview marker
 instead, with a bubble showing the target and the offset (+3:20). The longer you hold, the faster it moves. Let go

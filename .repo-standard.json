@@ -1,23 +1,60 @@
 {
   "//": "Scope for acceptance/test-repo-standard.mjs (the repo-standard docs lint). Keys starting with // are comments.",
   "version": 1,
-  "docs": { "readme": "README.md", "changelog": "CHANGELOG.md", "conventions": "CONVENTIONS.md", "ownership": "declared", "extra": [], "index": false, "declined": [] },
+  "docs": {
+    "readme": "README.md",
+    "changelog": "CHANGELOG.md",
+    "conventions": "CONVENTIONS.md",
+    "ownership": "declared",
+    "extra": [],
+    "index": false,
+    "declined": []
+  },
   "manifest": false,
   "//versionManifest": "No JSON version manifest: the version lives in CMakeLists.txt (project VERSION). Lockstep with the CHANGELOG is off until a first release is tagged.",
   "versionManifest": false,
-  "readme": { "requireSections": ["usage", "caveat|limitation"], "docsOnly": false },
-  "conventions": { "minSections": 3 },
-  "voice": { "extraBanned": [], "properNouns": [], "alsoScan": [] },
+  "readme": {
+    "requireSections": [
+      "usage",
+      "caveat|limitation"
+    ],
+    "docsOnly": false
+  },
+  "conventions": {
+    "minSections": 3
+  },
+  "voice": {
+    "extraBanned": [],
+    "properNouns": [],
+    "alsoScan": []
+  },
   "counts": {},
   "//stableDocs": "SECURITY.md and CODE_OF_CONDUCT.md are left out for now: both need a contact address nobody has chosen. Add them back to this list when they exist.",
-  "stableDocs": ["CONTRIBUTING.md"],
-  "prose": false,
+  "stableDocs": [
+    "CONTRIBUTING.md"
+  ],
+  "prose": {
+    "profile": "enterprise",
+    "scan": "all",
+    "exempt": [],
+    "extraBanned": []
+  },
   "assets": false,
-  "ignore": { "generated": [], "allowExamples": [] },
-  "github": { "about": false },
+  "ignore": {
+    "generated": [],
+    "allowExamples": []
+  },
+  "github": {
+    "about": false
+  },
   "scaffold": {
     "pluginVersion": "0.8.0",
-    "answers": { "LICENSE_ID": "GPL-3.0-or-later", "LICENSE_HOLDER": "figachit", "CONTACTS_OFFER": "declined", "CI_STEP": "checks.yml" }
+    "answers": {
+      "LICENSE_ID": "GPL-3.0-or-later",
+      "LICENSE_HOLDER": "figachit",
+      "CONTACTS_OFFER": "declined",
+      "CI_STEP": "checks.yml"
+    }
   },
   "checks": {}
 }

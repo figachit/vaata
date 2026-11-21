@@ -34,6 +34,15 @@ hygiene lint reddens the build on superlatives ("seamless", "world-class", "cutt
 and on "simply" (if it were simple, the sentence would not need the word). No unexplained
 acronyms on first use. American spelling.
 
+**Writing profile (enterprise).** `.repo-standard.json` turns on the `enterprise` profile for every text file in
+the repo (`"scan": "all"`). It has two rules. First, no em dash in any form: the character, its HTML escapes, or a
+spaced en dash doing the same job. Rewrite the sentence instead of swapping in another mark. In code, write the
+character as an escape (`\u2014`, `\x{2014}`) when a program genuinely needs it. Second, no filler or AI-writing
+tell in markdown prose: `delve`, `utilize`, `leverage`, `in order to`, `worth noting`, `it should be noted`,
+`needless to say`, `as you can see`, `furthermore`, `moreover`, `a wide range of`, `a variety of` and
+`state-of-the-art`. Cut the word, or name the specific thing it stands in for. Quoted and backticked spans are
+mentions, not uses, so a doc can name a banned term. Released CHANGELOG history is out of scope.
+
 ## 4. Versioning and releases
 
 [Semantic versioning](https://semver.org/). Every user-facing change lands a CHANGELOG entry

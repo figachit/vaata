@@ -66,7 +66,7 @@ SidePanel {
             if (t.forced) tags.push(qsTr("Forced"))
             if (t["hearing-impaired"]) tags.push("SDH")
             if (t["default"]) tags.push(qsTr("Default"))
-            out.push({ id: t.id, label: lang + (t.title ? " – " + t.title : ""), detail: tags.join(" · ") })
+            out.push({ id: t.id, label: lang + (t.title ? " \u2013 " + t.title : ""), detail: tags.join(" · ") })
         }
         return out
     }

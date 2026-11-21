@@ -69,7 +69,7 @@ Rectangle {
         elide: Text.ElideRight
     }
     // The ◀ ▶ are small beside the value: they point at it, they are not the value.
-    // The value gives way before the label: a long one (a track named "English – Оригинальная дорожка") is cut with …, and the label keeps at least its own width.
+    // The value gives way before the label: a long one (a track name with a long title) is cut with …, and the label keeps at least its own width.
     // Where the value ends: the row's padding plus the check or › after it.
     readonly property real rightEdge: Theme.pad(14) + (selected ? tick.width + Theme.pad(8) : 0) + (chevron ? next.width + Theme.pad(6) : 0)
     readonly property bool showArrows: adjustable && (current || hovered)
