@@ -381,6 +381,9 @@ LibraryPage {
 
             // A on a row you can adjust opens it for changing: ◀▶ change the value and A or B close it. Outside that, ◀ goes back to the categories.
             property bool editing: false
+            // A choice shown as segments needs no A first: ◀ ▶ move through the options right away, and ◀ past the first goes back to the categories.
+            readonly property FormRow curRow: currentItem as FormRow
+            readonly property bool onSegments: curRow !== null && curRow.segmented
             onCurrentIndexChanged: editing = false
             onActiveFocusChanged: if (!activeFocus) editing = false
             delegate: FormRow {
@@ -402,11 +405,16 @@ LibraryPage {
             function press() {
                 let r = page.current.rows[currentIndex]
                 if (editing) editing = false
-                else if (r && r.adjustable && r.adjust) editing = true   // their own action is the click: it steps the value
+                else if (r && r.adjustable && r.adjust && !onSegments) editing = true   // their own action is the click: it steps the value
                 else activate()
             }
-            Keys.onLeftPressed: { if (editing) page.current.rows[currentIndex].adjust(-1); else nav.forceActiveFocus() }
-            Keys.onRightPressed: { if (editing) page.current.rows[currentIndex].adjust(1) }
+            Keys.onLeftPressed: {
+                if (editing || (onSegments && curRow.optionIndex > 0)) page.current.rows[currentIndex].adjust(-1)
+                else nav.forceActiveFocus()
+            }
+            Keys.onRightPressed: {
+                if (editing || (onSegments && curRow.optionIndex < curRow.options.length - 1)) page.current.rows[currentIndex].adjust(1)
+            }
             Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) press() }
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) press() }
             Keys.onEscapePressed: { if (editing) editing = false; else nav.forceActiveFocus() }
@@ -424,7 +432,8 @@ LibraryPage {
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : rowList.editing
                ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "A", text: qsTr("Done") }, { btn: "B", text: qsTr("Done") }]
-               : [{ btn: "A", text: qsTr("Change") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }]
+               : (rowList.onSegments ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
+                 .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])
                  .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
     }
 
