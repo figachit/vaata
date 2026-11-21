@@ -255,6 +255,8 @@ remote buttons to the controls above. Settings → *HDMI-CEC TV remote* shows wh
 
 ## Development
 
+Sending a change? See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests go against the `next` branch.
+
 ```sh
 # Build dependencies once (stops before the app module)
 flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml

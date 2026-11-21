@@ -37,8 +37,9 @@ run it yourself after touching `CMakeLists.txt`.
 
 ## Before pushing
 
-Never push to `main`: push a branch and open a pull request, so CI runs before the change lands (every check must
-pass, and one failing step hides the ones after it). Before pushing, build with the `ci` preset and run
+Never push to `main` or `next`: push a branch and open a pull request, so CI runs before the change lands (every check
+must pass, and one failing step hides the ones after it). Open it against `next`: `main` is released code and only takes
+a release (`next` into `main`) or a hotfix. See `CONTRIBUTING.md`. Before pushing, build with the `ci` preset and run
 `BUILD=build/ci scripts/check.sh` (deps, format, tidy, clazy, qml, test) on that build, and fix everything it reports, also
 findings in code you didn't touch. If a tool is missing (clazy, clang-format 23.1.5), install it rather than skip
 the check.
