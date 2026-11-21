@@ -24,8 +24,8 @@ LibraryPage {
         case "checking": return qsTr("Checking…")
         case "valid": return okText
         case "invalid": return badText
-        case "offline": return qsTr("Couldn't check: no connection to the service")
-        case "error": return qsTr("Couldn't check: the service had a problem, try again later")
+        case "offline": return qsTr("Couldn't check. You're offline. Connect and try again.")
+        case "error": return qsTr("Couldn't check. The service is having trouble. Try again later.")
         }
         return hint
     }
@@ -46,7 +46,7 @@ LibraryPage {
         for (let i = 0; i < roots.length; ++i) {
             (function(idx, root) {
                 r.push({ label: root.path.split("/").pop() || root.path, value: function() { return page.kindLabel(root.kind) }, adjustable: true,
-                         detail: root.path + "  ·  " + qsTr("X removes it"),
+                         detail: root.path + "  ·  " + qsTr("Press X to remove"),
                          options: function() { return page.kinds.map(function(k) { return k.t }) },
                          choose: function(i) { settings.setRootKind(idx, page.kinds[i].k) },
                          adjust: function(dir) {
@@ -54,56 +54,56 @@ LibraryPage {
                              settings.setRootKind(idx, Theme.cycle(ks, root.kind, dir))
                          },
                          remove: function() {
-                             app.confirm(qsTr("Remove folder?"), root.path + "\n" + qsTr("Watch history is kept if you add it again."), [
+                             app.confirm(qsTr("Remove this folder?"), root.path + "\n" + qsTr("Your files stay on the drive. Watch history is kept if you add it back."), [
                                  { text: qsTr("Remove"), action: function() { settings.removeRoot(idx) } },
                                  { text: qsTr("Cancel"), action: null } ])
                          } })
             })(i, roots[i])
         }
         r.push({ label: qsTr("Add folder…"), action: function() { app.openFolderPicker() } })
-        r.push({ label: qsTr("Rescan library"), button: true, value: function() { return library.scanning ? qsTr("Scanning…") : "" },
+        r.push({ label: qsTr("Update library"), button: true, value: function() { return library.scanning ? qsTr("Updating…") : "" },
                  action: function() { library.rescan() } })
         return r
     }
     function metadataRows() {
         let r = []
-        r.push({ header: true, label: qsTr("Metadata"), icon: "image" })
+        r.push({ header: true, label: qsTr("Titles and artwork"), icon: "image" })
         r.push({ label: qsTr("TMDB API key"),
-                 value: function() { return settings.tmdbKey || library.tmdbKeyStatus === "none" ? page.masked(settings.tmdbKey) : qsTr("From environment") },
+                 value: function() { return settings.tmdbKey || library.tmdbKeyStatus === "none" ? page.masked(settings.tmdbKey) : qsTr("Set by the system") },
                  status: function() { return library.tmdbKeyStatus },
-                 detail: function() { return page.statusText(library.tmdbKeyStatus, qsTr("Key works"), qsTr("TMDB rejected this key"),
-                                                             qsTr("Free key from themoviedb.org → Settings → API")) },
+                 detail: function() { return page.statusText(library.tmdbKeyStatus, qsTr("Key works"), qsTr("TMDB didn't accept this key. Check it and try again."),
+                                                             qsTr("Get a free key at themoviedb.org, under Settings, then API.")) },
                  action: function() { editor.edit(qsTr("TMDB API key"), settings.tmdbKey, function(v) { settings.tmdbKey = v.trim() }) } })
-        r.push({ label: qsTr("Identify unmatched titles"),
+        r.push({ label: qsTr("Find missing matches"),
                  value: function() { return library.unmatchedCount > 0 ? String(library.unmatchedCount) : qsTr("None") },
-                 detail: qsTr("Look up titles that found no match again"),
+                 detail: qsTr("Try again on titles with no match"),
                  action: function() {
-                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a TMDB API key above first")); return }
                      library.identifyUnmatched(); app.toast(qsTr("Looking up unmatched titles…"))
                  } })
-        r.push({ label: qsTr("Re-identify all titles"),
-                 detail: qsTr("Fetch metadata for the whole library again; titles you identified by hand keep their match"),
+        r.push({ label: qsTr("Refresh all titles"),
+                 detail: qsTr("Get info for every title again. Titles you matched by hand stay as they are."),
                  action: function() {
-                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
-                     app.confirm(qsTr("Re-identify all titles?"), qsTr("Descriptions and artwork are downloaded again. This can take a few minutes."), [
-                         { text: qsTr("Re-identify"), action: function() { library.reidentifyAll() } },
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a TMDB API key above first")); return }
+                     app.confirm(qsTr("Refresh all titles?"), qsTr("This downloads descriptions and artwork again. It can take a few minutes."), [
+                         { text: qsTr("Refresh all"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
         // Ratings, descriptions, credits and artwork again, keeping every match (quicker than re-identifying, which matches again).
-        r.push({ label: qsTr("Update details"),
+        r.push({ label: qsTr("Update title info"),
                  action: function() {
-                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a working TMDB API key first")); return }
-                     library.updateDetails(); app.toast(qsTr("Updating details…"))
+                     if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a TMDB API key above first")); return }
+                     library.updateDetails(); app.toast(qsTr("Updating title info…"))
                  } })
-        r.push({ label: qsTr("Metadata language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
+        r.push({ label: qsTr("Info language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
                  adjust: function(dir) { settings.metadataLanguage = Theme.cycle(page.languages, settings.metadataLanguage, dir) } })
         // Artwork and video stills kept on the device. Details and artwork
         // refresh by themselves now and then; clearing just starts over.
-        r.push({ label: qsTr("Storage"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
-                 detail: qsTr("Artwork and video stills kept on this device. Updated from TMDB now and then"),
+        r.push({ label: qsTr("Saved images"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
+                 detail: qsTr("Covers and video previews saved on this device."),
                  action: function() {
-                     app.confirm(qsTr("Clear the cache?"), qsTr("Artwork is downloaded again and video stills are taken again, in the background. Your library and progress stay."), [
-                         { text: qsTr("Clear cache"), action: function() { library.clearCache(); app.toast(qsTr("Cache cleared")) } },
+                     app.confirm(qsTr("Clear saved images?"), qsTr("Covers and previews will download again in the background. Your library and progress stay."), [
+                         { text: qsTr("Clear images"), action: function() { library.clearCache(); app.toast(qsTr("Saved images cleared")) } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
         return r
@@ -112,22 +112,22 @@ LibraryPage {
         let r = []
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
         r.push({ label: qsTr("Subtitle languages"), defaultText: "en,eng", changed: function() { return settings.subtitleLanguages !== "en,eng" }, value: function() { return settings.subtitleLanguages || qsTr("Any") },
-                 detail: qsTr("Comma separated, in order of preference (e.g. en,uk)"),
+                 detail: qsTr("Language codes, best first, separated by commas. Example: en,uk"),
                  action: function() { editor.edit(qsTr("Subtitle languages"), settings.subtitleLanguages, function(v) { settings.subtitleLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Audio languages"), defaultText: "en,eng", changed: function() { return settings.audioLanguages !== "en,eng" }, value: function() { return settings.audioLanguages || qsTr("Original") },
+        r.push({ label: qsTr("Audio languages"), defaultText: "en,eng", changed: function() { return settings.audioLanguages !== "en,eng" }, value: function() { return settings.audioLanguages || qsTr("Original language") },
                  action: function() { editor.edit(qsTr("Audio languages"), settings.audioLanguages, function(v) { settings.audioLanguages = v.replace(/\s+/g, "") }) } })
         r.push({ label: qsTr("Autoplay next episode"), defaultText: qsTr("On"), changed: function() { return settings.autoplayNext !== true }, toggle: function() { return settings.autoplayNext },
                  action: function() { settings.autoplayNext = !settings.autoplayNext } })
         r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, toggle: function() { return settings.skipIntro },
-                 detail: qsTr("When the file has an intro chapter"),
+                 detail: qsTr("Works when the video marks where the intro ends."),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
         r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, toggle: function() { return settings.pauseWhenAway },
-                 detail: qsTr("Pause while the Steam menu or another app is open, and play on when you're back"),
+                 detail: qsTr("Pauses when you open the Steam menu or another app. Resumes when you return."),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
         // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
         r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, adjustable: true,
                  value: function() { return page.subFontName() },
-                 detail: qsTr("For plain subtitles (SRT); styled ones keep their own"),
+                 detail: qsTr("Applies to simple subtitles. Fancy subtitles keep their own font."),
                  options: function() { return page.subFonts.map(function(f) { return f.name }) },
                  choose: function(i) { settings.subFont = page.subFonts[i].key },
                  adjust: function(dir) { settings.subFont = Theme.cycle(page.subFonts.map(function(f) { return f.key }), settings.subFont || "dejavu", dir) } })
@@ -136,35 +136,35 @@ LibraryPage {
                  adjust: function(dir) { settings.subScale = Math.round(Math.max(0.5, Math.min(2.5, settings.subScale + dir * 0.1)) * 10) / 10 } })
         r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, adjustable: true,
                  value: function() { return settings.subLeading.toFixed(2) },
-                 detail: qsTr("Space between lines, as a multiple of the letter size"),
+                 detail: qsTr("How far apart lines sit. Higher means more space."),
                  adjust: function(dir) { settings.subLeading = Math.round(Math.max(1.0, Math.min(2.0, settings.subLeading + dir * 0.05)) * 100) / 100 } })
         r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, adjustable: true,
                  value: function() { return settings.subLift + "%" },
-                 detail: qsTr("Height above the bottom of the screen, where plain subtitles sit. 0% is the very bottom"),
+                 detail: qsTr("How high subtitles sit above the bottom edge. 0% is the very bottom."),
                  adjust: function(dir) { settings.subLift = Math.max(0, Math.min(50, settings.subLift + dir)) } })
         r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
-                 detail: qsTr("In the player. Auto: hidden on a TV, where its remote sets the volume"),
+                 detail: qsTr("Shows a volume button in the player. Auto hides it on a TV, where the remote sets volume."),
                  options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
                  choose: function(i) { settings.volumeButton = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.volumeButton = Theme.cycle(["auto", "on", "off"], settings.volumeButton || "auto", dir) } })
         r.push({ label: qsTr("Night mode"), defaultText: qsTr("Off"), changed: function() { return settings.nightMode !== false }, toggle: function() { return settings.nightMode },
-                 detail: qsTr("Evens out loud and quiet scenes. The same switch as in the player's Audio menu"),
+                 detail: qsTr("Evens out loud and quiet scenes. Also in the player's Audio menu."),
                  action: function() { settings.nightMode = !settings.nightMode } })
         return r
     }
     function subtitleRows() {
         let r = []
         r.push({ header: true, label: qsTr("Online subtitles"), icon: "subtitles", note: qsTr("From OpenSubtitles.com") })
-        r.push({ label: qsTr("API key"), value: function() { return page.masked(settings.osApiKey) },
+        r.push({ label: qsTr("OpenSubtitles API key"), value: function() { return page.masked(settings.osApiKey) },
                  status: function() { return opensubs.keyStatus },
-                 detail: function() { return page.statusText(opensubs.keyStatus, qsTr("Key works"), qsTr("OpenSubtitles rejected this key"),
-                                                             qsTr("From opensubtitles.com/consumers")) },
+                 detail: function() { return page.statusText(opensubs.keyStatus, qsTr("Key works"), qsTr("OpenSubtitles didn't accept this key. Check it and try again."),
+                                                             qsTr("Get a key at opensubtitles.com/consumers.")) },
                  action: function() { editor.edit(qsTr("OpenSubtitles API key"), settings.osApiKey, function(v) { settings.osApiKey = v.trim() }) } })
         r.push({ label: qsTr("Username"), value: function() { return settings.osUser || qsTr("Not set") },
                  status: function() { return opensubs.loginStatus },
-                 detail: function() { return page.statusText(opensubs.loginStatus, qsTr("Signed in"), qsTr("Wrong username or password"),
-                                                             qsTr("Optional, raises the daily download limit")) },
+                 detail: function() { return page.statusText(opensubs.loginStatus, qsTr("Signed in"), qsTr("Couldn't sign in. Check your username and password."),
+                                                             qsTr("Optional. Signing in raises your daily subtitle download limit.")) },
                  action: function() { editor.edit(qsTr("OpenSubtitles username"), settings.osUser, function(v) { settings.osUser = v.trim() }) } })
         r.push({ label: qsTr("Password"), value: function() { return settings.osPassword ? "••••••" : qsTr("Not set") },
                  action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
@@ -185,47 +185,47 @@ LibraryPage {
                      settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
         r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, toggle: function() { return settings.coverTitles },
-                 detail: qsTr("Off shows only the covers in the grids"),
+                 detail: qsTr("Turn off to show only covers."),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
         r.push({ label: qsTr("Text size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
                  value: function() {
                      const k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
-                 detail: qsTr("Larger reads better from across a room. Auto: Large on a TV, Default on the Deck's own screen"),
+                 detail: qsTr("Larger is easier to read from the couch. Auto uses Large on a TV and Default on the Deck."),
                  options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
                  choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
                  adjust: function(dir) { settings.textSize = Theme.cycle(["auto", "default", "large", "larger"], settings.textSize || "auto", dir) } })
         r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
-                 detail: qsTr("Keeps text and buttons clear of the edges, which some TVs cut off. Auto: on when not on the Deck's own screen"),
+                 detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on for TVs."),
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
                  choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
                  adjust: function(dir) { settings.tvSafeArea = Theme.cycle(["auto", "on", "off"], settings.tvSafeArea || "auto", dir) } })
         if (!gamingMode)
             r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, toggle: function() { return app.visibility === Window.FullScreen },
-                     detail: qsTr("Off shows a window you can move and resize. F11 does the same anywhere"),
+                     detail: qsTr("Turn off to use a movable window. F11 switches it anywhere."),
                      action: function() { app.toggleFullScreen() } })
         r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, toggle: function() { return settings.uiSounds },
-                 detail: qsTr("Soft sounds for moving, choosing and notices. In the player only while paused"),
+                 detail: qsTr("Soft sounds when you move, choose, or get a notice. In the player, only while paused."),
                  action: function() { settings.uiSounds = !settings.uiSounds } })
         r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, toggle: function() { return settings.reduceMotion },
-                 detail: qsTr("Fade instead of sliding, popping and zooming"),
+                 detail: qsTr("Fade screens in instead of sliding or zooming."),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
-                 detail: qsTr("Titles you hid from the title menu; unhide them here"),
+                 detail: qsTr("Titles you hid. Show them again here."),
                  action: function() { app.openHidden() } })
         r.push({ label: qsTr("Removed titles"), value: function() { return String(settings.excludedPaths.length) },
-                 detail: qsTr("Files and folders removed from the library; put them back here"),
+                 detail: qsTr("Files and folders you removed. Add them back here."),
                  action: function() { app.openRemoved() } })
         return r
     }
     function inputRows() {
         let r = []
-        r.push({ header: true, label: qsTr("Remote & controller"), icon: "keyboard" })
+        r.push({ header: true, label: qsTr("Remote and controller"), icon: "keyboard" })
         r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
-        r.push({ label: qsTr("Controller"), detail: qsTr("Detected controller (information only); button labels in hints follow it"), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
+        r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
         return r
     }
     function aboutRows() {
@@ -409,7 +409,7 @@ LibraryPage {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Categories") }]
+               : [{ btn: "A", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Adjust") }, { btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }]
                  .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
     }
 

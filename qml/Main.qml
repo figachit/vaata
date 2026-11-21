@@ -59,18 +59,18 @@ Window {
         function onTitlesReturned(titles, drive) {
             let what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
             sounds.notify("connect")
-            app.toast(drive !== "" ? qsTr("%1 is back: %2, with your progress").arg(drive).arg(what)
-                                   : qsTr("%1 back, with your progress").arg(what), 6000)
+            app.toast(drive !== "" ? qsTr("%1 is back. %2 available again, with your progress.").arg(drive).arg(what)
+                                   : (titles === 1 ? qsTr("1 title is available again.") : qsTr("%1 titles are available again.").arg(titles)), 6000)
         }
         // ...and when it goes, so the titles don't seem lost.
         function onTitlesGone(titles, drive) {
-            let what = titles === 1 ? qsTr("1 title hidden") : qsTr("%1 titles hidden").arg(titles)
+            let what = titles === 1 ? qsTr("1 title") : qsTr("%1 titles").arg(titles)
             sounds.notify("disconnect")
-            app.toast(qsTr("%1 was removed: %2 until it's back").arg(drive || qsTr("A drive")).arg(what), 6000)
+            app.toast(qsTr("%1 was unplugged. %2 hidden until it's back.").arg(drive || qsTr("A drive")).arg(what), 6000)
         }
         // A failed library save is a dialog, not a status line: changes may be lost.
         function onLibraryError(message) {
-            dialog.open(qsTr("Couldn't save the library"), message, [{ text: qsTr("OK"), action: null }], null,
+            dialog.open(qsTr("Couldn't save your library"), message, [{ text: qsTr("Close"), action: null }], null,
                         { art: "save", error: true })
         }
     }
@@ -81,7 +81,7 @@ Window {
         if (!info.path) return
         if (info.position > 30) {
             dialog.open(info.title, info.subtitle || "", [
-                { text: qsTr("Resume from %1").arg(Theme.formatTime(info.position)),
+                { text: qsTr("Resume %1").arg(Theme.formatTime(info.position)),
                   action: function() { startPlayer(itemId, info.position) } },
                 { text: qsTr("Start over"), action: function() { startPlayer(itemId, 0) } },
             ])
@@ -93,17 +93,17 @@ Window {
     function startPlayer(itemId, position) {
         const f = library.fileState(itemId)
         if (f.state === "drive") {
-            dialog.open(qsTr("%1 isn't connected").arg(f.drive),
-                        qsTr("This title is on that drive. Plug it in, then try again."), [
+            dialog.open(qsTr("%1 isn't plugged in").arg(f.drive),
+                        qsTr("This title is on %1. Plug it in, then try again.").arg(f.drive), [
                 { text: qsTr("Try again"), action: function() { app.startPlayer(itemId, position) } },
-                { text: qsTr("Back"), action: null } ], null, { art: "drive", error: true })
+                { text: qsTr("Close"), action: null } ], null, { art: "drive", error: true })
             return
         }
         if (f.state === "missing") {
-            dialog.open(qsTr("This file was moved or renamed"),
-                        qsTr("A rescan finds it again if it's still in a library folder.") + "\n" + f.path, [
-                { text: qsTr("Rescan library"), action: function() { library.rescan(); app.toast(qsTr("Rescanning the library…")) } },
-                { text: qsTr("Back"), action: null } ], null, { art: "file", error: true })
+            dialog.open(qsTr("Can't find this video"),
+                        qsTr("It may have been moved or renamed. Update your library to look for it again.") + "\n" + f.path, [
+                { text: qsTr("Update library"), action: function() { library.rescan(); app.toast(qsTr("Updating your library…")) } },
+                { text: qsTr("Close"), action: null } ], null, { art: "file", error: true })
             return
         }
         // Home focuses this title when it shows again (see Home.refresh).

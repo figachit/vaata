@@ -24,7 +24,7 @@ LibraryPage {
         anchors { left: heading.left; top: heading.bottom; topMargin: Theme.pad(6) }
         width: parent.width - Theme.gutter * 2
         wrapMode: Text.Wrap
-        text: qsTr("These files and folders are skipped when the library is scanned. Put one back to see it again.")
+        text: qsTr("These titles are hidden from your library. Put one back to see it again.")
         color: Theme.textDim
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
@@ -57,15 +57,15 @@ LibraryPage {
             list.positionViewAtIndex(list.currentIndex, ListView.Contain)
         })
         library.restorePath(p)
-        app.toast(qsTr("“%1” is back in the library").arg(p.split("/").pop()))
+        app.toast(qsTr("“%1” is back in your library").arg(p.split("/").pop()))
     }
 
     EmptyState {
         anchors.centerIn: list
         visible: list.count === 0
         art: "folder"
-        title: qsTr("Nothing removed")
-        message: qsTr("Titles you remove from the library are listed here, so you can put them back.")
+        title: qsTr("No removed titles")
+        message: qsTr("Titles you remove appear here, so you can put them back.")
     }
 
     HintBar {

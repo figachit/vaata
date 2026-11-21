@@ -116,11 +116,11 @@ LibraryPage {
         switch (k) {
         case "play": return hasStrip && d.playLabel ? qsTr("Play %1").arg(d.playLabel) : qsTr("Play")
         // "Resume S1:E2" / "Resume Part 2"; a film, "Resume from 29:33" (as in the menus)
-        case "resume": return hasStrip ? qsTr("Resume %1").arg(d.playLabel) : qsTr("Resume from %1").arg(Theme.formatTime(d.position))
+        case "resume": return hasStrip ? qsTr("Resume %1").arg(d.playLabel) : qsTr("Resume %1").arg(Theme.formatTime(d.position))
         case "restart": return qsTr("Start over")
         case "trailer": return qsTr("Trailer")
         case "watched": return d.watched ? qsTr("Watched") : qsTr("Mark watched")
-        case "favorite": return qsTr("Favorite")
+        case "favorite": return d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
         case "identify": return qsTr("Identify…")
         }
         return ""
@@ -292,7 +292,7 @@ LibraryPage {
                         readonly property var ep: page.textEpisode
                         readonly property bool missing: !!ep && !ep.episodeOverview
                         text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
-                                 : (page.d.overview || (page.d.matched === false ? qsTr("No description. Use Identify to match this title.") : ""))
+                                 : (page.d.overview || (page.d.matched === false ? qsTr("No description yet. Choose Identify to find one.") : ""))
                         color: missing ? Theme.textFaint : descBox.activeFocus ? Theme.text : Theme.textSoft
                         font.family: Theme.font
                         font.pixelSize: Theme.fontBody
@@ -513,7 +513,7 @@ LibraryPage {
         hints: descBox.activeFocus
                ? [{ btn: "▲▼", text: qsTr("Scroll") }, { btn: "B", text: qsTr("Back") }]
                : episodeList.activeFocus
-               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
+               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
                  .concat(page.isShow ? [{ btn: "LB/RB", text: qsTr("Season") }] : [])
                  .concat([{ btn: "B", text: qsTr("Back") }])
                : seasonTabs.activeFocus

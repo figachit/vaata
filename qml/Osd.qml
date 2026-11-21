@@ -341,7 +341,7 @@ FocusScope {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 visible: osd.isEpisode
                 icon: osd.autoplay ? "autoplay" : "stopAfter"
-                tip: osd.autoplay ? qsTr("After this episode: play the next") : qsTr("After this episode: stop")
+                tip: osd.autoplay ? qsTr("Next episode plays on its own") : qsTr("Playback stops after this episode")
                 tipDelay: 0   // a live value: shown as soon as you move here
                 tipLeft: true
                 onActivated: osd.action("autoplay")

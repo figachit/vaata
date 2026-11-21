@@ -41,7 +41,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 {
     QDir().mkpath(dataDir);
     if (!m_db.open(dataDir + "/library.sqlite"))
-        m_status = tr("Can't open the library database in %1").arg(dataDir);
+        m_status = tr("Couldn't open your library. Check that its folder is available, then restart.");
 
     m_framesDir = cacheDir + "/frames";
     QDir().mkpath(m_framesDir);
@@ -180,8 +180,7 @@ bool Library::commitOrReport()
 {
     if (m_db.commit())
         return true;
-    emit libraryError(
-        tr("%1 couldn't save your library. Is the disk full? Free some space and rescan.").arg(QLatin1String(kAppName)));
+    emit libraryError(tr("Couldn't save your library. The drive may be full. Free some space and try again."));
     return false;
 }
 

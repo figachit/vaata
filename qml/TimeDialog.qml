@@ -131,7 +131,7 @@ Modal {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: root.total >= root.duration ? qsTr("Past the end (%1)").arg(Theme.formatTime(root.duration))
+            text: root.total >= root.duration ? qsTr("That's past the end (%1). Pick an earlier time.").arg(Theme.formatTime(root.duration))
                                               : qsTr("of %1").arg(Theme.formatTime(root.duration))
             color: root.total >= root.duration ? Theme.danger : Theme.textDim
             font.family: Theme.font
@@ -163,7 +163,7 @@ Modal {
 
         HintBar {
             anchors.horizontalCenter: parent.horizontalCenter
-            hints: [{ btn: "▲▼", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Field") }]
+            hints: [{ btn: "▲▼", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Switch field") }]
         }
     }
 

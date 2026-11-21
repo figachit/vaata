@@ -63,7 +63,7 @@ PlaybackOverlay {
         onTriggered: if (!page.started) {
             // A late load must not play under the message.
             mpv.stop()
-            page.error = qsTr("Trailer couldn't load")
+            page.error = qsTr("Couldn't load the trailer. Check your connection and try again.")
         }
     }
 
@@ -83,8 +83,8 @@ PlaybackOverlay {
         onVisibleChanged: if (visible) forceActiveFocus()
         art: "film"
         error: true
-        title: qsTr("Trailer couldn't load")
-        message: page.error !== qsTr("Trailer couldn't load") ? page.error.replace(/^ERROR:\s*/, "") : ""
+        title: qsTr("Couldn't load the trailer")
+        message: page.error.indexOf("Couldn't") === 0 ? qsTr("Check your connection and try again.") : page.error
         actionText: qsTr("Back")
         onAction: page.leave()
     }

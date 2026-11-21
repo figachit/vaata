@@ -175,16 +175,24 @@ Plain, short, US English ("favorites", "color"), sentence case, no exclamation m
 - **Buttons and menu items** say what happens, verb first, two or three words: Play, Start over, Mark watched,
   Add to favorites, Remove from library. The same action has the same words everywhere. A label ends in "…" only
   when it opens more choices (Identify…, Move to category…), never when it acts at once.
-- **Toggles** name the action while off and the state while on: Mark watched → Watched; Add to favorites →
-  Favorite. In menus and hints, the action either way: Mark watched / Mark unwatched. Never "Toggle".
-- **Resume** names where: "Resume from 29:33" for a film, "Resume S1:E2" or "Resume Part 2" in a strip. Going back
+- **Toggles** name the action while off and the state while on: Mark watched → Watched. The favorite button names
+  the action either way: Add to favorites / Remove from favorites. In menus and hints, the action either way:
+  Mark watched / Mark unwatched. Never "Toggle".
+- **Resume** names where: "Resume 29:33" for a film, "Resume S1:E2" or "Resume Part 2" in a strip. Going back
   to the start is always "Start over".
-- **Dialogs:** the title is the question or what happened ("Remove “Gilda”?", "Couldn't play this file"). The
-  confirm button repeats its verb ("Remove", "Delete permanently"). **Cancel** abandons a pending action; **Back**
-  leaves an error or a page. No "Yes/No".
-- **Toasts** state the result, title in quotes: "“Gilda” removed from the library". Errors lead with what happened,
-  then the likely cause or fix.
-- **Hints** are one or two words per button (Open, Options, Back, Adjust, Change) and match what the button does
+- **One word per idea:** Identify (the action) and "matched" (its result); "update your library" (not scan or
+  rescan); titles in lists and counts, "video" for a file you can play; Series (not shows); drive (not disk) and
+  folder (not location); "saved images", covers and backdrops (not cache or posters); sign in (not log in);
+  "your library". Hide is reversible, Remove leaves the library and keeps the files, Delete removes the files, and
+  each dialog says which. No developer words (metadata, scan, cache); a row that states a measurement keeps its
+  technical name (Bitrate, Track). Names people may know from their TV stay, with a plain explanation
+  beside them: "HDMI-CEC adapter", "your TV remote".
+- **Dialogs:** the title is the question or what happened ("Remove “Gilda”?", "Couldn't play this video"). The
+  confirm button repeats its verb ("Remove", "Delete permanently"). **Cancel** abandons a pending action; **Close**
+  ends a panel or an error; **Back** goes up one level. No "Yes/No", no bare "OK".
+- **Toasts** state the result, title in quotes: "“Gilda” removed from your library". Errors lead with what happened,
+  then the likely cause and what to do. Never show a system or tool message as it is.
+- **Hints** are one or two words per button (Open, More options, Back, Change) and match what the button does
   now ("Mark unwatched" on a watched episode).
 
 ## Icons

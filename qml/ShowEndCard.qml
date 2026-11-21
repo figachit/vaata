@@ -34,7 +34,7 @@ Item {
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("That's the last episode.")
+            text: qsTr("That was the last episode.")
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
@@ -55,7 +55,7 @@ Item {
             primary: true
             hint: "A"
             hintOnDemand: true
-            text: qsTr("Back to the show")
+            text: qsTr("Back to the series")
             selected: endCard.playback.finished      // drawn focused; the player handles the keys
             onActivated: endCard.playback.exit()
         }

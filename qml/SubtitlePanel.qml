@@ -98,7 +98,7 @@ SidePanel {
     readonly property var rootRows: {
         let r = []
         // Off and one subtitle: ◀▶ or A flips between them, there is no list to open.
-        if (!hasSubs) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this file") })
+        if (!hasSubs) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this video") })
         else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: tracks.length > 2,
                       value: function() { return panel.tracks[panel.trackIndex()].label } })
         r.push({ id: "online", label: qsTr("Find online"), chevron: true,
@@ -177,8 +177,8 @@ SidePanel {
         }
     }
     readonly property var lookRows: {
-        const keys = [["size", qsTr("Size")], ["leading", qsTr("Line height")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
-                    ["bg", qsTr("Background")], ["place", qsTr("Ignore embedded styling")]]
+        const keys = [["size", qsTr("Size")], ["leading", qsTr("Line spacing")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
+                    ["bg", qsTr("Background")], ["place", qsTr("Use my style")]]
         let r = keys.map(function(k) {
             return { id: k[0], label: k[1], adjustable: true, value: function() { return panel.styleValue(k[0]) } }
         })
@@ -220,7 +220,7 @@ SidePanel {
             return
         }
         onlineKind = ""
-        onlineStatus = qsTr("Searching…")
+        onlineStatus = qsTr("Searching for subtitles…")
         opensubs.search(info.path, info.searchTitle || info.title, info.season || 0, info.episode || 0)
     }
     // Always listening, also while closed: an answer that arrives after B
@@ -276,7 +276,7 @@ SidePanel {
             spacing: Theme.gap(14)
             Text {
                 width: parent.width
-                text: qsTr("Online subtitles are off")
+                text: qsTr("Online subtitles aren't set up")
                 color: Theme.text
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
@@ -285,7 +285,7 @@ SidePanel {
             }
             Text {
                 width: parent.width
-                text: qsTr("Kinazala can search OpenSubtitles for this video. It needs a free API key, once.")
+                text: qsTr("To find subtitles, the app needs a free OpenSubtitles API key. You only add it once.")
                 color: Theme.textDim
                 font.family: Theme.font
                 font.pixelSize: Theme.fontBody
@@ -293,9 +293,9 @@ SidePanel {
                 wrapMode: Text.Wrap
             }
             Repeater {
-                model: [qsTr("Create a free account at opensubtitles.com, then get an API key at opensubtitles.com/consumers."),
-                        qsTr("In Settings, under Online subtitles, paste it into API key."),
-                        qsTr("Come back here. The search starts by itself.")]
+                model: [qsTr("Make a free account at opensubtitles.com. Then get an API key at opensubtitles.com/consumers."),
+                        qsTr("In Settings, open Online subtitles and paste the key."),
+                        qsTr("Come back here. The search starts on its own.")]
                 Item {
                     width: keyCard.width
                     height: Math.max(Theme.chipH, stepText.implicitHeight)
@@ -335,14 +335,14 @@ SidePanel {
             compact: true
             art: panel.onlineKind === "error" ? "offline" : "subtitles"
             error: panel.onlineKind === "error"
-            title: panel.onlineKind === "none" ? qsTr("No subtitles found") : qsTr("Couldn't search OpenSubtitles")
-            message: panel.onlineKind === "none" ? qsTr("OpenSubtitles has nothing for this video yet.") : panel.onlineStatus
+            title: panel.onlineKind === "none" ? qsTr("No subtitles found") : qsTr("Couldn't reach OpenSubtitles")
+            message: panel.onlineKind === "none" ? qsTr("Try again later.") : (panel.onlineStatus || qsTr("Check your connection and API key, then try again."))
         }
         Text {
             id: statusText
             visible: panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
             anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14) }
-            text: opensubs.busy ? qsTr("Working…") : panel.onlineStatus
+            text: opensubs.busy ? qsTr("Searching…") : panel.onlineStatus
             color: Theme.textDim
             wrapMode: Text.Wrap
             font.family: Theme.font
@@ -359,7 +359,7 @@ SidePanel {
             onActivated: (row) => {
                 const res = panel.onlineResults[panel.onlineRows.indexOf(row)]
                 if (res && !opensubs.busy) {
-                    panel.onlineStatus = qsTr("Downloading…")
+                    panel.onlineStatus = qsTr("Downloading subtitles…")
                     panel.downloadFor = panel.info.path
                     opensubs.download(res.fileId, panel.info.path, res.language)
                 }
@@ -371,11 +371,11 @@ SidePanel {
         id: hint
         visible: shown   // takes room only while it shows (hints are on demand)
         anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
-        hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
-             : panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Back") }]
+        hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+             : panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Back") }]
              : panel.page === "online" && panel.onlineRows.length > 0 ? [{ btn: "A", text: qsTr("Download") }, { btn: "B", text: qsTr("Back") }]
              : panel.page === "online" ? [{ btn: "B", text: qsTr("Back") }]
-             : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
+             : [{ btn: "A", text: qsTr("Choose") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

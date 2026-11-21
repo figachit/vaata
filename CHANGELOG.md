@@ -20,4 +20,5 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Changed
 
+- Interface wording: errors now say what happened and what to do instead of showing system or tool messages, developer words (scan, metadata, cache, "Watch state") are gone, and the same idea has one name everywhere (update your library, Series, drive, saved images, sign in). Error dialogs close with Close instead of OK or Back, and the favorite button reads Add to favorites or Remove from favorites.
 - README shortened to install, usage, caveats, contributing and license. The controls manual, settings, network share and HDMI-CEC how-tos and the development notes were removed (the development notes now live in `CLAUDE.md`).

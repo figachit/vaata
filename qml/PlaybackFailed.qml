@@ -20,16 +20,16 @@ Item {
         anchors.centerIn: parent
         error: true
         art: failView.playback.failure === "drive" ? "drive" : failView.playback.failure === "missing" ? "file" : "film"
-        title: failView.playback.failure === "drive" ? qsTr("%1 isn't connected").arg(failView.playback.failedDrive || qsTr("The drive"))
-             : failView.playback.failure === "missing" ? qsTr("This file was moved or renamed")
-             : qsTr("Couldn't play this file")
+        title: failView.playback.failure === "drive" ? qsTr("%1 isn't plugged in").arg(failView.playback.failedDrive || qsTr("The drive"))
+             : failView.playback.failure === "missing" ? qsTr("Can't find this video")
+             : qsTr("Couldn't play this video")
         message: failView.playback.failure === "drive" ? qsTr("Plug the drive back in, then try again. Your place is saved.")
-               : failView.playback.failure === "missing" ? qsTr("Rescan the library to find it again.") + "\n" + (failView.playback.info.path || "")
-               : qsTr("It may be damaged, or in a format that can't be played.")
-        actionText: failView.playback.failure === "missing" ? qsTr("Rescan library") : qsTr("Try again")
+               : failView.playback.failure === "missing" ? qsTr("Update your library to find it again.") + "\n" + (failView.playback.info.path || "")
+               : qsTr("The file may be damaged or not supported.")
+        actionText: failView.playback.failure === "missing" ? qsTr("Update library") : qsTr("Try again")
         secondaryText: qsTr("Back")
         onAction: {
-            if (failView.playback.failure === "missing") { library.rescan(); app.toast(qsTr("Rescanning the library…")); failView.playback.exit() }
+            if (failView.playback.failure === "missing") { library.rescan(); app.toast(qsTr("Updating your library…")); failView.playback.exit() }
             else failView.playback.load(failView.playback.itemId, library.playInfo(failView.playback.itemId).position || 0)
         }
         onSecondary: failView.playback.exit()

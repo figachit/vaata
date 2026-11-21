@@ -148,7 +148,7 @@ QNetworkRequest OpenSubtitlesClient::request(const QString &path) const
 void OpenSubtitlesClient::search(const QString &videoPath, const QString &title, int season, int episode)
 {
     if (!configured()) {
-        emit error(tr("Add an OpenSubtitles API key in Settings"));
+        emit error(tr("Subtitle search needs an OpenSubtitles API key. Add one in Settings."));
         return;
     }
     setBusy(true);
@@ -188,7 +188,7 @@ void OpenSubtitlesClient::searchWithHash(const QString &hash, const QString &tit
             return; // a newer search is under way
         setBusy(false);
         if (reply->error() != QNetworkReply::NoError) {
-            emit error(tr("Search failed: %1").arg(reply->errorString()));
+            emit error(tr("Couldn't find subtitles. Check your connection, then try again."));
             return;
         }
         emit results(parseResults(reply->readAll()));
@@ -251,8 +251,9 @@ void OpenSubtitlesClient::withToken(const std::function<void()> &next)
         if (m_token.isEmpty()) {
             // No answer at all (offline, timeout) is not a wrong password.
             const bool noAnswer = reply->error() != QNetworkReply::NoError && reply->bytesAvailable() == 0;
-            emit error(noAnswer ? tr("Couldn't reach OpenSubtitles to log in (%1), trying anonymously").arg(reply->errorString())
-                                : tr("OpenSubtitles login failed, trying anonymously"));
+            emit error(
+                noAnswer ? tr("Couldn't sign in to OpenSubtitles. Searching without an account.")
+                         : tr("Couldn't sign in to OpenSubtitles. Check your login in Settings. Searching without an account."));
         }
         next();
     });
@@ -285,8 +286,8 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
             // useful; else the network error; else a generic one.
             QString msg = o.value("message").toString();
             if (msg.isEmpty() && netError)
-                msg = tr("Download failed: %1").arg(reply->errorString());
-            emit error(msg.isEmpty() ? tr("Download failed") : msg);
+                msg = tr("Couldn't download the subtitles. Check your connection, then try again.");
+            emit error(msg.isEmpty() ? tr("Couldn't download the subtitles. Try again in a moment.") : msg);
             return;
         }
         QString ext = QFileInfo(o.value("file_name").toString()).suffix().toLower();
@@ -300,7 +301,7 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
             file->deleteLater();
             setBusy(false);
             if (file->error() != QNetworkReply::NoError) {
-                emit error(tr("Download failed: %1").arg(file->errorString()));
+                emit error(tr("Couldn't download the subtitles. Check your connection, then try again."));
                 return;
             }
             const QByteArray data = file->readAll();
@@ -319,7 +320,7 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
                     return;
                 }
             }
-            emit error(tr("Could not save subtitle file"));
+            emit error(tr("Couldn't save the subtitles. The drive may be full."));
         });
     });
 }

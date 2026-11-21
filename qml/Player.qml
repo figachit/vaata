@@ -435,7 +435,7 @@ PlaybackOverlay {
             case "prev": player.playPrev(); break
             case "autoplay":
                 settings.autoplayNext = !settings.autoplayNext
-                app.toast(settings.autoplayNext ? qsTr("After this episode: play the next") : qsTr("After this episode: stop"))
+                app.toast(settings.autoplayNext ? qsTr("Next episode plays on its own") : qsTr("Playback stops after this episode"))
                 break
             case "goto": player.openGoto(); return
             case "volume": player.toggleMute(); break
@@ -500,7 +500,7 @@ ShowEndCard {
             onSubtitleAdded: (path) => {
                 player.subFile = path
                 mpv.command(["sub-add", path, "select"])
-                app.toast(qsTr("Subtitle added"))
+                app.toast(qsTr("Subtitles added"))
             }
         }
     }

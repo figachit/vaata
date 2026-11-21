@@ -81,12 +81,12 @@ Item {
         title: show === "favorites" ? qsTr("No favorites in %1").arg(name)
              : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("All caught up in %1").arg(name)
              : filtered ? qsTr("Nothing matches these filters")
-             : qsTr("Nothing here yet")
-        message: show === "favorites" ? qsTr("Hold A on a title and choose Add to favorites, or use ♥ on its page.")
+             : qsTr("Nothing here yet. Add a folder with videos in Settings.")
+        message: show === "favorites" ? qsTr("Hold A on a title, then choose Add to favorites.")
                : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("You've watched everything here.")
                : filtered ? ""
                : gridSection.page.category === "other"
-                 ? qsTr("Hold A on a title and choose Move to category, or set a library folder's type to Other in Settings.")
+                 ? qsTr("Hold A on a title, then choose Move to category. Or set a folder to Other in Settings.")
                  : ""
         actionText: filtered ? qsTr("Clear filters") : ""
         Keys.onUpPressed: gridSection.page.tabsFocus.forceActiveFocus()

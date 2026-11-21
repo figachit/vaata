@@ -53,7 +53,7 @@ void TrailerResolver::resolve(const QString &key)
     cancel();
     const QString exe = ytDlp();
     if (exe.isEmpty()) {
-        emit resolved(key, {}, {}, {}, tr("yt-dlp is not installed"));
+        emit resolved(key, {}, {}, {}, tr("Can't play trailers on this device."));
         return;
     }
     auto *p = new QProcess(this);
@@ -62,18 +62,18 @@ void TrailerResolver::resolve(const QString &key)
         p->deleteLater();
         const QJsonObject info = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
         if (status != QProcess::NormalExit || code != 0 || info.isEmpty()) {
-            const QString err = QString::fromUtf8(p->readAllStandardError()).trimmed().section('\n', -1);
-            emit resolved(key, {}, {}, {}, err.isEmpty() ? tr("Trailer couldn't load") : err);
+            emit resolved(key, {}, {}, {}, tr("Couldn't load the trailer. Check your connection and try again."));
             return;
         }
         const Streams s = streamsFrom(info);
-        emit resolved(key, s.video, s.audio, s.userAgent, s.video.isEmpty() ? tr("Trailer couldn't load") : QString());
+        emit resolved(key, s.video, s.audio, s.userAgent,
+                      s.video.isEmpty() ? tr("Couldn't load the trailer. Check your connection and try again.") : QString());
     });
     connect(p, &QProcess::errorOccurred, this, [this, p, key](QProcess::ProcessError e) {
         if (e != QProcess::FailedToStart)
             return;
         p->deleteLater();
-        emit resolved(key, {}, {}, {}, tr("yt-dlp could not start"));
+        emit resolved(key, {}, {}, {}, tr("Can't play trailers right now. Try again later."));
     });
     // A stalled network must not leave the page waiting forever.
     QTimer::singleShot(60000, p, [p]() {

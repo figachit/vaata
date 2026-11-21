@@ -38,7 +38,7 @@ void Library::rescan()
     }
     m_scanning = true;
     emit scanningChanged();
-    setStatus(tr("Scanning library…"));
+    setStatus(tr("Looking for new titles…"));
     const QList<LibraryRoot> roots = m_settings->libraryRoots();
     // A new file of a known size may be a moved or renamed file: hash it so applyScan() can tell.
     QSet<QString> knownPaths;
@@ -133,7 +133,7 @@ void Library::applyScan(const QList<ScanEntry> &entries)
     markMissing(st);
     keepMovedShows(st);
     if (!commitOrReport()) {
-        setStatus(tr("Couldn't save the library (is the disk full?)"));
+        setStatus(tr("Couldn't save your library. The drive may be full. Free some space and try again."));
         return;
     }
     finishScan(st);
@@ -297,7 +297,7 @@ void Library::keepMovedShows(const ScanState &st)
 // Saved: report what changed, then start the work that follows a scan.
 void Library::finishScan(const ScanState &st)
 {
-    setStatus(st.added == 0 ? QString() : st.added == 1 ? tr("Found 1 new file") : tr("Found %1 new files").arg(st.added));
+    setStatus(st.added == 0 ? QString() : st.added == 1 ? tr("Added 1 new title") : tr("Added %1 new titles").arg(st.added));
     if (const int titles = st.returnedMovies + int(st.returnedShows.size()); titles > 0)
         emit titlesReturned(titles, st.returnedFrom);
     if (const int titles = st.goneMovies + int(st.goneShows.size()); titles > 0)

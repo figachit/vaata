@@ -74,7 +74,7 @@ LibraryPage {
     }
     function resetDefault() {
         library.resetArtwork(type, itemId)
-        app.toast(qsTr("Artwork reset to the default"))
+        app.toast(qsTr("Artwork reset"))
         currentPoster = ""
         currentBackdrop = ""
         // Refreshes the "in use" marks.
@@ -269,8 +269,8 @@ LibraryPage {
             x: Theme.gutter
             anchors.verticalCenter: list.verticalCenter
             visible: page.loaded && rowRoot.items.length === 0
-            text: rowRoot.kind === 0 ? qsTr("TMDB has no covers for this title.")
-                                     : qsTr("TMDB has no backdrops for this title.")
+            text: rowRoot.kind === 0 ? qsTr("No covers found. Press X to use the default.")
+                                     : qsTr("No backdrops found. Press X to use the default.")
             color: Theme.textFaint
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
@@ -283,7 +283,7 @@ LibraryPage {
         x: Theme.gutter
         y: Theme.edgeTop
         width: parent.width - Theme.gutter * 2
-        text: qsTr("Artwork · %1").arg(page.title)
+        text: qsTr("Artwork for %1").arg(page.title)
         color: Theme.text
         font.family: Theme.font
         font.pixelSize: Theme.fontPage
@@ -320,7 +320,7 @@ LibraryPage {
         visible: !page.loaded && page.failed
         art: "image"
         error: true
-        title: qsTr("No artwork to choose from")
+        title: qsTr("Couldn't load artwork")
         message: page.status
     }
 

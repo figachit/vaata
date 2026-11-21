@@ -214,7 +214,7 @@ LibraryPage {
             width: kb.width
             visible: !library.metadataOnline
             wrapMode: Text.Wrap
-            text: qsTr("Online lookup is off. Add a TMDB API key in Settings to search for posters and descriptions.")
+            text: qsTr("Online search is off. Add a TMDB API key in Settings to find covers and descriptions.")
             color: Theme.textFaint
             font.family: Theme.font
             font.pixelSize: Theme.fontCaption
@@ -249,7 +249,7 @@ LibraryPage {
             required property string genres
             required property string director
             readonly property bool cur: ListView.isCurrentItem && resultList.activeFocus
-            readonly property string who: director ? (page.searchAs === "show" ? qsTr("Created by %1") : qsTr("Dir. %1")).arg(director) : ""
+            readonly property string who: director ? (page.searchAs === "show" ? qsTr("Created by %1") : qsTr("Directed by %1")).arg(director) : ""
             width: resultList.width
             height: Theme.px(140)
             radius: Theme.radius
@@ -361,7 +361,7 @@ LibraryPage {
             const n = library.convertToMovies(itemId, r.tmdbId).length
             if (n === 0) return   // not saved: the library error says why
             sounds.play("success")
-            app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(r.title) : qsTr("“%1” is now %2 movies").arg(r.title).arg(n))
+            app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(r.title) : qsTr("“%1” split into %2 movies").arg(r.title).arg(n))
             app.backPast("show", itemId)
             return
         }
@@ -377,7 +377,7 @@ LibraryPage {
         }
         library.applyMatch(type, itemId, r.tmdbId)
         sounds.play("success")
-        app.toast(qsTr("Matched to %1").arg(r.title))
+        app.toast(qsTr("Matched to “%1”").arg(r.title))
         app.back()
     }
 
@@ -411,7 +411,7 @@ LibraryPage {
     Text {
         anchors.centerIn: resultList
         visible: !page.searching && resultList.count === 0 && library.metadataOnline && !page.searched
-        text: qsTr("Edit the title and press Search")
+        text: qsTr("Edit the title, then choose Search.")
         color: Theme.textFaint
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
@@ -427,13 +427,13 @@ LibraryPage {
         art: offline ? "offline" : "search"
         error: offline
         title: offline ? qsTr("Can't reach TMDB") : qsTr("No matches for “%1”").arg(page.searchedFor)
-        message: offline ? qsTr("Check the connection, then search again.")
-                         : qsTr("Try the original title, fewer words, or leave out the year.")
+        message: offline ? qsTr("Check your internet, then search again.")
+                         : qsTr("Try the original title, use fewer words, or skip the year.")
     }
 
     HintBar {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
-        hints: nameList.activeFocus ? [{ btn: "A", text: qsTr("Put in the field") }, { btn: "B", text: qsTr("Back") }]
+        hints: nameList.activeFocus ? [{ btn: "A", text: qsTr("Add to title") }, { btn: "B", text: qsTr("Back") }]
                                     : [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
     }
 }

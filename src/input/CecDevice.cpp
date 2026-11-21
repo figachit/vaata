@@ -83,11 +83,12 @@ void CecDevice::start()
         m_eventNotifier = new QSocketNotifier(fd, QSocketNotifier::Exception, this);
         connect(m_eventNotifier, &QSocketNotifier::activated, this, &CecDevice::onEvent);
 
-        setStatus(tr("Connected (%1, %2)").arg(name, QString::fromUtf8(caps.name)));
+        setStatus(tr("Connected to %1").arg(name));
         announceActiveSource();
         return;
     }
-    setStatus(devices.isEmpty() ? tr("No CEC adapter found") : tr("CEC adapter not accessible"));
+    setStatus(devices.isEmpty() ? tr("No HDMI-CEC adapter found. Your TV remote won't work.")
+                                : tr("Can't use the HDMI-CEC adapter. Check that it's plugged in."));
 }
 
 void CecDevice::stop()

@@ -39,7 +39,7 @@ SidePanel {
             const tags = []
             if (t.codec) tags.push(String(t.codec).toUpperCase())
             const ch = t["demux-channel-count"] || t["audio-channels"]
-            if (ch) tags.push(ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : ch + " ch")
+            if (ch) tags.push(ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : qsTr("%1 channels").arg(ch))
             if (t.external) tags.push(qsTr("External"))
             if (t["default"]) tags.push(qsTr("Default"))
             out.push({ id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " \u2013 " + t.title : ""), detail: tags.join(" · ") })
@@ -58,13 +58,13 @@ SidePanel {
 
     readonly property var rootRows: {
         const r = []
-        if (tracks.length === 0) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this file") })
-        else if (tracks.length === 1) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: tracks[0].label, detail: tracks[0].detail })
-        else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: true, value: function() { return panel.trackLabel() } })
+        if (tracks.length === 0) r.push({ id: "track", kind: "info", label: qsTr("Audio track"), value: qsTr("None in this video") })
+        else if (tracks.length === 1) r.push({ id: "track", kind: "info", label: qsTr("Audio track"), value: tracks[0].label, detail: tracks[0].detail })
+        else r.push({ id: "track", label: qsTr("Audio track"), adjustable: true, chevron: true, value: function() { return panel.trackLabel() } })
         r.push({ id: "sep", kind: "separator" })
         r.push({ id: "night", label: qsTr("Night mode"), detail: qsTr("Evens out loud and quiet scenes"),
                  value: function() { return settings.nightMode ? qsTr("On") : qsTr("Off") } })
-        r.push({ id: "speed", label: qsTr("Speed"), adjustable: true, value: function() { return mpv.speed.toFixed(2).replace(/0$/, "") + "×" } })
+        r.push({ id: "speed", label: qsTr("Playback speed"), adjustable: true, value: function() { return mpv.speed.toFixed(2).replace(/0$/, "") + "×" } })
         r.push({ id: "delay", label: qsTr("Audio delay"), adjustable: true,
                  value: function() { return (panel.audioDelay > 0 ? "+" : "") + panel.audioDelay.toFixed(2) + " s" } })
         return r
@@ -99,7 +99,7 @@ SidePanel {
             onUpAtTop: panel.focusCrumb()
             rows: panel.rootRows
             onActivated: (row) => {
-                if (row.id === "track") panel.push("tracks", qsTr("Track"))
+                if (row.id === "track") panel.push("tracks", qsTr("Audio track"))
                 else panel.adjust(row, 1)
             }
             onAdjusted: (row, dir) => panel.adjust(row, dir)
@@ -122,8 +122,8 @@ SidePanel {
         id: hint
         visible: shown
         anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
-        hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Select") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
-                                     : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
+        hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
+                                     : [{ btn: "A", text: qsTr("Choose") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

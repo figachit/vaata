@@ -30,7 +30,7 @@ Column {
             elide: Text.ElideRight
             horizontalAlignment: Text.AlignHCenter
             text: library.status !== "" ? library.status
-                : qsTr("Offline · artwork and details will load when you're back online")
+                : qsTr("You're offline. Artwork and info will load when you reconnect.")
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontCaption
@@ -79,7 +79,7 @@ Column {
                     anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                     width: parent.width - Theme.px(28)
                     elide: Text.ElideRight
-                    text: qsTr("%1 isn't connected · its titles come back when it is").arg(drivePill.shown.join(", "))
+                    text: qsTr("%1 isn't plugged in. Its titles will show again when you plug it in.").arg(drivePill.shown.join(", "))
                     color: Theme.text
                     font.family: Theme.font
                     font.pixelSize: Theme.fontCaption

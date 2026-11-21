@@ -36,7 +36,7 @@ QString Library::metadataStatus()
                                  "(SELECT COUNT(DISTINCT s.id) FROM shows s JOIN items i ON i.show_id=s.id "
                                  " WHERE i.missing=0 AND (s.meta_state=0 OR i.meta_state=0))")
                          .toInt();
-    return left > 0 ? tr("Getting artwork and details · %1 left").arg(left) : tr("Getting artwork and details…");
+    return left > 0 ? tr("Getting artwork and info: %1 left").arg(left) : tr("Getting artwork and info…");
 }
 
 void Library::metaTaskDone()

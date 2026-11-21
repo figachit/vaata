@@ -16,7 +16,7 @@ Modal {
 
     readonly property var sorts: [
         { k: "title", t: qsTr("Name") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Recently added") },
-        { k: "unwatched", t: qsTr("Unwatched first") }, { k: "runtime", t: qsTr("Runtime") },
+        { k: "unwatched", t: qsTr("Unwatched first") }, { k: "runtime", t: qsTr("Length") },
     ]
     readonly property string sort: opts.sort || "title"
     readonly property string showFilter: opts.show || (opts.hideWatched ? "unwatched" : "")
@@ -56,7 +56,7 @@ Modal {
     function orderText() {
         let r = opts.reverse === true
         switch (sort) {
-        case "title": return r ? qsTr("Z–A") : qsTr("A–Z")
+        case "title": return r ? qsTr("Z to A") : qsTr("A to Z")
         case "year": case "added": return r ? qsTr("Oldest first") : qsTr("Newest first")
         case "unwatched": return r ? qsTr("Watched first") : qsTr("Unwatched first")
         case "runtime": return r ? qsTr("Longest first") : qsTr("Shortest first")
@@ -78,7 +78,7 @@ Modal {
               panel.setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], from, d))
           } },
         { key: "genre", label: qsTr("Genre"),
-          detail: function() { return panel.facets.genres.length === 0 ? qsTr("Genres come from TMDB metadata") : "" },
+          detail: function() { return panel.facets.genres.length === 0 ? qsTr("No genres yet. They come from TMDB.") : "" },
           value: function() { return panel.opts.genre || qsTr("Any") },
           adjust: function(d) {
               const names = [""].concat(panel.facets.genres.map(function(g) { return g.name }))
@@ -89,7 +89,7 @@ Modal {
               const ds = [0].concat(panel.facets.decades.map(function(x) { return x.decade }))
               panel.setOpt("decade", Theme.cycle(ds, panel.opts.decade || 0, d))
           } },
-        { key: "reset", label: qsTr("Reset to defaults"), value: function() { return "" },
+        { key: "reset", label: qsTr("Reset all"), value: function() { return "" },
           action: function() { panel.opts = {}; settings.setGridOptions(panel.category, {}) } },
     ]
 
@@ -101,7 +101,7 @@ Modal {
         spacing: Theme.pad(4)
         Text {
             width: parent.width
-            text: qsTr("Sort & filter")
+            text: qsTr("Sort and filter")
             color: Theme.text
             font.family: Theme.font
             font.pixelSize: Theme.fontTitle
@@ -155,7 +155,7 @@ Modal {
             id: boxHints
             visible: shown
             anchors.horizontalCenter: parent.horizontalCenter
-            hints: [{ btn: "◀▶", text: qsTr("Adjust") }, { btn: "B", text: qsTr("Close") }]
+            hints: [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
         }
     }
 
