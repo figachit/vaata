@@ -146,13 +146,15 @@ LibraryPage {
                 width: nameList.width
                 height: Theme.even(Theme.fs(14) * 1.9)
                 radius: Theme.radius
-                color: cur ? Theme.text : (nameMouse.containsMouse && app.hoverAt(nameMouse)) ? Theme.fillSubtle : "transparent"
+                border.width: cur ? Theme.ringRowWidth : 0
+                border.color: Theme.ringRow
+                color: cur ? Theme.fillRow : (nameMouse.containsMouse && app.hoverAt(nameMouse)) ? Theme.fillSubtle : "transparent"
                 Text {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
                     textFormat: Text.PlainText   // names and text from outside, shown as they are
-                    color: parent.cur ? Theme.bg : Theme.textDim
+                    color: parent.cur ? Theme.text : Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)
                     elide: Text.ElideMiddle
@@ -253,7 +255,9 @@ LibraryPage {
             width: resultList.width
             height: Theme.px(140)
             radius: Theme.radius
-            color: cur ? Theme.text : "transparent"
+            border.width: cur ? Theme.ringRowWidth : 0
+            border.color: Theme.ringRow
+            color: cur ? Theme.fillRow : "transparent"
             Item {
                 id: cover
                 x: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
@@ -301,7 +305,7 @@ LibraryPage {
                         width: Math.min(implicitWidth, parent.width - yearText.width - Theme.pad(8))
                         text: row.title
                         textFormat: Text.PlainText   // names and text from outside, shown as they are
-                        color: row.cur ? Theme.bg : Theme.text
+                        color: Theme.text
                         font.family: Theme.font
                         font.pixelSize: Theme.fs(18)
                         font.weight: Font.DemiBold
@@ -312,7 +316,7 @@ LibraryPage {
                         anchors { left: titleText.right; leftMargin: Theme.pad(8); baseline: titleText.baseline }
                         visible: row.year > 0
                         text: "(" + row.year + ")"
-                        color: row.cur ? Theme.inkOnLight : Theme.textDim
+                        color: Theme.textDim
                         font.family: Theme.font
                         font.pixelSize: Theme.fs(18)
                     }
@@ -325,12 +329,12 @@ LibraryPage {
                     text: {
                         const p = []
                         if (row.rating > 0)
-                            p.push(row.cur ? "★ " + row.rating.toFixed(1) : "<font color=\"" + Theme.accent + "\">★ " + row.rating.toFixed(1) + "</font>")
+                            p.push("<font color=\"" + Theme.accent + "\">★ " + row.rating.toFixed(1) + "</font>")
                         if (row.genres) p.push(Theme.escapeHtml(row.genres))
                         if (row.who !== "") p.push(Theme.escapeHtml(row.who))
                         return p.join("  ·  ")
                     }
-                    color: row.cur ? Theme.inkOnLight : Theme.textDim
+                    color: Theme.textDim
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)
                     elide: Text.ElideRight
@@ -339,7 +343,7 @@ LibraryPage {
                     width: parent.width
                     text: row.overview
                     textFormat: Text.PlainText   // names and text from outside, shown as they are
-                    color: row.cur ? Theme.inkOnLight : Theme.textSoft
+                    color: Theme.textSoft
                     font.family: Theme.font
                     font.pixelSize: Theme.fs(14)
                     wrapMode: Text.Wrap

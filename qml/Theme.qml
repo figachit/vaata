@@ -62,7 +62,7 @@ QtObject {
     // still shows on a dark backdrop.
     readonly property color glass: Qt.rgba(surfaceHi.r, surfaceHi.g, surfaceHi.b, 0.78)
     readonly property color hairline: Qt.rgba(1, 1, 1, 0.12)      // thin borders on dark panels
-    readonly property color inkOnLight: Qt.rgba(0, 0, 0, 0.6)     // secondary text on a lit (light) row or pill
+    readonly property color inkOnLight: Qt.rgba(0, 0, 0, 0.6)     // secondary text on a lit (light) pill
     readonly property color dimVideo: "#99000000"                  // over the video, under a dialog
     readonly property color textShadow: "#60000000"                // raised text over artwork
     // The page background, see-through: bars and badges over content.
@@ -153,6 +153,10 @@ QtObject {
     readonly property int radius: px(8)
     // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
     readonly property int coverRadius: px(4)
+    // The focused row of a list (Settings, panels, pickers): a faint fill and a light 2 px ring inside its edge, with the text left as it is.
+    readonly property color fillRow: Qt.rgba(1, 1, 1, 0.05)
+    readonly property color ringRow: Qt.rgba(text.r, text.g, text.b, 0.9)
+    readonly property int ringRowWidth: even(px(2))
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550

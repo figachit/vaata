@@ -8,6 +8,7 @@ Rectangle {
     readonly property ListView list: ListView.view   // the list it's in
     signal selected()    // a click on it: it becomes the current row
     signal activated()   // a click on its button or the row itself
+    property bool editing: false   // A has opened this row for changing: ◀▶ now change the value (otherwise ◀ goes back to the categories)
     required property var modelData
     required property int index
     readonly property var r: modelData
@@ -25,11 +26,11 @@ Rectangle {
     readonly property bool changed: r.changed ? r.changed() : false
     readonly property string detailStyled: Theme.escapeHtml(detail)
         + (changed ? (detail !== "" ? "&nbsp;&nbsp;·&nbsp;&nbsp;" : "")
-                     + "<font color=\"" + (cur ? Theme.bg : Theme.textDim) + "\">" + Theme.escapeHtml(qsTr("Default: %1").arg(r.defaultText)) + "</font>" : "")
+                     + "<font color=\"" + (cur ? Theme.textSoft : Theme.textDim) + "\">" + Theme.escapeHtml(qsTr("Default: %1").arg(r.defaultText)) + "</font>" : "")
     // A plain action ("Add folder…", "Rescan library"): a button at the left, no label.
     readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
-    readonly property color ink: cur ? Theme.bg : Theme.text
-    readonly property color soft: cur ? Theme.inkOnLight : Theme.textDim
+    readonly property color ink: Theme.text
+    readonly property color soft: cur ? Theme.textSoft : Theme.textDim
 
     // A choice with few, short options shows them all side by side (r.options() and r.choose(i); the text of each is what r.value() returns when it is picked). More than maxSegments, or wider than maxSegmentsWidth (long labels, a larger text size), and it keeps ◀ value ▶: a crowded bar is harder to read than cycling.
     readonly property int maxSegments: 4
@@ -54,7 +55,10 @@ Rectangle {
     width: formRow.list.width
     height: Theme.even(Math.max(Theme.controlH + Theme.pad(8), (isButton ? 0 : texts.height + 2 * Theme.pad(10)), control.height + 2 * Theme.pad(10)))
     radius: Theme.radius
-    color: cur ? Theme.text : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
+    color: cur ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
+
+    border.width: cur ? Theme.ringRowWidth : 0
+    border.color: editing ? Theme.accent : Theme.ringRow
 
     // Divider under each row (not under the highlighted one).
     Rectangle {
@@ -83,7 +87,7 @@ Rectangle {
             visible: formRow.detail !== "" || formRow.changed
             text: formRow.detailStyled
             textFormat: Text.StyledText
-            color: formRow.cur ? Theme.inkOnLight : Theme.textFaint
+            color: formRow.cur ? Theme.textDim : Theme.textFaint
             font.family: Theme.font
             font.pixelSize: Theme.fontCaption
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
@@ -99,7 +103,7 @@ Rectangle {
         width: buttonText.implicitWidth + 2 * Theme.pad(16)
         height: Theme.controlH - Theme.pad(10)
         radius: height / 2
-        color: formRow.cur ? Qt.rgba(0, 0, 0, 0.08) : Theme.fillControl
+        color: formRow.cur ? Theme.fillSelected : Theme.fillControl
         Text {
             id: buttonText
             anchors.centerIn: parent
@@ -123,7 +127,7 @@ Rectangle {
             visible: formRow.isToggle
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.px(48); height: Theme.px(28); radius: height / 2
-            color: formRow.on ? Theme.accent : formRow.cur ? Qt.rgba(0, 0, 0, 0.18) : Theme.track
+            color: formRow.on ? Theme.accent : Theme.track
             Behavior on color { ColorAnimation { duration: Theme.anim } }
             Rectangle {
                 width: Theme.px(24); height: width; radius: width / 2
@@ -141,7 +145,7 @@ Rectangle {
             width: segRow.width + 2 * formRow.segInset
             height: Theme.controlH - Theme.pad(10)
             radius: height / 2
-            color: formRow.cur ? Qt.rgba(0, 0, 0, 0.12) : Theme.fillControl
+            color: Theme.fillControl
             Row {
                 id: segRow
                 x: formRow.segInset
@@ -157,13 +161,13 @@ Rectangle {
                         width: segText.implicitWidth + 2 * Theme.pad(12)
                         height: Theme.controlH - Theme.pad(10) - 2 * formRow.segInset
                         radius: height / 2
-                        color: picked ? (formRow.cur ? Theme.bg : Theme.text) : "transparent"
+                        color: picked ? Theme.text : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.anim } }
                         Text {
                             id: segText
                             anchors.centerIn: parent
                             text: seg.modelData
-                            color: seg.picked ? (formRow.cur ? Theme.text : Theme.bg) : formRow.cur ? Theme.inkOnLight : Theme.textDim
+                            color: seg.picked ? Theme.bg : Theme.textDim
                             font.family: Theme.font
                             font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
@@ -180,11 +184,11 @@ Rectangle {
             visible: formRow.r.adjustable === true && !formRow.segmented
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.pad(12)
-            Text { text: "◀"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
+            Text { text: "◀"; color: formRow.editing ? Theme.accent : formRow.cur ? Theme.textDim : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
                    MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { formRow.selected(); formRow.r.adjust(-1) } } }
             Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
                    anchors.verticalCenter: parent.verticalCenter }
-            Text { text: "▶"; color: formRow.cur ? formRow.ink : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
+            Text { text: "▶"; color: formRow.editing ? Theme.accent : formRow.cur ? Theme.textDim : Theme.textFaint; font.pixelSize: Theme.fontCaption; anchors.verticalCenter: parent.verticalCenter
                    MouseArea { anchors { fill: parent; margins: -Theme.px(10) } onClicked: { formRow.selected(); formRow.r.adjust(1) } } }
         }
 
