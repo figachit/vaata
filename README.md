@@ -1,7 +1,22 @@
 # Kinazala
 
-A controller-first movie and TV library for the Steam Deck's Gaming Mode. Qt 6 / QML interface on **libmpv**,
-so every format mpv plays works, with VAAPI hardware decoding on the Deck.
+**A controller-first movie and TV library for the Steam Deck's Gaming Mode.**
+
+Qt 6 / QML interface on **libmpv**, so every format mpv plays works, with VAAPI hardware decoding on the Deck.
+
+## Contents
+
+- [Features](#features)
+- [Install](#install)
+- [Usage](#usage)
+- [Controls](#controls)
+- [Settings](#settings)
+- [Network shares (SMB)](#network-shares-smb)
+- [HDMI-CEC](#hdmi-cec)
+- [Development](#development)
+- [Caveats](#caveats)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
@@ -75,6 +90,13 @@ This also downloads the KDE runtime (about 1 GB). A bundle runs only on the CPU 
 
 Artwork lives in `steam/` (`grid-portrait.png` 600×900, `header.png` 920×430, `hero.png` 3840×1240, `logo.png`,
 `icon.png`). Set it by hand with right-click → Properties → Set custom artwork. `steam/generate.py` regenerates it.
+
+## Usage
+
+Start Kinazala from Steam in Gaming Mode, or with `flatpak run org.kinazala.Kinazala`. On the first start, open
+Settings, add a library folder and enter a free TMDB API key. Kinazala then scans the folder, matches titles and
+fetches posters. On Home, press A on a title to open it and A again to play. The sections below list every button
+and setting.
 
 ## Controls
 
@@ -255,8 +277,6 @@ remote buttons to the controls above. Settings → *HDMI-CEC TV remote* shows wh
 
 ## Development
 
-Sending a change? See [CONTRIBUTING.md](CONTRIBUTING.md): pull requests go against the `next` branch.
-
 ```sh
 # Build dependencies once (stops before the app module)
 flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml
@@ -290,3 +310,21 @@ Developer flags: `--windowed`, `--add-folder <path>`, `--script "wait 2000; key 
 
 Layout: `src/core` (scanner, filename parser, NFO, TMDB, SQLite library), `src/player` (libmpv Qt Quick item),
 `src/input` (SDL3 gamepad, HDMI-CEC, key injection), `src/subs` (OpenSubtitles), `qml/` (UI).
+
+## Caveats
+
+- A `.flatpak` bundle runs only on the CPU architecture it was built on (x86_64 for the Deck).
+- Matching, posters and summaries come from TMDB and need your own free API key (see Settings).
+- Library folders must exist on the device. Titles on an unplugged drive are hidden, not deleted, and come back with
+  the drive.
+- Controller, HDMI-CEC and playback behavior is checked by hand on the Deck. The automated tests cover the core
+  logic, the input mappings and the QML helpers.
+
+## Contributing
+
+Pull requests go against the `next` branch. See [CONTRIBUTING.md](CONTRIBUTING.md) for the steps and what CI
+checks, and [CONVENTIONS.md](CONVENTIONS.md) for the house rules.
+
+## License
+
+GPL-3.0-or-later © figachit. See [LICENSE](LICENSE). Third-party licenses (icons, sound effects) are in `licenses/`.

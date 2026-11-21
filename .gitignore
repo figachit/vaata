@@ -6,3 +6,8 @@ repo/
 *.user
 .flatpak-build/
 build-lint/
+
+# secrets (repo-standard): the whole .env family, only an example file may be committed
+.env
+.env.*
+!.env.example

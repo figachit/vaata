@@ -9,8 +9,9 @@ name: Checks
 # - Branches: pull requests go into `next`; only a release or a hotfix goes into `main` (CONTRIBUTING.md).
 # - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
 #   after a merge: it is the code the pull request just passed.
-# - Docs, notes and artwork alone don't start it, and neither does a draft pull request: open work in progress as a
-#   draft (gh pr create --draft) and mark it ready when it should be checked.
+# - A draft pull request doesn't start it: open work in progress as a draft (gh pr create --draft) and mark it ready
+#   when it should be checked. A change to docs only (see the Scope step) runs just the docs standard, about a minute;
+#   changes under .claude/, steam/ and scripts/atlas* don't start it.
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
 # - clang-tidy and clazy (and their install) only run when C++ or the build changed, and only on the changed .cpp
 #   files, unless a header or build file changed.
@@ -21,8 +22,6 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
-      - '**.md'
-      - 'docs/**'
       - '.claude/**'
       - 'steam/**'
       - 'scripts/atlas*'
@@ -45,18 +44,29 @@ jobs:
         with:
           fetch-depth: 0   # to see what the pull request changed
 
+      # The docs standard (README, CHANGELOG, CONVENTIONS, LICENSE, ...): a few seconds of Node, no build. It runs on
+      # every change, docs-only ones included, which is why the steps below skip when only docs changed.
+      - name: Docs standard
+        run: node acceptance/test-repo-standard.mjs
+
       # Before anything is installed: names a module or library missing below
       # instead of a CMake error in every job.
       - name: Dependencies
         run: scripts/check.sh deps
 
-      # Did C++ or the build change? (A manual run counts as yes.)
+      # Did C++ or the build change (cpp)? Did anything but docs change (code)? A manual run counts as yes for both.
       - name: Scope
         id: scope
         run: |
           base=""
           [ "${{ github.event_name }}" = "pull_request" ] && base="origin/${{ github.base_ref }}"
           echo "base=$base" >> "$GITHUB_OUTPUT"
+          docs='\.md$|^docs/|^LICENSE$|^\.repo-standard\.json$|^acceptance/|^\.github/assets/|^\.github/pull_request_template|^\.claude/|^steam/|^scripts/atlas'
+          if [ -z "$base" ] || git diff --name-only "$base"...HEAD | grep -qvE "$docs"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
           if [ -z "$base" ] || git diff --name-only "$base"...HEAD | grep -qE '^(src|tests)/|(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-(tidy|format)$|^\.github/'; then
             echo "cpp=true" >> "$GITHUB_OUTPUT"
           else
@@ -64,6 +74,7 @@ jobs:
           fi
 
       - uses: ./.github/actions/setup
+        if: steps.scope.outputs.code == 'true'
         with:
           apt-extra: ${{ steps.scope.outputs.cpp == 'true' && 'clang-tidy clazy' || '' }}
           dev-tools: 'true'
@@ -72,30 +83,36 @@ jobs:
       # A pull request into main (a release or a hotfix) also compiles the QML to C++, as the shipped app does; the
       # pull requests into next and manual runs leave it out, which halves the build time.
       - name: Configure
+        if: steps.scope.outputs.code == 'true'
         run: cmake --preset ci -DKINAZALA_REQUIRE_SDL3=ON -DKINAZALA_QML_CACHEGEN=${{ github.base_ref == 'main' && 'ON' || 'OFF' }}
 
       - name: Build
+        if: steps.scope.outputs.code == 'true'
         run: cmake --build --preset ci
 
       - name: Tests
+        if: steps.scope.outputs.code == 'true'
         run: ctest --preset ci
 
       # The same build carries coverage, so this costs a report, not a build. A number to watch, never a gate:
       # the step can't fail the run.
       - name: Coverage
+        if: steps.scope.outputs.code == 'true'
         continue-on-error: true
         run: |
           BUILD=build/ci scripts/check.sh report
           { echo '```'; tail -n 20 build/ci/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: qmllint
+        if: steps.scope.outputs.code == 'true'
         run: BUILD=build/ci scripts/check.sh qml
 
       - name: clang-format
+        if: steps.scope.outputs.code == 'true'
         run: scripts/check.sh format
 
       - name: clang-tidy
-        if: steps.scope.outputs.cpp == 'true'
+        if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh tidy
         env:
           TIDY_BASE: ${{ steps.scope.outputs.base }}
@@ -103,7 +120,7 @@ jobs:
       # Ubuntu's clazy uses an older clang that can't parse GCC 14's headers:
       # give it GCC 13's (the compiler CI builds with).
       - name: clazy
-        if: steps.scope.outputs.cpp == 'true'
+        if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh clazy
         env:
           TIDY_BASE: ${{ steps.scope.outputs.base }}

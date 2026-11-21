@@ -2,6 +2,7 @@
 # Code checks, the same ones CI runs.
 #
 #   scripts/check.sh          all checks
+#   scripts/check.sh docs     the docs standard (README, CHANGELOG, CONVENTIONS, LICENSE; needs Node)
 #   scripts/check.sh deps     CI installs every dependency CMakeLists.txt needs
 #   scripts/check.sh format   C++ formatting (clang-format)
 #   scripts/check.sh fix      apply C++ formatting (all files, or the ones given)
@@ -166,6 +167,11 @@ report() {
     echo "Report: $BUILD/coverage.html (summary in $BUILD/coverage.txt)"
 }
 
+docs() {
+    echo "== docs standard"
+    node acceptance/test-repo-standard.mjs
+}
+
 qml() {
     need_build
     echo "== qmllint"
@@ -192,16 +198,18 @@ case "$what" in
     clazy) clazy_ ;;
     qml) qml ;;
     test) test_ ;;
+    docs) docs ;;
     coverage) coverage ;;
     report) report ;;
     all)
         status=0
         deps || status=1
+        docs || status=1
         format || status=1
         tidy || status=1
         clazy_ || status=1
         qml || status=1
         test_ || status=1
         exit $status ;;
-    *) sed -n '2,19p' "$0"; exit 2 ;;
+    *) sed -n '2,20p' "$0"; exit 2 ;;
 esac

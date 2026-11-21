@@ -21,11 +21,13 @@ GitHub's default is `main`, so check the "base" branch when you open a pull requ
    be checked.
 5. Keep it small and on one topic. Say what you checked and what you could not (the template asks).
 
-New logic needs a test (`tests/`, Qt Test; Qt Quick Tests for QML helpers). Conventions (QML style, `tr()` for
+A user-facing change adds a line to `CHANGELOG.md` under `[Unreleased]`. New logic needs a test (`tests/`, Qt Test; Qt Quick Tests for QML helpers). Conventions (QML style, `tr()` for
 user text, database migrations, watch state must survive rescans) are in `CLAUDE.md`.
 
 ## What CI checks
 
+- **Every pull request:** the docs standard (`node acceptance/test-repo-standard.mjs`, or `scripts/check.sh docs`):
+  README, CHANGELOG, CONVENTIONS and LICENSE keep a fixed shape. A change to docs only runs just this.
 - **A pull request into `next`:** build with warnings as errors and the sanitizers, all tests, qmllint,
   clang-format, and clang-tidy and clazy on the changed files. The QML is not compiled to C++ here, to keep it fast.
   The coverage number is in the run summary. It never fails a run.

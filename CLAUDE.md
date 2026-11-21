@@ -47,7 +47,7 @@ the check.
 ## CI minutes
 
 The repository is private, so GitHub bills every job minute (2000 a month on the free plan). Keep CI cheap: one run and
-one build per push, nothing for docs-only changes (`paths-ignore`), ccache in the setup action, clang-tidy and clazy
+one build per push, only the docs standard for docs-only changes (the Scope step in `checks.yml`), ccache in the setup action, clang-tidy and clazy
 (and their install) only when C++ or the build changed, and only on the changed files of a pull request (`TIDY_BASE`,
 see `scripts/check.sh`). No scheduled runs. Caches made on a branch are seen only by it and by `main`: run Checks by
 hand on `main` now and then to make new branches start warm. Open a pull request as a draft (`gh pr create --draft`) while it is not ready: a draft is not checked, and marking it
@@ -57,7 +57,7 @@ workflow must use `./.github/actions/setup` (`scripts/check.sh deps` checks it) 
 
 ## Code checks
 
-Run `scripts/check.sh` (all) or `deps` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
+Run `scripts/check.sh` (all) or `deps` / `docs` / `format` / `fix` / `tidy` / `clazy` / `qml` / `test` / `coverage` before committing
 (`build/dev` by default, `BUILD=` for another). CI (`checks.yml`) runs the same on pull requests, in one job and one
 build (the `ci` preset: Debug, -Werror, ASan + UBSan, coverage, no QML cache, so the tests run under the sanitizers too), and every
 check must pass. `main` is not checked again after a merge. The coverage number is in the summary of each Checks run
@@ -72,6 +72,9 @@ build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`ts
 - Git hooks: `lefthook.yml`. Once per clone: `pip install --user -r requirements-dev.txt && lefthook install`.
   Commits then format their C++ files automatically, and a push with unformatted code or a dependency CI
   doesn't install is refused.
+- Docs standard: `acceptance/test-repo-standard.mjs` (config `.repo-standard.json`) holds README, CHANGELOG, CONVENTIONS,
+  CONTRIBUTING and LICENSE to a fixed shape; `scripts/check.sh docs` runs it (needs Node). A user-facing change adds a
+  CHANGELOG entry under `[Unreleased]`. Never hand-edit the lint; the plugin that installed it regenerates it.
 - Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
   (`scripts/claude-format-hook.sh`, clang-format 23.1.5; without it, a note says the file wasn't formatted).
 - clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
