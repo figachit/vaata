@@ -134,7 +134,7 @@ Window {
     function episodeMenu(ep) { actions.episodeMenu(ep) }
 
     function confirmQuit() {
-        dialog.open(qsTr("Quit %1? Your progress is saved.").arg(appName), "", [
+        dialog.open(qsTr("Quit %1?").arg(appName), "", [
             { text: qsTr("Quit"), action: function() { Qt.quit() } },
             { text: qsTr("Cancel"), action: null },
         ])
