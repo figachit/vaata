@@ -251,6 +251,17 @@ LibraryPage {
                      settings.tvSafeArea = n
                      return true
                  } })
+        r.push({ label: qsTr("Covers per row"), defaultText: qsTr("Auto"), changed: function() { return settings.coverColumns !== 0 }, adjustable: true,
+                 value: function() { return settings.coverColumns === 0 ? qsTr("Auto") : String(settings.coverColumns) },
+                 detail: qsTr("How many covers fit across. Auto picks for your screen; a small screen shows fewer than you ask for."),
+                 options: function() { return [qsTr("Auto"), "5", "6", "7", "8"] },
+                 choose: function(i) { settings.coverColumns = [0, 5, 6, 7, 8][i] },
+                 adjust: function(dir) {
+                     const n = page.stepKey([0, 5, 6, 7, 8], settings.coverColumns, dir)
+                     if (n === null) return false
+                     settings.coverColumns = n
+                     return true
+                 } })
         if (!gamingMode)
             r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, toggle: function() { return app.visibility === Window.FullScreen },
                      detail: qsTr("Turn off to use a movable window. F11 switches it anywhere."),

@@ -434,7 +434,8 @@ replaces one, edit its line. Newest changes are in the commit history.
   after Android TV's pattern. The backdrop is cropped from the top right so the subject stays clear of the text.
 - **Immersive list spacing:** the gap between the logo and the metadata row is the same for a logo and for the text
   fallback.
-- **Covers stay seven across on a TV** (they follow the screen, not the text size), though Android TV suggests about five.
+- **Covers follow the screen, not the text size**: seven across on a TV by default, though Android TV suggests about five. Settings,
+  Appearance, "Covers per row" (Auto, 5 to 8) lets people choose; a count the screen can't fit is held back, never squeezed.
 - **TV safe area:** 5% at the sides, as Android TV; top and bottom keep tvOS's 60 pt.
 - **Qt stays on 6.11** (the KDE runtime has no 6.12).
 - **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.

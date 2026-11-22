@@ -59,6 +59,7 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, fullscreen, Fullscreen, "ui/fullscreen", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
     // Stronger text, lines and focus ring, darker shading over artwork.
+    KZ_SETTING(int, coverColumns, CoverColumns, "ui/coverColumns", 0) // 0 auto, else 5 to 8
     KZ_SETTING(bool, highContrast, HighContrast, "ui/highContrast", false)
     // B on Home asks before closing the app.
     KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
