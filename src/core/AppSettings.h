@@ -86,6 +86,8 @@ class AppSettings : public QObject {
     KZ_SETTING(QStringList, excludedPaths, ExcludedPaths, "library/excluded", QStringList())
     // TMDB size the cached backdrops were fetched at ("w1280" or "original").
     KZ_SETTING(QString, backdropSize, BackdropSize, "library/backdropSize", QStringLiteral("w1280"))
+    // TMDB size the cached posters were fetched at (w342, w500 or w780), chosen from how wide covers show.
+    KZ_SETTING(QString, posterSize, PosterSize, "library/posterSize", QStringLiteral("w342"))
     KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
 
 public:

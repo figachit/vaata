@@ -21,6 +21,14 @@ Window {
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
     Binding { target: Theme; property: "highContrast"; value: settings.highContrast }
+    // Posters are fetched wide enough for the covers (Covers per row, screen size). The wait keeps a window being dragged from refetching them.
+    CoverGridLayout { id: coverSizer; span: app.width - Theme.gutter * 2 }
+    Timer {
+        id: coverSizeTimer
+        interval: 1500; running: true
+        onTriggered: library.setCoverWidth(Math.ceil(coverSizer.coverWidth * 1.15 * Screen.devicePixelRatio))
+    }
+    Connections { target: coverSizer; function onCoverWidthChanged() { coverSizeTimer.restart() } }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
     // The Deck's panel is 1280×800. Any other screen is taken to be a TV or monitor that may crop the edges.
     readonly property bool onDeckScreen: Screen.width === 1280 && Screen.height === 800
