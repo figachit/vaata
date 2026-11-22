@@ -18,7 +18,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 - Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.
 - Settings, Remote and controller, Ask before quitting (on by default): off lets B on Home close the app at once.
-- Search: the recent searches end in a Clear entry.
+- Search: the recent searches end in a Clear entry, and sit right under the field, above the filters.
 - Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, a generated README banner with version, license and Qt pills, and the `next` branch workflow in CONTRIBUTING.md.
 
 ### Changed

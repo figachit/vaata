@@ -43,6 +43,8 @@ LibraryPage {
     }
     ListModel { id: resultKeys }
     // The field and the recent searches fill what the keys leave, or the whole width while they are hidden.
+    // The row under the field: the recent searches while they show, else the filters.
+    readonly property Item belowField: recent.visible ? recent : filters
     readonly property real fieldWidth: page.width - Theme.gutter * 2 - (kb.shown ? kb.width + top.spacing : 0)
 
     Row {
@@ -62,9 +64,9 @@ LibraryPage {
                 if (searchTimer.running) { searchTimer.stop(); page.refresh() }
                 if (grid.count > 0) grid.forceActiveFocus()
             }
-            onExitDown: if (!shown) filters.forceActiveFocus(); else if (grid.count > 0) grid.forceActiveFocus()
+            onExitDown: if (!shown) page.belowField.forceActiveFocus(); else if (grid.count > 0) grid.forceActiveFocus()
             // Hidden keys: EntryField moves ▶ on to its buttons itself. Shown: the keyboard button is beside the top row.
-            onExitRight: if (shown) { if (row === 0) field.button.forceActiveFocus(); else filters.forceActiveFocus() }
+            onExitRight: if (shown) { if (row === 0) field.button.forceActiveFocus(); else page.belowField.forceActiveFocus() }
         }
 
         Column {
@@ -74,9 +76,49 @@ LibraryPage {
                 width: page.fieldWidth
                 board: kb
                 placeholder: qsTr("Search movies and shows")
-                onButtonDown: filters.forceActiveFocus()
+                onButtonDown: page.belowField.forceActiveFocus()
                 // Shown, the keys are to its left: their top row ends here.
                 onButtonLeft: if (kb.shown) { kb.row = 0; kb.col = kb.layout[0].length - 1; kb.forceActiveFocus() }
+            }
+            // Recent searches (ones that led to a title), while the field is
+            // empty: one press instead of typing again.
+            ListView {
+                id: recent
+                visible: kb.text === "" && settings.recentSearches.length > 0
+                width: page.fieldWidth
+                height: Theme.controlH - Theme.pad(8)
+                orientation: ListView.Horizontal
+                spacing: Theme.pad(8)
+                interactive: false
+                keyNavigationEnabled: true
+                clip: true
+                // The searches, then Clear (the empty entry) to forget them: the TV is shared.
+                model: settings.recentSearches.length > 0 ? settings.recentSearches.concat([""]) : []
+                header: Text {
+                    width: implicitWidth + Theme.px(12)
+                    height: Theme.controlH - Theme.pad(8)
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Recent")
+                    color: Theme.textFaint
+                    font.family: Theme.font
+                    font.pixelSize: Theme.fontCaption
+                }
+                delegate: Button {
+                    required property string modelData
+                    required property int index
+                    height: Theme.controlH - Theme.pad(8)
+                    text: modelData !== "" ? modelData : qsTr("Clear")
+                    icon: modelData !== "" ? "" : "close"
+                    subtle: modelData === ""
+                    focus: ListView.isCurrentItem
+                    onActivated: {
+                        if (modelData === "") { settings.recentSearches = []; kb.forceActiveFocus(); app.toast(qsTr("Recent searches cleared")); return }
+                        kb.text = modelData; kb.typing = true; kb.forceActiveFocus()
+                    }
+                }
+                Keys.onUpPressed: (kb.shown ? field.button : kb).forceActiveFocus()
+                Keys.onDownPressed: filters.forceActiveFocus()
+                Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
             }
             ListView {
                 id: filters
@@ -118,52 +160,8 @@ LibraryPage {
                     Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) tab.choose() }
                     Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) tab.choose() }
                 }
-                Keys.onDownPressed: {
-                    if (recent.visible) recent.forceActiveFocus()
-                    else if (grid.count > 0) grid.forceActiveFocus()
-                    else kb.forceActiveFocus()
-                }
-                Keys.onUpPressed: (kb.shown ? field.button : kb).forceActiveFocus()
-                Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
-            }
-            // Recent searches (ones that led to a title), while the field is
-            // empty: one press instead of typing again.
-            ListView {
-                id: recent
-                visible: kb.text === "" && settings.recentSearches.length > 0
-                width: page.fieldWidth
-                height: Theme.controlH - Theme.pad(8)
-                orientation: ListView.Horizontal
-                spacing: Theme.pad(8)
-                interactive: false
-                keyNavigationEnabled: true
-                clip: true
-                // The searches, then Clear (the empty entry) to forget them: the TV is shared.
-                model: settings.recentSearches.length > 0 ? settings.recentSearches.concat([""]) : []
-                header: Text {
-                    width: implicitWidth + Theme.px(12)
-                    height: Theme.controlH - Theme.pad(8)
-                    verticalAlignment: Text.AlignVCenter
-                    text: qsTr("Recent")
-                    color: Theme.textFaint
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
-                }
-                delegate: Button {
-                    required property string modelData
-                    required property int index
-                    height: Theme.controlH - Theme.pad(8)
-                    text: modelData !== "" ? modelData : qsTr("Clear")
-                    icon: modelData !== "" ? "" : "close"
-                    subtle: modelData === ""
-                    focus: ListView.isCurrentItem
-                    onActivated: {
-                        if (modelData === "") { settings.recentSearches = []; kb.forceActiveFocus(); app.toast(qsTr("Recent searches cleared")); return }
-                        kb.text = modelData; kb.typing = true; kb.forceActiveFocus()
-                    }
-                }
-                Keys.onUpPressed: filters.forceActiveFocus()
-                Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus()
+                Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus(); else kb.forceActiveFocus()
+                Keys.onUpPressed: (recent.visible ? recent : kb.shown ? field.button : kb).forceActiveFocus()
                 Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
             }
         }
