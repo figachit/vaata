@@ -232,8 +232,16 @@ LibraryPage {
         font.family: Theme.font
         font.pixelSize: Theme.fontBody
     }
+    EdgeMask { id: resultEdges; view: resultList; vertical: true; fade: Theme.px(40) }
     ListView {
         id: resultList
+        // Rows fade out at the edge where more is hidden, as in the panels (nothing where all fits); the current row stays clear of the fade.
+        layer.enabled: resultEdges.active
+        layer.effect: resultEdges.effect
+        highlightRangeMode: ListView.ApplyRange
+        preferredHighlightBegin: resultEdges.fade
+        preferredHighlightEnd: height - resultEdges.fade
+        highlightMoveDuration: Theme.move(150)
         anchors { left: left.right; leftMargin: Theme.space(32); right: parent.right; rightMargin: Theme.gutter; top: countText.bottom; topMargin: Theme.pad(10); bottom: parent.bottom; bottomMargin: Theme.space(56) }
         clip: true
         spacing: Theme.pad(6)
