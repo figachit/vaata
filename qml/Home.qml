@@ -22,7 +22,7 @@ FocusScope {
         if (!c || c.type === "more" || !focusedCard) { infoCard = focusedCard; return }
         if (infoCard && Theme.cardKey(infoCard) === Theme.cardKey(c)) return
         nextInfo = c
-        // A cut (see Hero.cutNext): the text changes with it, no animation.
+        // A cut (see ImmersiveBackdrop.cutNext): the text changes with it, no animation.
         if (infoCard === null || !hero.animated) { infoSwap.stop(); infoCard = c; infoIn = 1; return }
         infoSwap.restart()
     }
@@ -192,7 +192,7 @@ FocusScope {
     ListModel { id: featuredKeys }
     ListModel { id: gridKeys }
 
-    Hero {
+    ImmersiveBackdrop {
         id: hero
         anchors.fill: parent
         card: home.backdropCard
@@ -252,7 +252,7 @@ FocusScope {
         y: home.browsing ? -heroSection.height : 0
         Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
 
-            // Hero section
+            // Immersive list: the backdrop, its info and the row
         Item {
             id: heroSection
             visible: home.heroShown
@@ -269,7 +269,7 @@ FocusScope {
             // Scanning, offline, a drive away: top left (HomeNotices).
             HomeNotices { id: notices; page: home; featuredRow: row }
 
-            HeroInfo {
+            ImmersiveInfo {
                 anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.space(34) }
                 width: Math.round(parent.width * 0.5)
                 page: home
@@ -278,7 +278,7 @@ FocusScope {
             }
 
             // Featured row
-            FeaturedRow { id: row; page: home; backdrop: hero; model: featuredKeys }
+            ImmersiveRow { id: row; page: home; backdrop: hero; model: featuredKeys }
 
             // Empty library, or nothing to show because its drive is unplugged. Say which: the titles and their progress are kept.
             EmptyState {
@@ -438,7 +438,7 @@ FocusScope {
     }
     HintBar {
         id: hints
-        // Browsing: left of the bottom strip. Hero: top centre, between Search and Settings (both widen when their key hints show).
+        // Browsing: left of the bottom strip. Immersive list: top centre, between Search and Settings (both widen when their key hints show).
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)   // between Search and Settings, which widen with their hints
         y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.controlH - height) / 2)
         visible: home.browsing || row.activeFocus || drivePill.activeFocus

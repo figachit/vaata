@@ -169,7 +169,7 @@ LibraryPage {
 
     // --- Backdrop ---
     // The show's (or movie's) backdrop. Moving through episodes shows the focused episode's still, cross-faded. Episodes without a still keep the show's backdrop.
-    Hero {
+    ImmersiveBackdrop {
         id: hero
         anchors.fill: parent
         sideShade: false

@@ -16,10 +16,14 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Added
 
+- Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.
+- Settings, Remote and controller, Ask before quitting (on by default): off lets B on Home close the app at once.
+- Search: the recent searches end in a Clear entry.
 - Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, a generated README banner with version, license and Qt pills, and the `next` branch workflow in CONTRIBUTING.md.
 
 ### Changed
 
+- After Android TV's design guidelines: action rows in Settings (Add folder…, Update library) are plain rows instead of a button inside a row, the TV safe area is 5% at the sides, and the Home and title page backdrops are cropped from the top right so the subject stays clear of the text.
 - File info: the four figures wrap and are measured with a margin, so a long file type is no longer cut off. Identify results fade out at the edge where more rows are hidden, as the panels do.
 - On/off options in the player panels (Night mode, Use my style) are switches like in Settings, and the focused row's ring is a softer grey instead of near white.
 - The number on the focused category tab is darker so it reads clearly, and a filtered tab shows its "shown/total" count without the accent background.

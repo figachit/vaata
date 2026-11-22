@@ -1,6 +1,6 @@
 import QtQuick
 
-// Full-screen backdrop for the focused title (Steam Big Picture style). Titles without fanart get an aurora in their card colour. Two layers cross-fade so focus moves do not flash.
+// Full-screen backdrop of the immersive list (Home) and the title page, for the focused title. Titles without fanart get an aurora in their card colour. Two layers cross-fade so focus moves do not flash.
 Item {
     id: root
     property var card: null
@@ -121,6 +121,9 @@ Item {
             anchors.fill: parent
             source: heroLayer.src
             fillMode: Image.PreserveAspectCrop
+            // Cropped from the top right, so the subject stays clear of the text on the left (Android TV's immersive list).
+            horizontalAlignment: Image.AlignRight
+            verticalAlignment: Image.AlignTop
             asynchronous: true
             // Decode at screen size: sharp on a 4K TV, light on the Deck.
             sourceSize.width: Math.max(1280, root.width * Screen.devicePixelRatio)

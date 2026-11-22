@@ -130,7 +130,7 @@ LibraryPage {
             // empty: one press instead of typing again.
             ListView {
                 id: recent
-                visible: kb.text === "" && count > 0
+                visible: kb.text === "" && settings.recentSearches.length > 0
                 width: page.fieldWidth
                 height: Theme.controlH - Theme.pad(8)
                 orientation: ListView.Horizontal
@@ -138,7 +138,8 @@ LibraryPage {
                 interactive: false
                 keyNavigationEnabled: true
                 clip: true
-                model: settings.recentSearches
+                // The searches, then Clear (the empty entry) to forget them: the TV is shared.
+                model: settings.recentSearches.length > 0 ? settings.recentSearches.concat([""]) : []
                 header: Text {
                     width: implicitWidth + Theme.px(12)
                     height: Theme.controlH - Theme.pad(8)
@@ -152,9 +153,14 @@ LibraryPage {
                     required property string modelData
                     required property int index
                     height: Theme.controlH - Theme.pad(8)
-                    text: modelData
+                    text: modelData !== "" ? modelData : qsTr("Clear")
+                    icon: modelData !== "" ? "" : "close"
+                    subtle: modelData === ""
                     focus: ListView.isCurrentItem
-                    onActivated: { kb.text = modelData; kb.typing = true; kb.forceActiveFocus() }
+                    onActivated: {
+                        if (modelData === "") { settings.recentSearches = []; kb.forceActiveFocus(); app.toast(qsTr("Recent searches cleared")); return }
+                        kb.text = modelData; kb.typing = true; kb.forceActiveFocus()
+                    }
                 }
                 Keys.onUpPressed: filters.forceActiveFocus()
                 Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus()

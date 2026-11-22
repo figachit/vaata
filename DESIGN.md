@@ -60,6 +60,10 @@ A near-black canvas, three text levels, one accent. The accent marks what you ac
 actions, progress, selection, the rating. If everything is accent, nothing is. No tints taken from artwork, no
 extra brand colours.
 
+**High contrast** (Settings, Appearance): `textFaint`, `textDim` and `textSoft` each step up one level, `hairline` and
+the focus ring get stronger, the dialog `scrim` and every `Scrim` over art get darker. Tokens change, so screens need no
+code of their own.
+
 ### Roles
 
 | Token | Value | Role |
@@ -169,7 +173,7 @@ screen scale × text size (1 on the Deck at Default); a tier takes a share k of 
 |---|---|---|
 | `pad(v)` | 0.2 | Inside a control: button, row, chip, tab, an icon's gap. Nearly static. |
 | `gap(v)` | 0.6 | Between a title and its text, rows, cards, columns, the parts of a dialog. |
-| `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), hero margins. As much as the type. |
+| `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), immersive list margins. As much as the type. |
 
 - Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …) and come out as whole,
   even pixels (Whole pixels).
@@ -267,6 +271,19 @@ Interface sounds are quiet confirmations, never decoration.
   and last rows clear of the bars.
 - **Watched:** a dark layer over the art until focused. No badge.
 
+### Focus treatments
+
+One of these per part, so a new part reuses one instead of inventing a fourth. Android TV's focus system builds focus
+from scale, outline, glow and colour; the app uses scale (in whole pixels), outline and colour, never glow.
+
+| Part | Focused |
+|---|---|
+| Covers, stills, wide tiles, chapter tiles | Grow by about 16 px (whole pixels, `PixelScale`), 3 px `text` ring outside |
+| List rows (Settings, panels, pickers, Identify) | `fillRow` and a 2 px `ringRow` ring inside the edge, text unchanged |
+| Pills, tabs, buttons, keyboard keys, field buttons | `text` fill with `bg` content |
+| Text field | Lifts a notch (`fillControl`), caret in the accent |
+| Seek bar | Turns to the accent |
+
 ### Badges
 
 `Badge`: one size and shape (22 px pill, 12 px semi-bold, tabular figures, 6 px from the edge), four kinds.
@@ -306,9 +323,9 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Seek bar:** white, accent only while focused or hovered. While scrubbing, a pill above the knob shows the target time. With chapters the bar is one piece per chapter, cut by a 2 px gap at each chapter start, with square ends (no tick marks). A gap is left out where its piece would be under 8 px wide, so a very short chapter or very many never turn it into dust. The fill runs through the gaps. A selected chapter's piece grows by 4 px and takes `trackLit`. The volume level shows as a bar above its button while focused.
 - **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default, size 44 at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom. Styled ASS subtitles keep their own fonts.
 - **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do, at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
-- **TV safe area:** text and controls keep tvOS margins, 80 pt from the sides and 60 pt from top and bottom of a 1920×1080 picture (scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
+- **TV safe area:** text and controls keep 5% from the sides (Android TV's overscan margin, 96 px at 1080p) and 60 pt from top and bottom of a 1920×1080 picture (tvOS, scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and the old one must not show through when the fade ends.
-- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action is a button at the left.
+- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label.
 - **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
 
@@ -331,7 +348,7 @@ entrances. No bounce or elastic curves.
 
 ### Patterns
 
-- **Home backdrop** changes once focus rests (180 ms), so holding the D-pad doesn't fade through every tile. The
+- **Immersive list backdrop** (Home) changes once focus rests (180 ms), so holding the D-pad doesn't fade through every tile. The
   title text and picture change on one timeline (`Theme.beatOut` 120, `beatIn` 300, `beatSettle` 650 ms): the old
   text goes, the new picture cross-fades in at 103% and settles, and the text rises with it. Focus feedback (zoom,
   ring) is not part of it. If the picture is slow, the text waits at most 300 ms. Reduce motion: a plain cross-fade.
@@ -383,6 +400,14 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Fullscreen** is a setting (off gives a movable window, F11 works anywhere) and is hidden in Gaming Mode.
 - **Network shares** are mounted by the system and listed in the folder picker. The app does not speak SMB itself.
 - **Folder picker:** an icon column, a divider between places and folders, and a chevron on what opens.
+- **Quitting:** B on Home asks first by default; Settings, Ask before quitting, turns that off. (Android TV forbids exit
+  confirmation; kept as the default here.)
+- **Back on screen:** the player keeps its ← at the top left for touch and mouse, though Android TV says not to show
+  one.
+- **Action rows** in Settings are plain rows, not a button inside a row (on trial: may go back to buttons).
+- **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
+- **High contrast** is a setting, off by default.
+- **Recent searches** end in a Clear entry, since the TV is shared.
 
 ### Text entry and Identify
 
@@ -405,7 +430,12 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ### Layout and product
 
-- **Hero spacing:** the gap between the logo and the metadata row is the same for a logo and for the text fallback.
+- **Immersive list** is the name of Home's backdrop, info and row (`ImmersiveBackdrop`, `ImmersiveInfo`, `ImmersiveRow`),
+  after Android TV's pattern. The backdrop is cropped from the top right so the subject stays clear of the text.
+- **Immersive list spacing:** the gap between the logo and the metadata row is the same for a logo and for the text
+  fallback.
+- **Covers stay seven across on a TV** (they follow the screen, not the text size), though Android TV suggests about five.
+- **TV safe area:** 5% at the sides, as Android TV; top and bottom keep tvOS's 60 pt.
 - **Qt stays on 6.11** (the KDE runtime has no 6.12).
 - **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.
 - **README Usage** names the TMDB key and nothing else about first start.

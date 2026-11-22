@@ -20,13 +20,14 @@ Window {
 
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
+    Binding { target: Theme; property: "highContrast"; value: settings.highContrast }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
     // The Deck's panel is 1280×800. Any other screen is taken to be a TV or monitor that may crop the edges.
     readonly property bool onDeckScreen: Screen.width === 1280 && Screen.height === 800
     readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !onDeckScreen)
     // On a TV its remote sets the volume, so the player's button goes (Auto).
     readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && onDeckScreen)
-    Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
+    Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 0.05 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
     // Text size: Auto is Large on a TV and Default on the Deck. Larger is 1.2 (see Theme.fs for what each role takes of it).
     readonly property string textSize: settings.textSize === "auto" || !settings.textSize
@@ -134,6 +135,7 @@ Window {
     function episodeMenu(ep) { actions.episodeMenu(ep) }
 
     function confirmQuit() {
+        if (!settings.confirmQuit) { Qt.quit(); return }   // Settings, Ask before quitting
         dialog.open(qsTr("Quit %1?").arg(appName), "", [
             { text: qsTr("Quit"), action: function() { Qt.quit() } },
             { text: qsTr("Cancel"), action: null },

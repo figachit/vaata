@@ -261,6 +261,9 @@ LibraryPage {
         r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade screens in instead of sliding or zooming."),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
+        r.push({ label: qsTr("High contrast"), defaultText: qsTr("Off"), changed: function() { return settings.highContrast !== false }, toggle: function() { return settings.highContrast },
+                 detail: qsTr("Brighter text and lines, and darker shading behind text on pictures."),
+                 action: function() { settings.highContrast = !settings.highContrast } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
                  detail: qsTr("Titles you hid. Show them again here."),
                  action: function() { app.openHidden() } })
@@ -272,6 +275,9 @@ LibraryPage {
     function inputRows() {
         let r = []
         r.push({ header: true, label: qsTr("Remote and controller"), icon: "keyboard" })
+        r.push({ label: qsTr("Ask before quitting"), defaultText: qsTr("On"), changed: function() { return settings.confirmQuit !== true }, toggle: function() { return settings.confirmQuit },
+                 detail: qsTr("B on the home screen asks before closing the app. Off closes it at once."),
+                 action: function() { settings.confirmQuit = !settings.confirmQuit } })
         r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })

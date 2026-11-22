@@ -135,14 +135,14 @@ qt_add_qml_module(kinazala
         qml/MaskPool.qml
         qml/Home.qml
         qml/HomeNotices.qml
-        qml/HeroInfo.qml
-        qml/FeaturedRow.qml
+        qml/ImmersiveInfo.qml
+        qml/ImmersiveRow.qml
         qml/CategoryBar.qml
         qml/LibraryGrid.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml
         qml/CoverGrid.qml
-        qml/Hero.qml
+        qml/ImmersiveBackdrop.qml
         qml/Details.qml
         qml/Player.qml
         qml/Osd.qml

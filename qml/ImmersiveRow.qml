@@ -7,7 +7,7 @@ import QtQuick
 ListView {
     id: row
     property var page       // Home
-    property var backdrop   // Home's Hero: which way the next picture slides in
+    property var backdrop   // Home's ImmersiveBackdrop: which way the next picture slides in
     onCurrentIndexChanged: {
         row.backdrop.direction = currentIndex >= row.page.lastRowIndex ? 1 : -1
         row.page.lastRowIndex = currentIndex

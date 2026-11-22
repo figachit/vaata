@@ -58,6 +58,10 @@ class AppSettings : public QObject {
     // Start fullscreen (Desktop Mode; Gaming Mode is always fullscreen). F11 and the Settings row change it.
     KZ_SETTING(bool, fullscreen, Fullscreen, "ui/fullscreen", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
+    // Stronger text, lines and focus ring, darker shading over artwork.
+    KZ_SETTING(bool, highContrast, HighContrast, "ui/highContrast", false)
+    // B on Home asks before closing the app.
+    KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
     // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
     // Home's category tab, kept between launches.
