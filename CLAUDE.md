@@ -107,5 +107,11 @@ check each finding against the code before fixing it (both report false alarms),
 - Watch state must survive rescans, moves and unplugged drives (`missing=1` hides, never deletes).
 - User-facing text goes through `tr()` / `qsTr()`; keep it short and plain.
 - Comments explain why, in plain sentences.
+- Deliberate choices: when the user makes a specific call about how the app looks, behaves or reads (picks one
+  option, overrules a recommendation, rejects a proposal, or states a preference), add one or two lines to
+  "Deliberate choices" in `DESIGN.md` in the same commit: what was chosen, and why if they said. When a later call
+  replaces one, edit its line. Don't record routine instructions or bug reports.
+- Whole pixels: any size, offset or space in the UI is a whole (even) pixel at every screen and text size. See
+  `DESIGN.md`, Whole pixels.
 - Asked for design variants or options: make a preview page (an artifact) with the options, each in its real states
   and with a short note, so they can be compared and chosen. Don't only describe them in text.

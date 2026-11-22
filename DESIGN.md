@@ -30,6 +30,28 @@ Designed for the Steam Deck (1280×800, 7"), scaled by `Theme.px()` for TVs (typ
 Typography). Check every change fullscreen at
 1280×800. A desktop window (1280×722) hides problems.
 
+## Whole pixels
+
+Every size, offset, border and gap that rests on screen is a whole number of pixels, at every screen size and text
+size. Scaling for a big screen or a larger text size multiplies values, and a product such as 13 × 1.5 = 19.5 puts an
+edge between two pixels: it blurs, leaves a seam, or moves centred text by half a pixel. So:
+
+- **Scaled values are rounded where they are made.** `px()` and `fs()` round to whole pixels. `pad()`, `gap()`,
+  `space()` and `Theme.even()` round to whole **even** pixels, so half of them (centring, half a width, a radius of
+  height / 2) is whole too. A new size or space goes through one of these, never a bare `value * scale`.
+- **Source values sit on the 2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20 …): never 3, 9 or 0.5.
+- **A value computed on screen is rounded.** Centring (`(width - w) / 2`), halves and ratios are wrapped in
+  `Math.round` or `Theme.even`. A bare division in a size or position is a bug.
+- **Sizes that follow text come from rounded theme values** (`controlH`, `lineBody`, `chipH`, `Theme.fs()`), not from
+  `implicitHeight * 1.2`.
+- **Nothing that rests on screen is scaled by a ratio.** A focused or selected item grows by whole pixels with
+  `PixelScale`, not `scale: 1.05`. Brief press and enter scales (0.97, 0.96) that end at 1 are fine.
+- **Text is centred on its cap height** with `CapText`, which rounds its own offset.
+- Video, artwork and the blurred glass bars are scaled by their own rendering and are exempt.
+
+Check at 1280×800 and at a TV size with larger text (1080p Large, 4K Larger), looking at edges: no soft borders, no
+1 px seams, no text a pixel off centre.
+
 ## Colour
 
 ### Strategy
@@ -149,8 +171,8 @@ screen scale × text size (1 on the Deck at Default); a tier takes a share k of 
 | `gap(v)` | 0.6 | Between a title and its text, rows, cards, columns, the parts of a dialog. |
 | `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), hero margins. As much as the type. |
 
-- Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …), never 3 or 9, and come
-  out as **whole, even pixels** (`Theme.even`), so halves (centring) stay whole.
+- Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …) and come out as whole,
+  even pixels (Whole pixels).
 - Controls get their height from text: `Theme.controlH` = a line of body text + 2 × `pad(12)` (44 px on the Deck, 58 at
   1080p Large). Tabs are `tabH`, notice pills `pillH`, badges and count chips `chipH`. A row is its text plus
   `pad(10)` above and below, so bigger text always gets its room.
@@ -217,10 +239,7 @@ Interface sounds are quiet confirmations, never decoration.
 
 - `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. Sizes go through it;
   spacing goes through `pad`, `gap` and `space` (Typography, Space).
-- **Whole pixels only** for anything that rests on screen: no half-pixel sizes, borders or offsets, and no ratio
-  `scale` on a focused or selected item (edges land between pixels and blur or leave seams). Round computed sizes and
-  centring with `Math.round`; grow an item by whole pixels with `PixelScale`. Brief press and enter scales
-  (`0.97`, `0.96`) are fine.
+- **Whole pixels only**, at every screen and text size (Whole pixels).
 - `gutter` is `space(48)` on the sides of every screen (the TV safe area can make it larger). `radius` 8 px for tiles,
   panels and buttons.
 - **Home grid** fills the width between the gutters. Covers stay nearest 150 px, then whole-pixel cells stretch them
@@ -345,8 +364,55 @@ animation that moves something uses `Theme.move()`.
 Animate opacity, scale and position only. Blur stays in the glass bars (half resolution, live only while shown).
 Nothing blurs or filters full-screen layers while video plays.
 
+## Deliberate choices
+
+Calls the maintainer made. They are decisions, not defaults: do not change one without asking. When a later call
+replaces one, edit its line. Newest changes are in the commit history.
+
+### Controls and focus
+
+- **Focus on a list row** is a faint fill with a soft grey 2 px ring, not a white bar. Pills, keys and buttons keep
+  the white focus.
+- **Settings keys:** ◀ ▶ step the value of the focused row, and ◀ on the first value, or on a row with no value, goes
+  back to the categories. B always goes back. Values do not wrap. There is no "press A to edit" mode (tried, dropped:
+  it made rows inconsistent).
+- **On/off is always a switch**, in Settings and in the player panels, never a row whose value reads On or Off.
+- **A focused tab's count** is dark on its chip. A filtered tab shows "shown/total" in the normal chip, with no
+  accent fill.
+- **Search filters** are tabs with count chips, with no separate "N titles" line.
+- **Fullscreen** is a setting (off gives a movable window, F11 works anywhere) and is hidden in Gaming Mode.
+- **Network shares** are mounted by the system and listed in the folder picker. The app does not speak SMB itself.
+- **Folder picker:** an icon column, a divider between places and folders, and a chevron on what opens.
+
+### Text entry and Identify
+
+- **Keyboard:** A to Z, seven to a row, digits on top, no done key (☰, Enter or the Search button finish), and a
+  Paste key only while the clipboard has text.
+- **Field:** the keyboard button sits inside the field before the text and Clear inside at the right. Settings editors
+  have Cancel and Save buttons under the keyboard, not beside the input.
+- **Identify** has two panels. Movie and Series sit beside the title, the original names are plain selectable text,
+  Search is a full-width button under the keyboard with "Use … as title" below it, and result rows are compact with
+  rating, genres and director on one line. Loading shows a breathing magnifier, and covers show a shimmer.
+
+### Words
+
+- **Identify** stays the name of the action (not "Fix match"). Results say "matched".
+- **Technical names kept** where a row states a measurement or a setting: Bitrate, Track, External, Forced,
+  Unknown, Downloaded, Delay, "Back 30 s", Accent color, and the Keyboard and Clear buttons.
+- **HDMI-CEC** keeps its name in messages, with a plain explanation next to it.
+- **One name per idea:** Series, drive, Close on error dialogs, "Resume 29:33". The quit dialog asks only
+  "Quit Kinazala?".
+
+### Layout and product
+
+- **Hero spacing:** the gap between the logo and the metadata row is the same for a logo and for the text fallback.
+- **Qt stays on 6.11** (the KDE runtime has no 6.12).
+- **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.
+- **README Usage** names the TMDB key and nothing else about first start.
+
 ## Checking a change
 
 - Fullscreen at 1280×800 (`flatpak run org.kinazala.Kinazala --script "…; shot <file>"`), and a TV size when layout changes.
+- Whole pixels at both sizes (Whole pixels).
 - New colour pairs: compute the contrast ratio.
 - `scripts/check.sh` before committing. qmllint must be clean.
