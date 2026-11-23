@@ -19,6 +19,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.
 - Settings, Remote and controller, Ask before quitting (on by default): off lets B on Home close the app at once.
 - Settings: Covers per row (Auto, 5 to 8) in Appearance. Posters are fetched at a size that keeps the covers sharp for it and for the screen.
+- Settings, Appearance, Display (Auto, Handheld, TV): Auto now reads the connected screens instead of testing for 1280×800, so a TV at that size or a handheld at 1080p gets the right text size, safe area and volume button. Settings, About lists what it read.
 - Search: the recent searches end in a Clear entry, and sit right under the field, above the filters.
 - Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, a generated README banner with version, license and Qt pills, and the `next` branch workflow in CONTRIBUTING.md.
 

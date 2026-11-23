@@ -152,8 +152,8 @@ Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), 
 ### Text size and big screens
 
 A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance → Text
-size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large off the Deck's own screen (the TV safe-area test) and Default on
-the Deck. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
+size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large on a TV (see Display, below) and Default on a
+handheld. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
 0.75, page and display 0.5 (already big).
 
 | | Deck | 1080p, Large | 4K, Large |
@@ -437,6 +437,11 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Covers follow the screen, not the text size**: seven across on a TV by default, though Android TV suggests about five. Settings,
   Appearance, "Covers per row" (Auto, 5 to 8) lets people choose; a count the screen can't fit is held back, never squeezed.
 - **TV safe area:** 5% at the sides, as Android TV; top and bottom keep tvOS's 60 pt.
+- **Display** (Auto, Handheld, TV) decides the Auto of text size, TV safe area and volume button together, since all three
+  mean "watched from across a room". Auto reads the kernel's display connectors (an external screen alone, or the only one showing, means TV; only
+  the built-in panel means handheld; a sleeping screen never changes the answer), not the pixel count or ppi: under gamescope Qt reports a made-up 96 ppi, and a TV can
+  have the Deck's resolution. The screen size is the fallback when the connectors can't be read. Settings, About shows what
+  was read, for checking on a TV.
 - **Qt stays on 6.11** (the KDE runtime has no 6.12).
 - **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.
 - **README Usage** names the TMDB key and nothing else about first start.

@@ -240,6 +240,17 @@ LibraryPage {
                      settings.textSize = n
                      return true
                  } })
+        r.push({ label: qsTr("Display"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, adjustable: true,
+                 value: function() { return settings.display === "tv" ? qsTr("TV") : settings.display === "handheld" ? qsTr("Handheld") : qsTr("Auto") },
+                 detail: qsTr("Where you are watching. Auto reads the connected screen. It sets the text size, TV safe area and volume button for you."),
+                 options: function() { return [qsTr("Auto"), qsTr("Handheld"), qsTr("TV")] },
+                 choose: function(i) { settings.display = ["auto", "handheld", "tv"][i] },
+                 adjust: function(dir) {
+                     const n = page.stepKey(["auto", "handheld", "tv"], settings.display || "auto", dir)
+                     if (n === null) return false
+                     settings.display = n
+                     return true
+                 } })
         r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on for TVs."),
@@ -298,6 +309,15 @@ LibraryPage {
         let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
         r.push({ label: appName, value: function() { return appVersion } })
+        // What the app saw of the screen, for working out why a TV looks wrong.
+        r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + app.textSize },
+                 detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
+        r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("TV") : qsTr("Handheld") },
+                 detail: displayInfo.reason })
+        r.push({ label: qsTr("Using"), value: function() { return (displayInfo.handheld ? qsTr("Handheld") : qsTr("TV")) + (settings.display === "auto" ? "" : qsTr(" (set by you)")) } })
+        for (const o of displayInfo.outputs)
+            r.push({ label: qsTr("Output"), value: function() { return o } })
+        r.push({ label: qsTr("Device"), value: function() { return displayInfo.device || qsTr("Unknown") } })
         return r
     }
 

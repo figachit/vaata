@@ -73,7 +73,10 @@ class AppSettings : public QObject {
     KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())
     // Searches that led to a title, newest first (at most 6).
     KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
-    // TV safe area: "auto" (on when not on the Deck's own screen), "on", "off".
+    // Where the app is shown: "auto" (read from the connected screen), "handheld" or "tv". Auto text size, the TV safe area and the
+    // volume button follow it.
+    KZ_SETTING(QString, display, Display, "ui/display", QStringLiteral("auto"))
+    // TV safe area: "auto" (on with a TV), "on", "off".
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     // Short sounds for moving around, pressing, toggles and notices.
     KZ_SETTING(bool, uiSounds, UiSounds, "ui/sounds", true)
