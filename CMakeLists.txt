@@ -101,6 +101,7 @@ add_library(kinazala_app STATIC
     src/input/CecDevice.cpp
     src/input/KeyInjector.cpp
     src/subs/OpenSubtitlesClient.cpp
+    src/About.cpp
     src/ScreenInhibitor.cpp
     src/ScriptRunner.cpp
     src/SteamArtwork.cpp
@@ -197,6 +198,8 @@ qt_add_qml_module(kinazala
         qml/Aurora.qml
         qml/HoldAction.qml
         qml/HoldMouseArea.qml
+        qml/CaretBlink.qml
+        qml/CreditsDialog.qml
         qml/ArtworkPicker.qml
         qml/GridOptions.qml
         qml/RemovedTitles.qml
@@ -249,11 +252,20 @@ foreach(t tst_input tst_player tst_opensubtitles)
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 
+# The versions and licenses shown in About, held to the Flatpak manifest.
+add_executable(tst_about tests/tst_about.cpp)
+target_link_libraries(tst_about PRIVATE kinazala_app Qt6::Test)
+target_compile_definitions(tst_about PRIVATE KINAZALA_MANIFEST="${CMAKE_SOURCE_DIR}/org.kinazala.Kinazala.yml")
+kinazala_dev_options(tst_about)
+add_test(NAME tst_about COMMAND tst_about)
+
 # Qt Quick Tests for the QML logic with no C++ behind it. They run copies of the real Theme.qml and HoldAction.qml as
 # one module (KinazalaUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 configure_file(qml/Theme.qml ${QMLTEST_DIR}/KinazalaUnderTest/Theme.qml COPYONLY)
 configure_file(qml/HoldAction.qml ${QMLTEST_DIR}/KinazalaUnderTest/HoldAction.qml COPYONLY)
+configure_file(qml/CaretBlink.qml ${QMLTEST_DIR}/KinazalaUnderTest/CaretBlink.qml COPYONLY)
+configure_file(qml/CoverGridLayout.qml ${QMLTEST_DIR}/KinazalaUnderTest/CoverGridLayout.qml COPYONLY)
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/KinazalaUnderTest/qmldir COPYONLY)
 add_executable(tst_qml tests/tst_qml.cpp)
 target_link_libraries(tst_qml PRIVATE Qt6::QuickTest Qt6::Quick)

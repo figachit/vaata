@@ -17,14 +17,20 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.
+- Settings, About: mpv, FFmpeg and Qt versions, and a Licenses and credits dialog with every library, font, icon and sound set and the TMDB notice.
+- The text caret blinks (steady with Reduce motion).
 - Settings, Remote and controller, Ask before quitting (on by default): off lets B on Home close the app at once.
-- Settings: Covers per row (Auto, 5 to 8) in Appearance. Posters are fetched at a size that keeps the covers sharp for it and for the screen.
+- Settings: Covers per row (Auto, 5 to 9) in Appearance. Posters are fetched at a size that keeps the covers sharp for it and for the screen.
 - Settings, Appearance, Display (Auto, Handheld, TV): Auto now reads the connected screens instead of testing for 1280×800, so a TV at that size or a handheld at 1080p gets the right text size, safe area and volume button. Settings, About lists what it read.
 - Search: the recent searches end in a Clear entry, and sit right under the field, above the filters.
 - Docs standard: LICENSE (GPL-3.0-or-later), CHANGELOG, CONVENTIONS, a docs lint in CI, a generated README banner with version, license and Qt pills, and the `next` branch workflow in CONTRIBUTING.md.
 
 ### Changed
 
+- A focused list row (Settings, player panels, pickers, Identify) is marked by a fill without a ring; High contrast keeps the ring.
+- Settings rows are roomier on a TV, and roomier again above 1080p. The Deck keeps its row height.
+- Tab counts use inverse colors for contrast.
+- Empty categories have a short title, and two-sentence messages put each sentence on its own line.
 - After Android TV's design guidelines: action rows in Settings (Add folder…, Update library) are plain rows instead of a button inside a row, the TV safe area is 5% at the sides, and the Home and title page backdrops are cropped from the top right so the subject stays clear of the text.
 - File info: the four figures wrap and are measured with a margin, so a long file type is no longer cut off. Identify results fade out at the edge where more rows are hidden, as the panels do.
 - On/off options in the player panels (Night mode, Use my style) are switches like in Settings, and the focused row's ring is a softer grey instead of near white.

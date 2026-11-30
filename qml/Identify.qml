@@ -148,7 +148,7 @@ LibraryPage {
                 radius: Theme.radius
                 border.width: cur ? Theme.ringRowWidth : 0
                 border.color: Theme.ringRow
-                color: cur ? Theme.fillRow : (nameMouse.containsMouse && app.hoverAt(nameMouse)) ? Theme.fillSubtle : "transparent"
+                color: cur ? Theme.fillRow : (nameMouse.containsMouse && app.hoverAt(nameMouse)) ? Theme.fillRowHover : "transparent"
                 Text {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter

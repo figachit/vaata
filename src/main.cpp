@@ -13,6 +13,7 @@
 #include <QtConcurrent>
 #include <clocale>
 
+#include "About.h"
 #include "ScreenInhibitor.h"
 #include "ScriptRunner.h"
 #include "SteamArtwork.h"
@@ -81,10 +82,12 @@ int main(int argc, char *argv[])
                      [&]() { settings.cecEnabled() ? cec.start() : cec.stop(); });
 
     DisplayInfo displayInfo(&settings);
+    About about;
 
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty("settings", &settings);
+    ctx->setContextProperty("about", &about);
     ctx->setContextProperty("displayInfo", &displayInfo);
     ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
 

@@ -52,9 +52,9 @@ Rectangle {
     }
 
     width: formRow.list.width
-    height: Theme.even(Math.max(Theme.controlH + Theme.pad(8), texts.height + 2 * Theme.pad(10), control.height + 2 * Theme.pad(10)))
+    height: Theme.even(Math.max(Theme.formRowMin, texts.height + 2 * Theme.formRowPad, control.height + 2 * Theme.pad(10)))
     radius: Theme.radius
-    color: cur ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
+    color: cur ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillRowHover : "transparent"
 
     border.width: cur ? Theme.ringRowWidth : 0
     border.color: Theme.ringRow
@@ -71,7 +71,7 @@ Rectangle {
     Column {
         id: texts
         anchors { left: parent.left; leftMargin: Theme.pad(14); right: control.left; rightMargin: Theme.pad(24); verticalCenter: parent.verticalCenter }
-        spacing: Theme.pad(2)
+        spacing: Theme.formRowSpacing
         Text {
             width: parent.width
             text: formRow.isButton ? (formRow.value || formRow.r.label) : formRow.r.label

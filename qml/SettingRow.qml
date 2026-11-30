@@ -33,7 +33,7 @@ Rectangle {
     radius: Theme.radius
     border.width: current ? Theme.ringRowWidth : 0
     border.color: Theme.ringRow
-    color: current ? Theme.fillRow : mouse.pressed && !plain ? Theme.fillSelected : hovered && !plain ? Theme.fillSubtle : "transparent"
+    color: current ? Theme.fillRow : mouse.pressed && !plain ? Theme.fillSelected : hovered && !plain ? Theme.fillRowHover : "transparent"
 
     MouseArea {
         id: mouse

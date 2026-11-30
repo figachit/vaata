@@ -41,6 +41,7 @@ Window {
     // Text size: Auto is Large on a TV and Default on a handheld. Larger is 1.2 (see Theme.fs for what each role takes of it).
     readonly property string textSize: settings.textSize === "auto" || !settings.textSize
                                        ? (handheld ? "default" : "large") : settings.textSize
+    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.handheld, Theme.scale) }
     Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.2 : app.textSize === "large" ? 1.1 : 1.0 }
 
     // Always the title page; an episode opens its show's, on that episode.

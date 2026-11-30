@@ -265,10 +265,10 @@ LibraryPage {
         r.push({ label: qsTr("Covers per row"), defaultText: qsTr("Auto"), changed: function() { return settings.coverColumns !== 0 }, adjustable: true,
                  value: function() { return settings.coverColumns === 0 ? qsTr("Auto") : String(settings.coverColumns) },
                  detail: qsTr("How many covers fit across. Auto picks for your screen; a small screen shows fewer than you ask for."),
-                 options: function() { return [qsTr("Auto"), "5", "6", "7", "8"] },
-                 choose: function(i) { settings.coverColumns = [0, 5, 6, 7, 8][i] },
+                 options: function() { return [qsTr("Auto"), "5", "6", "7", "8", "9"] },
+                 choose: function(i) { settings.coverColumns = [0, 5, 6, 7, 8, 9][i] },
                  adjust: function(dir) {
-                     const n = page.stepKey([0, 5, 6, 7, 8], settings.coverColumns, dir)
+                     const n = page.stepKey([0, 5, 6, 7, 8, 9], settings.coverColumns, dir)
                      if (n === null) return false
                      settings.coverColumns = n
                      return true
@@ -309,6 +309,10 @@ LibraryPage {
         let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
         r.push({ label: appName, value: function() { return appVersion } })
+        r.push({ label: "mpv", value: function() { return about.mpvVersion() } })
+        r.push({ label: "FFmpeg", value: function() { return about.ffmpegVersion() } })
+        r.push({ label: "Qt", value: function() { return about.qtVersion() } })
+        r.push({ label: qsTr("Licenses and credits"), value: function() { return "" }, action: function() { creditsDialog.open() } })
         // What the app saw of the screen, for working out why a TV looks wrong.
         r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + app.textSize },
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
@@ -371,11 +375,11 @@ LibraryPage {
                 readonly property bool sel: index === page.section
                 readonly property bool lit: sel && nav.activeFocus
                 width: nav.width
-                height: Theme.controlH + Theme.pad(2)
+                height: Theme.navRowH
                 radius: Theme.radius
                 border.width: lit ? Theme.ringRowWidth : 0
                 border.color: Theme.ringRow
-                color: lit ? Theme.fillRow : sel ? Theme.fillSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillSubtle : "transparent"
+                color: lit ? Theme.fillRow : sel ? Theme.fillRowSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillRowHover : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 Row {
                     anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
@@ -508,6 +512,8 @@ LibraryPage {
                  .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])
                  .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
     }
+
+    CreditsDialog { id: creditsDialog; z: 10 }
 
     // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.
     Modal {

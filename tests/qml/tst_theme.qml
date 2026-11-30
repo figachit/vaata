@@ -122,4 +122,20 @@ TestCase {
         compare(Theme.accentEntry("nope").k, Theme.accents[0].k)
         compare(Theme.accentEntry("sky").k, "sky")
     }
+
+    // Settings rows: compact on a handheld, comfortable on a TV up to about 1080p, roomy above.
+    function test_density_data() {
+        return [{ tag: "Deck", handheld: true, scale: 1.0, d: 0 }, { tag: "large handheld", handheld: true, scale: 1.5, d: 0 },
+                { tag: "720p TV", handheld: false, scale: 0.9, d: 1 }, { tag: "1080p TV", handheld: false, scale: 1.35, d: 1 },
+                { tag: "1440p", handheld: false, scale: 1.8, d: 2 }, { tag: "4K", handheld: false, scale: 2.7, d: 2 }]
+    }
+    function test_density(data) { compare(Theme.densityFor(data.handheld, data.scale), data.d) }
+    function test_rowHeightsOnTheDeckSize() {
+        const want = [[52, 10, 46], [60, 14, 54], [68, 18, 60]]
+        for (let d = 0; d < 3; ++d) {
+            Theme.density = d
+            compare([Theme.formRowMin, Theme.formRowPad, Theme.navRowH], want[d])
+        }
+        Theme.density = 0
+    }
 }

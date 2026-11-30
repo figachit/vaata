@@ -114,7 +114,7 @@ Checked with computed ratios: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bo
 | `textFaint` on `surface` / `surfaceHi` | 4.8 / 4.1 (captions on raised surfaces only) |
 | `accentText` (dark) on the six accents | 5.9 to 9.8 |
 | White on `dangerFill` | 4.9 |
-| Count on the focused tab pill's chip (`bg` on a black 12% chip) | 13 |
+| Count on a tab's chip: `bg` on `textDim`, `bg` on `text`, `text` on `bg` | 8.5 / 17.6 / 17.6 |
 
 - `accentText` picks dark or white, whichever contrasts more (`Theme.contrast()`). A new accent needs no case.
 - A fill and a text colour are separate tokens when one value can't pass both (`danger` / `dangerFill`).
@@ -262,10 +262,11 @@ Interface sounds are quiet confirmations, never decoration.
   its edge, so dark art doesn't melt into the background.
 - **Pills** (tabs, selections): focused = `text` fill with dark text; selected while focus is elsewhere =
   `fillSelected`; hover = `fillControl`.
-- **List rows** (Settings rows and categories, player panel rows, pickers, Identify lists): focused = a faint fill
-  (`fillRow`, 5%) and a 2 px soft grey ring inside the edge (`ringRow`, `textDim` at 80%). The text keeps its colors, the help text steps up
-  one level (`textFaint` to `textDim`) so it stays readable, and the controls in the row keep their normal look. A
-  row that is selected while focus is elsewhere uses `fillSelected`, hover `fillSubtle`.
+- **List rows** (Settings rows and categories, player panel rows, pickers, Identify lists): focused = a fill
+  (`fillRow`, white 14%), with no ring. The text keeps its colors, the help text steps up one level (`textFaint` to
+  `textDim`) so it stays readable, and the controls in the row keep their normal look. A row that is selected while
+  focus is elsewhere uses `fillRowSelected` (8%), hover `fillRowHover` (5%). The fill is about 1.5:1 on `bg`, a
+  chosen exception to the 3:1 rule; High contrast adds a 2 px ring inside the edge (`ringRow`).
 - **Glass bars** (`GlassPanel`): the Home category bar and the hint strip while browsing. A blurred, tinted live
   copy of the grid (half resolution, `bg` base, tint `bg` at 62%). Margins keep the focused cover and the first
   and last rows clear of the bars.
@@ -279,7 +280,7 @@ from scale, outline, glow and colour; the app uses scale (in whole pixels), outl
 | Part | Focused |
 |---|---|
 | Covers, stills, wide tiles, chapter tiles | Grow by about 16 px (whole pixels, `PixelScale`), 3 px `text` ring outside |
-| List rows (Settings, panels, pickers, Identify) | `fillRow` and a 2 px `ringRow` ring inside the edge, text unchanged |
+| List rows (Settings, panels, pickers, Identify) | `fillRow`, text unchanged (High contrast adds the `ringRow` ring) |
 | Pills, tabs, buttons, keyboard keys, field buttons | `text` fill with `bg` content |
 | Text field | Lifts a notch (`fillControl`), caret in the accent |
 | Seek bar | Turns to the accent |
@@ -308,7 +309,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 
 ### Text entry
 
-`EntryField` is the one place typed text shows. It spans exactly the keyboard's width, so its edges line up with the keys. The keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on); the focused one fills white and names itself, since the Deck has no hover. The focused field lifts a notch (no outline) and its caret takes the accent. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), with digits on top.
+`EntryField` is the one place typed text shows. It spans exactly the keyboard's width, so its edges line up with the keys. The keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on); the focused one fills white and names itself, since the Deck has no hover. The focused field lifts a notch (no outline) and its caret takes the accent and blinks, 500 ms on and off (`CaretBlink`): solid while typing or moving it, steady with Reduce motion. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), with digits on top.
 
 ### New titles and episodes
 
@@ -322,9 +323,12 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Player cards** (Audio, Subtitles): a rounded card at the right, inset by the gutter, as tall as its content (at most ~70%), growing from the bottom-right button (scale 0.96 + fade). The video isn't dimmed, so changes show live.
 - **Seek bar:** white, accent only while focused or hovered. While scrubbing, a pill above the knob shows the target time. With chapters the bar is one piece per chapter, cut by a 2 px gap at each chapter start, with square ends (no tick marks). A gap is left out where its piece would be under 8 px wide, so a very short chapter or very many never turn it into dust. The fill runs through the gaps. A selected chapter's piece grows by 4 px and takes `trackLit`. The volume level shows as a bar above its button while focused.
 - **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default, size 44 at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom. Styled ASS subtitles keep their own fonts.
-- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do, at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
+- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do (two get a line each, with an explicit break in the string), at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
 - **TV safe area:** text and controls keep 5% from the sides (Android TV's overscan margin, 96 px at 1080p) and 60 pt from top and bottom of a 1920×1080 picture (tvOS, scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and the old one must not show through when the fade ends.
+- **Settings row height** follows the screen (`Theme.density`): compact on a handheld (52 px, 58 with help, on the
+  Deck), comfortable on a TV up to about 1080p (as 60 and 68 at Deck size), roomy above that (68 and 76). Category
+  rows grow with it. Player panels and other lists keep their own height.
 - **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label.
 - **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
@@ -388,8 +392,13 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ### Controls and focus
 
-- **Focus on a list row** is a faint fill with a soft grey 2 px ring, not a white bar. Pills, keys and buttons keep
-  the white focus.
+- **Focus on a list row** is a fill alone, not a ring (the ring read as too intense) and not a white bar. Its low
+  contrast was accepted; High contrast keeps the ring. Pills, keys and buttons keep the white focus.
+- **Tab count chips** invert against their surroundings in two steps: grey at rest, white when selected, dark on the
+  focused tab.
+- **Settings row height** has three sizes by screen (compact on the Deck, comfortable, roomy on bigger screens). The
+  extra whitespace is for Settings only.
+- **Caret** blinks.
 - **Settings keys:** ◀ ▶ step the value of the focused row, and ◀ on the first value, or on a row with no value, goes
   back to the categories. B always goes back. Values do not wrap. There is no "press A to edit" mode (tried, dropped:
   it made rows inconsistent).
@@ -429,6 +438,11 @@ replaces one, edit its line. Newest changes are in the commit history.
   "Quit Kinazala?".
 
 ### Layout and product
+
+- **Covers per row** goes up to 9, and the minimum cover is 110 px so the Deck really shows 9.
+- **Titles under covers** has no show or hide animation: the switch is in Settings, where the grid can't be seen.
+- **About** shows the app, mpv, FFmpeg and Qt versions, and "Licenses and credits" opens a dialog (not a page) that lists everything else,
+  left aligned, one compact line each.
 
 - **Immersive list** is the name of Home's backdrop, info and row (`ImmersiveBackdrop`, `ImmersiveInfo`, `ImmersiveRow`),
   after Android TV's pattern. The backdrop is cropped from the top right so the subject stays clear of the text.

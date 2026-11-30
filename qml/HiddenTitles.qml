@@ -52,7 +52,7 @@ LibraryPage {
         visible: grid.count === 0
         art: "hidden"
         title: qsTr("No hidden titles")
-        message: qsTr("Hold A on a title and choose Hide. Hidden titles show up here.")
+        message: qsTr("Hold A on a title and choose Hide.\nHidden titles show up here.")
     }
 
     HintBar {

@@ -17,7 +17,7 @@ QtObject {
     // Covers per row from Settings (0 = Auto). A chosen count is held back where covers would get smaller than coverFloor,
     // and its covers are not capped at coverMax: fewer columns means bigger covers.
     readonly property int wanted: settings.coverColumns
-    readonly property int coverFloor: Theme.px(112)
+    readonly property int coverFloor: Theme.px(110)
     readonly property int columns: wanted > 0 ? Math.max(1, Math.min(wanted, Math.floor((span + minGap) / (coverFloor + minGap))))
                                               : Math.max(1, Math.floor((span + minGap) / (coverMin + minGap)))
     readonly property int coverWidth: Math.max(1, Math.floor(Math.min(wanted > 0 ? span : coverMax, (span - minGap * (columns - 1)) / columns)))

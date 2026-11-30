@@ -155,10 +155,19 @@ QtObject {
     readonly property int radius: px(8)
     // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
     readonly property int coverRadius: px(4)
-    // The focused row of a list (Settings, panels, pickers): a faint fill and a light 2 px ring inside its edge, with the text left as it is.
-    readonly property color fillRow: Qt.rgba(1, 1, 1, 0.05)
-    readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)   // 5.5:1 on the background, softer than white
-    readonly property int ringRowWidth: even(px(2))
+    // The focused row of a list (Settings, panels, pickers): a fill, with the text left as it is. High contrast adds a light 2 px ring inside its edge, since the fill alone is faint. A row selected while focus is elsewhere, and a hovered one, stay dimmer than the focused row.
+    readonly property color fillRow: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color fillRowSelected: fillSubtle
+    readonly property color fillRowHover: Qt.rgba(1, 1, 1, 0.05)
+    readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)
+    readonly property int ringRowWidth: highContrast ? even(px(2)) : 0
+    // Settings rows get more room on bigger screens: 0 compact (a handheld), 1 comfortable (a TV up to about 1080p), 2 roomy (above). Main sets it.
+    property int density: 0
+    function densityFor(handheld, scale) { return handheld ? 0 : scale < 1.6 ? 1 : 2 }
+    readonly property int formRowMin: controlH + pad([8, 16, 24][density])   // a row's least height
+    readonly property int formRowPad: pad([10, 14, 18][density])             // above and below its label and help
+    readonly property int formRowSpacing: pad([2, 4, 4][density])            // between label and help
+    readonly property int navRowH: controlH + pad([2, 10, 16][density])      // a Settings category
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550

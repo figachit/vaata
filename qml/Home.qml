@@ -292,7 +292,7 @@ FocusScope {
                      : qsTr("Your library is empty")
                 message: library.scanning ? qsTr("Titles appear as they're found; a big drive takes a minute.")
                        : away.length > 0 ? qsTr("Plug the drive back in to get your titles and watch progress.")
-                       : qsTr("Add a folder with your movies or TV shows. %1 sorts the episodes for you.").arg(appName)
+                       : qsTr("Add a folder with your movies or TV shows.\n%1 sorts the episodes for you.").arg(appName)
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()

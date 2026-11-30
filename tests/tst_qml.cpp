@@ -1,4 +1,4 @@
-// Qt Quick Tests (tests/qml/tst_*.qml) for the QML logic that has no C++ behind it: Theme's helpers and HoldAction.
+// Qt Quick Tests (tests/qml/tst_*.qml) for the QML logic that has no C++ behind it: Theme's helpers, HoldAction, CaretBlink and the cover grid's layout.
 // They load copies of the real files from KINAZALA_QMLTEST_DIR (see CMakeLists.txt), with stand-ins for the
 // context properties the app provides.
 #include <QQmlContext>
@@ -37,6 +37,21 @@ private:
     QStringList m_played;
 };
 
+// What CoverGridLayout reads from `settings`.
+class SettingsStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(int coverColumns MEMBER m_columns NOTIFY changed)
+    Q_PROPERTY(bool coverTitles MEMBER m_titles NOTIFY changed)
+public:
+    using QObject::QObject;
+signals:
+    void changed();
+
+private:
+    int m_columns = 0;
+    bool m_titles = true;
+};
+
 class Setup : public QObject {
     Q_OBJECT
 public slots:
@@ -45,6 +60,7 @@ public slots:
         engine->addImportPath(QStringLiteral(KINAZALA_QMLTEST_DIR));
         engine->rootContext()->setContextProperty(QStringLiteral("app"), new AppStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("sounds"), new SoundsStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("settings"), new SettingsStub(engine));
     }
 };
 } // namespace

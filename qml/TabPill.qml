@@ -67,16 +67,15 @@ Rectangle {
             height: Theme.chipH
             width: Math.max(height, chipText.implicitWidth + 2 * Theme.pad(8))
             radius: height / 2
-            // Solid, so the number reads over any backdrop (a translucent
-            // chip on a translucent tab vanished on light ones); on the lit
-            // (white) tab, a shade of it.
-            color: pill.lit ? Qt.rgba(0, 0, 0, 0.12) : Theme.surfaceHi
+            // Solid and the opposite of its surroundings, so the number reads over any backdrop: grey at rest, white on
+            // the selected tab, dark on the lit (white) one.
+            color: pill.lit ? Theme.bg : pill.sel ? Theme.text : Theme.textDim
             Behavior on color { ColorAnimation { duration: Theme.anim } }
             CapText {
                 id: chipText
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 text: pill.count
-                color: pill.lit ? Theme.bg : pill.sel ? Theme.text : Theme.textDim   // 13:1 on the lit tab's chip
+                color: pill.lit ? Theme.text : Theme.bg   // 8.5:1 or better on each chip
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 font.family: Theme.font
                 font.pixelSize: Theme.fontCaption
