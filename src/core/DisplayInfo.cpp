@@ -19,9 +19,10 @@ QString readLine(const QString &path)
 
 bool isInternal(const QString &name)
 {
-    return name.startsWith(QLatin1String("eDP")) || name.startsWith(QLatin1String("LVDS")) || name.startsWith(QLatin1String("DSI"));
+    return name.startsWith(QLatin1String("eDP")) || name.startsWith(QLatin1String("LVDS"))
+        || name.startsWith(QLatin1String("DSI"));
 }
-}
+} // namespace
 
 DisplayInfo::DisplayInfo(AppSettings *settings, QObject *parent)
     : QObject(parent)
@@ -98,7 +99,8 @@ QList<DisplayInfo::Output> DisplayInfo::readOutputs(const QString &sysRoot)
 QString DisplayInfo::readDevice(const QString &sysRoot)
 {
     const QString dir = sysRoot + QLatin1String("/class/dmi/id/");
-    return (readLine(dir + QLatin1String("sys_vendor")) + QLatin1Char(' ') + readLine(dir + QLatin1String("product_name"))).trimmed();
+    return (readLine(dir + QLatin1String("sys_vendor")) + QLatin1Char(' ') + readLine(dir + QLatin1String("product_name")))
+        .trimmed();
 }
 
 DisplayInfo::Verdict DisplayInfo::classify(const QList<Output> &outputs, QSize screen)
@@ -114,22 +116,24 @@ DisplayInfo::Verdict DisplayInfo::classify(const QList<Output> &outputs, QSize s
             external = &o;
     }
     if (external && !panel)
-        return { true, QStringLiteral("%1 is connected and there is no built-in panel.").arg(external->name), true };
+        return {true, QStringLiteral("%1 is connected and there is no built-in panel.").arg(external->name), true};
     if (panel && !external)
-        return { false, QStringLiteral("Only the built-in panel (%1) is connected.").arg(panel->name), true };
+        return {false, QStringLiteral("Only the built-in panel (%1) is connected.").arg(panel->name), true};
     if (panel && external) {
         // A dock leaves the built-in panel "connected" but switched off. Which one shows the picture decides.
         if (external->enabled && !panel->enabled)
-            return { true, QStringLiteral("%1 is showing and the built-in panel is off.").arg(external->name), true };
+            return {true, QStringLiteral("%1 is showing and the built-in panel is off.").arg(external->name), true};
         if (panel->enabled && !external->enabled)
-            return { false, QStringLiteral("The built-in panel is showing and %1 is not.").arg(external->name), true };
+            return {false, QStringLiteral("The built-in panel is showing and %1 is not.").arg(external->name), true};
     }
     // Nothing readable (no sysfs in the sandbox), both showing (mirrored or extended) or both asleep: the screen size
     // is the next best clue.
     const bool deck = screen == QSize(1280, 800);
-    const QString why = panel ? QStringLiteral("Both the built-in panel and %1 are connected and it is unclear which shows").arg(external->name)
-                              : QStringLiteral("No display information is readable");
-    return { !deck, why + QStringLiteral(", so the screen size decides (%1 × %2).").arg(screen.width()).arg(screen.height()), false };
+    const QString why = panel
+        ? QStringLiteral("Both the built-in panel and %1 are connected and it is unclear which shows").arg(external->name)
+        : QStringLiteral("No display information is readable");
+    return {!deck, why + QStringLiteral(", so the screen size decides (%1 × %2).").arg(screen.width()).arg(screen.height()),
+            false};
 }
 
 void DisplayInfo::refresh()

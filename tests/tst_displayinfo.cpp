@@ -78,7 +78,7 @@ private slots:
 
     void bothConnectedAndUnclearIsAGuessFromTheScreenSize()
     {
-        for (const char *state : { "enabled", "disabled" }) { // both showing, or both asleep
+        for (const char *state : {"enabled", "disabled"}) { // both showing, or both asleep
             QTemporaryDir root;
             connector(root, "eDP-1", "connected", state);
             connector(root, "DP-1", "connected", state);
@@ -108,9 +108,9 @@ private slots:
 
     void describesAnOutput()
     {
-        QCOMPARE(DisplayInfo::describe({ "eDP-1", true, true, true, 10, 15 }), QStringLiteral("eDP-1: in use, 10 × 15 cm"));
-        QCOMPARE(DisplayInfo::describe({ "DP-1", false, false, false, 0, 0 }), QStringLiteral("DP-1: not connected"));
-        QCOMPARE(DisplayInfo::describe({ "HDMI-A-1", true, false, false, 0, 0 }), QStringLiteral("HDMI-A-1: connected, off"));
+        QCOMPARE(DisplayInfo::describe({"eDP-1", true, true, true, 10, 15}), QStringLiteral("eDP-1: in use, 10 × 15 cm"));
+        QCOMPARE(DisplayInfo::describe({"DP-1", false, false, false, 0, 0}), QStringLiteral("DP-1: not connected"));
+        QCOMPARE(DisplayInfo::describe({"HDMI-A-1", true, false, false, 0, 0}), QStringLiteral("HDMI-A-1: connected, off"));
     }
 };
 
