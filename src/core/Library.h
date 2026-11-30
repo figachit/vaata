@@ -129,6 +129,10 @@ public:
     // Answers artworkOptionsReady with {posters, backdrops}, each {thumb, path}. Newest request only.
     Q_INVOKABLE void artworkOptions(const QString &type, int id);
     Q_INVOKABLE void cancelArtworkOptions();
+    // The widest a cover shows, in device pixels. When that needs a bigger (or allows a smaller) TMDB poster, the posters are fetched again.
+    Q_INVOKABLE void setCoverWidth(int pixels);
+    // The smallest TMDB poster size at least `pixels` wide, never under w342 (the card's headroom for sharp scaling).
+    static QString posterSizeFor(int pixels);
     // Thumbnails stay on disk a couple of days. previewFor() gives the file URL once kept, else "".
     Q_INVOKABLE QString previewFor(const QString &thumbUrl) const;
     // kind "poster" or "fanart"; path is TMDB's image path.
@@ -211,10 +215,11 @@ private:
     void fetchSeasons(int showId, int tmdbId, bool refresh = false);
     void applySeason(int showId, int season, const QJsonObject &json, bool refresh);
     bool wantsTmdbImage(const QString &file, const QString &storedPath, const QString &tmdbPath) const;
-    void setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath, const char *size);
+    void setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath, const QString &size);
     void localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *episodes);
     void setImage(const QString &table, int id, const QString &column, const QString &url);
     QString backdropSize() const;
+    QString posterSize() const;
     void applyExtras(const QString &table, int id, const QJsonObject &json, bool refresh = false);
     void setSeasonPoster(int showId, int season, const QString &tmdbPath);
     // Cache file, not a poster.jpg beside the video.

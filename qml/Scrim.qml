@@ -12,7 +12,8 @@ Rectangle {
 
     function stop(t) {
         const s = t * t * (3 - 2 * t)
-        return Qt.rgba(tone.r, tone.g, tone.b, from + (to - from) * s)
+        const a = from + (to - from) * s
+        return Qt.rgba(tone.r, tone.g, tone.b, Theme.highContrast ? a + (1 - a) * 0.35 : a)   // high contrast: the art darker under text
     }
     function at(t) { return start + (end - start) * t }
 

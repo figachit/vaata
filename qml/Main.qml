@@ -20,17 +20,28 @@ Window {
 
     Binding { target: Theme; property: "accentName"; value: settings.accentColor }
     Binding { target: Theme; property: "reduceMotion"; value: settings.reduceMotion }
+    Binding { target: Theme; property: "highContrast"; value: settings.highContrast }
+    // Posters are fetched wide enough for the covers (Covers per row, screen size). The wait keeps a window being dragged from refetching them.
+    CoverGridLayout { id: coverSizer; span: app.width - Theme.gutter * 2 }
+    Timer {
+        id: coverSizeTimer
+        interval: 1500; running: true
+        onTriggered: library.setCoverWidth(Math.ceil(coverSizer.coverWidth * 1.15 * Screen.devicePixelRatio))
+    }
+    Connections { target: coverSizer; function onCoverWidthChanged() { coverSizeTimer.restart() } }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
-    // The Deck's panel is 1280×800. Any other screen is taken to be a TV or monitor that may crop the edges.
-    readonly property bool onDeckScreen: Screen.width === 1280 && Screen.height === 800
-    readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !onDeckScreen)
+    // Handheld (the device's own screen, in your hands) or TV (a TV or monitor, from across the room, that may crop the edges).
+    // The Display setting, or else what displayInfo reads from the connected screens.
+    readonly property bool handheld: displayInfo.handheld
+    readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !handheld)
     // On a TV its remote sets the volume, so the player's button goes (Auto).
-    readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && onDeckScreen)
-    Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 80 / 1920 : 0 }
+    readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && handheld)
+    Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 0.05 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    // Text size: Auto is Large on a TV and Default on the Deck. Larger is 1.2 (see Theme.fs for what each role takes of it).
+    // Text size: Auto is Large on a TV and Default on a handheld. Larger is 1.2 (see Theme.fs for what each role takes of it).
     readonly property string textSize: settings.textSize === "auto" || !settings.textSize
-                                       ? (onDeckScreen ? "default" : "large") : settings.textSize
+                                       ? (handheld ? "default" : "large") : settings.textSize
+    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.handheld, Theme.scale) }
     Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.2 : app.textSize === "large" ? 1.1 : 1.0 }
 
     // Always the title page; an episode opens its show's, on that episode.
@@ -134,6 +145,7 @@ Window {
     function episodeMenu(ep) { actions.episodeMenu(ep) }
 
     function confirmQuit() {
+        if (!settings.confirmQuit) { Qt.quit(); return }   // Settings, Ask before quitting
         dialog.open(qsTr("Quit %1?").arg(appName), "", [
             { text: qsTr("Quit"), action: function() { Qt.quit() } },
             { text: qsTr("Cancel"), action: null },

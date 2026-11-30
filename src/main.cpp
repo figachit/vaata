@@ -13,11 +13,13 @@
 #include <QtConcurrent>
 #include <clocale>
 
+#include "About.h"
 #include "ScreenInhibitor.h"
 #include "ScriptRunner.h"
 #include "SteamArtwork.h"
 #include "UiSounds.h"
 #include "core/AppSettings.h"
+#include "core/DisplayInfo.h"
 #include "core/Library.h"
 #include "input/CecDevice.h"
 #include "input/GamepadSdl.h"
@@ -79,18 +81,21 @@ int main(int argc, char *argv[])
     QObject::connect(&settings, &AppSettings::cecEnabledChanged, &cec,
                      [&]() { settings.cecEnabled() ? cec.start() : cec.stop(); });
 
+    DisplayInfo displayInfo(&settings);
+    About about;
+
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty("settings", &settings);
+    ctx->setContextProperty("about", &about);
+    ctx->setContextProperty("displayInfo", &displayInfo);
     ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
 
     // Larger text also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
-    auto applyTextWeight = [&settings]() {
+    auto applyTextWeight = [&settings, &displayInfo]() {
         const QString size = settings.textSize();
-        const QScreen *screen = QGuiApplication::primaryScreen();
-        const bool deck = screen && screen->size() == QSize(1280, 800);
-        const bool larger
-            = size == QLatin1String("large") || size == QLatin1String("larger") || (size != QLatin1String("default") && !deck);
+        const bool larger = size == QLatin1String("large") || size == QLatin1String("larger")
+            || (size != QLatin1String("default") && !displayInfo.handheld());
         QFont font(QStringLiteral("Inter"));
         font.setWeight(larger ? QFont::Medium : QFont::Normal);
         QGuiApplication::setFont(font);
@@ -98,6 +103,7 @@ int main(int argc, char *argv[])
     applyTextWeight();
     QObject::connect(&settings, &AppSettings::textSizeChanged, &app, applyTextWeight);
     QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &app, applyTextWeight);
+    QObject::connect(&displayInfo, &DisplayInfo::changed, &app, applyTextWeight);
     ctx->setContextProperty("library", &library);
     ctx->setContextProperty("gamepad", &gamepad);
     ctx->setContextProperty("cec", &cec);

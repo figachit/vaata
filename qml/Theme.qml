@@ -10,11 +10,13 @@ QtObject {
     readonly property color surface: "#161A21"
     readonly property color surfaceHi: "#222833"
     readonly property color text: "#F2F4F7"
-    readonly property color textDim: "#A3ACB9"
+    // High contrast (Settings, Appearance): each text level steps up one, lines and the focus ring get stronger, shading over art darker.
+    property bool highContrast: false
+    readonly property color textDim: highContrast ? text : "#A3ACB9"
     // A notch brighter than textDim, for body text read over artwork (descriptions).
-    readonly property color textSoft: "#BEC5CF"
+    readonly property color textSoft: highContrast ? text : "#BEC5CF"
     // 5.4:1 on bg, 4.8:1 on surface: small metadata and captions use it.
-    readonly property color textFaint: "#7E8796"
+    readonly property color textFaint: highContrast ? "#BEC5CF" : "#7E8796"
     // Accent colour, chosen in Settings (Main.qml binds accentName).
     property string accentName: "amber"
     readonly property var accents: [
@@ -48,7 +50,7 @@ QtObject {
     readonly property color danger: "#E5484D"        // red text and icons
     readonly property color dangerFill: "#D13438"    // filled buttons: white label at 4.9:1
     readonly property color good: "#46A758"
-    readonly property color scrim: "#CC0B0D11"
+    readonly property color scrim: highContrast ? "#EB0B0D11" : "#CC0B0D11"
 
     // Translucent white fills over the dark UI, by role.
     readonly property color fillSubtle: Qt.rgba(1, 1, 1, 0.08)    // quiet resting tiles, row hover
@@ -61,7 +63,7 @@ QtObject {
     // Notices floating over artwork (top left of Home): dark glass that
     // still shows on a dark backdrop.
     readonly property color glass: Qt.rgba(surfaceHi.r, surfaceHi.g, surfaceHi.b, 0.78)
-    readonly property color hairline: Qt.rgba(1, 1, 1, 0.12)      // thin borders on dark panels
+    readonly property color hairline: Qt.rgba(1, 1, 1, highContrast ? 0.28 : 0.12)      // thin borders on dark panels
     readonly property color inkOnLight: Qt.rgba(0, 0, 0, 0.6)     // secondary text on a lit (light) pill
     readonly property color dimVideo: "#99000000"                  // over the video, under a dialog
     readonly property color textShadow: "#60000000"                // raised text over artwork
@@ -144,7 +146,7 @@ QtObject {
     // A badge or a count chip: a line of caption text in a pill.
     readonly property int chipH: even(fontCaption * 1.7)
 
-    // TV safe area (tvOS guide: 60 pt top and bottom, 80 pt sides of a 1920×1080 picture). Backdrops and video still fill the screen; text and controls stay in. Main sets it from Settings → Appearance.
+    // TV safe area: 5% at the sides (Android TV's overscan margin) and 60 pt of 1080 at top and bottom (tvOS). Backdrops and video still fill the screen; text and controls stay in. Main sets it from Settings → Appearance.
     property real safeX: 0
     property real safeY: 0
     readonly property int gutter: even(Math.max(space(48), safeX))
@@ -153,10 +155,19 @@ QtObject {
     readonly property int radius: px(8)
     // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
     readonly property int coverRadius: px(4)
-    // The focused row of a list (Settings, panels, pickers): a faint fill and a light 2 px ring inside its edge, with the text left as it is.
-    readonly property color fillRow: Qt.rgba(1, 1, 1, 0.05)
-    readonly property color ringRow: Qt.rgba(text.r, text.g, text.b, 0.9)
-    readonly property int ringRowWidth: even(px(2))
+    // The focused row of a list (Settings, panels, pickers): a fill, with the text left as it is. High contrast adds a light 2 px ring inside its edge, since the fill alone is faint. A row selected while focus is elsewhere, and a hovered one, stay dimmer than the focused row.
+    readonly property color fillRow: Qt.rgba(1, 1, 1, 0.14)
+    readonly property color fillRowSelected: fillSubtle
+    readonly property color fillRowHover: Qt.rgba(1, 1, 1, 0.05)
+    readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)
+    readonly property int ringRowWidth: highContrast ? even(px(2)) : 0
+    // Settings rows get more room on bigger screens: 0 compact (a handheld), 1 comfortable (a TV up to about 1080p), 2 roomy (above). Main sets it.
+    property int density: 0
+    function densityFor(handheld, scale) { return handheld ? 0 : scale < 1.6 ? 1 : 2 }
+    readonly property int formRowMin: controlH + pad([8, 16, 24][density])   // a row's least height
+    readonly property int formRowPad: pad([10, 14, 18][density])             // above and below its label and help
+    readonly property int formRowSpacing: pad([2, 4, 4][density])            // between label and help
+    readonly property int navRowH: controlH + pad([2, 10, 16][density])      // a Settings category
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550

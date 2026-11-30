@@ -155,6 +155,37 @@ void Library::resizeBackdrops()
     }
 }
 
+QString Library::posterSize() const
+{
+    return m_settings->posterSize();
+}
+
+QString Library::posterSizeFor(int pixels)
+{
+    return pixels <= 342 ? QStringLiteral("w342") : pixels <= 500 ? QStringLiteral("w500") : QStringLiteral("w780");
+}
+
+// The covers now show wider or narrower (Covers per row, another screen): posters are fetched again at the size that stays sharp.
+void Library::setCoverWidth(int pixels)
+{
+    const QString size = posterSizeFor(pixels);
+    if (pixels <= 0 || m_settings->posterSize() == size)
+        return;
+    m_settings->setPosterSize(size);
+    for (const char *table : {"items", "shows"}) {
+        for (const QVariant &v : m_db.rows(
+                 QStringLiteral("SELECT id, poster_path FROM %1 WHERE COALESCE(poster_path,'')<>''").arg(QLatin1String(table)))) {
+            const QVariantMap r = v.toMap();
+            setImage(QLatin1String(table), r.value("id").toInt(), "poster",
+                     TmdbClient::imageUrl(r.value("poster_path").toString(), size));
+        }
+    }
+    for (const QVariant &v : m_db.rows("SELECT show_id, season, poster_path FROM seasons WHERE COALESCE(poster_path,'')<>''")) {
+        const QVariantMap r = v.toMap();
+        setSeasonPoster(r.value("show_id").toInt(), r.value("season").toInt(), r.value("poster_path").toString());
+    }
+}
+
 // Movies are in items, shows in shows.
 QPair<QString, int> Library::artTarget(const QString &type, int id)
 {
@@ -235,7 +266,7 @@ void Library::artworkOptions(const QString &type, int id)
         emit artworkOptionsReady(
             {{"posters", posters},
              {"backdrops", backdrops},
-             {"currentPoster", current(posters, cur.value("poster").toString(), locked & 1, {"w342", "w500"})},
+             {"currentPoster", current(posters, cur.value("poster").toString(), locked & 1, {"w342", "w500", "w780"})},
              {"currentBackdrop",
               current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280", "original"},
                       cur.value("fanart_path").toString())}});
@@ -271,7 +302,7 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
         scheduleChanged();
         return;
     }
-    const QString url = TmdbClient::imageUrl(path, poster ? QStringLiteral("w500") : backdropSize());
+    const QString url = TmdbClient::imageUrl(path, poster ? posterSize() : backdropSize());
     m_images.fetch(url, [this, table, row, poster, path](const QString &local) {
         if (local.isEmpty())
             return;

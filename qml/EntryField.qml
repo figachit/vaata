@@ -106,8 +106,14 @@ Item {
                 font: shownText.font
                 elide: Text.ElideRight
             }
+            CaretBlink { id: blink; active: field.board.activeFocus }
+            Connections {
+                target: field.board
+                function onTextChanged() { blink.wake() }
+                function onCursorChanged() { blink.wake() }
+            }
             Rectangle {
-                visible: field.board.activeFocus
+                visible: field.board.activeFocus && blink.lit
                 x: textArea.scrollX + textArea.caretX - textArea.caretW / 2
                 width: textArea.caretW
                 height: Theme.even(shownText.font.pixelSize * 1.1)

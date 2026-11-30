@@ -73,6 +73,8 @@ FocusScope {
             detail: root.val(r, "detail", "")
             value: root.val(r, "value", "")
             adjustable: r.adjustable === true
+            switchable: r.toggle !== undefined
+            on: root.val(r, "toggle", false) === true
             chevron: r.chevron === true
             selected: root.val(r, "selected", false)
             current: ListView.isCurrentItem && list.activeFocus && root.focusable(r)

@@ -26,7 +26,7 @@ Rectangle {
     readonly property string detailStyled: Theme.escapeHtml(detail)
         + (changed ? (detail !== "" ? "&nbsp;&nbsp;·&nbsp;&nbsp;" : "")
                      + "<font color=\"" + (cur ? Theme.textSoft : Theme.textDim) + "\">" + Theme.escapeHtml(qsTr("Default: %1").arg(r.defaultText)) + "</font>" : "")
-    // A plain action ("Add folder…", "Rescan library"): a button at the left, no label.
+    // A plain action ("Add folder…", "Update library"): a plain row like the others (Android TV: no button inside a list row, the row's ring is the focus); its value ("Updating…") stands in for the label while it runs.
     readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
     readonly property color ink: Theme.text
     readonly property color soft: cur ? Theme.textSoft : Theme.textDim
@@ -52,9 +52,9 @@ Rectangle {
     }
 
     width: formRow.list.width
-    height: Theme.even(Math.max(Theme.controlH + Theme.pad(8), (isButton ? 0 : texts.height + 2 * Theme.pad(10)), control.height + 2 * Theme.pad(10)))
+    height: Theme.even(Math.max(Theme.formRowMin, texts.height + 2 * Theme.formRowPad, control.height + 2 * Theme.pad(10)))
     radius: Theme.radius
-    color: cur ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillSubtle : "transparent"
+    color: cur ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : rowMouse.containsMouse && app.hoverAt(rowMouse) ? Theme.fillRowHover : "transparent"
 
     border.width: cur ? Theme.ringRowWidth : 0
     border.color: Theme.ringRow
@@ -70,12 +70,11 @@ Rectangle {
     // The label, and what it does under it.
     Column {
         id: texts
-        visible: !formRow.isButton
         anchors { left: parent.left; leftMargin: Theme.pad(14); right: control.left; rightMargin: Theme.pad(24); verticalCenter: parent.verticalCenter }
-        spacing: Theme.pad(2)
+        spacing: Theme.formRowSpacing
         Text {
             width: parent.width
-            text: formRow.r.label
+            text: formRow.isButton ? (formRow.value || formRow.r.label) : formRow.r.label
             color: formRow.ink
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
@@ -92,26 +91,6 @@ Rectangle {
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             maximumLineCount: formRow.changed ? 3 : 2
             elide: Text.ElideRight
-        }
-    }
-
-    // A plain action: a button.
-    Rectangle {
-        visible: formRow.isButton
-        anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
-        width: buttonText.implicitWidth + 2 * Theme.pad(16)
-        height: Theme.controlH - Theme.pad(10)
-        radius: height / 2
-        color: formRow.cur ? Theme.fillSelected : Theme.fillControl
-        Text {
-            id: buttonText
-            anchors.centerIn: parent
-            // A button's own value replaces its label while it runs ("Scanning…").
-            text: formRow.value || formRow.r.label
-            color: formRow.ink
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
-            font.weight: Font.DemiBold
         }
     }
 

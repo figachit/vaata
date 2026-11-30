@@ -49,7 +49,7 @@ bool Library::isOngoing(const QJsonObject &tv)
 
 void Library::setSeasonPoster(int showId, int season, const QString &tmdbPath)
 {
-    const QString url = TmdbClient::imageUrl(tmdbPath, "w342");
+    const QString url = TmdbClient::imageUrl(tmdbPath, posterSize());
     if (url.isEmpty())
         return;
     ++m_metaPending;
@@ -69,12 +69,12 @@ void Library::repairImages()
         const char *table;
         const char *column;
         const char *pathColumn;
-        const char *size; // nullptr: the backdrop size for this screen
+        const char *size; // "poster": the poster size for the covers; nullptr: the backdrop size for this screen
     };
     static const Art kinds[] = {
-        {"items", "poster", "poster_path", "w342"}, {"items", "fanart", "fanart_path", nullptr},
-        {"items", "logo", "logo_path", "w500"},     {"items", "still", "still_path", "w780"},
-        {"shows", "poster", "poster_path", "w342"}, {"shows", "fanart", "fanart_path", nullptr},
+        {"items", "poster", "poster_path", "poster"}, {"items", "fanart", "fanart_path", nullptr},
+        {"items", "logo", "logo_path", "w500"},       {"items", "still", "still_path", "w780"},
+        {"shows", "poster", "poster_path", "poster"}, {"shows", "fanart", "fanart_path", nullptr},
         {"shows", "logo", "logo_path", "w500"},
     };
     int repaired = 0;
@@ -92,7 +92,11 @@ void Library::repairImages()
             ++repaired;
             if (!path.isEmpty()) {
                 setImage(a.table, id, a.column,
-                         TmdbClient::imageUrl(path, a.size ? QString::fromLatin1(a.size) : backdropSize()));
+                         TmdbClient::imageUrl(path,
+                                              !a.size ? backdropSize()
+                                                  : QLatin1String(a.size) == QLatin1String("poster")
+                                                  ? posterSize()
+                                                  : QString::fromLatin1(a.size)));
             } else {
                 // Saved before paths were kept: forget the file, and the next refresh fetches it (soon: refreshed_at goes back to 0).
                 m_db.write(

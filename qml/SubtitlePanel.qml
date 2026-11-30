@@ -162,7 +162,6 @@ SidePanel {
         case "pos": return settings.subLift + "%"
         case "color": return colors[colorIndex()].name
         case "bg": return backgrounds[settings.subBackground] || backgrounds[0]
-        case "place": return settings.subStandardPlacement ? qsTr("On") : qsTr("Off")
         }
         return ""
     }
@@ -180,6 +179,7 @@ SidePanel {
         const keys = [["size", qsTr("Size")], ["leading", qsTr("Line spacing")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
                     ["bg", qsTr("Background")], ["place", qsTr("Use my style")]]
         let r = keys.map(function(k) {
+            if (k[0] === "place") return { id: "place", label: k[1], toggle: function() { return settings.subStandardPlacement } }   // a switch
             return { id: k[0], label: k[1], adjustable: true, value: function() { return panel.styleValue(k[0]) } }
         })
         r.push({ id: "reset", label: qsTr("Reset to defaults") })
@@ -194,7 +194,7 @@ SidePanel {
             anchors.fill: parent
             onUpAtTop: panel.focusCrumb()
             rows: panel.lookRows
-            onAdjusted: (row, dir) => { if (row.id !== "reset") panel.adjust(row.id, dir) }
+            onAdjusted: (row, dir) => { if (row.id !== "reset" && row.id !== "place") panel.adjust(row.id, dir) }
             onActivated: (row) => {
                 if (row.id === "reset") {
                     panel.mpv.setProp("sub-delay", 0)

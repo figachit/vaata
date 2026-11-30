@@ -75,7 +75,7 @@ LibraryPage {
             radius: Theme.radius
             border.width: current ? Theme.ringRowWidth : 0
             border.color: Theme.ringRow
-            color: current ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : hovered ? Theme.fillSubtle : "transparent"
+            color: current ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : hovered ? Theme.fillRowHover : "transparent"
             MouseArea {
                 id: rowMouse
                 anchors.fill: parent

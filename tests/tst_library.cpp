@@ -63,6 +63,15 @@ class TstLibrary : public QObject {
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
 
+    void posterSizeStaysSharpForTheCoverWidth()
+    {
+        QCOMPARE(Library::posterSizeFor(180), QStringLiteral("w342"));
+        QCOMPARE(Library::posterSizeFor(342), QStringLiteral("w342"));
+        QCOMPARE(Library::posterSizeFor(343), QStringLiteral("w500"));
+        QCOMPARE(Library::posterSizeFor(500), QStringLiteral("w500"));
+        QCOMPARE(Library::posterSizeFor(640), QStringLiteral("w780"));
+    }
+
     void mountParentIsWhereTheDriveReturns()
     {
         QTemporaryDir base;

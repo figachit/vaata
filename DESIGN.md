@@ -30,6 +30,28 @@ Designed for the Steam Deck (1280×800, 7"), scaled by `Theme.px()` for TVs (typ
 Typography). Check every change fullscreen at
 1280×800. A desktop window (1280×722) hides problems.
 
+## Whole pixels
+
+Every size, offset, border and gap that rests on screen is a whole number of pixels, at every screen size and text
+size. Scaling for a big screen or a larger text size multiplies values, and a product such as 13 × 1.5 = 19.5 puts an
+edge between two pixels: it blurs, leaves a seam, or moves centred text by half a pixel. So:
+
+- **Scaled values are rounded where they are made.** `px()` and `fs()` round to whole pixels. `pad()`, `gap()`,
+  `space()` and `Theme.even()` round to whole **even** pixels, so half of them (centring, half a width, a radius of
+  height / 2) is whole too. A new size or space goes through one of these, never a bare `value * scale`.
+- **Source values sit on the 2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20 …): never 3, 9 or 0.5.
+- **A value computed on screen is rounded.** Centring (`(width - w) / 2`), halves and ratios are wrapped in
+  `Math.round` or `Theme.even`. A bare division in a size or position is a bug.
+- **Sizes that follow text come from rounded theme values** (`controlH`, `lineBody`, `chipH`, `Theme.fs()`), not from
+  `implicitHeight * 1.2`.
+- **Nothing that rests on screen is scaled by a ratio.** A focused or selected item grows by whole pixels with
+  `PixelScale`, not `scale: 1.05`. Brief press and enter scales (0.97, 0.96) that end at 1 are fine.
+- **Text is centred on its cap height** with `CapText`, which rounds its own offset.
+- Video, artwork and the blurred glass bars are scaled by their own rendering and are exempt.
+
+Check at 1280×800 and at a TV size with larger text (1080p Large, 4K Larger), looking at edges: no soft borders, no
+1 px seams, no text a pixel off centre.
+
 ## Colour
 
 ### Strategy
@@ -37,6 +59,10 @@ Typography). Check every change fullscreen at
 A near-black canvas, three text levels, one accent. The accent marks what you act on and where things stand:
 actions, progress, selection, the rating. If everything is accent, nothing is. No tints taken from artwork, no
 extra brand colours.
+
+**High contrast** (Settings, Appearance): `textFaint`, `textDim` and `textSoft` each step up one level, `hairline` and
+the focus ring get stronger, the dialog `scrim` and every `Scrim` over art get darker. Tokens change, so screens need no
+code of their own.
 
 ### Roles
 
@@ -88,7 +114,7 @@ Checked with computed ratios: 4.5:1 for text, 3:1 for large text (≥ 18.7 px bo
 | `textFaint` on `surface` / `surfaceHi` | 4.8 / 4.1 (captions on raised surfaces only) |
 | `accentText` (dark) on the six accents | 5.9 to 9.8 |
 | White on `dangerFill` | 4.9 |
-| Count on the focused tab pill's chip (`bg` on a black 12% chip) | 13 |
+| Count on a tab's chip: `bg` on `textDim`, `bg` on `text`, `text` on `bg` | 8.5 / 17.6 / 17.6 |
 
 - `accentText` picks dark or white, whichever contrasts more (`Theme.contrast()`). A new accent needs no case.
 - A fill and a text colour are separate tokens when one value can't pass both (`danger` / `dangerFill`).
@@ -126,8 +152,8 @@ Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), 
 ### Text size and big screens
 
 A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance → Text
-size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large off the Deck's own screen (the TV safe-area test) and Default on
-the Deck. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
+size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large on a TV (see Display, below) and Default on a
+handheld. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
 0.75, page and display 0.5 (already big).
 
 | | Deck | 1080p, Large | 4K, Large |
@@ -147,10 +173,10 @@ screen scale × text size (1 on the Deck at Default); a tier takes a share k of 
 |---|---|---|
 | `pad(v)` | 0.2 | Inside a control: button, row, chip, tab, an icon's gap. Nearly static. |
 | `gap(v)` | 0.6 | Between a title and its text, rows, cards, columns, the parts of a dialog. |
-| `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), hero margins. As much as the type. |
+| `space(v)` | 1.0 | Page gutters, dialog padding (`Modal.inset`), immersive list margins. As much as the type. |
 
-- Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …), never 3 or 9, and come
-  out as **whole, even pixels** (`Theme.even`), so halves (centring) stay whole.
+- Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …) and come out as whole,
+  even pixels (Whole pixels).
 - Controls get their height from text: `Theme.controlH` = a line of body text + 2 × `pad(12)` (44 px on the Deck, 58 at
   1080p Large). Tabs are `tabH`, notice pills `pillH`, badges and count chips `chipH`. A row is its text plus
   `pad(10)` above and below, so bigger text always gets its room.
@@ -217,10 +243,7 @@ Interface sounds are quiet confirmations, never decoration.
 
 - `Theme.px(v)` scales a 1280×800 value by `min(width / 1280, height / 800)`, at least 0.6. Sizes go through it;
   spacing goes through `pad`, `gap` and `space` (Typography, Space).
-- **Whole pixels only** for anything that rests on screen: no half-pixel sizes, borders or offsets, and no ratio
-  `scale` on a focused or selected item (edges land between pixels and blur or leave seams). Round computed sizes and
-  centring with `Math.round`; grow an item by whole pixels with `PixelScale`. Brief press and enter scales
-  (`0.97`, `0.96`) are fine.
+- **Whole pixels only**, at every screen and text size (Whole pixels).
 - `gutter` is `space(48)` on the sides of every screen (the TV safe area can make it larger). `radius` 8 px for tiles,
   panels and buttons.
 - **Home grid** fills the width between the gutters. Covers stay nearest 150 px, then whole-pixel cells stretch them
@@ -239,14 +262,28 @@ Interface sounds are quiet confirmations, never decoration.
   its edge, so dark art doesn't melt into the background.
 - **Pills** (tabs, selections): focused = `text` fill with dark text; selected while focus is elsewhere =
   `fillSelected`; hover = `fillControl`.
-- **List rows** (Settings rows and categories, player panel rows, pickers, Identify lists): focused = a faint fill
-  (`fillRow`, 5%) and a 2 px light ring inside the edge (`ringRow`). The text keeps its colors, the help text steps up
-  one level (`textFaint` to `textDim`) so it stays readable, and the controls in the row keep their normal look. A
-  row that is selected while focus is elsewhere uses `fillSelected`, hover `fillSubtle`.
+- **List rows** (Settings rows and categories, player panel rows, pickers, Identify lists): focused = a fill
+  (`fillRow`, white 14%), with no ring. The text keeps its colors, the help text steps up one level (`textFaint` to
+  `textDim`) so it stays readable, and the controls in the row keep their normal look. A row that is selected while
+  focus is elsewhere uses `fillRowSelected` (8%), hover `fillRowHover` (5%). The fill is about 1.5:1 on `bg`, a
+  chosen exception to the 3:1 rule; High contrast adds a 2 px ring inside the edge (`ringRow`).
 - **Glass bars** (`GlassPanel`): the Home category bar and the hint strip while browsing. A blurred, tinted live
   copy of the grid (half resolution, `bg` base, tint `bg` at 62%). Margins keep the focused cover and the first
   and last rows clear of the bars.
 - **Watched:** a dark layer over the art until focused. No badge.
+
+### Focus treatments
+
+One of these per part, so a new part reuses one instead of inventing a fourth. Android TV's focus system builds focus
+from scale, outline, glow and colour; the app uses scale (in whole pixels), outline and colour, never glow.
+
+| Part | Focused |
+|---|---|
+| Covers, stills, wide tiles, chapter tiles | Grow by about 16 px (whole pixels, `PixelScale`), 3 px `text` ring outside |
+| List rows (Settings, panels, pickers, Identify) | `fillRow`, text unchanged (High contrast adds the `ringRow` ring) |
+| Pills, tabs, buttons, keyboard keys, field buttons | `text` fill with `bg` content |
+| Text field | Lifts a notch (`fillControl`), caret in the accent |
+| Seek bar | Turns to the accent |
 
 ### Badges
 
@@ -272,7 +309,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 
 ### Text entry
 
-`EntryField` is the one place typed text shows. It spans exactly the keyboard's width, so its edges line up with the keys. The keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on); the focused one fills white and names itself, since the Deck has no hover. The focused field lifts a notch (no outline) and its caret takes the accent. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), with digits on top.
+`EntryField` is the one place typed text shows. It spans exactly the keyboard's width, so its edges line up with the keys. The keyboard button and Clear are bare icons at rest (the keyboard's is accent while the keyboard is on); the focused one fills white and names itself, since the Deck has no hover. The focused field lifts a notch (no outline) and its caret takes the accent and blinks, 500 ms on and off (`CaretBlink`): solid while typing or moving it, steady with Reduce motion. The keys ⇧ ◀ ▶ Space ⌫ Paste carry Tabler icons at one size, 22 px, in the 2 px stroke the rest of the icons use, so their weight matches the letters; Paste has its name beside its icon. The keyboard runs A to Z, seven to a row (fewer D-pad moves than QWERTY), with digits on top.
 
 ### New titles and episodes
 
@@ -286,10 +323,13 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Player cards** (Audio, Subtitles): a rounded card at the right, inset by the gutter, as tall as its content (at most ~70%), growing from the bottom-right button (scale 0.96 + fade). The video isn't dimmed, so changes show live.
 - **Seek bar:** white, accent only while focused or hovered. While scrubbing, a pill above the knob shows the target time. With chapters the bar is one piece per chapter, cut by a 2 px gap at each chapter start, with square ends (no tick marks). A gap is left out where its piece would be under 8 px wide, so a very short chapter or very many never turn it into dust. The fill runs through the gaps. A selected chapter's piece grows by 4 px and takes `trackLit`. The volume level shows as a bar above its button while focused.
 - **Subtitles** (plain text, e.g. SRT): DejaVu Sans by default, size 44 at 720 lines, 2.2 outline with a 0.25 blur and a light shadow, line spacing 3, 7% of the height above the bottom. Styled ASS subtitles keep their own fonts.
-- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do, at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
-- **TV safe area:** text and controls keep tvOS margins, 80 pt from the sides and 60 pt from top and bottom of a 1920×1080 picture (scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
+- **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do (two get a line each, with an explicit break in the string), at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
+- **TV safe area:** text and controls keep 5% from the sides (Android TV's overscan margin, 96 px at 1080p) and 60 pt from top and bottom of a 1920×1080 picture (tvOS, scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and the old one must not show through when the fade ends.
-- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is a switch (amber when on). A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action is a button at the left.
+- **Settings row height** follows the screen (`Theme.density`): compact on a handheld (52 px, 58 with help, on the
+  Deck), comfortable on a TV up to about 1080p (as 60 and 68 at Deck size), roomy above that (68 and 76). Category
+  rows grow with it. Player panels and other lists keep their own height.
+- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label.
 - **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
 
@@ -312,7 +352,7 @@ entrances. No bounce or elastic curves.
 
 ### Patterns
 
-- **Home backdrop** changes once focus rests (180 ms), so holding the D-pad doesn't fade through every tile. The
+- **Immersive list backdrop** (Home) changes once focus rests (180 ms), so holding the D-pad doesn't fade through every tile. The
   title text and picture change on one timeline (`Theme.beatOut` 120, `beatIn` 300, `beatSettle` 650 ms): the old
   text goes, the new picture cross-fades in at 103% and settles, and the text rises with it. Focus feedback (zoom,
   ring) is not part of it. If the picture is slow, the text waits at most 300 ms. Reduce motion: a plain cross-fade.
@@ -345,8 +385,84 @@ animation that moves something uses `Theme.move()`.
 Animate opacity, scale and position only. Blur stays in the glass bars (half resolution, live only while shown).
 Nothing blurs or filters full-screen layers while video plays.
 
+## Deliberate choices
+
+Calls the maintainer made. They are decisions, not defaults: do not change one without asking. When a later call
+replaces one, edit its line. Newest changes are in the commit history.
+
+### Controls and focus
+
+- **Focus on a list row** is a fill alone, not a ring (the ring read as too intense) and not a white bar. Its low
+  contrast was accepted; High contrast keeps the ring. Pills, keys and buttons keep the white focus.
+- **Tab count chips** invert against their surroundings in two steps: grey at rest, white when selected, dark on the
+  focused tab.
+- **Settings row height** has three sizes by screen (compact on the Deck, comfortable, roomy on bigger screens). The
+  extra whitespace is for Settings only.
+- **Caret** blinks.
+- **Settings keys:** ◀ ▶ step the value of the focused row, and ◀ on the first value, or on a row with no value, goes
+  back to the categories. B always goes back. Values do not wrap. There is no "press A to edit" mode (tried, dropped:
+  it made rows inconsistent).
+- **On/off is always a switch**, in Settings and in the player panels, never a row whose value reads On or Off.
+- **A focused tab's count** is dark on its chip. A filtered tab shows "shown/total" in the normal chip, with no
+  accent fill.
+- **Search filters** are tabs with count chips, with no separate "N titles" line.
+- **Fullscreen** is a setting (off gives a movable window, F11 works anywhere) and is hidden in Gaming Mode.
+- **Network shares** are mounted by the system and listed in the folder picker. The app does not speak SMB itself.
+- **Folder picker:** an icon column, a divider between places and folders, and a chevron on what opens.
+- **Quitting:** B on Home asks first by default; Settings, Ask before quitting, turns that off. (Android TV forbids exit
+  confirmation; kept as the default here.)
+- **Back on screen:** the player keeps its ← at the top left for touch and mouse, though Android TV says not to show
+  one.
+- **Action rows** in Settings are plain rows, not a button inside a row (on trial: may go back to buttons).
+- **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
+- **High contrast** is a setting, off by default.
+- **Recent searches** end in a Clear entry, since the TV is shared.
+
+### Text entry and Identify
+
+- **Keyboard:** A to Z, seven to a row, digits on top, no done key (☰, Enter or the Search button finish), and a
+  Paste key only while the clipboard has text.
+- **Field:** the keyboard button sits inside the field before the text and Clear inside at the right. Settings editors
+  have Cancel and Save buttons under the keyboard, not beside the input.
+- **Identify** has two panels. Movie and Series sit beside the title, the original names are plain selectable text,
+  Search is a full-width button under the keyboard with "Use … as title" below it, and result rows are compact with
+  rating, genres and director on one line. Loading shows a breathing magnifier, and covers show a shimmer.
+
+### Words
+
+- **Identify** stays the name of the action (not "Fix match"). Results say "matched".
+- **Technical names kept** where a row states a measurement or a setting: Bitrate, Track, External, Forced,
+  Unknown, Downloaded, Delay, "Back 30 s", Accent color, and the Keyboard and Clear buttons.
+- **HDMI-CEC** keeps its name in messages, with a plain explanation next to it.
+- **One name per idea:** Series, drive, Close on error dialogs, "Resume 29:33". The quit dialog asks only
+  "Quit Kinazala?".
+
+### Layout and product
+
+- **Covers per row** goes up to 9, and the minimum cover is 110 px so the Deck really shows 9.
+- **Titles under covers** has no show or hide animation: the switch is in Settings, where the grid can't be seen.
+- **About** shows the app, mpv, FFmpeg and Qt versions, and "Licenses and credits" opens a dialog (not a page) that lists everything else,
+  left aligned, one compact line each.
+
+- **Immersive list** is the name of Home's backdrop, info and row (`ImmersiveBackdrop`, `ImmersiveInfo`, `ImmersiveRow`),
+  after Android TV's pattern. The backdrop is cropped from the top right so the subject stays clear of the text.
+- **Immersive list spacing:** the gap between the logo and the metadata row is the same for a logo and for the text
+  fallback.
+- **Covers follow the screen, not the text size**: seven across on a TV by default, though Android TV suggests about five. Settings,
+  Appearance, "Covers per row" (Auto, 5 to 8) lets people choose; a count the screen can't fit is held back, never squeezed.
+- **TV safe area:** 5% at the sides, as Android TV; top and bottom keep tvOS's 60 pt.
+- **Display** (Auto, Handheld, TV) decides the Auto of text size, TV safe area and volume button together, since all three
+  mean "watched from across a room". Auto reads the kernel's display connectors (an external screen alone, or the only one showing, means TV; only
+  the built-in panel means handheld; a sleeping screen never changes the answer), not the pixel count or ppi: under gamescope Qt reports a made-up 96 ppi, and a TV can
+  have the Deck's resolution. The screen size is the fallback when the connectors can't be read. Settings, About shows what
+  was read, for checking on a TV.
+- **Qt stays on 6.11** (the KDE runtime has no 6.12).
+- **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.
+- **README Usage** names the TMDB key and nothing else about first start.
+
 ## Checking a change
 
 - Fullscreen at 1280×800 (`flatpak run org.kinazala.Kinazala --script "…; shot <file>"`), and a TV size when layout changes.
+- Whole pixels at both sizes (Whole pixels).
 - New colour pairs: compute the contrast ratio.
 - `scripts/check.sh` before committing. qmllint must be clean.

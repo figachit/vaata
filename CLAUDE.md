@@ -16,7 +16,8 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 
 - Flatpak: `./build.sh install` builds and installs on the device; `./build.sh` writes the single-file
   installer `kinazala.flatpak`. Developer loop inside the SDK (after a one-time
-  `flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml`):
+  `flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml`; if the project is on another drive than `$HOME`, use
+  `--state-dir=$PWD/.flatpak-builder`, as `build.sh` does):
   `flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake --preset dev && cmake --build --preset dev && ctest --preset dev"`.
 - Plain CMake (needs Qt 6.5+ with Qt Multimedia, libmpv, FFmpeg dev packages) with the presets in `CMakePresets.json`:
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
@@ -107,5 +108,11 @@ check each finding against the code before fixing it (both report false alarms),
 - Watch state must survive rescans, moves and unplugged drives (`missing=1` hides, never deletes).
 - User-facing text goes through `tr()` / `qsTr()`; keep it short and plain.
 - Comments explain why, in plain sentences.
+- Deliberate choices: when the user makes a specific call about how the app looks, behaves or reads (picks one
+  option, overrules a recommendation, rejects a proposal, or states a preference), add one or two lines to
+  "Deliberate choices" in `DESIGN.md` in the same commit: what was chosen, and why if they said. When a later call
+  replaces one, edit its line. Don't record routine instructions or bug reports.
+- Whole pixels: any size, offset or space in the UI is a whole (even) pixel at every screen and text size. See
+  `DESIGN.md`, Whole pixels.
 - Asked for design variants or options: make a preview page (an artifact) with the options, each in its real states
   and with a short note, so they can be compared and chosen. Don't only describe them in text.

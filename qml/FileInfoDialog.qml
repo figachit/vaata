@@ -67,7 +67,8 @@ Modal {
         let w = Math.max(fmTitle.advanceWidth(title), Theme.px(300))
         let facts = 0
         for (let i = 0; i < root.facts.length; ++i)
-            facts += Math.max(fmFact.advanceWidth(root.facts[i].value), fmSmall.advanceWidth(root.facts[i].label)) + (i > 0 ? factGap : 0)
+            // (The figures use tabular digits, a little wider than the metrics say: a margin for them.)
+            facts += Math.ceil(Math.max(fmFact.advanceWidth(root.facts[i].value) * 1.08, fmSmall.advanceWidth(root.facts[i].label))) + (i > 0 ? factGap : 0)
         w = Math.max(w, facts)
         for (let s = 0; s < sections.length; ++s) {
             const rows = sections[s].rows
@@ -144,14 +145,19 @@ Modal {
             }
 
             // --- Key facts ---
-            Row {
+            // Wraps to a second line when the box is too narrow for all four (a long file type), and a single figure wider than the box is cut with …
+            Flow {
                 visible: root.readable
-                spacing: root.factGap
+                width: body.width + root.factGap
+                spacing: Theme.pad(8)
                 Repeater {
                     model: root.facts
                     Column {
+                        rightPadding: root.factGap - Theme.pad(8)
                         spacing: Theme.pad(2)
                         Text {
+                            width: Math.min(implicitWidth, body.width)
+                            elide: Text.ElideRight
                             text: modelData.value
                             color: Theme.text
                             font.family: Theme.font

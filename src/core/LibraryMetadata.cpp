@@ -309,7 +309,7 @@ bool Library::wantsTmdbImage(const QString &file, const QString &storedPath, con
     return !tmdbPath.isEmpty() && (file.isEmpty() || (isCached(file) && tmdbPath != storedPath));
 }
 
-void Library::setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath, const char *size)
+void Library::setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath, const QString &size)
 {
     setImage(table, id, column, TmdbClient::imageUrl(tmdbPath, size));
     m_db.write("UPDATE " + table + " SET " + column + "_path=? WHERE id=?", {tmdbPath, id});
@@ -348,7 +348,7 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
             const QString poster = m.value("poster_path").toString();
             if (!(r.value("art_locked").toInt() & 1)
                 && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
-                setTmdbImage("items", id, "poster", poster, "w342");
+                setTmdbImage("items", id, "poster", poster, posterSize());
             applyExtras("items", id, m, refresh);
             m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {QDateTime::currentSecsSinceEpoch(), id});
             if (refresh)
@@ -386,7 +386,7 @@ void Library::fetchShow(int showId, int tmdbId, bool refresh)
             const QString poster = t.value("poster_path").toString();
             if (!(r.value("art_locked").toInt() & 1)
                 && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
-                setTmdbImage("shows", showId, "poster", poster, "w342");
+                setTmdbImage("shows", showId, "poster", poster, posterSize());
             applyExtras("shows", showId, t, refresh);
             m_db.writeQuiet("UPDATE shows SET refreshed_at=?, ongoing=? WHERE id=?",
                             {QDateTime::currentSecsSinceEpoch(), isOngoing(t), showId});
@@ -462,7 +462,7 @@ void Library::applySeason(int showId, int season, const QJsonObject &js, bool re
                         je.value("runtime").toInt(), je.value("vote_average").toDouble(), je.value("id").toInt(), MetaDone, id});
         const QString still = je.value("still_path").toString();
         if (wantsTmdbImage(e.value("still").toString(), e.value("still_path").toString(), still))
-            setTmdbImage("items", id, "still", still, "w780");
+            setTmdbImage("items", id, "still", still, QStringLiteral("w780"));
     }
     if (!commitOrReport())
         return;

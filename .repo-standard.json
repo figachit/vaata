@@ -36,7 +36,7 @@
   "prose": {
     "profile": "enterprise",
     "scan": "all",
-    "exempt": [],
+    "exempt": [{ "path": ".claude/skills", "why": "third-party skills, kept as installed" }],
     "extraBanned": []
   },
   "assets": {

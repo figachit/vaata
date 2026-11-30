@@ -23,7 +23,7 @@ Item {
         title: failView.playback.failure === "drive" ? qsTr("%1 isn't plugged in").arg(failView.playback.failedDrive || qsTr("The drive"))
              : failView.playback.failure === "missing" ? qsTr("Can't find this video")
              : qsTr("Couldn't play this video")
-        message: failView.playback.failure === "drive" ? qsTr("Plug the drive back in, then try again. Your place is saved.")
+        message: failView.playback.failure === "drive" ? qsTr("Plug the drive back in, then try again.\nYour place is saved.")
                : failView.playback.failure === "missing" ? qsTr("Update your library to find it again.") + "\n" + (failView.playback.info.path || "")
                : qsTr("The file may be damaged or not supported.")
         actionText: failView.playback.failure === "missing" ? qsTr("Update library") : qsTr("Try again")

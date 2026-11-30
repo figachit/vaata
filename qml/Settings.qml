@@ -240,6 +240,17 @@ LibraryPage {
                      settings.textSize = n
                      return true
                  } })
+        r.push({ label: qsTr("Display"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, adjustable: true,
+                 value: function() { return settings.display === "tv" ? qsTr("TV") : settings.display === "handheld" ? qsTr("Handheld") : qsTr("Auto") },
+                 detail: qsTr("Where you are watching. Auto reads the connected screen. It sets the text size, TV safe area and volume button for you."),
+                 options: function() { return [qsTr("Auto"), qsTr("Handheld"), qsTr("TV")] },
+                 choose: function(i) { settings.display = ["auto", "handheld", "tv"][i] },
+                 adjust: function(dir) {
+                     const n = page.stepKey(["auto", "handheld", "tv"], settings.display || "auto", dir)
+                     if (n === null) return false
+                     settings.display = n
+                     return true
+                 } })
         r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on for TVs."),
@@ -249,6 +260,17 @@ LibraryPage {
                      const n = page.stepKey(["auto", "on", "off"], settings.tvSafeArea || "auto", dir)
                      if (n === null) return false
                      settings.tvSafeArea = n
+                     return true
+                 } })
+        r.push({ label: qsTr("Covers per row"), defaultText: qsTr("Auto"), changed: function() { return settings.coverColumns !== 0 }, adjustable: true,
+                 value: function() { return settings.coverColumns === 0 ? qsTr("Auto") : String(settings.coverColumns) },
+                 detail: qsTr("How many covers fit across. Auto picks for your screen; a small screen shows fewer than you ask for."),
+                 options: function() { return [qsTr("Auto"), "5", "6", "7", "8", "9"] },
+                 choose: function(i) { settings.coverColumns = [0, 5, 6, 7, 8, 9][i] },
+                 adjust: function(dir) {
+                     const n = page.stepKey([0, 5, 6, 7, 8, 9], settings.coverColumns, dir)
+                     if (n === null) return false
+                     settings.coverColumns = n
                      return true
                  } })
         if (!gamingMode)
@@ -261,6 +283,9 @@ LibraryPage {
         r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade screens in instead of sliding or zooming."),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
+        r.push({ label: qsTr("High contrast"), defaultText: qsTr("Off"), changed: function() { return settings.highContrast !== false }, toggle: function() { return settings.highContrast },
+                 detail: qsTr("Brighter text and lines, and darker shading behind text on pictures."),
+                 action: function() { settings.highContrast = !settings.highContrast } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
                  detail: qsTr("Titles you hid. Show them again here."),
                  action: function() { app.openHidden() } })
@@ -272,6 +297,9 @@ LibraryPage {
     function inputRows() {
         let r = []
         r.push({ header: true, label: qsTr("Remote and controller"), icon: "keyboard" })
+        r.push({ label: qsTr("Ask before quitting"), defaultText: qsTr("On"), changed: function() { return settings.confirmQuit !== true }, toggle: function() { return settings.confirmQuit },
+                 detail: qsTr("B on the home screen asks before closing the app. Off closes it at once."),
+                 action: function() { settings.confirmQuit = !settings.confirmQuit } })
         r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
@@ -281,6 +309,19 @@ LibraryPage {
         let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
         r.push({ label: appName, value: function() { return appVersion } })
+        r.push({ label: "mpv", value: function() { return about.mpvVersion() } })
+        r.push({ label: "FFmpeg", value: function() { return about.ffmpegVersion() } })
+        r.push({ label: "Qt", value: function() { return about.qtVersion() } })
+        r.push({ label: qsTr("Licenses and credits"), value: function() { return "" }, action: function() { creditsDialog.open() } })
+        // What the app saw of the screen, for working out why a TV looks wrong.
+        r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + app.textSize },
+                 detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
+        r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("TV") : qsTr("Handheld") },
+                 detail: displayInfo.reason })
+        r.push({ label: qsTr("Using"), value: function() { return (displayInfo.handheld ? qsTr("Handheld") : qsTr("TV")) + (settings.display === "auto" ? "" : qsTr(" (set by you)")) } })
+        for (const o of displayInfo.outputs)
+            r.push({ label: qsTr("Output"), value: function() { return o } })
+        r.push({ label: qsTr("Device"), value: function() { return displayInfo.device || qsTr("Unknown") } })
         return r
     }
 
@@ -334,11 +375,11 @@ LibraryPage {
                 readonly property bool sel: index === page.section
                 readonly property bool lit: sel && nav.activeFocus
                 width: nav.width
-                height: Theme.controlH + Theme.pad(2)
+                height: Theme.navRowH
                 radius: Theme.radius
                 border.width: lit ? Theme.ringRowWidth : 0
                 border.color: Theme.ringRow
-                color: lit ? Theme.fillRow : sel ? Theme.fillSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillSubtle : "transparent"
+                color: lit ? Theme.fillRow : sel ? Theme.fillRowSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillRowHover : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.anim } }
                 Row {
                     anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
@@ -471,6 +512,8 @@ LibraryPage {
                  .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])
                  .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
     }
+
+    CreditsDialog { id: creditsDialog; z: 10 }
 
     // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.
     Modal {

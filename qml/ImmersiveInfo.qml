@@ -1,6 +1,6 @@
 import QtQuick
 
-// What the hero says above the featured row: the focused tile's title (or
+// The immersive list's text above its row: the focused tile's title (or
 // logo) and facts, or on the Browse all tile what it opens.
 Item {
     id: info

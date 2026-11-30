@@ -58,6 +58,11 @@ class AppSettings : public QObject {
     // Start fullscreen (Desktop Mode; Gaming Mode is always fullscreen). F11 and the Settings row change it.
     KZ_SETTING(bool, fullscreen, Fullscreen, "ui/fullscreen", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
+    // Stronger text, lines and focus ring, darker shading over artwork.
+    KZ_SETTING(int, coverColumns, CoverColumns, "ui/coverColumns", 0) // 0 auto, else 5 to 9
+    KZ_SETTING(bool, highContrast, HighContrast, "ui/highContrast", false)
+    // B on Home asks before closing the app.
+    KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
     // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
     // Home's category tab, kept between launches.
@@ -68,7 +73,10 @@ class AppSettings : public QObject {
     KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())
     // Searches that led to a title, newest first (at most 6).
     KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
-    // TV safe area: "auto" (on when not on the Deck's own screen), "on", "off".
+    // Where the app is shown: "auto" (read from the connected screen), "handheld" or "tv". Auto text size, the TV safe area and the
+    // volume button follow it.
+    KZ_SETTING(QString, display, Display, "ui/display", QStringLiteral("auto"))
+    // TV safe area: "auto" (on with a TV), "on", "off".
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     // Short sounds for moving around, pressing, toggles and notices.
     KZ_SETTING(bool, uiSounds, UiSounds, "ui/sounds", true)
@@ -81,6 +89,8 @@ class AppSettings : public QObject {
     KZ_SETTING(QStringList, excludedPaths, ExcludedPaths, "library/excluded", QStringList())
     // TMDB size the cached backdrops were fetched at ("w1280" or "original").
     KZ_SETTING(QString, backdropSize, BackdropSize, "library/backdropSize", QStringLiteral("w1280"))
+    // TMDB size the cached posters were fetched at (w342, w500 or w780), chosen from how wide covers show.
+    KZ_SETTING(QString, posterSize, PosterSize, "library/posterSize", QStringLiteral("w342"))
     KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
 
 public:
