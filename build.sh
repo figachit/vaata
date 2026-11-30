@@ -21,9 +21,14 @@ flatpak install --user -y --noninteractive flathub org.flatpak.Builder org.kde.S
 # --disable-updates: reuse sources already downloaded (all are pinned to tags),
 # so a later build works even when a source server is down. Extra options
 # say where the result goes.
+# flatpak-builder needs its cache on the same filesystem as the build, so a
+# project on another drive (an SD card) keeps the cache inside itself.
+state="$HOME/.cache/kinazala-fb"
+[ "$(stat -c %d .)" = "$(stat -c %d "$HOME")" ] || state="$PWD/.flatpak-builder"
+
 build() {
     flatpak run org.flatpak.Builder --user --force-clean --ccache --disable-updates \
-        --state-dir="$HOME/.cache/kinazala-fb" "$@" .flatpak-build org.kinazala.Kinazala.yml
+        --state-dir="$state" "$@" .flatpak-build org.kinazala.Kinazala.yml
 }
 
 if [ "$1" = install ]; then
