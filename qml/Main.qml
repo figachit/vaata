@@ -142,6 +142,7 @@ Window {
         if (cur && cur.itemId !== undefined && stack.depth > 1) back() // qmllint disable missing-property
     }
     function titleMenu(card, fromDetails) { actions.titleMenu(card, fromDetails) }
+    function seasonMenu(showId, showTitle, season) { actions.seasonMenu(showId, showTitle, season) }
     function episodeMenu(ep) { actions.episodeMenu(ep) }
 
     function confirmQuit() {

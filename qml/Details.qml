@@ -132,6 +132,7 @@ LibraryPage {
     property int slideDir: 1
     property int pendingSeason: 0
     readonly property int tabIndex: seasonAnim.running ? pendingSeason : seasonIndex
+    function seasonMenu(s) { app.seasonMenu(page.d.id, page.d.title, s) }
     function goSeason(i) {
         if (!d.seasons || i < 0 || i >= d.seasons.length || i === tabIndex) return
         slideDir = i > tabIndex ? 1 : -1
@@ -419,16 +420,37 @@ LibraryPage {
                 lit: sel && seasonTabs.activeFocus
                 height: seasonTabs.height
                 pressedLook: seasonMouse.pressed
-                MouseArea { id: seasonMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.goSeason(index) }
+                // Hold A on the lit tab, or press and hold it: the accent draws round the pill and the season's actions
+                // open (as Sort & filter does on Home's tabs).
+                HoldRing {
+                    radius: parent.radius
+                    active: modelData.season >= 0 && ((parent.lit && seasonHold.down) || seasonMouse.pressedLook)
+                }
+                HoldMouseArea {
+                    id: seasonMouse
+                    anchors.fill: parent
+                    onClicked: page.goSeason(index)
+                    onHeld: { page.goSeason(index); page.seasonMenu(modelData) }
+                }
+            }
+            HoldAction {
+                id: seasonHold
+                scope: seasonTabs
+                onTap: episodeList.forceActiveFocus()
+                onHeld: page.seasonMenu(page.season)
             }
             Keys.onLeftPressed: page.goSeason(page.tabIndex - 1)
             Keys.onRightPressed: page.goSeason(page.tabIndex + 1)
             Keys.onUpPressed: actions.forceActiveFocus()
             Keys.onDownPressed: episodeList.forceActiveFocus()
-            Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; episodeList.forceActiveFocus() }
-            Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; episodeList.forceActiveFocus() }
+            Keys.onReturnPressed: (e) => seasonHold.pressed(e)
+            Keys.onEnterPressed: (e) => seasonHold.pressed(e)
+            Keys.onReleased: (e) => seasonHold.keyReleased(e)
             Keys.onPressed: (e) => {
-                if (e.key === Qt.Key_F2 && page.season) {
+                if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && page.season) {
+                    if (!e.isAutoRepeat) page.seasonMenu(page.season)
+                    e.accepted = true
+                } else if (e.key === Qt.Key_F2 && page.season) {
                     // (not for the Favorites tab, which isn't a real season)
                     if (page.season.season >= 0)
                         library.setSeasonWatched(page.d.id, page.season.season, !page.season.watched)
@@ -517,7 +539,9 @@ LibraryPage {
                  .concat(page.isShow ? [{ btn: "LB/RB", text: qsTr("Season") }] : [])
                  .concat([{ btn: "B", text: qsTr("Back") }])
                : seasonTabs.activeFocus
-               ? [{ btn: "◀▶", text: qsTr("Season") }, { btn: "X", text: page.season && page.season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "◀▶", text: qsTr("Season") }]
+                 .concat(page.season && page.season.season >= 0 ? [{ btn: "☰", text: qsTr("More options") }] : [])
+                 .concat([{ btn: "X", text: page.season && page.season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched") }, { btn: "B", text: qsTr("Back") }])
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
     }
 

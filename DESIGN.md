@@ -366,7 +366,7 @@ entrances. No bounce or elastic curves.
 - **Hold** (A, mouse, finger): the accent draws round the card on the focus ring's line, from the bottom-left up the
   left side and round. It completes when the title menu opens (550 ms). It starts after 150 ms so a tap doesn't flash
   it, and the card sinks slightly. Released early, it goes. The same ring (`HoldRing`) runs round a Home category
-  tab, where a hold opens Sort & filter.
+  tab, where a hold opens Sort & filter, and round a season tab, where it opens the season's actions.
 - **Tips** on icon buttons appear after focus or the pointer rests 1.2 s. Moving away hides them at once. Tips that
   show a live value (volume) appear immediately.
 - **Toggles:** badges pop in (0.6 → 1, 150 ms) and fade out (100 ms). Watched or Favorite's icon pulses once.

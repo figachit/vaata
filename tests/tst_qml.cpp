@@ -17,13 +17,26 @@ class AppStub : public QObject {
     Q_PROPERTY(bool hintsShown MEMBER m_hintsShown NOTIFY changed)
     Q_PROPERTY(bool pointerShown MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(bool hoverAll MEMBER m_hoverAll NOTIFY changed)
+    Q_PROPERTY(QString confirmTitle MEMBER m_confirmTitle NOTIFY changed)
+    Q_PROPERTY(QString confirmMessage MEMBER m_confirmMessage NOTIFY changed)
+    Q_PROPERTY(QJSValue confirmChoices READ confirmChoices NOTIFY changed)
 public:
     using QObject::QObject;
     Q_INVOKABLE bool hoverAt(QObject *) const { return m_hoverAll; }
+    QJSValue confirmChoices() const { return m_confirmChoices; }
     // Keys no item took: counted.
     Q_INVOKABLE void keyMissed(const QVariant &) { ++m_missed; }
     Q_INVOKABLE int missed() const { return m_missed; }
     Q_INVOKABLE void resetMissed() { m_missed = 0; }
+    // The last dialog asked for.
+    Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
+                             const QJSValue & = {})
+    {
+        m_confirmTitle = title;
+        m_confirmMessage = message;
+        m_confirmChoices = choices;
+        emit changed();
+    }
 signals:
     void changed();
 
@@ -32,6 +45,32 @@ private:
     bool m_hintsShown = false;
     bool m_hoverAll = true;
     int m_missed = 0;
+    QString m_confirmTitle;
+    QString m_confirmMessage;
+    QJSValue m_confirmChoices;
+};
+
+// `library`: what the pages and menus under test ask of it, recorded in `calls`.
+class LibraryStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QStringList calls MEMBER m_calls NOTIFY changed)
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void setSeasonWatched(int showId, int season, bool watched)
+    {
+        record(QStringLiteral("setSeasonWatched %1 %2 %3").arg(showId).arg(season).arg(watched ? "true" : "false"));
+    }
+signals:
+    void changed();
+    void fileInfoReady(int itemId, const QVariantMap &info);
+
+private:
+    void record(const QString &call)
+    {
+        m_calls.append(call);
+        emit changed();
+    }
+    QStringList m_calls;
 };
 
 // Real key events to the window that has the focus, auto-repeats included: QML's TestCase cannot mark a key as a
@@ -133,6 +172,7 @@ public slots:
         engine->addImportPath(QStringLiteral(KINAZALA_QMLTEST_DIR));
         engine->rootContext()->setContextProperty(QStringLiteral("app"), new AppStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("sounds"), new SoundsStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("library"), new LibraryStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("settings"), new SettingsStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("keyInjector"), new KeyInjectorStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("gamepad"), new GamepadStub(engine));

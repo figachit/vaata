@@ -78,6 +78,16 @@ Item {   // (an Item only to hold the Connections below)
         app.confirm((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
     }
 
+    // A season of a show: hold A or ☰ on its tab, or a long press. (The Favorites tab is no season.)
+    function seasonMenu(showId, showTitle, season) {
+        sounds.input()
+        if (!season || season.season < 0) return
+        app.confirm(season.title, showTitle, [
+            { text: season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched"),
+              action: function() { library.setSeasonWatched(showId, season.season, !season.watched) } },
+            { text: qsTr("Cancel"), action: null } ])
+    }
+
     // File info: the probe reads the file in the background; the dialog
     // opens when it answers (only for the file asked for last).
     property int fileInfoId: 0
