@@ -25,6 +25,9 @@ QtObject {
         "pause":       { f: "M9 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z M17 4h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h2a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2z" },  // player-pause
         "fit":         { s: "M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10 M7 12v-3h3 M17 12v3h-3" },  // aspect-ratio
         "fill":        { s: "M16 4l4 0l0 4 M14 10l6 -6 M8 20l-4 0l0 -4 M4 20l6 -6 M16 20l4 0l0 -4 M14 14l6 6 M8 4l-4 0l0 4 M4 4l6 6" },  // arrows-maximize
+        "stepLeft":    { s: "M15 6l-6 6l6 6" },  // chevron-left
+        "stepRight":   { s: "M9 6l6 6l-6 6" },  // chevron-right
+        "trash":       { s: "M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" },  // trash
         "back30":      { s: "M7 9l-3 -3l3 -3 M15.997 17.918a6.002 6.002 0 0 0 -.997 -11.918h-11 M6 14h2a1.5 1.5 0 0 1 0 3h-1h1a1.5 1.5 0 0 1 0 3h-2 M11 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-backward-30
         "fwd30":       { s: "M17 9l3 -3l-3 -3 M8 17.918a5.997 5.997 0 0 1 -5 -5.918a6 6 0 0 1 6 -6h11 M10 14h2a1.5 1.5 0 0 1 0 3h-1h1a1.5 1.5 0 0 1 0 3h-2 M15 15.5v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0 -3 0" },  // rewind-forward-30
         "restart":     { s: "M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5" },  // rotate-clockwise
