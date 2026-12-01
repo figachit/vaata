@@ -1,0 +1,138 @@
+import QtQuick
+import QtTest
+import KinazalaUnderTest
+
+// A Settings row with a mouse: a click on a switch, value or options row only selects it; its own control acts. A row
+// that runs an action or opens something acts on a click. A library folder has a Remove button.
+TestCase {
+    id: tc
+    name: "FormRow"
+    width: 900
+    height: 600
+    visible: true
+    when: windowShown
+
+    // Every call a row's functions get, as "name:arg".
+    property var calls: []
+    function log(c) { calls = calls.concat([c]) }
+    property bool flag: false
+
+    readonly property var rows: [
+        { label: "Night mode", detail: "Evens out loud scenes", toggle: function() { return tc.flag }, action: function() { tc.log("action") } },
+        { label: "Text size", adjustable: true, value: function() { return "Large" },
+          adjust: function(d) { tc.log("adjust:" + d); return true } },
+        { label: "Display", adjustable: true, value: function() { return "Auto" },
+          options: function() { return ["Auto", "Handheld", "TV"] }, choose: function(i) { tc.log("choose:" + i) },
+          adjust: function(d) { tc.log("adjust:" + d); return true } },
+        { label: "Add folder…", action: function() { tc.log("action") } },
+        { label: "Movies", detail: "/media/Movies", adjustable: true, value: function() { return "Auto" },
+          options: function() { return ["Auto", "Movies", "TV shows", "Other"] }, choose: function(i) { tc.log("choose:" + i) },
+          adjust: function(d) { tc.log("adjust:" + d); return true }, remove: function() { tc.log("remove") } },
+    ]
+
+    ListView {
+        id: list
+        width: 800
+        height: 560
+        model: tc.rows
+        focus: true
+        delegate: FormRow {
+            onSelected: list.currentIndex = index
+            onActivated: { list.currentIndex = index; tc.log("activated") }
+        }
+    }
+
+    function row(i) { return list.itemAtIndex(i) }
+    // The child of `item` (searched depth first) that has property `prop`, visible.
+    function find(item, test) {
+        for (var i = 0; i < item.children.length; ++i) {
+            var c = item.children[i]
+            if (c.visible && test(c)) return c
+            var d = find(c, test)
+            if (d) return d
+        }
+        return null
+    }
+    function label(i) { return find(row(i), function(c) { return c.text === tc.rows[i].label }) }
+    function init() {
+        calls = []
+        flag = false
+        keyInjector.mouseActive = false
+        app.hoverAll = true
+        list.currentIndex = 0
+        list.forceActiveFocus()
+    }
+
+    function test_clickOnSwitchRowOnlySelects() {
+        list.currentIndex = 1
+        mouseClick(label(0))
+        compare(list.currentIndex, 0)
+        compare(calls, [])
+    }
+
+    function test_clickOnSwitchFlips() {
+        var sw = find(row(0), function(c) { return c.checkable !== undefined && c.Accessible.role === Accessible.CheckBox })
+        verify(sw)
+        mouseClick(sw)
+        compare(calls, ["action"])
+    }
+
+    function test_clickOnValueRowOnlySelects() {
+        mouseClick(label(1))
+        compare(list.currentIndex, 1)
+        compare(calls, [])
+    }
+
+    function test_stepperSteps() {
+        var st = find(row(1), function(c) { return c.Accessible.role === Accessible.SpinBox })
+        verify(st)
+        mouseClick(st.next)
+        mouseClick(st.previous)
+        compare(calls, ["adjust:1", "adjust:-1"])
+        compare(list.currentIndex, 1)
+    }
+
+    function test_segmentPicks() {
+        var sg = find(row(2), function(c) { return c.option !== undefined })
+        verify(sg)
+        mouseClick(sg.option(1))
+        compare(calls, ["choose:1"])
+        compare(list.currentIndex, 2)
+    }
+
+    function test_actionRowActivates() {
+        mouseClick(label(3))
+        compare(calls, ["activated"])
+    }
+
+    function test_removeButtonRemoves() {
+        var rm = find(row(4), function(c) { return c.Accessible.name === "Remove" })
+        verify(rm, "a folder row has a Remove button")
+        mouseClick(rm)
+        compare(calls, ["remove"])
+        verify(list.activeFocus, "the list keeps the focus")
+    }
+
+    function test_noRemoveWithoutRemove() {
+        for (var i = 0; i < 4; ++i)
+            verify(!find(row(i), function(c) { return c.Accessible.name === "Remove" }))
+    }
+
+    function test_tapThenKeyBringsFullLook() {
+        keyInjector.mouseActive = true
+        mouseClick(label(1))
+        compare(list.currentIndex, 1)
+        verify(row(1).cur)
+        verify(!row(1).keyFocus)
+        compare(row(1).background.color, Theme.fillRowSelected)
+        keyInjector.mouseActive = false
+        verify(row(1).keyFocus)
+        compare(row(1).background.color, Theme.fillRow)
+    }
+
+    function test_rowAccessible() {
+        compare(row(0).Accessible.role, Accessible.ListItem)
+        compare(row(0).Accessible.name, "Night mode")
+        compare(row(0).Accessible.description, "Evens out loud scenes")
+    }
+}

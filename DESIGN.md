@@ -267,6 +267,10 @@ Interface sounds are quiet confirmations, never decoration.
   `textDim`) so it stays readable, and the controls in the row keep their normal look. A row that is selected while
   focus is elsewhere uses `fillRowSelected` (8%), hover `fillRowHover` (5%). The fill is about 1.5:1 on `bg`, a
   chosen exception to the 3:1 rule; High contrast adds a 2 px ring inside the edge (`ringRow`).
+- **Focus after a click or tap:** the full focus look (the white pill, `fillRow`, the ring) shows while keys or the
+  controller are in use (`keyInjector.mouseActive` false). After a click or a touchscreen tap the focused row keeps
+  `fillRowSelected` and a focused button `fillSelected`, so what A, Space or X would act on stays visible; the next key
+  brings the full look back.
 - **Glass bars** (`GlassPanel`): the Home category bar and the hint strip while browsing. A blurred, tinted live
   copy of the grid (half resolution, `bg` base, tint `bg` at 62%). Margins keep the focused cover and the first
   and last rows clear of the bars.
@@ -329,7 +333,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Settings row height** follows the screen (`Theme.density`): compact on a handheld (52 px, 58 with help, on the
   Deck), comfortable on a TV up to about 1080p (as 60 and 68 at Deck size), roomy above that (68 and 76). Category
   rows grow with it. Player panels and other lists keep their own height.
-- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ◀ value ▶. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label.
+- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among at most 4 short options shows them all as a segmented control (the picked one lit); more options, or labels too wide for 380 px, keep ‹ value › in one pill (`Stepper`), its arrows always shown. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label. With a mouse, a click on a switch, value or options row only selects it and its control acts (the switch, ‹ ›, an option); a plain action or a › row acts on a click and shows the hand cursor. A library folder has a trash icon button before its kind, named by the tip "Remove": dim at rest, red on hover, the same confirmation as X. Space does what A does.
 - **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
 
@@ -423,7 +427,16 @@ replaces one, edit its line. Newest changes are in the commit history.
   confirmation; kept as the default here.)
 - **Back on screen:** the player keeps its ← at the top left for touch and mouse, though Android TV says not to show
   one.
-- **Action rows** in Settings are plain rows, not a button inside a row (on trial: may go back to buttons).
+- **Action rows** in Settings are plain rows, not a button inside a row (on trial: may go back to buttons). The one
+  exception is a library folder's Remove, a trash icon button with a tip: a mouse had no way to remove a folder.
+- **Mouse and keyboard on a desktop keep the TV look**, with controls built on Qt Quick Controls' behavior instead of
+  hand-made ones (not Kirigami, not a desktop style).
+- **A click on a Settings row does not change it:** the switch, the ‹ › arrows and the options do. ‹ › are always
+  shown, in one pill like the options, not only on hover.
+- **After a click, a faint fill** marks the focused row or button; the full look returns with the next key.
+- **Space works like A and Enter**, except in the player, where it always plays and pauses.
+- **Actions that only have a key** are reached with the mouse through the hint bar, which shows while the mouse is in
+  use. Right-click stays Back.
 - **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
 - **High contrast** is a setting, off by default.
 - **Recent searches** end in a Clear entry, since the TV is shared.

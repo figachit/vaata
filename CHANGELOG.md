@@ -16,6 +16,9 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Added
 
+- Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Space works like Enter on buttons and in Settings. In the player Space still plays and pauses.
+- Screen readers can name every button and Settings control and read its value.
 - Player: a Fit / Fill button (key Z) enlarges the picture to cover the screen without distorting it, remembered per movie and series. Fill also leaves out black borders that are part of the video.
 - Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.
 - Settings, About: mpv, FFmpeg and Qt versions, and a Licenses and credits dialog with every library, font, icon and sound set and the TMDB notice.

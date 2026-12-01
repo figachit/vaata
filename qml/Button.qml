@@ -60,8 +60,8 @@ T.AbstractButton {
     property real pressedAt: 0
     // A click counts too, not only A.
     onActivated: { pressedAt = Date.now(); sounds.play("activate") }
-    // A click or Space (the template's): give the focus, as A would leave it here, then act.
-    onClicked: { root.forceActiveFocus(); root.activated() }
+    // A click or Space (the template's): give the focus, as A would leave it here (unless the button takes none), then act.
+    onClicked: { if (root.focusPolicy !== Qt.NoFocus) root.forceActiveFocus(); root.activated() }
     hoverEnabled: true
     focusPolicy: Qt.StrongFocus
     padding: 0
@@ -105,7 +105,7 @@ T.AbstractButton {
     readonly property color fg: root.keyLit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
                                          : root.quietDanger && root.pressed ? "white"
                                          : root.danger || (root.quietDanger && root.hoverLook) ? Theme.danger
-                                         : root.subtle && root.dimResting && !root.hoverLook ? Theme.textDim : Theme.text
+                                         : (root.subtle && root.dimResting || root.quietDanger && root.iconOnly) && !root.hoverLook ? Theme.textDim : Theme.text
     // The label and glyph follow the pill's colour with the same animation, so they never show another state mid-way.
     property color fgNow: fg
     Behavior on fgNow { ColorAnimation { duration: Theme.anim } }

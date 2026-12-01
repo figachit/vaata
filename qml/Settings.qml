@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Templates as T
 
 LibraryPage {
     id: page
@@ -51,7 +52,7 @@ LibraryPage {
         for (let i = 0; i < roots.length; ++i) {
             (function(idx, root) {
                 r.push({ label: root.path.split("/").pop() || root.path, value: function() { return page.kindLabel(root.kind) }, adjustable: true,
-                         detail: root.path + "  ·  " + qsTr("Press X to remove"),
+                         detail: root.path,
                          options: function() { return page.kinds.map(function(k) { return k.t }) },
                          choose: function(i) { settings.setRootKind(idx, page.kinds[i].k) },
                          adjust: function(dir) {
@@ -368,19 +369,30 @@ LibraryPage {
             spacing: Theme.pad(2)
             model: page.sections
             currentIndex: page.section
-            delegate: Rectangle {
+            // A category, on Qt Quick Controls' list row. A click opens it; the list keeps the focus for the controller.
+            delegate: T.ItemDelegate {
                 id: navRow
                 required property var modelData
                 required property int index
                 readonly property bool sel: index === page.section
-                readonly property bool lit: sel && nav.activeFocus
+                // The full look while keys are in use; a click leaves the category's selected fill.
+                readonly property bool lit: sel && nav.activeFocus && !keyInjector.mouseActive
                 width: nav.width
                 height: Theme.navRowH
-                radius: Theme.radius
-                border.width: lit ? Theme.ringRowWidth : 0
-                border.color: Theme.ringRow
-                color: lit ? Theme.fillRow : sel ? Theme.fillRowSelected : navMouse.containsMouse && app.hoverAt(navMouse) ? Theme.fillRowHover : "transparent"
-                Behavior on color { ColorAnimation { duration: Theme.anim } }
+                focusPolicy: Qt.NoFocus
+                hoverEnabled: true
+                padding: 0
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.title
+                Accessible.selected: sel
+                onClicked: { page.goSection(index); rowList.forceActiveFocus() }
+                background: Rectangle {
+                    radius: Theme.radius
+                    border.width: navRow.lit ? Theme.ringRowWidth : 0
+                    border.color: Theme.ringRow
+                    color: navRow.lit ? Theme.fillRow : navRow.sel ? Theme.fillRowSelected : navRow.hovered && app.hoverAt(navRow) ? Theme.fillRowHover : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.anim } }
+                }
                 Row {
                     anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                     spacing: Theme.pad(12)
@@ -398,13 +410,7 @@ LibraryPage {
                         font.pixelSize: Theme.fontBody
                     }
                 }
-                MouseArea {
-                    id: navMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: { page.goSection(index); rowList.forceActiveFocus() }
-                }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
             focus: true
             Keys.onUpPressed: page.goSection(page.section - 1)
@@ -412,6 +418,7 @@ LibraryPage {
             Keys.onRightPressed: rowList.forceActiveFocus()
             Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
             Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
+            Keys.onSpacePressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
         }
         // The divider between the two panes.
         Rectangle {
@@ -494,6 +501,7 @@ LibraryPage {
             }
             Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
+            Keys.onSpacePressed: (e) => { if (!e.isAutoRepeat) activate() }
             Keys.onEscapePressed: nav.forceActiveFocus()
             Keys.onPressed: (e) => {
                 let r = page.current.rows[currentIndex]

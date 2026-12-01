@@ -266,7 +266,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # Qt Quick Tests for the QML logic with no C++ behind it and for the shared controls. They run copies of the real QML files as
 # one module (KinazalaUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
-foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button Switch Stepper Segmented)
+foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button Switch Stepper Segmented FormRow)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/KinazalaUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/KinazalaUnderTest/qmldir COPYONLY)
