@@ -180,7 +180,7 @@ QString detect(const QString &videoPath);
   outward to even numbers, inside the frame. Rotated means a display matrix with a non-zero angle.
 
 - [ ] **Step 1: Write the failing tests.** Frames are drawn with `QImage`; videos are Y4M files written by the test
-  (`YUV4MPEG2 W64 H36 F10:1 Ip A1:1 C420jpeg\n`, then per frame `FRAME\n`, 64*36 luma bytes, 576 bytes of 128;
+  (`YUV4MPEG2 W64 H36 F10:1 Ip A1:1 C420jpeg\n`, then per frame `FRAME\n`, 64*36 luma bytes, 1152 bytes of 128;
   luma 16 is black, 235 is picture), so no sample media is needed.
 
 | Test | Input | Expected |

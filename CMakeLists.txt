@@ -82,6 +82,7 @@ add_library(kinazala_core STATIC
     src/core/AppSettings.cpp
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
+    src/core/BlackBorders.cpp
     src/core/FileHash.cpp
     src/core/MediaProbe.cpp
     src/core/MatchScore.cpp
@@ -238,7 +239,7 @@ install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolo
 
 enable_testing()
 foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
-        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo)
+        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     kinazala_dev_options(${t})

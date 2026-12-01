@@ -6,6 +6,7 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/display.h>
 #include <libavutil/imgutils.h>
 #include <libswscale/swscale.h>
 }
@@ -122,6 +123,17 @@ bool open(Decoder &d, const QString &videoPath)
     d.frame = av_frame_alloc();
     return d.pkt && d.frame;
 }
+
+// The player turns such a video when showing it, so measurements of the stored frame would not match.
+bool rotated(const AVCodecParameters *par)
+{
+    const AVPacketSideData *sd
+        = av_packet_side_data_get(par->coded_side_data, par->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
+    if (!sd || sd->size < 9 * sizeof(int32_t))
+        return false;
+    const double angle = av_display_rotation_get(reinterpret_cast<const int32_t *>(sd->data));
+    return std::isfinite(angle) && std::abs(angle) > 0.5;
+}
 } // namespace
 
 bool grabAt(const QString &videoPath, const QString &jpegPath, double seconds, int width)
@@ -160,6 +172,25 @@ bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int w
         }
     }
     return !best.isNull() && best.save(jpegPath, "JPG", 85);
+}
+
+QList<QImage> samples(const QString &videoPath, int count)
+{
+    Decoder d;
+    if (count < 1 || !open(d, videoPath) || d.fmt->duration <= 0)
+        return {};
+    const AVCodecParameters *par = d.fmt->streams[d.stream]->codecpar;
+    if (par->width <= 0 || rotated(par))
+        return {};
+    const double duration = double(d.fmt->duration) / AV_TIME_BASE;
+    QList<QImage> out;
+    for (int i = 0; i < count; ++i) {
+        const double at = 0.1 + 0.8 * i / std::max(1, count - 1);
+        const QImage img = frameAt(d, duration * at, par->width);
+        if (!img.isNull())
+            out << img;
+    }
+    return out;
 }
 
 } // namespace FrameGrabber
