@@ -115,7 +115,7 @@ Rectangle {
                 Keys.onLeftPressed: nextCard.leave()
                 Keys.onDownPressed: nextCard.leave()
                 Keys.onUpPressed: {}
-                icon: "play"
+                icon.name: "play"
                 hint: "A"
                 hintOnDemand: true
                 text: qsTr("Next episode")

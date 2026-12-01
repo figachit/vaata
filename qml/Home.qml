@@ -361,7 +361,7 @@ FocusScope {
         Button {
             id: search
             text: qsTr("Search")
-            icon: "search"
+            icon.name: "search"
             iconStroke: 2.4
             // Y opens Search on the hero screen; while browsing it sorts.
             hint: home.browsing ? "" : "Y"
@@ -390,7 +390,7 @@ FocusScope {
         Button {
             id: gear
             text: qsTr("Settings")
-            icon: "settings"
+            icon.name: "settings"
             hint: "VIEW"
             hintOnDemand: true
             flat: home.browsing

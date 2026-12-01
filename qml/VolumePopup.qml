@@ -6,10 +6,10 @@ Rectangle {
     id: volumePop
     property var overlay        // the Osd: volume, muted, volumeStep(), volumeSet()
     property Button button          // the volume button it belongs to
-    readonly property bool shown: volumePop.button.activeFocus || volumePop.button.hovered || volMouse.containsMouse || hoverGap.running
+    readonly property bool shown: volumePop.button.activeFocus || volumePop.button.hoverLook || volMouse.containsMouse || hoverGap.running
     // The pointer crossing the gap from the button up to the popup: it stays a moment, so it can be reached.
     Timer { id: hoverGap; interval: 300 }
-    Connections { target: volumePop.button; function onHoveredChanged() { if (!volumePop.button.hovered) hoverGap.restart() } }
+    Connections { target: volumePop.button; function onHoveredChanged() { if (!volumePop.button.hoverLook) hoverGap.restart() } }
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.pad(10) }
     width: Theme.controlH
     height: Theme.px(168)

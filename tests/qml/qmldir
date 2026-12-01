@@ -3,3 +3,7 @@ singleton Theme 1.0 Theme.qml
 HoldAction 1.0 HoldAction.qml
 CaretBlink 1.0 CaretBlink.qml
 CoverGridLayout 1.0 CoverGridLayout.qml
+singleton IconData 1.0 IconData.qml
+Icon 1.0 Icon.qml
+ButtonGlyph 1.0 ButtonGlyph.qml
+Button 1.0 Button.qml

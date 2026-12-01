@@ -194,7 +194,7 @@ LibraryPage {
             width: left.width
             primary: true
             text: qsTr("Search")
-            icon: page.searching ? "restart" : "search"
+            icon.name: page.searching ? "restart" : "search"
             spinIcon: page.searching
             opacity: page.searching ? 0.6 : 1
             onActivated: if (!page.searching) page.search()

@@ -1,15 +1,15 @@
 import QtQuick
+import QtQuick.Templates as T
 
-// Focusable pill button. Activated with Return/Enter or a click.
-// `icon` is an Icon name ("play", "search", …); anything else is shown as
-// text. Without `text` the button is a round icon button.
-FocusScope {
+// Focusable pill button on Qt Quick Controls' button (hover, pressed, Space, the screen-reader role come from it).
+// Activated with a click, Space, Return or Enter. `icon.name` is an Icon name ("play", "search", …); anything else is
+// shown as text. Without `text` the button is a round icon button.
+T.AbstractButton {
     id: root
-    property string text
-    property string icon
     property bool primary: false
     property bool danger: false        // destructive action: red
-    property bool checked: false
+    // Destructive but quiet: neutral at rest, red text on hover, red while pressed (a Remove button in a list row).
+    property bool quietDanger: false
     property real iconSize: iconOnly ? Theme.px(24) : Theme.px(20)
     property real iconStroke: 2        // outline width of the icon (on its 24 grid)
     property color restFill: Theme.fillControl   // the resting background (a button over artwork can be darker)
@@ -33,9 +33,21 @@ FocusScope {
     // Drawn as focused while keys are handled elsewhere (e.g. a dialog that
     // keeps focus itself).
     property bool selected: false
-    readonly property bool lit: activeFocus || selected
-    readonly property bool hovered: mouse.containsMouse && app.hoverAt(root)
+    // The full focus look: focused by keys or the controller (not by a click or a tap), or drawn as focused.
+    readonly property bool keyLit: (activeFocus && !keyInjector.mouseActive) || selected
+    // Focused by a click or a tap: a faint fill, so what A or Space would press stays visible.
+    readonly property bool clickLit: activeFocus && !keyLit
+    // Qt's hover stays on after a tap on the Deck (Steam turns taps into clicks that jump the pointer): ask where the
+    // pointer really is.
+    readonly property bool hoverLook: hovered && app.hoverAt(root)
     readonly property bool iconOnly: text === ""
+    // What a screen reader says for an icon button with no tip.
+    property string accessibleName
+    Accessible.role: Accessible.Button
+    Accessible.name: text || tip || accessibleName
+    // In the player Space plays and pauses, also while a control has focus: the button passes it on instead.
+    property bool spaceActivates: true
+    signal spacePassed()
     // For secondary buttons that shouldn't compete with the content (Home's
     // Search and Settings): a dim icon at rest, brighter on hover, and the
     // label slides out beside the icon only while focused.
@@ -48,6 +60,11 @@ FocusScope {
     property real pressedAt: 0
     // A click counts too, not only A.
     onActivated: { pressedAt = Date.now(); sounds.play("activate") }
+    // A click or Space (the template's): give the focus, as A would leave it here, then act.
+    onClicked: { root.forceActiveFocus(); root.activated() }
+    hoverEnabled: true
+    focusPolicy: Qt.StrongFocus
+    padding: 0
     onCheckedChanged: if (Date.now() - pressedAt < 1500) sounds.play(checked ? "toggle-on" : "toggle-off")
 
     // One quick pop of the icon confirms a toggle. Skipped with Reduce motion; the label and outline still say it.
@@ -58,8 +75,8 @@ FocusScope {
         NumberAnimation { target: iconItem; property: "scale"; to: 1; duration: 180; easing.type: Easing.InOutCubic }
     }
 
-    // Touch or mouse: the pill dips the moment it's pressed, not on release.
-    scale: mouse.pressed ? 0.97 : 1
+    // Touch, mouse or Space: the pill dips the moment it's pressed, not on release.
+    scale: pressed ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
 
     implicitWidth: iconOnly || collapsed ? implicitHeight
@@ -69,33 +86,35 @@ FocusScope {
     Behavior on implicitWidth { enabled: root.subtle; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
     // The label of a subtle button is cut off while the pill is narrow.
     clip: subtle
-    activeFocusOnTab: true
 
-    Rectangle {
-        anchors.fill: parent
+    background: Rectangle {
         radius: height / 2
-        color: root.lit ? (root.danger ? Theme.dangerFill : root.primary ? Theme.accent : Theme.text)
-                                : root.hovered ? Theme.fillStrong
+        color: root.keyLit ? (root.danger ? Theme.dangerFill : root.primary ? Theme.accent : Theme.text)
+                                : root.quietDanger && root.pressed ? Theme.dangerFill
+                                : root.hoverLook ? Theme.fillStrong
+                                : root.clickLit ? Theme.fillSelected
                                 : root.flat ? "transparent"
                                 : (root.primary ? Theme.fillSelected : root.restFill)
-        border.width: root.checked && !root.lit && !root.tinted ? Theme.px(2) : 0
+        border.width: root.checked && !root.keyLit && !root.tinted ? Theme.px(2) : 0
         border.color: Theme.accent
         Behavior on color { ColorAnimation { duration: Theme.anim } }
     }
 
     // Matches the background drawn above: accent (primary), red (danger)
     // or the light pill of a focused plain button.
-    readonly property color fg: root.lit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
-                                         : root.danger ? Theme.danger
-                                         : root.subtle && root.dimResting && !root.hovered ? Theme.textDim : Theme.text
+    readonly property color fg: root.keyLit ? (root.danger ? "white" : root.primary ? Theme.accentText : Theme.bg)
+                                         : root.quietDanger && root.pressed ? "white"
+                                         : root.danger || (root.quietDanger && root.hoverLook) ? Theme.danger
+                                         : root.subtle && root.dimResting && !root.hoverLook ? Theme.textDim : Theme.text
     // The label and glyph follow the pill's colour with the same animation, so they never show another state mid-way.
     property color fgNow: fg
     Behavior on fgNow { ColorAnimation { duration: Theme.anim } }
     // On the light focused pill the green is darkened to keep 3:1.
-    readonly property color iconTarget: !tinted ? fg : lit ? Qt.darker(checkedTint, 1.35) : checkedTint
+    readonly property color iconTarget: !tinted ? fg : keyLit ? Qt.darker(checkedTint, 1.35) : checkedTint
     property color iconNow: iconTarget
     Behavior on iconNow { ColorAnimation { duration: Theme.anim } }
 
+    contentItem: Item {
     Row {
         id: row
         // A subtle button keeps its icon where it sits in the round pill
@@ -111,8 +130,8 @@ FocusScope {
         }
         Icon {
             id: iconItem
-            visible: !root.hintShown && root.icon !== "" && iconItem.has(root.icon)
-            name: root.icon
+            visible: !root.hintShown && root.icon.name !== "" && iconItem.has(root.icon.name)
+            name: root.icon.name
             color: root.iconNow
             size: root.iconSize
             stroke: root.iconStroke
@@ -121,8 +140,8 @@ FocusScope {
             Connections { target: root; function onSpinIconChanged() { if (!root.spinIcon) iconItem.rotation = 0 } }
         }
         Text {
-            visible: !root.hintShown && root.icon !== "" && !iconItem.visible
-            text: root.icon
+            visible: !root.hintShown && root.icon.name !== "" && !iconItem.visible
+            text: root.icon.name
             color: root.fgNow
             font.pixelSize: Theme.fontBody
             anchors.verticalCenter: parent.verticalCenter
@@ -140,8 +159,9 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
         }
     }
+    }
 
-    readonly property bool tipWanted: tip !== "" && (activeFocus || hovered)
+    readonly property bool tipWanted: tip !== "" && (activeFocus || hoverLook)
     property bool tipShown: false
     onTipWantedChanged: {
         if (!tipWanted) { tipTimer.stop(); tipShown = false }
@@ -177,19 +197,19 @@ FocusScope {
         if (root.holdKeys) root.keyHeld(e.isAutoRepeat)
         else if (!e.isAutoRepeat) root.activated()
     }
+    // Return and Enter are the app's (Qt's buttons take Space only); Space goes to the template unless passed on.
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
+    Keys.onSpacePressed: (e) => {
+        e.accepted = !root.spaceActivates
+        if (!root.spaceActivates && !e.isAutoRepeat) root.spacePassed()
+    }
     Keys.onReleased: (e) => {
-        if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
+        if (e.key === Qt.Key_Space && !root.spaceActivates) e.accepted = true
+        else if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
             root.keyReleased()
             e.accepted = true
         }
     }
-    MouseArea {
-        id: mouse
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: { root.forceActiveFocus(); root.activated() }
-    }
+    HoverHandler { cursorShape: Qt.PointingHandCursor }
 }

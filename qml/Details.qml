@@ -341,7 +341,7 @@ LibraryPage {
                         id: actionBtn
                         required property string modelData
                         text: page.actionText(modelData)
-                        icon: page.actionIcons[modelData]
+                        icon.name: page.actionIcons[modelData]
                         primary: modelData === "play" || modelData === "resume"
                         checked: modelData === "watched" ? page.d.watched === true : modelData === "favorite" ? page.d.favorite === true : false
                         checkedTint: modelData === "watched" ? Theme.good : modelData === "favorite" ? Theme.danger : "transparent"

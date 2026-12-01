@@ -108,7 +108,7 @@ LibraryPage {
                     required property int index
                     height: Theme.controlH - Theme.pad(8)
                     text: modelData !== "" ? modelData : qsTr("Clear")
-                    icon: modelData !== "" ? "" : "close"
+                    icon.name: modelData !== "" ? "" : "close"
                     subtle: modelData === ""
                     focus: ListView.isCurrentItem
                     onActivated: {

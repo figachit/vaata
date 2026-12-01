@@ -260,13 +260,12 @@ target_compile_definitions(tst_about PRIVATE KINAZALA_MANIFEST="${CMAKE_SOURCE_D
 kinazala_dev_options(tst_about)
 add_test(NAME tst_about COMMAND tst_about)
 
-# Qt Quick Tests for the QML logic with no C++ behind it. They run copies of the real Theme.qml and HoldAction.qml as
+# Qt Quick Tests for the QML logic with no C++ behind it and for the shared controls. They run copies of the real QML files as
 # one module (KinazalaUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
-configure_file(qml/Theme.qml ${QMLTEST_DIR}/KinazalaUnderTest/Theme.qml COPYONLY)
-configure_file(qml/HoldAction.qml ${QMLTEST_DIR}/KinazalaUnderTest/HoldAction.qml COPYONLY)
-configure_file(qml/CaretBlink.qml ${QMLTEST_DIR}/KinazalaUnderTest/CaretBlink.qml COPYONLY)
-configure_file(qml/CoverGridLayout.qml ${QMLTEST_DIR}/KinazalaUnderTest/CoverGridLayout.qml COPYONLY)
+foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button)
+    configure_file(qml/${f}.qml ${QMLTEST_DIR}/KinazalaUnderTest/${f}.qml COPYONLY)
+endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/KinazalaUnderTest/qmldir COPYONLY)
 add_executable(tst_qml tests/tst_qml.cpp)
 target_link_libraries(tst_qml PRIVATE Qt6::QuickTest Qt6::Quick)
