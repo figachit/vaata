@@ -437,8 +437,12 @@ replaces one, edit its line. Newest changes are in the commit history.
   shown, in one pill like the options, not only on hover.
 - **After a click, a faint fill** marks the focused row or button; the full look returns with the next key.
 - **Space works like A and Enter** everywhere, holds included (a poster's menu, Hold to delete), except on the video and its controls, where it always plays and pauses. The player's side panels and Go to time select with it.
-- **Actions that only have a key** are reached with the mouse through the hint bar, which shows while the mouse is in
-  use. Right-click stays Back.
+- **Button hints are for keys only:** they show when navigating with a keyboard, controller or TV remote, never for
+  the mouse. Replaces the clickable hint bar that showed while the mouse was in use. Right-click stays Back.
+- **Holding a season tab** opens a dialog with that season's actions.
+- **Use default** is a visible button on the artwork screen, shown only when there is a default to go back to.
+- **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
+  confirmation), another ◀ goes back to the categories.
 - **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
 - **High contrast** is a setting, off by default.
 - **Recent searches** end in a Clear entry, since the TV is shared.
