@@ -119,6 +119,15 @@ newer (CI and the Flatpak use 6.11).
    ./build/dev/kinazala --windowed
    ```
 
+To try the app on files, make a dummy library of short test clips. It goes in `testdata/library`, which git ignores:
+
+```sh
+scripts/make-test-library.py
+```
+
+Then add its `Movies`, `TV`, `Mixed` and `Framing` folders in Settings. `Framing` holds clips of unusual shapes and with
+black borders.
+
 In a new shell, activate the environment again (step 2, second command) before you run the checks or commit, so that
 the pinned versions are used.
 

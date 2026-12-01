@@ -6,6 +6,8 @@ repo/
 *.user
 .flatpak-build/
 build-lint/
+# made by scripts/make-test-library.py
+testdata/
 
 # secrets (repo-standard): the whole .env family, only an example file may be committed
 .env

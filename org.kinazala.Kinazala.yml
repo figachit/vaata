@@ -170,3 +170,4 @@ modules:
           - build-dir
           - .flatpak-build
           - repo
+          - testdata
