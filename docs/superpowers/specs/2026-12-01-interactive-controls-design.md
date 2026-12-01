@@ -122,6 +122,10 @@ value ("Text size, Large"). Icon-only buttons use their `tip` as the name.
 
 Each stage ships on its own: after it, the screens it covers have no hand-made behavior left.
 
+Stage 1 is done (plan `docs/superpowers/plans/2026-12-01-interactive-controls-stage-1.md`). Two parts of it stay for
+later stages: `EntryField` keeps its text drawn from `OnScreenKeyboard` (only its buttons and its screen-reader name
+moved), and stage 3 moves it to `T.TextField` with the keyboard.
+
 ### Tests
 
 Qt Quick Tests (`tests/qml`, module `KinazalaUnderTest`, registered in `CMakeLists.txt`) for each new or rebuilt
@@ -140,9 +144,9 @@ Chosen from a preview page (https://claude.ai/artifact/Da2wWtDp4hwFBhTbgCUNfz):
 
 - **Value arrows:** one pill holding ‹, the value and ›, matching the segmented options. Each arrow is a round
   segment: `fillSelected` on hover, white with dark icon when pressed. Tabler `chevron-left` and `chevron-right`.
-- **Remove folder:** a pill button with the Tabler trash icon and the word "Remove", neutral at rest
-  (`fillControl`), `fillStrong` with red text on hover, red fill with white text when pressed. It replaces the help
-  line's "Press X to remove". `DESIGN.md` "no button inside a list row" gains this exception.
+- **Remove folder:** an icon button with the Tabler trash icon, named by its tip "Remove": a dim icon at rest, red
+  icon on a `fillControl` disc on hover, red fill with a white icon when pressed. It replaces the help line's "Press X
+  to remove". (First chosen as icon and word; changed to the icon with a tip.) `DESIGN.md` "no button inside a list row" gains this exception.
 
 ## Left to the builder
 

@@ -18,7 +18,7 @@ between the full focus look and the faint after-click look. New small controls: 
 ## Global Constraints
 
 - The look stays as `DESIGN.md` defines it, except the two new row controls the user chose: value arrows as one pill
-  (‹ value ›) and a Remove button with the trash icon and the word.
+  (‹ value ›) and a Remove icon button (trash, with the tip "Remove").
 - Full focus look only while `!keyInjector.mouseActive`; after a click or tap the focused control shows a faint fill:
   `Theme.fillRowSelected` on rows, `Theme.fillSelected` on buttons. The next key brings the full look back.
 - Return and Enter stay handled by the app (Qt's buttons activate on Space only). Space does what Return does, except
@@ -174,8 +174,8 @@ between the full focus look and the faint after-click look. New small controls: 
 Mouse rules (from the spec): a click on a switch, value or options row only selects it; the `Switch`, the `Stepper`
 segments and the `Segmented` options act. A row that is a plain action or opens something (`isButton`, or `action`
 with no `toggle` and no `adjustable`) activates on click and shows `Qt.PointingHandCursor`; other rows show the arrow
-cursor. A row with `remove` shows `Button { icon: "trash"; text: qsTr("Remove"); quietDanger: true; focusPolicy:
-Qt.NoFocus }` before its control, which calls `r.remove()` (add Tabler `trash` to `IconData.qml`:
+cursor. A row with `remove` shows an icon button `Button { icon.name: "trash"; tip: qsTr("Remove"); tipDelay: 0; flat: true;
+quietDanger: true; focusPolicy: Qt.NoFocus }` (a dim icon at rest under `quietDanger` with no text) before its control, which calls `r.remove()` (add Tabler `trash` to `IconData.qml`:
 `M4 7l16 0 M10 11l0 6 M14 11l0 6 M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12 M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3`).
 Fill: `keyFocus` → `fillRow` (and ring); `cur` with mouse → `fillRowSelected`; hover (`app.hoverAt`) → `fillRowHover`.
 Arrows show always on Settings rows. Accessible: role `Accessible.ListItem`, name the label, description the help
