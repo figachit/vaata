@@ -24,11 +24,21 @@ flatpak install --user -y --noninteractive flathub org.flatpak.Builder org.kde.S
 # flatpak-builder needs its cache on the same filesystem as the build, so a
 # project on another drive (an SD card) keeps the cache inside itself.
 state="$HOME/.cache/kinazala-fb"
+out=.flatpak-build
+repo=repo
 [ "$(stat -c %d .)" = "$(stat -c %d "$HOME")" ] || state="$PWD/.flatpak-builder"
+# FUSE refuses to mount on NTFS (the kernel's ntfs3 driver), and exFAT and FAT
+# have no links: from such a drive everything is built in the home folder.
+case "$(stat -f -c %t .)" in
+    7366746e | 2011bab0 | 4d44)
+        state="$HOME/.cache/kinazala-fb"
+        out="$HOME/.cache/kinazala-fb-build"
+        repo="$HOME/.cache/kinazala-fb-repo" ;;
+esac
 
 build() {
     flatpak run org.flatpak.Builder --user --force-clean --ccache --disable-updates \
-        --state-dir="$state" "$@" .flatpak-build org.kinazala.Kinazala.yml
+        --state-dir="$state" "$@" "$out" org.kinazala.Kinazala.yml
 }
 
 if [ "$1" = install ]; then
@@ -41,9 +51,9 @@ fi
 
 OUT="${1:-kinazala.flatpak}"
 # Into a local repo, then one file that knows where to get the runtime.
-build --repo=repo
+build --repo="$repo"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-    repo "$OUT" org.kinazala.Kinazala
+    "$repo" "$OUT" org.kinazala.Kinazala
 
 echo
 echo "Bundle: $(realpath "$OUT") ($(du -h "$OUT" | cut -f1))"

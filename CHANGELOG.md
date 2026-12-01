@@ -39,3 +39,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - The focused row in Settings, the player panels, the folder picker and Identify is now a faint fill with a light ring, not a solid white bar.
 - In Settings, ◀ ▶ step the value of the focused row, and ◀ on the first value (or on a row with no value, such as a switch) goes back to the categories, as B does. A flips a switch, runs a button or opens a page. Values no longer wrap around at the ends.
 - README shortened to install, usage, caveats, contributing and license. The controls manual, settings, network share and HDMI-CEC how-tos and the development notes were removed (the development notes now live in `CLAUDE.md`).
+
+### Fixed
+
+- `./build.sh` works from a clone on an NTFS, exFAT or FAT drive: it builds in the home folder.
