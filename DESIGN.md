@@ -396,6 +396,9 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **A button that switches directly**, not a card: two options did not justify one.
 - **Fill also leaves out black borders** that are part of the video, with no separate option.
 - **Remembered** per movie, and per series for episodes.
+- **An icon, not the words**, with the mode named in its tip.
+- **The left of the player controls** holds framing, then what follows the episode, then volume; Subtitles and Audio
+  are at the right, so the row is balanced.
 
 ### Controls and focus
 

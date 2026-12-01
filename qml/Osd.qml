@@ -65,14 +65,15 @@ FocusScope {
     // Visible buttons in on-screen order, for ◀▶ navigation.
     readonly property var buttons: {
         const b = []
+        if (showTrackButtons) b.push(pictureBtn)
         if (isEpisode) b.push(autoplayBtn)
+        if (app.volumeButton) b.push(volumeBtn)   // the setting, not visible: that is false while the overlay fades in
         if (hasPrev) b.push(prevBtn)
         if (hasChapters) b.push(chapterPrevBtn)
         b.push(back30Btn, playBtn, fwd30Btn)
         if (hasChapters) b.push(chapterNextBtn)
         if (hasNext) b.push(nextBtn)
-        if (app.volumeButton) b.push(volumeBtn)   // the setting, not visible: that is false while the overlay fades in
-        if (showTrackButtons) b.push(pictureBtn, subsBtn, audioBtn)
+        if (showTrackButtons) b.push(subsBtn, audioBtn)
         return b
     }
 
@@ -336,16 +337,43 @@ FocusScope {
 
             readonly property bool paused: osd.mpv && osd.mpv.paused
 
-            // After this episode: play the next one or stop. At the left edge, outside the transport so it stays symmetric.
-            Button {
-                id: autoplayBtn
+            // How it plays: the framing, what follows this episode and the volume. At the left edge, outside the transport so it stays symmetric.
+            Row {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                visible: osd.isEpisode
-                icon: osd.autoplay ? "autoplay" : "stopAfter"
-                tip: osd.autoplay ? qsTr("Next episode plays on its own") : qsTr("Playback stops after this episode")
-                tipDelay: 0   // a live value: shown as soon as you move here
-                tipLeft: true
-                onActivated: osd.action("autoplay")
+                spacing: Theme.pad(8)
+                // Fit or Fill: a press switches, and the icon is the mode in use.
+                Button {
+                    id: pictureBtn
+                    visible: osd.showTrackButtons
+                    icon: osd.fill ? "fill" : "fit"
+                    tip: osd.fill ? qsTr("Picture: Fill") : qsTr("Picture: Fit")
+                    tipDelay: 0
+                    tipLeft: true
+                    onActivated: osd.action("picture")
+                }
+                Button {
+                    id: autoplayBtn
+                    visible: osd.isEpisode
+                    icon: osd.autoplay ? "autoplay" : "stopAfter"
+                    tip: osd.autoplay ? qsTr("Next episode plays on its own") : qsTr("Playback stops after this episode")
+                    tipDelay: 0   // a live value: shown as soon as you move here
+                    tipLeft: true
+                    onActivated: osd.action("autoplay")
+                }
+                // Volume: focused, a level bar pops up above the button
+                // (▲▼ change it, A mutes) instead of a text tip.
+                Button {
+                    id: volumeBtn
+                    visible: app.volumeButton
+                    icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
+                    onActivated: osd.action("volume")
+
+                    VolumePopup {
+                        id: volumePop
+                        overlay: osd
+                        button: volumeBtn
+                    }
+                }
             }
 
             // Transport, centred on Play: 30 s jumps beside it, chapters outside them, episodes outermost. Both chapter slots go together. An episode button that does not apply keeps its slot at the outer edge, so Play never moves.
@@ -386,26 +414,10 @@ FocusScope {
                 Slot { Button { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon: "nextEpisode"; tip: qsTr("Next episode"); onActivated: osd.action("next") } }
             }
 
-            // Picture & sound
+            // Tracks
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
-                // Volume: focused, a level bar pops up above the button
-                // (▲▼ change it, A mutes) instead of a text tip.
-                Button {
-                    id: volumeBtn
-                    visible: app.volumeButton
-                        icon: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
-                    onActivated: osd.action("volume")
-
-                    VolumePopup {
-                        id: volumePop
-                        overlay: osd
-                        button: volumeBtn
-                    }
-                }
-                // Fit or Fill: a press switches, and the label is the mode in use.
-                Button { id: pictureBtn; visible: osd.showTrackButtons; text: osd.fill ? qsTr("Fill") : qsTr("Fit"); onActivated: osd.action("picture") }
                 Button { id: subsBtn; visible: osd.showTrackButtons; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
                 Button { id: audioBtn; visible: osd.showTrackButtons; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }

@@ -41,7 +41,8 @@ edge case, handled second.
 
 ### Step 1: Fit and Fill
 
-- Button in the right-hand group of the controls, before Subtitles. Its text is the current mode (`Fit` or `Fill`).
+- Button first at the left of the controls, then the next episode button and volume (moved there too, for balance). Its icon shows the
+  current mode and its tip names it. (Changed after the first build, on the user's request.)
   A press switches the mode and shows a toast: "Picture: Fill" or "Picture: Fit". Not shown for trailers.
 - Keyboard shortcut `Z`.
 - Fill sets mpv `panscan` to 1, Fit sets it to 0. Every newly loaded file gets its own saved mode, so nothing
@@ -68,6 +69,9 @@ edge case, handled second.
   If `video-crop` does not, stop and revisit step 2.
 - In Fill, text subtitles stay fully on screen. Styled and picture-based subtitles may be cut; record what happens
   and bring it back before changing anything.
+
+Result: embedded and external text subtitles and a plain ASS file stay on screen. A picture (PGS) subtitle placed
+in a cropped bottom border moves up into the picture in Fill and stays whole. ASS with fixed positions is untested.
 
 ## Done when
 
