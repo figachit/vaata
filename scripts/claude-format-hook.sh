@@ -13,8 +13,8 @@ case "$f" in
     *) exit 0 ;; # not ours: another project's style
 esac
 [ -f "$f" ] || exit 0
-if ! clang-format --version 2>/dev/null | grep -q " 18\.1\.8"; then
-    echo '{"systemMessage": "C++ not formatted: needs clang-format 23.1.5 (pip install --user -r requirements-dev.txt)"}'
+if ! clang-format --version 2>/dev/null | grep -q " 23\.1\.5"; then
+    echo '{"systemMessage": "C++ not formatted: needs clang-format 23.1.5 (see README.md, Set up a development machine)"}'
     exit 0
 fi
 clang-format -i "$f"
