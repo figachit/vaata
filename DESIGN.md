@@ -442,7 +442,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Use default** is a visible button on the artwork screen, shown only when there is a default to go back to.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
   confirmation), another ◀ goes back to the categories.
-- **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls.
+- **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
 - **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
 - **High contrast** is a setting, off by default.
 - **Recent searches** end in a Clear entry, since the TV is shared.

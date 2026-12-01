@@ -71,16 +71,15 @@ TouchpadGlide::TouchpadGlide(QObject *parent)
 
 bool TouchpadGlide::eventFilter(QObject *obj, QEvent *event)
 {
-    if (obj->isWindowType()) {
-        if (event->type() == QEvent::Wheel)
-            wheel(static_cast<QWindow *>(obj), static_cast<QWheelEvent *>(event));
-        else if (event->type() == QEvent::MouseButtonPress)
-            stop();
-    }
+    // A click needs nothing here: a gliding view takes it itself, stops, and keeps it from what is under the pointer.
+    if (obj->isWindowType() && event->type() == QEvent::Wheel
+        && wheel(static_cast<QWindow *>(obj), static_cast<QWheelEvent *>(event)))
+        return true;
     return QObject::eventFilter(obj, event);
 }
 
-void TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
+// True when the event must not reach the views.
+bool TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
 {
     const auto now = qint64(event->timestamp());
     switch (event->phase()) {
@@ -88,18 +87,24 @@ void TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
         stop();
         m_speed.reset();
         m_systemGlides = false;
+        m_scrolling = true;
         break;
     case Qt::ScrollUpdate:
+        m_scrolling = true;
         if (!event->pixelDelta().isNull())
             m_speed.add(event->pixelDelta(), now);
         break;
     case Qt::ScrollMomentum: m_systemGlides = true; break;
     case Qt::ScrollEnd: {
+        // The end may be sent twice. A second one after the glide has started would stop it.
+        if (!m_scrolling)
+            return !m_gliding.isEmpty();
+        m_scrolling = false;
         const QPointF speed = m_speed.at(now);
-        m_speed.reset(); // the end may be sent twice
+        m_speed.reset();
         auto *quick = qobject_cast<QQuickWindow *>(window);
         if (m_systemGlides || speed.isNull() || !quick)
-            return;
+            break;
         QList<QPointer<QQuickItem>> views;
         movingViews(quick->contentItem(), event->position(), views);
         // After the views have taken the end of the scroll themselves.
@@ -113,6 +118,7 @@ void TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
     }
     case Qt::NoScrollPhase: break; // a mouse wheel
     }
+    return false;
 }
 
 void TouchpadGlide::stop()

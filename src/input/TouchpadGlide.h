@@ -31,7 +31,7 @@ private:
 
 // Inertia for touchpad scrolling. Qt Quick drags a view along with the fingers and stops it dead when they lift (only a
 // mouse wheel gets a glide), and Linux sends no glide of its own: when a scroll ends with speed, this flicks the views
-// it was moving. Reads the window's events and never swallows one.
+// it was moving. Reads the window's events; the only one it keeps back is a repeated end of a scroll during a glide.
 class TouchpadGlide : public QObject {
     Q_OBJECT
 public:
@@ -41,10 +41,11 @@ protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
 
 private:
-    void wheel(QWindow *window, const QWheelEvent *event);
+    bool wheel(QWindow *window, const QWheelEvent *event);
     void stop();
 
     GlideSpeed m_speed;
     bool m_systemGlides = false; // this gesture came with its own momentum
+    bool m_scrolling = false; // a gesture has started and not ended
     QList<QPointer<QQuickItem>> m_gliding;
 };

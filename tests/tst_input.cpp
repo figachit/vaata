@@ -43,9 +43,9 @@ public:
     {
         QQmlComponent component(&m_engine);
         component.setData("import QtQuick\n"
-                          "ListView { width: 400; height: 400; model: 500; highlightRangeMode: ListView.ApplyRange\n"
-                          "preferredHighlightBegin: 40; preferredHighlightEnd: 360\n"
-                          "delegate: Item { width: 400; height: 40 } }",
+                          "ListView { id: view; width: 400; height: 400; model: 500; highlightRangeMode: ListView.ApplyRange\n"
+                          "preferredHighlightBegin: 40; preferredHighlightEnd: 360; property int clicks: 0\n"
+                          "delegate: MouseArea { width: 400; height: 40; onClicked: view.clicks++ } }",
                           {});
         list = qobject_cast<QQuickItem *>(component.create());
         if (!list)
@@ -238,6 +238,34 @@ private slots:
             QTest::qWait(200);
             QCOMPARE(view.y(), stopped);
         }
+    }
+
+    // Clicking a gliding view catches it, as without the glide: it opens nothing.
+    void clickThatStopsTheGlideOpensNothing()
+    {
+        TouchpadGlide glide;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.flickUp();
+        view.send(Qt::ScrollEnd);
+        QTest::qWait(60);
+        QVERIFY(view.moving());
+        QTest::mouseClick(&view.window, Qt::LeftButton, Qt::NoModifier, QPoint(200, 200));
+        QCOMPARE(view.list->property("clicks").toInt(), 0);
+    }
+
+    // The end of a scroll may come twice, the second after the glide has started.
+    void lateSecondEndKeepsTheGlide()
+    {
+        TouchpadGlide glide;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.flickUp();
+        view.send(Qt::ScrollEnd);
+        view.send(Qt::ScrollEnd, 0, 40);
+        const qreal then = view.y();
+        QTest::qWait(120);
+        QVERIFY2(view.y() > then + 50, qPrintable(QString::number(view.y() - then)));
     }
 
     // The pointer, read from the window's events before any item sees them, so it works under a dialog too: any move,

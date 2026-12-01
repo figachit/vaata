@@ -94,8 +94,8 @@ Points marked (call) were not discussed; they are the builder's proposals.
 
 - One helper in `src/input`, watching the window's wheel events. It keeps the speed of the last moments of a touchpad
   scroll and, when the fingers lift, flicks the view under the pointer that can still move that way.
-- It does nothing if the system sends its own glide, for mouse wheels, or below a small speed. Touching the pad again
-  stops the glide.
+- It does nothing if the system sends its own glide, for mouse wheels, or below a small speed. A new scroll or a click
+  stops the glide (the click opens nothing). Resting a finger does not: Qt does not report it.
 - Views that don't scroll today stay that way. (call) The speed and slowing are tuned by trying them on this laptop; the
   user judges the feel.
 
