@@ -30,7 +30,7 @@ FocusScope {
     property string subtitle           // in place of the file name (the trailer player: "Trailer")
     property bool isEpisode: false
     property bool autoplay: true       // after the episode: play the next one
-    property bool showTrackButtons: true  // Subtitles / Audio (off for trailers)
+    property bool showTrackButtons: true  // Picture / Subtitles / Audio (off for trailers)
     property bool canGoto: true        // current time opens "Go to time" (off for trailers)
     readonly property Item firstTime: canGoto ? posItem : durItem
     property bool chaptersPeek: false  // opened with the mouse wheel
@@ -45,7 +45,8 @@ FocusScope {
                                  : chapterList.activeFocus ? "chapters" : ""
     readonly property bool volumeFocused: volumeBtn.activeFocus
     readonly property bool volumePopupShown: volumePop.shown   // the level bar over the volume button
-    signal action(string key)          // pause, back30, fwd30, chapterPrev, chapterNext, prev, next, goto, autoplay, volume, subs, audio, exit
+    property bool fill: false           // the picture covers the screen (see Player.applyFraming)
+    signal action(string key)          // pause, back30, fwd30, chapterPrev, chapterNext, prev, next, goto, autoplay, volume, picture, subs, audio, exit
     signal chapterSeek(real time)
     signal seekKey(int dir, bool autoRepeat, int step)   // step: 10 on the bar, 30 on the 30 s buttons
     signal seekRelease()
@@ -71,7 +72,7 @@ FocusScope {
         if (hasChapters) b.push(chapterNextBtn)
         if (hasNext) b.push(nextBtn)
         if (app.volumeButton) b.push(volumeBtn)   // the setting, not visible: that is false while the overlay fades in
-        if (showTrackButtons) b.push(subsBtn, audioBtn)
+        if (showTrackButtons) b.push(pictureBtn, subsBtn, audioBtn)
         return b
     }
 
@@ -81,7 +82,7 @@ FocusScope {
         else if (z === "bar") barZone.forceActiveFocus()
         else if (z === "controls") playBtn.forceActiveFocus()
         else {
-            const named = { pause: playBtn, subs: subsBtn, audio: audioBtn, volume: app.volumeButton ? volumeBtn : null,
+            const named = { pause: playBtn, picture: pictureBtn, subs: subsBtn, audio: audioBtn, volume: app.volumeButton ? volumeBtn : null,
                           next: nextBtn, goto: posItem }
             ;(named[z] || playBtn).forceActiveFocus()
         }
@@ -403,6 +404,8 @@ FocusScope {
                         button: volumeBtn
                     }
                 }
+                // Fit or Fill: a press switches, and the label is the mode in use.
+                Button { id: pictureBtn; visible: osd.showTrackButtons; text: osd.fill ? qsTr("Fill") : qsTr("Fit"); onActivated: osd.action("picture") }
                 Button { id: subsBtn; visible: osd.showTrackButtons; icon: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
                 Button { id: audioBtn; visible: osd.showTrackButtons; icon: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }

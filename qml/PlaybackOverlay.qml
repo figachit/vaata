@@ -26,7 +26,7 @@ FocusScope {
     // One-shot keys (B, A, pause, go to) must not run again on a real keyboard's repeats. ◀▶ and volume do repeat.
     readonly property list<int> oneShotKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace,
         Qt.Key_MediaStop, Qt.Key_MediaPlay, Qt.Key_MediaPause, Qt.Key_MediaTogglePlayPause, Qt.Key_MediaNext,
-        Qt.Key_MediaPrevious, Qt.Key_G, Qt.Key_T, Qt.Key_S, Qt.Key_A, Qt.Key_M, Qt.Key_F1, Qt.Key_F2]
+        Qt.Key_MediaPrevious, Qt.Key_G, Qt.Key_T, Qt.Key_S, Qt.Key_A, Qt.Key_M, Qt.Key_Z, Qt.Key_F1, Qt.Key_F2]
     // True (and the key swallowed) for a repeat of a one-shot key.
     function ignoreRepeat(e) {
         if (!e.isAutoRepeat || oneShotKeys.indexOf(e.key) < 0) return false

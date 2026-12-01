@@ -16,6 +16,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Added
 
+- Player: a Fit / Fill button (key Z) enlarges the picture to cover the screen without distorting it, remembered per movie and series.
 - Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.
 - Settings, About: mpv, FFmpeg and Qt versions, and a Licenses and credits dialog with every library, font, icon and sound set and the TMDB notice.
 - The text caret blinks (steady with Reduce motion).

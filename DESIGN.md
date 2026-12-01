@@ -390,6 +390,13 @@ Nothing blurs or filters full-screen layers while video plays.
 Calls the maintainer made. They are decisions, not defaults: do not change one without asking. When a later call
 replaces one, edit its line. Newest changes are in the commit history.
 
+### Picture framing
+
+- **Two modes only, Fit and Fill.** Nothing that distorts the picture, and no steps in between.
+- **A button that switches directly**, not a card: two options did not justify one.
+- **Fill also leaves out black borders** that are part of the video, with no separate option.
+- **Remembered** per movie, and per series for episodes.
+
 ### Controls and focus
 
 - **Focus on a list row** is a fill alone, not a ring (the ring read as too intense) and not a white bar. Its low

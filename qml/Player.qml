@@ -29,6 +29,7 @@ PlaybackOverlay {
     property bool nextDismissed: false
     property string subFile: ""          // external subtitle chosen by the user
     property bool restored: false
+    property bool fill: false            // Fill instead of Fit, as saved for this movie or series
     // A frame of this file is on screen (false while it opens).
     property bool started: false
     // The last episode of a show just ended: the end card is up.
@@ -74,6 +75,8 @@ PlaybackOverlay {
         failure = ""
         subFile = info.subFile || ""
         mpv.setProp("sub-delay", info.subDelay || 0)
+        fill = info.fill === true
+        applyFraming()
         mpv.loadFile(info.path, start)
         showOsd()
     }
@@ -84,6 +87,18 @@ PlaybackOverlay {
         if (mpv.position >= player.creditsStart || mpv.position / mpv.duration >= 0.9) sessionCompleted = true
         library.saveProgress(itemId, mpv.position, mpv.duration)
         library.saveTrackPrefs(itemId, mpv.sid, mpv.aid, mpv.subDelay, subFile)
+    }
+
+    // Fill enlarges the picture until it covers the screen and cuts the overflow evenly. mpv keeps this between
+    // files, so every file sets it again.
+    function applyFraming() {
+        mpv.setProp("panscan", fill ? 1 : 0)
+    }
+    function toggleFill() {
+        fill = !fill
+        library.setFill(itemId, fill)
+        applyFraming()
+        app.toast(fill ? qsTr("Picture: Fill") : qsTr("Picture: Fit"))
     }
 
     // Plain-text subtitles (SRT): the chosen font, a thin soft outline with a light shadow, and the chosen line height. Styled (ASS) subtitles keep their look.
@@ -419,6 +434,7 @@ PlaybackOverlay {
         // button applies to them too).
         isEpisode: player.info.kind === "episode" || player.info.part > 0
         autoplay: settings.autoplayNext
+        fill: player.fill
         onChapterSeek: (t) => { mpv.seek(t, true); player.restartOsdTimer() }
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
@@ -438,6 +454,7 @@ PlaybackOverlay {
                 app.toast(settings.autoplayNext ? qsTr("Next episode plays on its own") : qsTr("Playback stops after this episode"))
                 break
             case "goto": player.openGoto(); return
+            case "picture": player.toggleFill(); break
             case "volume": player.toggleMute(); break
             case "subs": player.openPanel("subs"); return
             case "audio": player.openPanel("audio"); return
@@ -550,6 +567,7 @@ ShowEndCard {
         on([Qt.Key_VolumeDown, Qt.Key_Minus, Qt.Key_9], function() { player.setVolume(app.volume - 5) })
         on([Qt.Key_VolumeMute, Qt.Key_M], function() { player.toggleMute() })
         on([Qt.Key_G, Qt.Key_T], function() { player.openGoto() })
+        on([Qt.Key_Z], function() { player.toggleFill() })
         on([Qt.Key_F1, Qt.Key_S], function() { player.openPanel("subs") })
         on([Qt.Key_F2, Qt.Key_A], function() { player.openPanel("audio") })
         on([Qt.Key_MediaNext], function() { player.playNext() })
