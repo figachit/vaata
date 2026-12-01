@@ -98,6 +98,8 @@ public:
     static bool driveAway(const QString &root);
     // {paths, files, bytes}.
     Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
+    // Black borders inside the video, measured in the background; answers with cropFound.
+    Q_INVOKABLE void requestCrop(int itemId);
     // Probed in the background; answers with fileInfoReady.
     Q_INVOKABLE void requestFileInfo(int itemId);
     // Removes for good. Scans skip its paths until Settings → Removed titles restores them.
@@ -183,6 +185,8 @@ signals:
     // The library could not be saved.
     void libraryError(const QString &message);
     void fileInfoReady(int itemId, const QVariantMap &info);
+    // mpv's video-crop for the title, "" when there is nothing to crop.
+    void cropFound(int itemId, const QString &crop);
 
 private:
     void applyScan(const QList<ScanEntry> &entries);

@@ -32,8 +32,9 @@ void side(int from, int size, int full, int &start, int &length)
         length = full;
         return;
     }
-    start = from & ~1;
-    length = std::min(full, (from + size + 1) & ~1) - start;
+    const int end = from + size;
+    start = from - from % 2;
+    length = std::min(full, end + end % 2) - start;
 }
 
 } // namespace

@@ -216,6 +216,29 @@ private slots:
         QVERIFY(!fill(s1));
     }
 
+    // The player waits for an answer about borders, even when there is nothing to measure.
+    void cropIsAnsweredForEveryRequest()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat.1995.mkv", 'a'); // not a real video
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int heat = card(lib, "Heat").value("id").toInt();
+        QSignalSpy spy(&lib, &Library::cropFound);
+        lib.requestCrop(-1); // no such title: no answer
+        lib.requestCrop(heat);
+        QVERIFY(spy.wait(10000));
+        QCOMPARE(spy.size(), 1);
+        QCOMPARE(spy.first().at(0).toInt(), heat);
+        QCOMPARE(spy.first().at(1).toString(), QString());
+    }
+
     // The card list is cached: grids, counts and search must still see each
     // change at once, and a rescan of unchanged files must keep everything.
     void cardsFollowChanges()

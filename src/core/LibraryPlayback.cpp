@@ -3,6 +3,7 @@
 #include "LibraryInternal.h"
 
 #include "AppSettings.h"
+#include "BlackBorders.h"
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
@@ -252,6 +253,19 @@ void Library::setFill(int itemId, bool fill)
         m_db.writeQuiet("UPDATE shows SET fill=? WHERE id=?", {fill ? 1 : 0, r.value("show_id")});
     else
         m_db.writeQuiet("UPDATE items SET fill=? WHERE id IN (" + partList(itemId) + ")", {fill ? 1 : 0});
+}
+
+void Library::requestCrop(int itemId)
+{
+    const QString path = m_db.scalar("SELECT path FROM items WHERE id=?", {itemId}).toString();
+    if (path.isEmpty())
+        return;
+    auto *watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, itemId]() {
+        emit cropFound(itemId, watcher->result());
+        watcher->deleteLater();
+    });
+    watcher->setFuture(QtConcurrent::run([path]() { return BlackBorders::detect(path); }));
 }
 
 void Library::setWatched(const QString &type, int id, bool watched)

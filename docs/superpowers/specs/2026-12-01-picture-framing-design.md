@@ -1,6 +1,6 @@
 # Picture framing: Fit and Fill
 
-Date: 2026-12-01. Status: approved.
+Date: 2026-12-01. Status: built.
 
 ## Intent
 

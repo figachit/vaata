@@ -90,9 +90,11 @@ PlaybackOverlay {
     }
 
     // Fill enlarges the picture until it covers the screen and cuts the overflow evenly. mpv keeps this between
-    // files, so every file sets it again.
+    // files, so every file sets it again. In Fill, black borders inside the video are then measured and cropped away.
     function applyFraming() {
+        mpv.setProp("video-crop", "")
         mpv.setProp("panscan", fill ? 1 : 0)
+        if (fill) library.requestCrop(itemId)
     }
     function toggleFill() {
         fill = !fill
@@ -313,6 +315,13 @@ PlaybackOverlay {
         function onSubColorChanged() { player.applySubStyle() }
         function onSubBackgroundChanged() { player.applySubStyle() }
         function onNightModeChanged() { player.applyAudio() }
+    }
+    Connections {
+        target: library
+        // The measurement takes a moment: by now it may be Fit, or another file.
+        function onCropFound(id, crop) {
+            if (id === player.itemId && player.fill && crop !== "") mpv.setProp("video-crop", crop)
+        }
     }
     Connections {
         target: Application
