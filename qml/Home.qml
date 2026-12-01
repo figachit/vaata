@@ -448,7 +448,7 @@ FocusScope {
                : row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus
-               ? [{ btn: "A", text: qsTr("Hold for sort and filter"), key: Qt.Key_F1 }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Hold for sort and filter") }, { btn: "B", text: qsTr("Back") }]
                : catBar.activeFocus
                ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]

@@ -201,7 +201,7 @@ LibraryPage {
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("Options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus || recent.activeFocus
                ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }].filter(function(h) { return h.btn !== "A" || (!kb.shown && launchedFromSteam) })
+               : [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word") }, { btn: "B", text: qsTr("Back") }].filter(function(h) { return h.btn !== "A" || (!kb.shown && launchedFromSteam) })
     }
 
     Keys.onEscapePressed: (e) => {

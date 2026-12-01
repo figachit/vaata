@@ -233,8 +233,7 @@ adjustable rows) stay font glyphs.
 
 Interface sounds are quiet confirmations, never decoration.
 
-- **The hint bar** shows when keys keep doing nothing, and always while the mouse is in use: its action hints are
-  buttons that send their key, so an action that only has a key can be clicked. Direction hints (◀▶) are not.
+- **The hint bar** shows when keys keep doing nothing, and never while the mouse is in use. Its hints are text.
 - One sound per press, the most telling one (toggle, remove over a plain move).
 - Only in answer to the user. A page loading stays quiet.
 - Pages, menus and dialogs have open and close sounds, which replace the click or B that caused them. In the

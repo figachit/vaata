@@ -2,8 +2,8 @@ import QtQuick
 import QtTest
 import KinazalaUnderTest
 
-// The hint bar: shown while the mouse is in use (so actions with only a key can be clicked), and each action hint is a
-// button that sends its key.
+// The hint bar: shown only when it would help and keys, a controller or a remote are in use. Never for the mouse, and
+// its hints are text, not buttons.
 TestCase {
     id: tc
     name: "HintBar"
@@ -20,8 +20,6 @@ TestCase {
     function init() {
         app.hintsShown = false
         keyInjector.mouseActive = false
-        keyInjector.tapped = []
-        app.hoverAll = true
     }
     // The hint item showing `text`.
     function hint(text) {
@@ -30,34 +28,29 @@ TestCase {
         return null
     }
 
-    function test_shownWhileMouseActive() {
-        verify(!bar.shown)
-        keyInjector.mouseActive = true
-        verify(bar.shown)
-        keyInjector.mouseActive = false
+    function test_hiddenUntilNeeded() { verify(!bar.shown) }
+
+    function test_hiddenForTheMouse() {
         app.hintsShown = true
+        keyInjector.mouseActive = true
+        verify(!bar.shown)
+        keyInjector.mouseActive = false
         verify(bar.shown)
     }
 
-    function test_clickTapsTheKey() {
+    function test_alwaysHiddenForTheMouseToo() {
+        bar.always = true
+        verify(bar.shown)
         keyInjector.mouseActive = true
-        tryVerify(function() { return hint("Remove") !== null && bar.opacity === 1 })
-        mouseClick(hint("Remove"))
-        compare(keyInjector.tapped, [Qt.Key_F2])
+        verify(!bar.shown)
+        bar.always = false
     }
 
-    function test_directionHintsAreNotButtons() {
-        keyInjector.mouseActive = true
-        tryVerify(function() { return hint("Change") !== null })
-        verify(hint("Change").Accessible.role !== Accessible.Button)
-        mouseClick(hint("Change"))
-        compare(keyInjector.tapped, [])
-    }
-
-    function test_hintAccessible() {
-        keyInjector.mouseActive = true
+    function test_hintsAreText() {
+        app.hintsShown = true
         tryVerify(function() { return hint("Remove") !== null })
-        compare(hint("Remove").Accessible.role, Accessible.Button)
+        verify(hint("Remove").clicked === undefined)
+        compare(hint("Remove").Accessible.role, Accessible.StaticText)
         compare(hint("Remove").Accessible.name, "Remove")
     }
 }

@@ -615,7 +615,7 @@ LibraryPage {
                     Keys.onUpPressed: ekb.forceActiveFocus()
                 }
             }
-            HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) }) }
+            HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word") }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) }) }
         }
         onKeyPressed: (e) => {
             if (e.key !== Qt.Key_Escape) return

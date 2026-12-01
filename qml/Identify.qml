@@ -446,6 +446,6 @@ LibraryPage {
     HintBar {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
         hints: nameList.activeFocus ? [{ btn: "A", text: qsTr("Add to title") }, { btn: "B", text: qsTr("Back") }]
-                                    : [{ btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Back") }]
+                                    : [{ btn: "LB", text: qsTr("Delete word") }, { btn: "B", text: qsTr("Back") }]
     }
 }

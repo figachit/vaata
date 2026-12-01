@@ -51,20 +51,14 @@ public:
     }
 };
 
-// `keyInjector`: the last input (mouse or keys), and the keys the hint bar sends.
+// `keyInjector`: the last input (mouse or keys), and what was passed on as Enter.
 class KeyInjectorStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool mouseActive MEMBER m_mouseActive NOTIFY changed)
     Q_PROPERTY(QString inputMode MEMBER m_inputMode NOTIFY changed)
-    Q_PROPERTY(QVariantList tapped MEMBER m_tapped NOTIFY changed)
     Q_PROPERTY(QStringList spaced MEMBER m_spaced NOTIFY changed)
 public:
     using QObject::QObject;
-    Q_INVOKABLE void tap(int key)
-    {
-        m_tapped.append(key);
-        emit changed();
-    }
     // What a dialog passed on as Enter: "press" or "release", " repeat" for a repeat.
     Q_INVOKABLE void spaceAsEnter(bool press, bool autoRepeat)
     {
@@ -82,7 +76,6 @@ signals:
 private:
     bool m_mouseActive = false;
     QString m_inputMode = QStringLiteral("keyboard");
-    QVariantList m_tapped;
     QStringList m_spaced;
 };
 
