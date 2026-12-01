@@ -101,6 +101,7 @@ add_library(kinazala_app STATIC
     src/input/GamepadSdl.cpp
     src/input/CecDevice.cpp
     src/input/KeyInjector.cpp
+    src/input/TouchpadGlide.cpp
     src/subs/OpenSubtitlesClient.cpp
     src/About.cpp
     src/ScreenInhibitor.cpp

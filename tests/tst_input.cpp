@@ -1,12 +1,19 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPointingDevice>
+#include <QQmlComponent>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTest>
+#include <QWheelEvent>
 #include <QWindow>
 
 #include "ScriptRunner.h"
 #include "input/InputMapping.h"
 #include "input/KeyInjector.h"
+#include "input/TouchpadGlide.h"
 
 namespace {
 // A window that records the key events KeyInjector posts to it.
@@ -22,6 +29,53 @@ protected:
         repeats += e->isAutoRepeat() ? 1 : 0;
     }
     void keyReleaseEvent(QKeyEvent *e) override { events.append({e->key(), false}); }
+};
+
+// A window with a long list that keeps its current row in range, and touchpad scrolls sent to it as the system sends
+// them: begin, moves 10 ms apart, end.
+class ScrollView {
+public:
+    QQuickWindow window;
+    QQuickItem *list = nullptr;
+    quint64 clock = 1000;
+
+    bool open()
+    {
+        QQmlComponent component(&m_engine);
+        component.setData("import QtQuick\n"
+                          "ListView { width: 400; height: 400; model: 500; highlightRangeMode: ListView.ApplyRange\n"
+                          "preferredHighlightBegin: 40; preferredHighlightEnd: 360\n"
+                          "delegate: Item { width: 400; height: 40 } }",
+                          {});
+        list = qobject_cast<QQuickItem *>(component.create());
+        if (!list)
+            return false;
+        list->setParentItem(window.contentItem());
+        window.resize(400, 400);
+        window.show();
+        return QTest::qWaitForWindowExposed(&window);
+    }
+    void send(Qt::ScrollPhase phase, int dy = 0, int after = 10)
+    {
+        clock += after;
+        QTest::qWait(after);
+        const QPointF at(200, 200);
+        QWheelEvent e(at, at, QPoint(0, dy), QPoint(0, dy * 12), Qt::NoButton, Qt::NoModifier, phase, false,
+                      Qt::MouseEventSynthesizedBySystem);
+        e.setTimestamp(clock);
+        QCoreApplication::sendEvent(&window, &e);
+    }
+    void flickUp()
+    {
+        send(Qt::ScrollBegin);
+        for (int i = 0; i < 8; ++i)
+            send(Qt::ScrollUpdate, -25);
+    }
+    qreal y() const { return list->property("contentY").toReal(); }
+    bool moving() const { return list->property("moving").toBool(); }
+
+private:
+    QQmlEngine m_engine;
 };
 } // namespace
 
@@ -80,6 +134,110 @@ private slots:
         QCOMPARE(stickKey(kStickRelease, Qt::Key_Right, Qt::Key_Left, Qt::Key_Right), 0);
         QCOMPARE(triggerKey(kTriggerThreshold, Qt::Key_AudioForward), 0);
         QCOMPARE(triggerKey(kTriggerThreshold + 1, Qt::Key_AudioForward), int(Qt::Key_AudioForward));
+    }
+
+    void glideSpeed()
+    {
+        GlideSpeed speed;
+        for (int i = 0; i <= 8; ++i)
+            speed.add(QPointF(0, -20), 1000 + i * 10);
+        const QPointF v = speed.at(1090);
+        QCOMPARE(v.x(), 0.0);
+        QVERIFY2(qAbs(v.y() + 2000) < 200, qPrintable(QString::number(v.y())));
+    }
+
+    // Fingers resting before they lift, or barely moving: no glide.
+    void glideNeedsMotion()
+    {
+        GlideSpeed speed;
+        for (int i = 0; i <= 8; ++i)
+            speed.add(QPointF(0, -20), 1000 + i * 10);
+        QCOMPARE(speed.at(1200), QPointF());
+        speed.reset();
+        QCOMPARE(speed.at(1200), QPointF());
+        for (int i = 0; i <= 8; ++i)
+            speed.add(QPointF(0, 1), 2000 + i * 20);
+        QCOMPARE(speed.at(2170), QPointF());
+    }
+
+    void glideClamped()
+    {
+        GlideSpeed speed;
+        for (int i = 0; i <= 8; ++i)
+            speed.add(QPointF(400, -400), 1000 + i * 10);
+        QCOMPARE(speed.at(1085), QPointF(8000, -8000));
+    }
+
+    // Qt stops a touchpad scroll dead when the fingers lift; the view must go on, slow down, and stay where it stops.
+    void touchpadScrollGlides()
+    {
+        TouchpadGlide glide;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.flickUp();
+        view.send(Qt::ScrollEnd);
+        view.send(Qt::ScrollEnd, 0, 0); // sent twice by the system
+        const qreal lifted = view.y();
+        QVERIFY(lifted > 0);
+        QTest::qWait(120);
+        QVERIFY2(view.y() > lifted + 50, qPrintable(QString::number(view.y() - lifted)));
+        QTRY_VERIFY_WITH_TIMEOUT(!view.moving(), 5000);
+        const qreal rest = view.y();
+        QTest::qWait(500);
+        QCOMPARE(view.y(), rest);
+    }
+
+    void restingFingersDoNotGlide()
+    {
+        TouchpadGlide glide;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.flickUp();
+        view.send(Qt::ScrollEnd, 0, 300);
+        const qreal lifted = view.y();
+        QTest::qWait(200);
+        QCOMPARE(view.y(), lifted);
+    }
+
+    // A system that glides by itself keeps doing so alone.
+    void systemMomentumIsLeftAlone()
+    {
+        TouchpadGlide glide;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.flickUp();
+        view.send(Qt::ScrollMomentum, -5);
+        view.send(Qt::ScrollEnd);
+        const qreal lifted = view.y();
+        QTest::qWait(200);
+        QCOMPARE(view.y(), lifted);
+    }
+
+    void newScrollOrClickStopsTheGlide()
+    {
+        TouchpadGlide glide;
+        ScrollView view;
+        QVERIFY(view.open());
+        for (const bool click : {false, true}) {
+            view.flickUp();
+            view.send(Qt::ScrollEnd);
+            QTest::qWait(60);
+            QVERIFY(view.moving());
+            if (click) {
+                QMouseEvent press(QEvent::MouseButtonPress, QPointF(200, 200), QPointF(200, 200), Qt::LeftButton, Qt::LeftButton,
+                                  Qt::NoModifier);
+                QCoreApplication::sendEvent(&view.window, &press);
+                QMouseEvent release(QEvent::MouseButtonRelease, QPointF(200, 200), QPointF(200, 200), Qt::LeftButton,
+                                    Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(&view.window, &release);
+            } else {
+                view.send(Qt::ScrollBegin);
+                view.send(Qt::ScrollEnd);
+            }
+            const qreal stopped = view.y();
+            QTest::qWait(200);
+            QCOMPARE(view.y(), stopped);
+        }
     }
 
     // The pointer, read from the window's events before any item sees them, so it works under a dialog too: any move,

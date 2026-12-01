@@ -24,6 +24,7 @@
 #include "input/CecDevice.h"
 #include "input/GamepadSdl.h"
 #include "input/KeyInjector.h"
+#include "input/TouchpadGlide.h"
 #include "player/TrailerResolver.h"
 #include "subs/OpenSubtitlesClient.h"
 
@@ -69,6 +70,7 @@ int main(int argc, char *argv[])
 
     Library library(&settings, dataDir, cacheDir);
     KeyInjector keys;
+    TouchpadGlide touchpadGlide;
     UiSounds sounds(&settings);
     GamepadSdl gamepad(&keys);
     CecDevice cec(&keys);
