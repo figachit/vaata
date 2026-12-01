@@ -115,6 +115,23 @@ private slots:
         QCOMPARE(m_keys->mouseActive(), false);
     }
 
+    // A Space no item took goes on as Enter: its press, its repeats and its release. A release whose press an item took
+    // stays a Space.
+    void spaceGoesOnAsEnter()
+    {
+        m_keys->spaceAsEnter(false, false);
+        QCOMPARE(drain(), (QList<QPair<int, bool>>{}));
+        m_keys->spaceAsEnter(true, false);
+        m_keys->spaceAsEnter(false, true);
+        m_keys->spaceAsEnter(true, true);
+        m_keys->spaceAsEnter(false, false);
+        QCOMPARE(drain(),
+                 (QList<QPair<int, bool>>{
+                     {Qt::Key_Return, true}, {Qt::Key_Return, false}, {Qt::Key_Return, true}, {Qt::Key_Return, false}}));
+        m_keys->spaceAsEnter(false, false);
+        QCOMPARE(drain(), (QList<QPair<int, bool>>{}));
+    }
+
     void pressRelease()
     {
         m_keys->press(Qt::Key_Return, false, "gamepad", "pad");

@@ -193,6 +193,16 @@ void KeyInjector::releaseAll(const QString &holder)
         release(k, holder);
 }
 
+void KeyInjector::spaceAsEnter(bool press, bool autoRepeat)
+{
+    if (!press && !m_spaceAsEnter)
+        return;
+    // A held key's repeats come as release and press pairs: only the real release ends it.
+    if (press || !autoRepeat)
+        m_spaceAsEnter = press;
+    send(Qt::Key_Return, press, autoRepeat);
+}
+
 void KeyInjector::tap(int key)
 {
     send(key, true, false);

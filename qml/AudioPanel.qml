@@ -126,8 +126,11 @@ SidePanel {
                                      : [{ btn: "A", text: qsTr("Choose") }, { btn: "B", text: qsTr("Back") }]
     }
 
+    // Space selects here, as Enter does: the player's play and pause is for the video.
+    Keys.onReleased: (e) => { if (e.key === Qt.Key_Space) { keyInjector.spaceAsEnter(false, e.isAutoRepeat); e.accepted = true } }
     Keys.onPressed: (e) => {
-        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat && !pop()) close() }
+        if (e.key === Qt.Key_Space) keyInjector.spaceAsEnter(true, e.isAutoRepeat)
+        else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat && !pop()) close() }
         else if (e.key === Qt.Key_Up && depth > 0) focusCrumb()
         else if (e.key === Qt.Key_F2) close()
         else app.keyMissed(e)

@@ -214,7 +214,8 @@ Window {
             case Qt.Key_VolumeUp: case Qt.Key_VolumeDown: case Qt.Key_VolumeMute:
                 break
             default:   // letters, digits, space, backspace: typing into a field
-                if (!missed) sounds.play("type")
+                // (a Space that went on as Enter to a tile is silent here: HoldAction sounds it)
+                if (!missed && !(key === Qt.Key_Space && app.holdKeyAt >= at)) sounds.play("type")
             }
         })
     }
@@ -239,11 +240,17 @@ Window {
     }
     Timer { id: hintsTimer; interval: 8000; onTriggered: { app.hintsShown = false; interval = 8000 } }
 
-    // Keyboard-driven actions live in this scope. A key no page accepted bubbles up to it.
+    // Keyboard-driven actions live in this scope. A key no page accepted bubbles up to it. Space goes on as Enter from
+    // here (dialogs and the player's panels do the same for theirs).
     FocusScope {
         anchors.fill: parent
         focus: true
-        Keys.onPressed: (e) => { app.keyMissed(e); e.accepted = false }
+        Keys.onPressed: (e) => {
+            if (e.key === Qt.Key_Space) { keyInjector.spaceAsEnter(true, e.isAutoRepeat); e.accepted = true; return }
+            app.keyMissed(e)
+            e.accepted = false
+        }
+        Keys.onReleased: (e) => { if (e.key === Qt.Key_Space) { keyInjector.spaceAsEnter(false, e.isAutoRepeat); e.accepted = true } }
 
     QQC.StackView {
         id: stack

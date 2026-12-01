@@ -97,6 +97,31 @@ TestCase {
         compare(app.missed(), 1)
     }
 
+    // A Space no item in the dialog took goes on as Enter; the dialog never sees it as a Space.
+    function test_unusedSpaceGoesOnAsEnter() {
+        keyInjector.spaced = []
+        app.resetMissed()
+        selfFocused.shown = true
+        tryVerify(function() { return selfFocused.opened })
+        var keys = spy(selfFocused, "keyPressed")
+        keyPress(Qt.Key_Space)
+        keyRelease(Qt.Key_Space)
+        compare(keyInjector.spaced, ["press", "release"])
+        compare(keys.count, 0)
+        compare(app.missed(), 0)
+    }
+
+    // A Space a button takes stays the button's.
+    function test_buttonKeepsItsSpace() {
+        var acts = spy(inner, "activated")
+        dialog.shown = true
+        tryVerify(function() { return dialog.opened })
+        keyInjector.spaced = []
+        keyClick(Qt.Key_Space)
+        compare(acts.count, 1)
+        verify(keyInjector.spaced.indexOf("press") < 0)
+    }
+
     function test_dialogAccessible() {
         dialog.shown = true
         tryVerify(function() { return dialog.opened })

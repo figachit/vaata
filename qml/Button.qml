@@ -201,14 +201,17 @@ T.AbstractButton {
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
     // A held Space comes as release and press pairs marked as repeats: they are kept from the template, which would
-    // click on each, so a held Space is one press.
+    // click on each, so a held Space is one press. On a button that acts while held, Space is held like Enter.
+    readonly property bool spaceHolds: holdKeys && spaceActivates
     Keys.onSpacePressed: (e) => {
+        if (root.spaceHolds) { root.keyDown(e); e.accepted = true; return }
         e.accepted = e.isAutoRepeat || !root.spaceActivates
         if (!root.spaceActivates && !e.isAutoRepeat) root.spacePassed()
     }
     Keys.onReleased: (e) => {
         if (e.key === Qt.Key_Space && (e.isAutoRepeat || !root.spaceActivates)) e.accepted = true
-        else if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
+        else if (root.holdKeys && !e.isAutoRepeat
+                && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || (root.spaceHolds && e.key === Qt.Key_Space))) {
             root.keyReleased()
             e.accepted = true
         }

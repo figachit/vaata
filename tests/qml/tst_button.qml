@@ -93,6 +93,23 @@ TestCase {
         compare(acts.count, 0)
     }
 
+    // A button that acts while held (Hold to delete) takes Space as it takes Enter.
+    function test_holdKeysTakeSpace() {
+        make({ text: "Hold to delete", holdKeys: true })
+        var held = spy("keyHeld")
+        var released = spy("keyReleased")
+        keySender.send(Qt.Key_Space, true, false)
+        keySender.send(Qt.Key_Space, false, true)
+        keySender.send(Qt.Key_Space, true, true)
+        compare(released.count, 0, "a repeat's release is not the end of the hold")
+        keySender.send(Qt.Key_Space, false, false)
+        compare(held.count, 2)
+        compare(held.signalArguments[0][0], false)
+        compare(held.signalArguments[1][0], true)
+        compare(released.count, 1)
+        compare(acts.count, 0)
+    }
+
     function test_focusLookFollowsInput() {
         make()
         verify(btn.keyLit, "focused by keys: the full look")

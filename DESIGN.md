@@ -436,7 +436,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **A click on a Settings row does not change it:** the switch, the ‹ › arrows and the options do. ‹ › are always
   shown, in one pill like the options, not only on hover.
 - **After a click, a faint fill** marks the focused row or button; the full look returns with the next key.
-- **Space works like A and Enter**, except in the player, where it always plays and pauses.
+- **Space works like A and Enter** everywhere, holds included (a poster's menu, Hold to delete), except on the video and its controls, where it always plays and pauses. The player's side panels and Go to time select with it.
 - **Actions that only have a key** are reached with the mouse through the hint bar, which shows while the mouse is in
   use. Right-click stays Back.
 - **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.

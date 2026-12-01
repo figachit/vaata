@@ -82,8 +82,9 @@ the ☰ menu, the Home and grid options). Right-click stays Back. No new buttons
 
 ### Space in the player
 
-Space plays and pauses everywhere in the player and the trailer player, also while a control has focus, as in most
-video players. Enter and A press the focused control.
+Space plays and pauses on the video and its controls in the player and the trailer player, also while a control has
+focus, as in most video players. Enter and A press the focused control. In the player's side panels and Go to time,
+Space selects, like Enter.
 
 ## Design (builder's calls unless listed above)
 

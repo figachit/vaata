@@ -38,6 +38,10 @@ public:
 
     Q_INVOKABLE void tap(int key);
 
+    // For a Space no item took: sends it on as Enter, so it does what A does without every screen naming it. A release
+    // goes on only when its press did.
+    Q_INVOKABLE void spaceAsEnter(bool press, bool autoRepeat);
+
     QString inputMode() const { return m_inputMode; }
     Q_SIGNAL void inputModeChanged();
     bool mouseActive() const { return m_mouseActive; }
@@ -59,6 +63,7 @@ private:
     void setMouseActive(bool active);
     bool pointerEvent(QEvent *event);
     bool m_mouseActive = false;
+    bool m_spaceAsEnter = false; // a Space press went on as Enter and is still held
     QPointF m_lastPointer{-100, -100};
     QString m_inputMode = "gamepad";
     QHash<int, QTimer *> m_repeat; // held keys (a null timer: no repeat)

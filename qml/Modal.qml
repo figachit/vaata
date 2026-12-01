@@ -48,8 +48,18 @@ T.Popup {
         Accessible.role: Accessible.Dialog
         Accessible.name: modal.accessibleName
         // A key the dialog did not take is a missed key, as on a page (its sound, and hints after a few): a popup's
-        // keys do not pass through the app's own scope.
+        // keys do not pass through the app's own scope. Space, as there, goes on as Enter.
+        Keys.onReleased: (e) => {
+            if (e.key !== Qt.Key_Space) return
+            keyInjector.spaceAsEnter(false, e.isAutoRepeat)
+            e.accepted = true
+        }
         Keys.onPressed: (e) => {
+            if (e.key === Qt.Key_Space) {
+                keyInjector.spaceAsEnter(true, e.isAutoRepeat)
+                e.accepted = true
+                return
+            }
             modal.keyPressed(e)
             if (!e.accepted) app.keyMissed(e)
         }
