@@ -24,6 +24,7 @@ Qt 6 / QML interface on **libmpv**, so every format mpv plays works, with VAAPI 
 
 The app is a per-user **Flatpak** (`org.kinazala.Kinazala`). It brings its own libraries and never touches the
 read-only SteamOS system. Any Linux device with **Flatpak**, **git** and internet can build it.
+To work on the code, see [Set up a development machine](#set-up-a-development-machine).
 
 ### Build on the device
 
@@ -86,6 +87,42 @@ Start the app from Steam in Gaming Mode, or with `flatpak run org.kinazala.Kinaz
   logic, the input mappings and the QML helpers.
 
 ## Contributing
+
+### Set up a development machine
+
+For working on the code. These are the Arch package names; other distributions need the same tools, with Qt 6.5 or
+newer (CI and the Flatpak use 6.11).
+
+1. Install the packages:
+
+   ```sh
+   sudo pacman -S --needed base-devel git cmake ninja ccache mold clang clazy nodejs python \
+       qt6-base qt6-declarative qt6-multimedia mpv ffmpeg libglvnd libxkbcommon sdl3 yt-dlp flatpak
+   ```
+
+2. Install the pinned developer tools (clang-format, gcovr, lefthook) and the Git hooks. They go in a Python virtual
+   environment, because Arch blocks `pip install` outside one.
+
+   ```sh
+   python -m venv ~/.venvs/kinazala
+   source ~/.venvs/kinazala/bin/activate     # fish: source ~/.venvs/kinazala/bin/activate.fish
+   pip install -r requirements-dev.txt
+   lefthook install
+   ```
+
+3. Build, test and run:
+
+   ```sh
+   cmake --preset dev
+   cmake --build --preset dev
+   ctest --preset dev
+   ./build/dev/kinazala --windowed
+   ```
+
+In a new shell, activate the environment again (step 2, second command) before you run the checks or commit, so that
+the pinned versions are used.
+
+### Send a change
 
 Pull requests go against the `next` branch. See [CONTRIBUTING.md](CONTRIBUTING.md) for the steps and what CI
 checks, and [CONVENTIONS.md](CONVENTIONS.md) for the house rules.

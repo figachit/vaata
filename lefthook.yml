@@ -1,5 +1,5 @@
 # Git hooks (https://github.com/evilmartians/lefthook). Set up once per clone:
-#   pip install --user -r requirements-dev.txt && lefthook install
+#   see README.md, Set up a development machine
 pre-commit:
   commands:
     # Format the C++ files being committed and add the result to the commit.

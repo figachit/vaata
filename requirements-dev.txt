@@ -1,5 +1,5 @@
 # Developer tools, pinned so every machine and CI agree:
-#   pip install --user -r requirements-dev.txt && lefthook install
+# How to install them: README.md, Set up a development machine.
 # clang-format must be exactly this version: others format differently.
 clang-format==23.1.5
 gcovr==8.8

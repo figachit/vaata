@@ -19,7 +19,7 @@
 # dev preset), or BUILD=<dir>; coverage uses build/coverage by default. Set
 # one up once with
 #   cmake --preset dev && cmake --build --preset dev
-# Tools: pip install --user -r requirements-dev.txt
+# Tools: see README.md, Set up a development machine
 set -e
 cd "$(dirname "$0")/.."
 BUILD_GIVEN=${BUILD:-}
@@ -33,7 +33,7 @@ CLANG_FORMAT_VERSION=23.1.5
 need_clang_format() {
     if ! command -v clang-format >/dev/null 2>&1 \
         || ! clang-format --version | grep -q " $CLANG_FORMAT_VERSION"; then
-        echo "Needs clang-format $CLANG_FORMAT_VERSION: pip install --user -r requirements-dev.txt" >&2
+        echo "Needs clang-format $CLANG_FORMAT_VERSION (see README.md, Set up a development machine)" >&2
         exit 2
     fi
 }
@@ -159,7 +159,7 @@ coverage() {
 
 report() {
     need_build
-    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr: pip install --user -r requirements-dev.txt" >&2; exit 2; }
+    command -v gcovr >/dev/null 2>&1 || { echo "Needs gcovr (see README.md, Set up a development machine)" >&2; exit 2; }
     # The core only: the tests cover it, and the UI, player and input code
     # they can't reach would only dilute the number.
     gcovr --root . --filter 'src/core/' --exclude-unreachable-branches --print-summary \

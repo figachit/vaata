@@ -13,10 +13,13 @@ GitHub's default is `main`, so check the "base" branch when you open a pull requ
 ## Sending a change
 
 1. Branch from `next` (on a fork, if you don't have write access).
-2. Set up the tools once: `pip install --user -r requirements-dev.txt && lefthook install`. The hooks format
+2. Set up the tools once: `pip install -r requirements-dev.txt && lefthook install`, in a Python virtual
+   environment (the commands are in [README.md](README.md#set-up-a-development-machine)). The hooks format
    your C++ on commit and refuse a push with unformatted code or a dependency CI doesn't install.
 3. Build and check: `cmake --preset ci && cmake --build --preset ci`, then `BUILD=build/ci scripts/check.sh`.
    Fix everything it reports. `CLAUDE.md`, Build and test, lists the presets and the Flatpak SDK loop.
+   Newer Qt, clang-tidy or clazy than CI's (a rolling distribution) report findings in code you didn't touch. You
+   don't have to fix those: the CI result on your pull request decides.
 4. Open the pull request against `next` as a **draft**. A draft is not checked. Mark it ready when it should
    be checked.
 5. Keep it small and on one topic. Say what you checked and what you could not (the template asks).

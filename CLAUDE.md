@@ -72,8 +72,8 @@ build inside the Flatpak SDK reports leaks in the KDE platform theme plugin (`ts
 - Sanitizers: `tsan` is local only (Qt isn't built with TSan, so CI would see false alarms inside Qt). A TSan
   false alarm from an uninstrumented library goes in `tests/sanitizers/tsan.supp` with a reason.
 - C++ formatting: `.clang-format` (WebKit-based, 130 columns), with clang-format 23.1.5 exactly (other
-  versions format differently). All developer tools, pinned: `pip install --user -r requirements-dev.txt`.
-- Git hooks: `lefthook.yml`. Once per clone: `pip install --user -r requirements-dev.txt && lefthook install`.
+  versions format differently). All developer tools, pinned: `requirements-dev.txt`, installed as in `README.md`.
+- Git hooks: `lefthook.yml`. Once per clone: see `README.md`, Set up a development machine.
   Commits then format their C++ files automatically, and a push with unformatted code or a dependency CI
   doesn't install is refused.
 - Docs standard: `acceptance/test-repo-standard.mjs` (config `.repo-standard.json`) holds README, CHANGELOG, CONVENTIONS,
