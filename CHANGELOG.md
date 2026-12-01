@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- While you use the mouse, the button hints show at the bottom, and clicking one does what its button does (Mark watched, the title menu, options).
 - Space works like Enter on buttons and in Settings. In the player Space still plays and pauses.
 - Screen readers can name every button and Settings control and read its value.
 - Player: a Fit / Fill button (key Z) enlarges the picture to cover the screen without distorting it, remembered per movie and series. Fill also leaves out black borders that are part of the video.
