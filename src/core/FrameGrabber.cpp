@@ -64,7 +64,9 @@ struct Decoder {
 QImage frameAt(Decoder &d, double seconds, int width)
 {
     const AVStream *st = d.fmt->streams[d.stream];
-    const int64_t ts = av_rescale_q(int64_t(seconds * AV_TIME_BASE), AV_TIME_BASE_Q, st->time_base);
+    // `seconds` counts from the start of the video; the stream's clock may not (TV recordings start hours in).
+    const int64_t start = st->start_time == AV_NOPTS_VALUE ? 0 : st->start_time;
+    const int64_t ts = start + av_rescale_q(int64_t(seconds * AV_TIME_BASE), AV_TIME_BASE_Q, st->time_base);
     if (av_seek_frame(d.fmt, d.stream, ts, AVSEEK_FLAG_BACKWARD) < 0)
         return {};
     avcodec_flush_buffers(d.ctx);

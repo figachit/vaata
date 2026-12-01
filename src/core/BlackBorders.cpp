@@ -9,6 +9,8 @@ namespace {
 
 constexpr int kBlack = 24; // luma at or below this is near black
 constexpr int kSamples = 8;
+// A single bright frame may have dark edges of its own, which a crop would cut for the whole file.
+constexpr int kUsable = 2;
 
 // The first and last line holding picture: more than 1% of it brighter than near black. False when none does.
 bool span(const QList<int> &bright, int length, int &first, int &last)
@@ -90,8 +92,11 @@ QString detect(const QString &videoPath)
         // A stream that changes size midway has no one crop.
         if (f.size() != frames.first().size())
             return {};
-        found << content(f);
+        if (const QRect r = content(f); !r.isEmpty())
+            found << r;
     }
+    if (found.size() < kUsable)
+        return {};
     return crop(found, frames.first().size());
 }
 
