@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Settings: ◀ past a library folder's first type moves to its Remove button, so it can be removed with arrows or the D-pad.
 - Button hints show only when you use a keyboard, controller or remote, never for the mouse.
 - Space works like Enter on every screen, also when held. In the player Space still plays and pauses; in its side panels and Go to time it selects.
 - Screen readers can name every button and Settings control and read its value.

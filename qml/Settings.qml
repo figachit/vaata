@@ -465,7 +465,7 @@ LibraryPage {
             }
         }
 
-        ListView {
+        FormList {
             id: rowList
             x: pane.listX
             width: pane.listWidth
@@ -476,59 +476,16 @@ LibraryPage {
             preferredHighlightBegin: height * 0.3
             preferredHighlightEnd: height * 0.7
             highlightRangeMode: ListView.ApplyRange
-            // Rows are rebuilt when library folders change, and a new model resets the list to the top: go back to the row the user was on.
-            property int keepIndex: 0
-            onModelChanged: Qt.callLater(function() {
-                rowList.currentIndex = Math.max(0, Math.min(rowList.keepIndex, rowList.count - 1))
-                rowList.positionViewAtIndex(rowList.currentIndex, ListView.Contain)
-            })
-
-            delegate: FormRow {
-                onSelected: rowList.select(index)
-                onActivated: { rowList.select(index); rowList.activate() }
-            }
-
-            function select(i) { forceActiveFocus(); currentIndex = keepIndex = i }
-            function activate() {
-                let r = page.current.rows[currentIndex]
-                if (!r) return
-                if (r.action) r.action()
-                else if (r.adjust) r.adjust(1)
-            }
-            Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1
-            Keys.onDownPressed: if (currentIndex < count - 1) currentIndex = keepIndex = currentIndex + 1
-            // ◀ ▶ step a value; ◀ on the first value, or on a row with no value, goes back to the categories (B does too). A flips a switch, runs a button, opens a page, or steps a value on.
-            Keys.onLeftPressed: {
-                let r = page.current.rows[currentIndex]
-                if (!(r && r.adjust && r.adjust(-1))) nav.forceActiveFocus()
-            }
-            Keys.onRightPressed: {
-                let r = page.current.rows[currentIndex]
-                if (r && r.adjust) r.adjust(1)
-            }
-            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
-            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-            // Space acts on its release, once: a held Space on a row that opens a dialog or an editor must not press the
-            // dialog's first button or type into the editor.
-            property bool spaceDown: false
-            Keys.onSpacePressed: (e) => { if (!e.isAutoRepeat) spaceDown = true }
-            Keys.onReleased: (e) => {
-                if (e.key !== Qt.Key_Space || e.isAutoRepeat) return
-                e.accepted = true
-                if (spaceDown) { spaceDown = false; activate() }
-            }
-            Keys.onEscapePressed: nav.forceActiveFocus()
-            Keys.onPressed: (e) => {
-                let r = page.current.rows[currentIndex]
-                if (e.key === Qt.Key_F2 && r && r.remove) { r.remove(); e.accepted = true }
-            }
+            onBack: nav.forceActiveFocus()
         }
     }
 
     HintBar {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
-        hints: nav.activeFocus
+        hints: rowList.onRemove
+               ? [{ btn: "A", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }]
+               : nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
                : ((page.current.rows[rowList.currentIndex] || {}).adjust
                   ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
