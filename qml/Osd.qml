@@ -3,6 +3,8 @@ import QtQuick
 // Player overlay. Focus zones, top to bottom: top (Back, title, clock), times (A on the current time goes to a time, on the total switches), bar (◀▶ seek, A play or pause), controls (◀▶ move, A presses), chapters (▼ from the buttons slides up a row of chapter tiles). ▲▼ move between zones; on the volume button they change the volume. B hides the overlay; keys it does not use fall through to the player.
 FocusScope {
     id: osd
+    // In the player Space plays and pauses, also while one of these buttons has focus (most video players do this).
+    component OsdButton: Button { spaceActivates: false; onSpacePassed: osd.action("pause") }
     property MpvItem mpv
     property string title
     property bool shown: false
@@ -170,7 +172,7 @@ FocusScope {
         Row {
             id: topRow
             spacing: Theme.pad(14)
-            Button {
+            OsdButton {
                 id: exitBtn
                 icon.name: "back"
                 flat: true
@@ -342,7 +344,7 @@ FocusScope {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
                 // Fit or Fill: a press switches, and the icon is the mode in use.
-                Button {
+                OsdButton {
                     id: pictureBtn
                     visible: osd.showTrackButtons
                     icon.name: osd.fill ? "fill" : "fit"
@@ -351,7 +353,7 @@ FocusScope {
                     tipLeft: true
                     onActivated: osd.action("picture")
                 }
-                Button {
+                OsdButton {
                     id: autoplayBtn
                     visible: osd.isEpisode
                     icon.name: osd.autoplay ? "autoplay" : "stopAfter"
@@ -362,7 +364,7 @@ FocusScope {
                 }
                 // Volume: focused, a level bar pops up above the button
                 // (▲▼ change it, A mutes) instead of a text tip.
-                Button {
+                OsdButton {
                     id: volumeBtn
                     visible: app.volumeButton
                     icon.name: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
@@ -382,11 +384,11 @@ FocusScope {
                 spacing: Theme.pad(8)
                 // All slots as tall as Play's, so every button is centred on the same line.
                 component Slot: Item { width: Theme.controlH; height: Theme.controlH + Theme.pad(12) }
-                Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon.name: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
-                Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon.name: "chapterPrev"; tip: qsTr("Previous chapter"); onActivated: osd.action("chapterPrev") } }
+                Slot { OsdButton { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon.name: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
+                Slot { visible: osd.hasChapters; OsdButton { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon.name: "chapterPrev"; tip: qsTr("Previous chapter"); onActivated: osd.action("chapterPrev") } }
                 // Hold the 30 s buttons to scrub like ◀▶ on the bar.
                 Slot {
-                    Button {
+                    OsdButton {
                         id: back30Btn
                         anchors.centerIn: parent
                         icon.name: "back30"; tip: qsTr("Back 30 s"); holdKeys: true
@@ -398,10 +400,10 @@ FocusScope {
                 // Play is the main control: a little larger than the rest, in a wider slot so the others keep their spacing.
                 Slot {
                     width: Theme.controlH + Theme.pad(12)
-                    Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); tipGap: Theme.pad(4); icon.name: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
+                    OsdButton { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); tipGap: Theme.pad(4); icon.name: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
                 }
                 Slot {
-                    Button {
+                    OsdButton {
                         id: fwd30Btn
                         anchors.centerIn: parent
                         icon.name: "fwd30"; tip: qsTr("Forward 30 s"); holdKeys: true
@@ -410,16 +412,16 @@ FocusScope {
                         onKeyReleased: osd.seekRelease()
                     }
                 }
-                Slot { visible: osd.hasChapters; Button { id: chapterNextBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon.name: "chapterNext"; tip: qsTr("Next chapter"); onActivated: osd.action("chapterNext") } }
-                Slot { Button { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon.name: "nextEpisode"; tip: qsTr("Next episode"); onActivated: osd.action("next") } }
+                Slot { visible: osd.hasChapters; OsdButton { id: chapterNextBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon.name: "chapterNext"; tip: qsTr("Next chapter"); onActivated: osd.action("chapterNext") } }
+                Slot { OsdButton { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon.name: "nextEpisode"; tip: qsTr("Next episode"); onActivated: osd.action("next") } }
             }
 
             // Tracks
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
-                Button { id: subsBtn; visible: osd.showTrackButtons; icon.name: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
-                Button { id: audioBtn; visible: osd.showTrackButtons; icon.name: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
+                OsdButton { id: subsBtn; visible: osd.showTrackButtons; icon.name: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
+                OsdButton { id: audioBtn; visible: osd.showTrackButtons; icon.name: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }
         }
 
