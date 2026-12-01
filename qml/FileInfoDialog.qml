@@ -5,7 +5,8 @@ import QtQuick
 // Audio and Subtitles. ▲▼ scroll a long list; A or B closes.
 Modal {
     id: root
-    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), root.contentWidth + 2 * inset)
+    accessibleName: title
+    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), root.factsWidth + 2 * inset)
     cardHeight: Math.min(root.height - Theme.px(48), body.implicitHeight + footer.height + inset)
     property string title
     property var info: ({})
@@ -63,7 +64,7 @@ Modal {
     FontMetrics { id: fmFact; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     FontMetrics { id: fmSmall; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
     readonly property real factGap: Theme.px(32)
-    readonly property real contentWidth: {
+    readonly property real factsWidth: {
         let w = Math.max(fmTitle.advanceWidth(title), Theme.px(300))
         let facts = 0
         for (let i = 0; i < root.facts.length; ++i)
@@ -295,8 +296,8 @@ Modal {
         }
     }
 
-    Keys.onEscapePressed: close()
-    Keys.onPressed: (e) => {
+    onKeyPressed: (e) => {
+        if (e.key === Qt.Key_Escape) { e.accepted = true; close(); return }
         if (e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { close(); e.accepted = true }
     }
 }

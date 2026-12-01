@@ -10,6 +10,10 @@ Item {
     readonly property alias button: kbBtn
     // Any of the buttons holds the focus (not the field).
     readonly property bool controlFocused: kbBtn.activeFocus || clearBtn.activeFocus
+    // What a screen reader hears: an editable text, named by its placeholder, with its text (not a secret one).
+    Accessible.role: Accessible.EditableText
+    Accessible.name: placeholder
+    Accessible.description: secret ? "" : board.text
     signal buttonLeft()
     signal buttonRight()
     signal buttonUp()
@@ -57,7 +61,7 @@ Item {
             id: kbBtn
             anchors { left: parent.left; leftMargin: Theme.pad(8); verticalCenter: parent.verticalCenter }
             size: Theme.even(box.height - Theme.pad(16))
-            icon: "keyboard"
+            icon.name: "keyboard"
             label: qsTr("Keyboard")
             active: app.builtinKeyboard
             onActivated: field.toggleKeyboard()
@@ -131,7 +135,7 @@ Item {
             id: clearBtn
             anchors { right: parent.right; rightMargin: Theme.pad(8); verticalCenter: parent.verticalCenter }
             size: kbBtn.size
-            icon: "close"
+            icon.name: "close"
             label: qsTr("Clear")
             wanted: field.board.text !== ""
             onActivated: { sounds.play("select"); field.board.forceActiveFocus(); field.board.edit("", 0) }

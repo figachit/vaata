@@ -5,6 +5,7 @@ import QtQuick
 // of name, version and license. ▲▼ scroll a list too long for the screen; A or B closes.
 Modal {
     id: root
+    accessibleName: qsTr("Licenses and credits")
     cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.even(Theme.px(560) * Theme.textScale))
     cardHeight: Math.min(root.height - Theme.px(48), head.height + body.height + footer.height + root.inset + root.section)
     property var credits: []
@@ -125,9 +126,9 @@ Modal {
         }
     }
 
-    Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) root.close() }
     // Nothing reaches the page behind: L1 / R1 would change its section.
-    Keys.onPressed: (e) => {
+    onKeyPressed: (e) => {
+        if (e.key === Qt.Key_Escape) { e.accepted = true; if (!e.isAutoRepeat) root.close(); return }
         if (!e.isAutoRepeat && (e.key === Qt.Key_Back || e.key === Qt.Key_Backspace)) root.close()
         e.accepted = true
     }

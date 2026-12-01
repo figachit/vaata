@@ -6,6 +6,7 @@ import QtQuick
 //   Mouse: click ▲/▼ or scroll over a field, then Go.
 Modal {
     id: root
+    accessibleName: qsTr("Go to time")
     cardWidth: Theme.px(420)
     cardHeight: col.implicitHeight + 2 * inset
     property real duration: 0
@@ -167,7 +168,7 @@ Modal {
         }
     }
 
-    Keys.onPressed: (e) => {
+    onKeyPressed: (e) => {
         const first = root.showHours ? 0 : 1
         switch (e.key) {
         case Qt.Key_Left: field = Math.max(first, field - 1); typed = ""; break

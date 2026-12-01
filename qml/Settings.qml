@@ -528,6 +528,7 @@ LibraryPage {
         id: editor
         z: 10
         property string title
+        accessibleName: title
         property bool secret: false
         property var callback: null
         cardWidth: ekb.width + Theme.px(64)
@@ -601,7 +602,11 @@ LibraryPage {
             }
             HintBar { hints: [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word"), key: Qt.Key_PageUp }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) }) }
         }
-        Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) finish(false) }
+        onKeyPressed: (e) => {
+            if (e.key !== Qt.Key_Escape) return
+            e.accepted = true
+            if (!e.isAutoRepeat) finish(false)
+        }
     }
 
     Keys.onPressed: (e) => {

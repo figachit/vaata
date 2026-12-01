@@ -22,6 +22,7 @@ Modal {
     property string detail
 
     z: 900
+    accessibleName: title
 
     function open(t, msg, list, cancel, opts) {
         if (opts && opts.error) sounds.notify("error")
@@ -169,7 +170,7 @@ Modal {
     }
 
     // B, as on every panel: Escape (the gamepad), Back and Backspace.
-    Keys.onPressed: (e) => {
+    onKeyPressed: (e) => {
         if (e.key !== Qt.Key_Escape && e.key !== Qt.Key_Back && e.key !== Qt.Key_Backspace) return
         e.accepted = true
         if (e.isAutoRepeat) return

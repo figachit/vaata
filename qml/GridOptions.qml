@@ -5,6 +5,7 @@ import QtQuick
 // (or A) change it; every change applies at once. B closes.
 Modal {
     id: panel
+    accessibleName: qsTr("Sort and filter")
     cardWidth: Theme.px(520)
     cardHeight: col.implicitHeight + 2 * inset
     property string category
@@ -159,7 +160,7 @@ Modal {
         }
     }
 
-    Keys.onPressed: (e) => {
+    onKeyPressed: (e) => {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace
                 || e.key === Qt.Key_F1 || e.key === Qt.Key_F2) close()
         else app.keyMissed(e)
