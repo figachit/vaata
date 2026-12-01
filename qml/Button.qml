@@ -200,12 +200,14 @@ T.AbstractButton {
     // Return and Enter are the app's (Qt's buttons take Space only); Space goes to the template unless passed on.
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
+    // A held Space comes as release and press pairs marked as repeats: they are kept from the template, which would
+    // click on each, so a held Space is one press.
     Keys.onSpacePressed: (e) => {
-        e.accepted = !root.spaceActivates
+        e.accepted = e.isAutoRepeat || !root.spaceActivates
         if (!root.spaceActivates && !e.isAutoRepeat) root.spacePassed()
     }
     Keys.onReleased: (e) => {
-        if (e.key === Qt.Key_Space && !root.spaceActivates) e.accepted = true
+        if (e.key === Qt.Key_Space && (e.isAutoRepeat || !root.spaceActivates)) e.accepted = true
         else if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
             root.keyReleased()
             e.accepted = true

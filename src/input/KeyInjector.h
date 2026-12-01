@@ -3,6 +3,7 @@
 #include <QElapsedTimer>
 #include <QHash>
 #include <QObject>
+#include <QPointF>
 #include <QSet>
 #include <QTimer>
 
@@ -43,6 +44,12 @@ public:
     Q_SIGNAL void mouseActiveChanged();
     Q_INVOKABLE void noteMouse() { setMouseActive(true); }
 
+    // The pointer, read from the window's own events before any item sees them, so also under a dialog (a popup's
+    // items take the pointer from the page's): a real move (not content moving under a resting cursor), and a press
+    // or touch, in window coordinates. Either marks the mouse in use. A right click or the mouse's Back button is B.
+    Q_SIGNAL void pointerMoved(const QPointF &pos);
+    Q_SIGNAL void pointerPressed(const QPointF &pos);
+
 protected:
     bool eventFilter(QObject *obj, QEvent *event) override;
 
@@ -50,7 +57,9 @@ private:
     void send(int key, bool press, bool autorepeat);
     void setInputMode(const QString &mode);
     void setMouseActive(bool active);
+    bool pointerEvent(QEvent *event);
     bool m_mouseActive = false;
+    QPointF m_lastPointer{-100, -100};
     QString m_inputMode = "gamepad";
     QHash<int, QTimer *> m_repeat; // held keys (a null timer: no repeat)
     QHash<int, QSet<QString>> m_holders; // held key -> who holds it

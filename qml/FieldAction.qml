@@ -52,10 +52,13 @@ T.AbstractButton {
             }
         }
     }
+    Keys.onReleased: (e) => { if (e.key === Qt.Key_Space && e.isAutoRepeat) e.accepted = true }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     Keys.onPressed: (e) => {
         switch (e.key) {
         case Qt.Key_Return: case Qt.Key_Enter: if (!e.isAutoRepeat) act.activated(); break
+        // A held Space is one press: its repeats are kept from the template, which would click on each.
+        case Qt.Key_Space: if (!e.isAutoRepeat) { e.accepted = false; return } break
         case Qt.Key_Left: act.moveLeft(); break
         case Qt.Key_Right: act.moveRight(); break
         case Qt.Key_Up: act.moveUp(); break

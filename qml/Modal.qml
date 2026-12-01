@@ -43,9 +43,16 @@ T.Popup {
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 } }
 
     contentItem: FocusScope {
+        // Focus given to the popup itself (Go to time) lands here, so the dialog's keys arrive.
+        focus: true
         Accessible.role: Accessible.Dialog
         Accessible.name: modal.accessibleName
-        Keys.onPressed: (e) => modal.keyPressed(e)
+        // A key the dialog did not take is a missed key, as on a page (its sound, and hints after a few): a popup's
+        // keys do not pass through the app's own scope.
+        Keys.onPressed: (e) => {
+            modal.keyPressed(e)
+            if (!e.accepted) app.keyMissed(e)
+        }
 
         Rectangle {
             anchors.fill: parent

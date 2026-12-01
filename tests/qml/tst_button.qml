@@ -59,6 +59,18 @@ TestCase {
         compare(acts.count, 2)
     }
 
+    // A held Space arrives as press, then release and press pairs marked as repeats, then the release: one activation.
+    function test_heldSpaceActsOnce() {
+        make()
+        keySender.send(Qt.Key_Space, true, false)
+        for (var i = 0; i < 3; ++i) {
+            keySender.send(Qt.Key_Space, false, true)
+            keySender.send(Qt.Key_Space, true, true)
+        }
+        keySender.send(Qt.Key_Space, false, false)
+        compare(acts.count, 1)
+    }
+
     function test_spaceCanPass() {
         make({ text: "Subtitles", spaceActivates: false })
         var passed = spy("spacePassed")

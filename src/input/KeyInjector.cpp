@@ -2,6 +2,8 @@
 
 #include <QGuiApplication>
 #include <QKeyEvent>
+#include <QMouseEvent>
+#include <QTouchEvent>
 #include <QWindow>
 
 namespace {
@@ -19,6 +21,8 @@ KeyInjector::KeyInjector(QObject *parent)
 
 bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
 {
+    if (obj->isWindowType() && pointerEvent(event))
+        return QObject::eventFilter(obj, event);
     if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
         return QObject::eventFilter(obj, event);
     auto *ke = static_cast<QKeyEvent *>(event);
@@ -45,6 +49,42 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     m_lastReal.insert(key, now);
     setInputMode("keyboard");
     return false;
+}
+
+// True when the event was a pointer event (it is never swallowed: the items still get it).
+bool KeyInjector::pointerEvent(QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::MouseMove: {
+        const QPointF p = static_cast<QMouseEvent *>(event)->scenePosition();
+        // Qt also sends moves when content slides under a resting cursor: only real movement counts.
+        if (qAbs(p.x() - m_lastPointer.x()) + qAbs(p.y() - m_lastPointer.y()) < 3)
+            return true;
+        m_lastPointer = p;
+        setMouseActive(true);
+        emit pointerMoved(p);
+        return true;
+    }
+    case QEvent::MouseButtonPress: {
+        const QPointF p = static_cast<QMouseEvent *>(event)->scenePosition();
+        setMouseActive(true);
+        emit pointerPressed(p);
+        return true;
+    }
+    case QEvent::MouseButtonRelease: {
+        const Qt::MouseButton b = static_cast<QMouseEvent *>(event)->button();
+        if (b == Qt::RightButton || b == Qt::BackButton)
+            tap(Qt::Key_Escape);
+        return true;
+    }
+    case QEvent::TouchBegin: {
+        const auto *t = static_cast<QTouchEvent *>(event);
+        setMouseActive(true);
+        emit pointerPressed(t->points().isEmpty() ? QPointF() : t->points().first().scenePosition());
+        return true;
+    }
+    default: return false;
+    }
 }
 
 void KeyInjector::setMouseActive(bool active)

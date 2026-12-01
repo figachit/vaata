@@ -295,35 +295,19 @@ Window {
     Toast { id: toastItem }
     }
 
-    // Mouse: the cursor hides after a moment of inactivity. Right-click or the mouse's Back button acts as Back. The overlay takes only right and back clicks; left clicks and hover reach the UI below.
+    // Mouse: the cursor hides after a moment of inactivity. Right-click or the mouse's Back button acts as Back (KeyInjector).
     Item {
         anchors.fill: parent
         z: 10000
-        HoverHandler {
-            // Qt also sends hover updates when content moves under a resting cursor. Only real movement counts.
-            property point last: Qt.point(-1, -1)
-            onPointChanged: {
-                let p = point.scenePosition
-                if (Math.abs(p.x - last.x) + Math.abs(p.y - last.y) < 3) return
-                last = p
-                cursorTimer.restart()
-                app.pointerPos = p
-                keyInjector.noteMouse()
-            }
-            cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor
-        }
-        // Mouse press or touch: hide the button glyphs (passive, so the UI still gets the press).
-        PointHandler {
-            onActiveChanged: if (active) {
-                sounds.input()
-                keyInjector.noteMouse()
-                app.pointerPos = point.scenePosition
-            }
-        }
-        TapHandler {
-            acceptedButtons: Qt.RightButton | Qt.BackButton
-            onTapped: keyInjector.tap(Qt.Key_Escape)
-        }
+        // The cursor hides after a while at rest. The pointer itself is followed in KeyInjector, which sees it under
+        // dialogs too.
+        HoverHandler { cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor }
+    }
+    Connections {
+        target: keyInjector
+        function onPointerMoved(pos) { cursorTimer.restart(); app.pointerPos = pos }
+        // Mouse press or touch: hide the button glyphs (KeyInjector marks the mouse in use).
+        function onPointerPressed(pos) { sounds.input(); app.pointerPos = pos }
     }
     Timer { id: cursorTimer; interval: 2500 }
 

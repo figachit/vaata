@@ -418,7 +418,14 @@ LibraryPage {
             Keys.onRightPressed: rowList.forceActiveFocus()
             Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
             Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
-            Keys.onSpacePressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
+            // Space acts on its release, once: a held Space opening a dialog must not reach the dialog's buttons.
+            property bool spaceDown: false
+            Keys.onSpacePressed: (e) => { if (!e.isAutoRepeat) spaceDown = true }
+            Keys.onReleased: (e) => {
+                if (e.key !== Qt.Key_Space || e.isAutoRepeat) return
+                e.accepted = true
+                if (spaceDown) { spaceDown = false; rowList.forceActiveFocus() }
+            }
         }
         // The divider between the two panes.
         Rectangle {
@@ -501,7 +508,15 @@ LibraryPage {
             }
             Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-            Keys.onSpacePressed: (e) => { if (!e.isAutoRepeat) activate() }
+            // Space acts on its release, once: a held Space on a row that opens a dialog or an editor must not press the
+            // dialog's first button or type into the editor.
+            property bool spaceDown: false
+            Keys.onSpacePressed: (e) => { if (!e.isAutoRepeat) spaceDown = true }
+            Keys.onReleased: (e) => {
+                if (e.key !== Qt.Key_Space || e.isAutoRepeat) return
+                e.accepted = true
+                if (spaceDown) { spaceDown = false; activate() }
+            }
             Keys.onEscapePressed: nav.forceActiveFocus()
             Keys.onPressed: (e) => {
                 let r = page.current.rows[currentIndex]

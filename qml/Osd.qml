@@ -175,6 +175,7 @@ FocusScope {
             OsdButton {
                 id: exitBtn
                 icon.name: "back"
+            accessibleName: qsTr("Back")
                 flat: true
                 focus: true
                 anchors.verticalCenter: parent.verticalCenter
@@ -367,6 +368,7 @@ FocusScope {
                 OsdButton {
                     id: volumeBtn
                     visible: app.volumeButton
+                    accessibleName: qsTr("Volume")
                     icon.name: osd.muted || osd.volume <= 0 ? "mute" : osd.volume < 50 ? "volumeLow" : "volume"
                     onActivated: osd.action("volume")
 

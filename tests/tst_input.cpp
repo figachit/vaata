@@ -1,4 +1,5 @@
 #include <QKeyEvent>
+#include <QMouseEvent>
 #include <QSignalSpy>
 #include <QTest>
 #include <QWindow>
@@ -79,6 +80,39 @@ private slots:
         QCOMPARE(stickKey(kStickRelease, Qt::Key_Right, Qt::Key_Left, Qt::Key_Right), 0);
         QCOMPARE(triggerKey(kTriggerThreshold, Qt::Key_AudioForward), 0);
         QCOMPARE(triggerKey(kTriggerThreshold + 1, Qt::Key_AudioForward), int(Qt::Key_AudioForward));
+    }
+
+    // The pointer, read from the window's events before any item sees them, so it works under a dialog too: any move,
+    // click or touch marks the mouse in use and says where the pointer is; a right click or the mouse's Back button is B.
+    void pointerSeenByTheWindow()
+    {
+        QSignalSpy moved(m_keys, &KeyInjector::pointerMoved);
+        QSignalSpy pressed(m_keys, &KeyInjector::pointerPressed);
+        QCOMPARE(m_keys->mouseActive(), false);
+        QMouseEvent move(QEvent::MouseMove, QPointF(30, 40), QPointF(30, 40), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(m_win, &move);
+        QCOMPARE(m_keys->mouseActive(), true);
+        QCOMPARE(moved.size(), 1);
+        QCOMPARE(moved.first().first().toPointF(), QPointF(30, 40));
+
+        QMouseEvent left(QEvent::MouseButtonPress, QPointF(5, 6), QPointF(5, 6), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(m_win, &left);
+        QCOMPARE(pressed.size(), 1);
+        QCOMPARE(drain(), (QList<QPair<int, bool>>{}));
+
+        QMouseEvent right(QEvent::MouseButtonRelease, QPointF(5, 6), QPointF(5, 6), Qt::RightButton, Qt::NoButton,
+                          Qt::NoModifier);
+        QCoreApplication::sendEvent(m_win, &right);
+        QMouseEvent back(QEvent::MouseButtonRelease, QPointF(5, 6), QPointF(5, 6), Qt::BackButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(m_win, &back);
+        QCOMPARE(drain(),
+                 (QList<QPair<int, bool>>{
+                     {Qt::Key_Escape, true}, {Qt::Key_Escape, false}, {Qt::Key_Escape, true}, {Qt::Key_Escape, false}}));
+
+        // A key brings the keyboard back.
+        m_keys->press(Qt::Key_Down, false, "gamepad", "pad");
+        m_keys->release(Qt::Key_Down, "pad");
+        QCOMPARE(m_keys->mouseActive(), false);
     }
 
     void pressRelease()

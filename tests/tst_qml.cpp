@@ -1,8 +1,11 @@
 // Qt Quick Tests (tests/qml/tst_*.qml) for the QML logic that has no C++ behind it: Theme's helpers, HoldAction, CaretBlink, the cover grid's layout and the shared controls.
 // They load copies of the real files from KINAZALA_QMLTEST_DIR (see CMakeLists.txt), with stand-ins for the
 // context properties the app provides.
+#include <QGuiApplication>
+#include <QKeyEvent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QWindow>
 #include <QtQuickTest>
 
 namespace {
@@ -17,6 +20,10 @@ class AppStub : public QObject {
 public:
     using QObject::QObject;
     Q_INVOKABLE bool hoverAt(QObject *) const { return m_hoverAll; }
+    // Keys no item took: counted.
+    Q_INVOKABLE void keyMissed(const QVariant &) { ++m_missed; }
+    Q_INVOKABLE int missed() const { return m_missed; }
+    Q_INVOKABLE void resetMissed() { m_missed = 0; }
 signals:
     void changed();
 
@@ -24,6 +31,24 @@ private:
     double m_holdKeyAt = 0;
     bool m_hintsShown = false;
     bool m_hoverAll = true;
+    int m_missed = 0;
+};
+
+// Real key events to the window that has the focus, auto-repeats included: QML's TestCase cannot mark a key as a
+// repeat, and a held key arrives as release and press pairs marked so.
+class KeySenderStub : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void send(int key, bool press, bool autoRepeat)
+    {
+        QWindow *w = QGuiApplication::focusWindow();
+        if (!w)
+            return;
+        const QString text = key == Qt::Key_Space ? QStringLiteral(" ") : QString();
+        QKeyEvent e(press ? QEvent::KeyPress : QEvent::KeyRelease, key, Qt::NoModifier, text, autoRepeat);
+        QCoreApplication::sendEvent(w, &e);
+    }
 };
 
 // `keyInjector`: the last input (mouse or keys), and the keys the hint bar sends.
@@ -110,6 +135,7 @@ public slots:
         engine->rootContext()->setContextProperty(QStringLiteral("settings"), new SettingsStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("keyInjector"), new KeyInjectorStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("gamepad"), new GamepadStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("keySender"), new KeySenderStub(engine));
     }
 };
 } // namespace

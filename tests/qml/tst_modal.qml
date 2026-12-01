@@ -24,7 +24,14 @@ TestCase {
         Button { id: inner; text: "Cancel"; x: 20; y: 20 }
     }
 
+    Modal {
+        id: selfFocused
+        accessibleName: "Go to time"
+        onShownChanged: if (shown) forceActiveFocus()
+    }
+
     function init() {
+        selfFocused.shown = false
         dialog.shown = false
         tryVerify(function() { return !dialog.visible })
         keyInjector.mouseActive = false
@@ -70,6 +77,24 @@ TestCase {
         keyClick(Qt.Key_Escape)
         verify(dialog.shown, "Escape is the dialog's to handle")
         compare(keys.count, 1)
+    }
+
+    // A dialog that gives the focus to itself (Go to time) gets its keys.
+    function test_selfFocusedDialogGetsKeys() {
+        var keys = spy(selfFocused, "keyPressed")
+        selfFocused.shown = true
+        tryVerify(function() { return selfFocused.opened })
+        keyClick(Qt.Key_Escape)
+        compare(keys.count, 1)
+    }
+
+    // A key no dialog took goes to the app, as before: the edge sound, and hints after a few.
+    function test_missedKeysReachTheApp() {
+        app.resetMissed()
+        dialog.shown = true
+        tryVerify(function() { return dialog.opened })
+        keyClick(Qt.Key_F5)
+        compare(app.missed(), 1)
     }
 
     function test_dialogAccessible() {
