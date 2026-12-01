@@ -179,6 +179,9 @@ bool Database::migrate()
                   "CREATE INDEX IF NOT EXISTS items_resume ON items(last_played) WHERE position>30",
                   "CREATE INDEX IF NOT EXISTS items_missing ON items(path) WHERE missing=1"}))
         return false;
+    // v11: Fit or Fill in the player.
+    if (version < 11 && !step(11, both("fill INT DEFAULT 0")))
+        return false;
     return true;
 }
 

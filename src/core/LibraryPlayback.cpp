@@ -64,6 +64,7 @@ QVariantMap Library::playInfo(int itemId)
         {"sid", r.value("sid").toString()},
         {"aid", r.value("aid").toString()},
         {"subFile", r.value("sub_file").toString()},
+        {"fill", r.value("fill").toBool()},
         {"kind", r.value("kind")},
         {"nextId", nextEpisode(itemId)},
         {"prevId", prevEpisode(itemId)},
@@ -72,7 +73,9 @@ QVariantMap Library::playInfo(int itemId)
         {"showId", r.value("show_id").toInt()},
     };
     if (r.value("kind") == "episode") {
-        const QVariantMap c = episodeCard(r, showRow(r.value("show_id").toInt()));
+        const QVariantMap show = showRow(r.value("show_id").toInt());
+        out["fill"] = show.value("fill").toBool();
+        const QVariantMap c = episodeCard(r, show);
         out["title"] = c.value("title");
         out["subtitle"] = c.value("subtitle");
         out["searchTitle"] = c.value("title");
@@ -238,6 +241,17 @@ QVariantMap Library::stats(qint64 since)
 void Library::saveTrackPrefs(int itemId, const QString &sid, const QString &aid, double subDelay, const QString &subFile)
 {
     m_db.writeQuiet("UPDATE items SET sid=?, aid=?, sub_delay=?, sub_file=? WHERE id=?", {sid, aid, subDelay, subFile, itemId});
+}
+
+void Library::setFill(int itemId, bool fill)
+{
+    const QVariantMap r = m_db.row("SELECT kind, show_id FROM items WHERE id=?", {itemId});
+    if (r.isEmpty())
+        return;
+    if (r.value("kind") == "episode")
+        m_db.writeQuiet("UPDATE shows SET fill=? WHERE id=?", {fill ? 1 : 0, r.value("show_id")});
+    else
+        m_db.writeQuiet("UPDATE items SET fill=? WHERE id IN (" + partList(itemId) + ")", {fill ? 1 : 0});
 }
 
 void Library::setWatched(const QString &type, int id, bool watched)

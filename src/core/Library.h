@@ -66,6 +66,8 @@ public:
 
     // --- Playback ---------------------------------------------------------
     Q_INVOKABLE QVariantMap playInfo(int itemId);
+    // Fit or Fill (playInfo "fill"): a movie's own, all its parts together; an episode's is its show's.
+    Q_INVOKABLE void setFill(int itemId, bool fill);
     Q_INVOKABLE int nextEpisode(int itemId);
     Q_INVOKABLE int prevEpisode(int itemId);
     Q_INVOKABLE bool saveProgress(int itemId, double position, double duration);

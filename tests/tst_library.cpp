@@ -164,6 +164,58 @@ private slots:
         QCOMPARE(lib.browse("all", "title").size(), 2);
     }
 
+    // Fit or Fill: a movie keeps its own (all parts together), episodes share their show's.
+    void fillFollowsMovieAndShow()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat.1995.mkv", 'a');
+        write(r, "Alien.1979.mkv", 'b');
+        write(r, "Das.Boot.1981.CD1.avi", 'c');
+        write(r, "Das.Boot.1981.CD2.avi", 'd');
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'e');
+        write(r, "Lost/Season 2/Lost.S02E01.mkv", 'f');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int heat = card(lib, "Heat").value("id").toInt();
+        const int alien = card(lib, "Alien").value("id").toInt();
+        const int part1 = card(lib, "Das Boot").value("id").toInt();
+        const int part2 = lib.playInfo(part1).value("nextId").toInt();
+        const QVariantList seasons = lib.details("show", card(lib, "Lost").value("id").toInt()).value("seasons").toList();
+        auto firstEpisode = [&seasons](int season) {
+            return seasons.value(season).toMap().value("episodes").toList().value(0).toMap().value("id").toInt();
+        };
+        const int s1 = firstEpisode(0), s2 = firstEpisode(1);
+        auto fill = [&lib](int id) { return lib.playInfo(id).value("fill").toBool(); };
+        for (const int id : {heat, alien, part1, part2, s1, s2}) {
+            QVERIFY(id > 0);
+            QVERIFY(lib.playInfo(id).contains("fill"));
+            QVERIFY(!fill(id));
+        }
+
+        lib.setFill(heat, true);
+        QVERIFY(fill(heat));
+        QVERIFY(!fill(alien));
+        lib.setFill(part1, true);
+        QVERIFY(fill(part2));
+        lib.setFill(s1, true);
+        QVERIFY(fill(s2));
+        QVERIFY(!fill(alien));
+        lib.setFill(s2, false);
+        QVERIFY(!fill(s1));
+
+        scan(lib);
+        QVERIFY(fill(heat));
+        lib.setFill(-1, true);
+        QVERIFY(!fill(alien));
+        QVERIFY(!fill(s1));
+    }
+
     // The card list is cached: grids, counts and search must still see each
     // change at once, and a rescan of unchanged files must keep everything.
     void cardsFollowChanges()
@@ -666,7 +718,7 @@ private slots:
         QSqlDatabase::removeDatabase("old");
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 10);
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 11);
         // v10's indexes, and SQLite uses them for the queries they're for.
         QCOMPARE(db.scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN "
                            "('items_unhashed', 'items_no_still', 'items_resume', 'items_missing')")
