@@ -14,5 +14,15 @@ FormRow 1.0 FormRow.qml
 FormList 1.0 FormList.qml
 TitleActions 1.0 TitleActions.qml
 HoldMouseArea 1.0 HoldMouseArea.qml
+ArtworkPicker 1.0 ArtworkPicker.qml
+LibraryPage 1.0 LibraryPage.qml
+Shimmer 1.0 Shimmer.qml
+RoundedImage 1.0 RoundedImage.qml
+singleton MaskPool 1.0 MaskPool.qml
+CapText 1.0 CapText.qml
+Badge 1.0 Badge.qml
+PixelScale 1.0 PixelScale.qml
+EmptyState 1.0 EmptyState.qml
+Illustration 1.0 Illustration.qml
 HintBar 1.0 HintBar.qml
 Modal 1.0 Modal.qml

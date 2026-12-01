@@ -316,6 +316,12 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
     });
 }
 
+bool Library::hasCustomArtwork(const QString &type, int id)
+{
+    const auto target = artTarget(type, id);
+    return m_db.scalar(QStringLiteral("SELECT art_locked FROM %1 WHERE id=?").arg(target.first), {target.second}).toInt() != 0;
+}
+
 void Library::resetArtwork(const QString &type, int id)
 {
     // Not a structured binding: lambdas below capture these (clang < 16 can't).

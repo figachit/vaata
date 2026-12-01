@@ -142,6 +142,8 @@ public:
     // kind "poster" or "fanart"; path is TMDB's image path.
     Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path);
     Q_INVOKABLE void resetArtwork(const QString &type, int id);
+    // Whether the cover or backdrop was picked by hand ("None" too), so there is a default to go back to.
+    Q_INVOKABLE bool hasCustomArtwork(const QString &type, int id);
     Q_INVOKABLE void identifyUnmatched();
     // Manual matches are kept.
     Q_INVOKABLE void reidentifyAll();

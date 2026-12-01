@@ -3,7 +3,8 @@ import QtQuick
 // Choose a cover (poster) or backdrop among the ones TMDB has for a title.
 // Two titled rows that scroll sideways: covers, then backdrops.
 //   ◀▶ move along a row, ▲▼ (or LB/RB) switch rows, A (or a click) uses the
-//   image, X goes back to the default, B leaves.
+//   image, X (or "Use default", shown once artwork was picked by hand) goes
+//   back to the default, B leaves.
 LibraryPage {
     id: page
     backKeys: false   // its own Back handling, below
@@ -19,6 +20,9 @@ LibraryPage {
     property string currentBackdrop: ""
     readonly property bool loaded: status === ""
     readonly property bool waiting: !loaded && !failed
+    property bool custom: false   // picked by hand: there is a default to go back to
+    readonly property alias defaultButton: defaultBtn
+    readonly property bool coversFocused: coverRow.activeFocus
     // Drives every placeholder's shimmer (see Shimmer). Runs while the page
     // has tiles to wait for; frozen at 0 with Reduce motion.
     property real shimmerPhase: 0
@@ -46,6 +50,7 @@ LibraryPage {
 
     Component.onDestruction: library.cancelArtworkOptions()
     Component.onCompleted: {
+        custom = library.hasCustomArtwork(type, itemId)
         library.artworkOptions(type, itemId)
         coverRow.forceActiveFocus()
     }
@@ -67,6 +72,7 @@ LibraryPage {
     function choose(kind, it) {
         if (!it) return
         library.setArtwork(type, itemId, kind === 0 ? "poster" : "fanart", it.path)
+        custom = true
         if (kind === 0) currentPoster = it.none ? "none" : it.path
         else currentBackdrop = it.none ? "none" : it.path
         app.toast(it.none ? (kind === 0 ? qsTr("Cover removed") : qsTr("Backdrop removed"))
@@ -77,6 +83,9 @@ LibraryPage {
         app.toast(qsTr("Artwork reset"))
         currentPoster = ""
         currentBackdrop = ""
+        // The button goes: its focus too.
+        if (defaultBtn.activeFocus) coverRow.forceActiveFocus()
+        custom = false
         // Refreshes the "in use" marks.
         library.artworkOptions(type, itemId)
     }
@@ -269,8 +278,7 @@ LibraryPage {
             x: Theme.gutter
             anchors.verticalCenter: list.verticalCenter
             visible: page.loaded && rowRoot.items.length === 0
-            text: rowRoot.kind === 0 ? qsTr("No covers found. Press X to use the default.")
-                                     : qsTr("No backdrops found. Press X to use the default.")
+            text: rowRoot.kind === 0 ? qsTr("No covers found.") : qsTr("No backdrops found.")
             color: Theme.textFaint
             font.family: Theme.font
             font.pixelSize: Theme.fontBody
@@ -282,7 +290,7 @@ LibraryPage {
         id: heading
         x: Theme.gutter
         y: Theme.edgeTop
-        width: parent.width - Theme.gutter * 2
+        width: parent.width - Theme.gutter * 2 - (defaultBtn.visible ? defaultBtn.width + Theme.gap(24) : 0)
         text: qsTr("Artwork for %1").arg(page.title)
         color: Theme.text
         font.family: Theme.font
@@ -290,6 +298,15 @@ LibraryPage {
         font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
         font.weight: Font.Bold
         elide: Text.ElideRight
+    }
+
+    Button {
+        id: defaultBtn
+        anchors { right: parent.right; rightMargin: Theme.gutter; verticalCenter: heading.verticalCenter }
+        visible: page.custom
+        text: qsTr("Use default")
+        onActivated: page.resetDefault()
+        Keys.onDownPressed: coverRow.forceActiveFocus()
     }
 
     Column {
@@ -303,6 +320,7 @@ LibraryPage {
             thumbW: Theme.px(160)
             thumbH: Theme.px(240)
             Keys.onDownPressed: backdropRow.forceActiveFocus()
+            Keys.onUpPressed: if (page.custom) defaultBtn.forceActiveFocus()
         }
         ArtRow {
             id: backdropRow
@@ -326,8 +344,9 @@ LibraryPage {
 
     HintBar {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
-        hints: [{ btn: "A", text: qsTr("Use this") }, { btn: "X", text: qsTr("Use default") },
-                { btn: "B", text: qsTr("Back") }]
+        hints: [{ btn: "A", text: qsTr("Use this") }]
+               .concat(page.custom ? [{ btn: "X", text: qsTr("Use default") }] : [])
+               .concat([{ btn: "B", text: qsTr("Back") }])
     }
 
     Keys.onPressed: (e) => {

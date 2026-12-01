@@ -28,6 +28,8 @@ public:
     Q_INVOKABLE void keyMissed(const QVariant &) { ++m_missed; }
     Q_INVOKABLE int missed() const { return m_missed; }
     Q_INVOKABLE void resetMissed() { m_missed = 0; }
+    Q_INVOKABLE void toast(const QString &) { }
+    Q_INVOKABLE void back() { }
     // The last dialog asked for.
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
                              const QJSValue & = {})
@@ -54,8 +56,24 @@ private:
 class LibraryStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList calls MEMBER m_calls NOTIFY changed)
+    Q_PROPERTY(bool custom MEMBER m_custom NOTIFY changed)
 public:
     using QObject::QObject;
+    // The artwork screen's calls. A test answers by emitting the signals itself.
+    Q_INVOKABLE void artworkOptions(const QString &, int) { }
+    Q_INVOKABLE void cancelArtworkOptions() { }
+    Q_INVOKABLE QString previewFor(const QString &) const { return {}; }
+    Q_INVOKABLE bool hasCustomArtwork(const QString &, int) const { return m_custom; }
+    Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path)
+    {
+        m_custom = true;
+        record(QStringLiteral("setArtwork %1 %2 %3 %4").arg(type).arg(id).arg(kind, path));
+    }
+    Q_INVOKABLE void resetArtwork(const QString &type, int id)
+    {
+        m_custom = false;
+        record(QStringLiteral("resetArtwork %1 %2").arg(type).arg(id));
+    }
     Q_INVOKABLE void setSeasonWatched(int showId, int season, bool watched)
     {
         record(QStringLiteral("setSeasonWatched %1 %2 %3").arg(showId).arg(season).arg(watched ? "true" : "false"));
@@ -63,6 +81,9 @@ public:
 signals:
     void changed();
     void fileInfoReady(int itemId, const QVariantMap &info);
+    void artworkOptionsReady(const QVariantMap &options);
+    void artworkPreviewReady(const QString &thumbUrl, const QString &source);
+    void revisionChanged();
 
 private:
     void record(const QString &call)
@@ -71,6 +92,7 @@ private:
         emit changed();
     }
     QStringList m_calls;
+    bool m_custom = false;
 };
 
 // Real key events to the window that has the focus, auto-repeats included: QML's TestCase cannot mark a key as a

@@ -217,6 +217,25 @@ private slots:
     }
 
     // The player waits for an answer about borders, even when there is nothing to measure.
+    // The artwork screen offers "Use default" only for artwork picked by hand, "None" included.
+    void customArtworkIsKnown()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat.1995.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int heat = card(lib, "Heat").value("id").toInt();
+        QVERIFY(!lib.hasCustomArtwork("movie", heat));
+        lib.setArtwork("movie", heat, "poster", {});
+        QVERIFY(lib.hasCustomArtwork("movie", heat));
+        lib.resetArtwork("movie", heat);
+        QVERIFY(!lib.hasCustomArtwork("movie", heat));
+    }
+
     void cropIsAnsweredForEveryRequest()
     {
         QTemporaryDir data, media;
