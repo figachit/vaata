@@ -31,36 +31,72 @@ COMMENTARY = ("eng", "Commentary", 220)
 MOVIES = {
     # Several audio tracks, embedded subtitles and chapters.
     "The Matrix (1999)/The Matrix (1999).mkv": dict(audio=[ENG, FRE, COMMENTARY], subs=[ENG, FRE], chapters=True),
-    "Spirited Away (2001) [Dual Audio]/Spirited.Away.2001.1080p.BluRay.mkv": dict(audio=[JPN, ENG], subs=[ENG]),
+    "Your Name (2016) [Dual Audio]/Your.Name.2016.1080p.BluRay.mkv": dict(audio=[JPN, ENG], subs=[ENG]),
     # The folder name is cleaner than the file name.
-    "Heat (1995)/heat.1080p.mkv": {},
-    # Release-style names, and numbers that are part of the title.
-    "Inception.2010.1080p.BluRay.x264-GROUP.mkv": {},
-    "2001.A.Space.Odyssey.1968.2160p.UHD.mkv": {},
-    "1917.mkv": {},
-    "Blade.Runner.2049.2017.WEB-DL.mp4": {},
-    "Trois.couleurs-Blanc.1994_by.Atropos.mkv": {},
+    "Casino (1995)/casino.1080p.mkv": {},
+    # Release-style names and numbers that are part of the title.
+    "Snatch.2000.1080p.BluRay.x264-GROUP.mkv": {},
+    "8.Mile.2002.2160p.UHD.mkv": {},
+    "Ms.45.1981.mkv": {},
+    "Klaus (2019).mkv": {},
+    "Miami.Vice.2006.WEB-DL.mp4": {},
+    "Mulholland.Drive.2001_by.Atropos.mkv": {},
     # Cyrillic, transliterated and bracketed alternate titles.
     "Брат (1997).mkv": dict(audio=[RUS], subs=[ENG]),
-    "Stalker.1979.DVDRip.avi": dict(audio=[RUS]),
-    "Ironiya sudby (1975).avi": dict(audio=[RUS]),
-    "Noroi [Проклятие] (2005).mkv": dict(audio=[JPN]),
+    "12 stulev (1971).avi": dict(audio=[RUS]),
+    "Heart of a Dog [Собачье сердце] (1988).mkv": dict(audio=[RUS]),
     # One movie split over files.
     "Das.Boot.1981.CD1.avi": {},
     "Das.Boot.1981.CD2.avi": {},
-    "Ran (1985)/Ran - 1.mkv": {},
-    "Ran (1985)/Ran - 2.mkv": {},
+    "The Hateful Eight (2015)/The Hateful Eight - 1.mkv": {},
+    "The Hateful Eight (2015)/The Hateful Eight - 2.mkv": {},
     # Other containers.
-    "Arrival (2016).m4v": {},
-    "Whiplash (2014).mov": {},
-    "Paprika (2006).webm": {},
+    "Frank (2014).m4v": {},
+    "Climax (2018).mov": {},
+    "Flow (2024).webm": {},
     "Drive (2011).ts": {},
     # Local metadata and subtitles next to the video (see sidecars()).
-    "Amelie (2001)/Amelie (2001).mp4": {},
-    "Parasite (2019)/Parasite (2019).mkv": {},
-    "Blade Runner (1982)/Blade Runner (1982).mkv": {},
-    "Alien (1979)/Alien (1979).mkv": {},
+    "Perfect Days (2023)/Perfect Days (2023).mp4": {},
+    "Oldboy (2003)/Oldboy (2003).mkv": {},
+    "Reservoir Dogs (1992)/Reservoir Dogs (1992).mkv": {},
+    "Once Upon a Time in Hollywood (2019)/Once Upon a Time in Hollywood (2019).mkv": {},
 }
+# Plainly named movies.
+MOVIES.update({f"{name}.mkv": {} for name in (
+    "A Bronx Tale (1993)",
+    "American Beauty (1999)",
+    "Apocalypto (2006)",
+    "Bad Santa (2003)",
+    "Blow Out (1981)",
+    "Bronson (2008)",
+    "City of God (2002)",
+    "Curdled (1996)",
+    "Death Proof (2007)",
+    "Fantastic Mr. Fox (2009)",
+    "Ferris Bueller's Day Off (1986)",
+    "Four Rooms (1995)",
+    "Funny Games (2007)",
+    "Gran Torino (2008)",
+    "Jurassic Park (1993)",
+    "Licorice Pizza (2021)",
+    "Lock, Stock and Two Smoking Barrels (1998)",
+    "Lost Highway (1997)",
+    "Mimic (1997)",
+    "My Cousin Vinny (1992)",
+    "PK (2014)",
+    "Revolver (2005)",
+    "RocknRolla (2008)",
+    "Rushmore (1998)",
+    "Sin City (2005)",
+    "Strange Darling (2023)",
+    "The Lord of the Rings The Fellowship of the Ring (2001)",
+    "The Lunchbox (2013)",
+    "The Man Who Wasn't There (2001)",
+    "The Mask (1994)",
+    "The Warriors (1979)",
+    "Thief (1981)",
+    "Up in Smoke (1978)",
+)})
 
 # TV root.
 TV = {
@@ -89,7 +125,7 @@ TV = {
 
 # A root of the "auto" kind: movies, series and home videos together.
 MIXED = {
-    "Interstellar (2014).mkv": {},
+    "Green Book (2018).mkv": {},
     "Dark/Season 1/Dark.S01E01.mkv": dict(audio=[("ger", "German", 550), ENG], subs=[ENG]),
     "Home Videos/Birthday party.mp4": {},
     "Home Videos/Trip to the sea.mp4": {},
@@ -104,17 +140,17 @@ def shaped(picture, note, **extra):
 
 # Framing root: shapes that don't match the screen, and black borders that are part of the video.
 FRAMING = {
-    "Casablanca (1942).mkv": shaped((480, 360), "4:3"),
-    "Sicario (2015).mkv": shaped((860, 360), "2.39:1, very wide"),
-    "Jaws (1975).mkv": shaped((848, 360), "2.35:1, wide"),
-    "Her (2013).mkv": shaped((666, 360), "1.85:1"),
+    "Rear Window (1954).mkv": shaped((480, 360), "4:3"),
+    "Django Unchained (2012).mkv": shaped((860, 360), "2.39:1, very wide"),
+    "Apocalypse Now (1979).mkv": shaped((848, 360), "2.35:1, wide"),
+    "Office Space (1999).mkv": shaped((666, 360), "1.85:1"),
     "Moonrise Kingdom (2012).mkv": shaped((576, 360), "16:10, matches the Steam Deck"),
-    "Searching (2018).mkv": shaped((202, 360), "9:16, upright"),
-    "The Godfather (1972).mkv": shaped((640, 268), "borders at top and bottom", frame=(640, 360)),
-    "The Lighthouse (2019).mkv": shaped((480, 360), "borders left and right", frame=(640, 360)),
-    "Roman Holiday (1953).mkv": shaped((480, 270), "borders on all four sides", frame=(640, 360)),
-    "Gravity (2013).mkv": shaped((640, 360), "mostly dark, no borders", scene="dark"),
-    "Dunkirk (2017).mkv": shaped((640, 360), "borders in the first half only", scene="changing"),
+    "Bound (1996).mkv": shaped((202, 360), "9:16, upright"),
+    "The Departed (2006).mkv": shaped((640, 268), "borders at top and bottom", frame=(640, 360)),
+    "Persepolis (2007).mkv": shaped((480, 360), "borders left and right", frame=(640, 360)),
+    "Miracle Mile (1988).mkv": shaped((480, 270), "borders on all four sides", frame=(640, 360)),
+    "After Hours (1985).mkv": shaped((640, 360), "mostly dark, no borders", scene="dark"),
+    "First Blood (1982).mkv": shaped((640, 360), "borders in the first half only", scene="changing"),
     # A series: the choice made on one episode should carry to the next.
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E01.mkv": shaped((480, 360), "4:3"),
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E02.mkv": shaped((480, 360), "borders left and right", frame=(640, 360)),
@@ -123,17 +159,17 @@ FRAMING = {
 
 # None of these may show up in the library.
 IGNORED_VIDEOS = [
-    "Movies/Heat (1995)/heat.sample.mkv",
-    "Movies/Heat (1995)/Sample/heat.mkv",
-    "Movies/Heat (1995)/Extras/Making of.mkv",
-    "Movies/Heat (1995)/Trailers/Heat trailer.mkv",
-    "Movies/Heat (1995)/Behind The Scenes/On set.mkv",
+    "Movies/Casino (1995)/casino.sample.mkv",
+    "Movies/Casino (1995)/Sample/casino.mkv",
+    "Movies/Casino (1995)/Extras/Making of.mkv",
+    "Movies/Casino (1995)/Trailers/Casino trailer.mkv",
+    "Movies/Casino (1995)/Behind The Scenes/On set.mkv",
     "Movies/.hidden/Hidden Movie (2000).mkv",
 ]
 IGNORED_FILES = [
     "Movies/notes.txt",
-    "Movies/Heat (1995)/Heat (1995).torrent",
-    "Movies/Dune (2021).mkv.part",
+    "Movies/Casino (1995)/Casino (1995).torrent",
+    "Movies/Downloading (1999).mkv.part",
     "TV/Better Call Saul/Season 1/desktop.ini",
 ]
 
@@ -246,27 +282,28 @@ def picture(path, size, color):
 
 
 def sidecar_files(movies, tv, seconds):
-    amelie = movies / "Amelie (2001)"
-    srt(amelie / "Amelie (2001).en.srt", "English external", seconds)
-    srt(amelie / "Amelie (2001).fr.srt", "French external", seconds)
-    (amelie / "Amelie (2001).de.ass").write_text(
+    days = movies / "Perfect Days (2023)"
+    srt(days / "Perfect Days (2023).en.srt", "English external", seconds)
+    srt(days / "Perfect Days (2023).fr.srt", "French external", seconds)
+    (days / "Perfect Days (2023).de.ass").write_text(
         "[Script Info]\nScriptType: v4.00+\n\n[Events]\n"
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
         f"Dialogue: 0,0:00:00.00,{clock(seconds)[1:]}.00,Default,,0,0,0,,German external ASS subtitles\n",
         encoding="utf-8",
     )
-    srt(movies / "Parasite (2019)" / "Subs" / "Parasite (2019).en.srt", "English from the Subs folder", seconds)
+    srt(movies / "Oldboy (2003)" / "Subs" / "Oldboy (2003).en.srt", "English from the Subs folder", seconds)
 
-    blade = movies / "Blade Runner (1982)"
-    (blade / "movie.nfo").write_text(
-        "<movie>\n  <title>Blade Runner</title>\n  <year>1982</year>\n"
-        "  <plot>Plot text read from movie.nfo.</plot>\n  <runtime>117</runtime>\n"
-        '  <genre>Science Fiction</genre>\n  <uniqueid type="tmdb">78</uniqueid>\n</movie>\n'
+    dogs = movies / "Reservoir Dogs (1992)"
+    (dogs / "movie.nfo").write_text(
+        "<movie>\n  <title>Reservoir Dogs</title>\n  <year>1992</year>\n"
+        "  <plot>Plot text read from movie.nfo.</plot>\n  <runtime>99</runtime>\n"
+        '  <genre>Crime</genre>\n  <uniqueid type="tmdb">500</uniqueid>\n</movie>\n'
     )
-    picture(blade / "poster.jpg", "600x900", "darkorange")
-    picture(blade / "fanart.jpg", "1920x1080", "midnightblue")
+    picture(dogs / "poster.jpg", "600x900", "darkorange")
+    picture(dogs / "fanart.jpg", "1920x1080", "midnightblue")
     # An .nfo that is only a link.
-    (movies / "Alien (1979)" / "Alien (1979).nfo").write_text("https://www.themoviedb.org/movie/348\n")
+    once = "Once Upon a Time in Hollywood (2019)"
+    (movies / once / f"{once}.nfo").write_text("https://www.themoviedb.org/movie/466272\n")
 
     saul = tv / "Better Call Saul"
     (saul / "tvshow.nfo").write_text(
@@ -285,8 +322,8 @@ def discs(movies, tmp, seconds):
     """A DVD and a Blu-ray folder holding one stream each. Without the disc's index files they are for
     testing detection, not playback."""
     for stream, label in (
-        ("Seven Samurai (1954)/VIDEO_TS/VTS_01_1.VOB", "DVD folder"),
-        ("Akira (1988)/BDMV/STREAM/00000.m2ts", "Blu-ray folder"),
+        ("High and Low (1963)/VIDEO_TS/VTS_01_1.VOB", "DVD folder"),
+        ("Perfect Blue (1997)/BDMV/STREAM/00000.m2ts", "Blu-ray folder"),
     ):
         video(movies / stream, f"{label}: {stream}", tmp, seconds, codec="mpeg2video")
 
