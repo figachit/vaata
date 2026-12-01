@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Artwork: clicking a picture no longer makes its row jump.
 - Artwork: a Use default button appears once you have picked a cover or backdrop yourself.
 - Series: hold a season tab (A, ☰ or a long press) to mark the whole season watched or unwatched.
 - Settings: ◀ past a library folder's first type moves to its Remove button, so it can be removed with arrows or the D-pad.

@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import KinazalaUnderTest
 
-// The artwork screen against a stand-in library: the "Use default" button.
+// The artwork screen against a stand-in library: the "Use default" button, and rows that the mouse never moves.
 TestCase {
     id: tc
     name: "Artwork"
@@ -70,6 +70,80 @@ TestCase {
         verify(library.calls.indexOf("setArtwork movie 5 poster /p0.jpg") >= 0, library.calls.join(", "))
         verify(page.defaultButton.visible)
     }
+    // The covers row's list (the first sideways list on the page).
+    function covers(item) {
+        var all = item || page
+        for (var i = 0; i < all.children.length; ++i) {
+            var c = all.children[i]
+            if (c.contentX !== undefined && c.orientation === ListView.Horizontal) return c
+            var d = covers(c)
+            if (d) return d
+        }
+        return null
+    }
+    // The middle of tile `i` of `list` in the window, `dx` from its left edge.
+    function at(list, i, dx) { var t = list.itemAtIndex(i); return t.mapToItem(tc, dx === undefined ? t.width / 2 : dx, t.height / 2) }
+    // The first tile cut off by the right edge.
+    function cutTile(list) {
+        for (var i = 0; i < list.count; ++i) {
+            var t = list.itemAtIndex(i)
+            if (t && at(list, i, 0).x < tc.width - 20 && at(list, i, t.width).x > tc.width) return i
+        }
+        return -1
+    }
+    function openForMouse() {
+        open(false)
+        keyInjector.mouseActive = true
+        return covers()
+    }
+
+    function test_clickDoesNotScroll() {
+        var list = openForMouse()
+        var i = cutTile(list)
+        verify(i > 0)
+        var x = list.contentX, p = at(list, i, 5)
+        mouseClick(tc, p.x, p.y)
+        wait(400)
+        compare(list.contentX, x)
+        compare(list.currentIndex, i, "the click still picks the tile")
+    }
+    function test_hoverDoesNotScroll() {
+        var list = openForMouse()
+        var x = list.contentX, p = at(list, cutTile(list), 5)
+        mouseMove(tc, p.x, p.y)
+        wait(400)
+        compare(list.contentX, x)
+    }
+    function test_scrollStays() {
+        var list = openForMouse()
+        list.contentX = 900
+        wait(100)
+        var i = list.indexAt(list.contentX + 500, list.height / 2)
+        var p = at(list, i)
+        mouseClick(tc, p.x, p.y)
+        wait(400)
+        compare(list.contentX, 900)
+    }
+    function test_flickStays() {
+        var list = openForMouse()
+        list.flick(-2000, 0)
+        tryVerify(function() { return !list.moving }, 5000)
+        var x = list.contentX
+        verify(x > 100)
+        wait(400)
+        compare(list.contentX, x)
+    }
+    function test_keysKeepSelectionInView() {
+        var list = openForMouse()
+        list.contentX = 900
+        wait(50)
+        keyInjector.mouseActive = false
+        for (var i = 0; i < 12; ++i) keyClick(Qt.Key_Right)
+        wait(600)
+        var t = list.currentItem
+        verify(t.x - list.contentX >= 0 && t.x + t.width - list.contentX <= list.width, "x " + (t.x - list.contentX))
+    }
+
     // Previews keep arriving after the screen is left.
     function test_lateAfterClose() {
         failOnWarning(/./)

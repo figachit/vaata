@@ -149,8 +149,11 @@ LibraryPage {
             rightMargin: Theme.gutter
             focus: true
             keyNavigationEnabled: true
-            highlightRangeMode: ListView.ApplyRange
-            // The current tile stays between the margins; the row scrolls only when it would leave them.
+            // With keys the current tile stays between the margins; the row scrolls only when it would leave them.
+            // The mouse never moves the row by itself: following the current tile, a click on one half off screen (or
+            // after scrolling) made the row jump.
+            highlightRangeMode: keyInjector.mouseActive ? ListView.NoHighlightRange : ListView.ApplyRange
+            highlightFollowsCurrentItem: !keyInjector.mouseActive
             preferredHighlightBegin: Theme.gutter
             preferredHighlightEnd: width - Theme.gutter
             highlightMoveDuration: 200
