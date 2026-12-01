@@ -144,6 +144,29 @@ TestCase {
         verify(t.x - list.contentX >= 0 && t.x + t.width - list.contentX <= list.width, "x " + (t.x - list.contentX))
     }
 
+    // The placeholders' shimmer redraws the window every frame: only while something is still loading.
+    function arrive() {
+        for (var i = 0; i < 20; ++i) {
+            library.artworkPreviewReady("p" + i, "file:///nowhere/p.jpg")
+            library.artworkPreviewReady("b" + i, "file:///nowhere/b.jpg")
+        }
+    }
+    function test_shimmerRunsWhilePending() {
+        open(false)
+        var phase = page.shimmerPhase
+        wait(300)
+        verify(page.shimmerPhase !== phase)
+    }
+    function test_idlePageStopsAnimating() {
+        open(false)
+        arrive()
+        tryCompare(page, "shimmering", 0)
+        wait(50)
+        var phase = page.shimmerPhase
+        wait(300)
+        compare(page.shimmerPhase, phase)
+    }
+
     // Previews keep arriving after the screen is left.
     function test_lateAfterClose() {
         failOnWarning(/./)

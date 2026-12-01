@@ -23,11 +23,13 @@ LibraryPage {
     property bool custom: false   // picked by hand: there is a default to go back to
     readonly property alias defaultButton: defaultBtn
     readonly property bool coversFocused: coverRow.activeFocus
-    // Drives every placeholder's shimmer (see Shimmer). Runs while the page
-    // has tiles to wait for; frozen at 0 with Reduce motion.
+    // Drives every placeholder's shimmer (see Shimmer). Runs only while a
+    // tile is still waiting (it redraws the window every frame); frozen at 0
+    // with Reduce motion.
     property real shimmerPhase: 0
+    property int shimmering: 0   // tiles waiting
     NumberAnimation on shimmerPhase {
-        running: page.visible && !Theme.reduceMotion
+        running: page.visible && !Theme.reduceMotion && page.shimmering > 0
         from: 0.001; to: 1; duration: 1400; loops: Animation.Infinite
     }
 
@@ -205,6 +207,15 @@ LibraryPage {
                             || (thumbImage.visible && (cell.local === "" || (thumbImage.status !== Image.Ready && thumbImage.status !== Image.Error)))
                         opacity: pending ? 1 : 0
                         visible: opacity > 0
+                        property bool counted: false
+                        function count() {
+                            if (pending === counted) return
+                            counted = pending
+                            page.shimmering += pending ? 1 : -1
+                        }
+                        onPendingChanged: count()
+                        Component.onCompleted: count()
+                        Component.onDestruction: if (counted) page.shimmering -= 1
                         Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
                     }
                     // Couldn't load (offline, removed on TMDB): say so instead of a blank tile.
