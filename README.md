@@ -60,6 +60,7 @@ This also downloads the KDE runtime (about 1 GB). A bundle runs only on the CPU 
 ### After installing
 
 - Start with `flatpak run org.kinazala.Kinazala`, or from the application menu.
+- If the icon is blank after the first install, log out and back in: the desktop only finds it after a restart.
 - Settings and the library database are per device. To carry them over, copy `~/.var/app/org.kinazala.Kinazala/`
   before the first start. Library folder paths must exist on the new device.
 
