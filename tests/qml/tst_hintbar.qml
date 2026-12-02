@@ -21,6 +21,12 @@ TestCase {
         app.hintsShown = false
         keyInjector.mouseActive = false
         app.mouseHints = []
+        bar.mouseReady = false
+    }
+    // Hover an item: its hints are published, and the bar shows them once the pointer has rested.
+    function hover(hints) {
+        app.mouseHints = hints
+        tryVerify(function() { return bar.shown }, Theme.mouseHintDelay + 1500)
     }
     // The hint item showing `text`.
     function hint(text) {
@@ -55,8 +61,7 @@ TestCase {
         app.hintsShown = false
         app.mouseHints = []
         verify(!bar.shown)
-        app.mouseHints = [{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }, { btn: "right", text: "Back" }]
-        verify(bar.shown)
+        hover([{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }, { btn: "right", text: "Back" }])
         tryVerify(function() { return hint("More options") !== null })
         verify(hint("Open") !== null)
         verify(hint("Remove") === null, "not the page's hints")
@@ -65,7 +70,7 @@ TestCase {
     }
     function test_mouseEntriesAreNamedWithTheirButton() {
         keyInjector.mouseActive = true
-        app.mouseHints = [{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }]
+        hover([{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }])
         tryVerify(function() { return hint("More options") !== null })
         compare(hint("Open").Accessible.name, "Click Open")
         compare(hint("More options").Accessible.name, "Hold click More options")
@@ -75,8 +80,9 @@ TestCase {
     // (an empty list would blank them at once, and they would pop back in), then the next item's replace them.
     function test_mouseWordsStayWhileTheBarFades() {
         keyInjector.mouseActive = true
-        app.mouseHints = [{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }]
+        hover([{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }])
         tryVerify(function() { return hint("Open") !== null })
+        tryCompare(bar, "opacity", 1)
         app.mouseHints = []
         wait(30)
         verify(!bar.shown)
@@ -86,10 +92,32 @@ TestCase {
         verify(hint("Open") === null)
         app.mouseHints = []
     }
-    function test_mouseBarGoesWithAKey() {
+    // Hints under the pointer wait for it to rest, so a pointer crossing the screen does not flash them.
+    function test_mouseHintsWaitForTheDelay() {
         keyInjector.mouseActive = true
         app.mouseHints = [{ btn: "click", text: "Open" }]
-        verify(bar.shown)
+        wait(Theme.mouseHintDelay / 2)
+        verify(!bar.shown, "not yet")
+        tryVerify(function() { return bar.shown }, Theme.mouseHintDelay + 1500)
+        app.mouseHints = []
+    }
+    // Once showing, moving to the next item swaps the words with no new wait; after leaving for good it waits again.
+    function test_noNewWaitBetweenItemsButOneAfterLeaving() {
+        keyInjector.mouseActive = true
+        hover([{ btn: "click", text: "Open" }])
+        app.mouseHints = []
+        wait(100)
+        app.mouseHints = [{ btn: "click", text: "Play" }]
+        verify(bar.shown, "still ready: the pointer only crossed a gap")
+        app.mouseHints = []
+        wait(Theme.mouseHintGrace + 150)
+        app.mouseHints = [{ btn: "click", text: "Open" }]
+        verify(!bar.shown, "it waits again after the pointer left")
+        app.mouseHints = []
+    }
+    function test_mouseBarGoesWithAKey() {
+        keyInjector.mouseActive = true
+        hover([{ btn: "click", text: "Open" }])
         keyInjector.mouseActive = false
         verify(!bar.shown)
         app.mouseHints = []

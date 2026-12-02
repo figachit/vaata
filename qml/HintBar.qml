@@ -13,12 +13,26 @@ Row {
     // The mouse's words last seen. Between two tiles the pointer is over nothing for a moment and app.mouseHints is empty:
     // the bar fades and keeps its words, so the next item's replace them without a blink.
     property var lastMouseHints: []
+    // The pointer has rested on an item long enough (Theme.mouseHintDelay) for the bar to show. It stays ready while the
+    // pointer only crosses between items, and drops after Theme.mouseHintGrace over nothing.
+    property bool mouseReady: false
     Component.onCompleted: lastMouseHints = app.mouseHints
     Connections {
         target: app
-        function onMouseHintsChanged() { if (app.mouseHints.length > 0) root.lastMouseHints = app.mouseHints }
+        function onMouseHintsChanged() {
+            if (app.mouseHints.length > 0) {
+                root.lastMouseHints = app.mouseHints
+                mouseGrace.stop()
+                if (!root.mouseReady && !mouseRest.running) mouseRest.restart()
+            } else {
+                mouseRest.stop()
+                if (root.mouseReady) mouseGrace.restart()
+            }
+        }
     }
-    readonly property bool shown: mouseMode ? app.mouseHints.length > 0 : (always || app.hintsShown)
+    Timer { id: mouseRest; interval: Theme.mouseHintDelay; onTriggered: root.mouseReady = true }
+    Timer { id: mouseGrace; interval: Theme.mouseHintGrace; onTriggered: root.mouseReady = false }
+    readonly property bool shown: mouseMode ? app.mouseHints.length > 0 && mouseReady : (always || app.hintsShown)
     opacity: shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 250 } }
     // While hidden (and faded out) there are no hint items to rebuild: the
