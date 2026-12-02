@@ -426,6 +426,7 @@ LibraryPage {
                 HoldRing {
                     radius: parent.radius
                     active: modelData.season >= 0 && ((parent.lit && seasonHold.down) || seasonMouse.pressedLook)
+                    delay: parent.lit && seasonHold.down ? Theme.ringDelay : Theme.mouseRingDelay
                 }
                 HoldMouseArea {
                     id: seasonMouse

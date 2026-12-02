@@ -177,6 +177,9 @@ QtObject {
     readonly property int anim: 160
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550
+    // The hold ring starts after this, so a tap does not flash it; a mouse click lasts longer than a key tap, so it waits longer.
+    readonly property int ringDelay: 150
+    readonly property int mouseRingDelay: 300
     // How long ◀▶ is held on the seek bar before it scrubs. Longer than a gamepad's repeat delay (380 ms), so one repeat cannot start it.
     readonly property int scrubDelay: 450
     // Player volume goes past 100% (mpv boosts quiet files). Every volume bar and ▲▼ step uses this as the top.

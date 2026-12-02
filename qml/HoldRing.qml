@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Hold progress: while `active` the accent draws round the parent on a focus ring's line (1.5 px outside its edge), from the bottom-left up the left side and round, complete when the hold's action fires. It starts after 150 ms so a tap does not flash it; released early, it goes.
+// Hold progress: while `active` the accent draws round the parent on a focus ring's line (1.5 px outside its edge), from the bottom-left up the left side and round, complete when the hold's action fires. It starts after `delay` (150 ms for keys, longer for the mouse) so a tap or a click does not flash it; released early, it goes.
 Shape {
     id: ring
     property bool active: false
     property int holdTime: Theme.holdTime
+    property int delay: Theme.ringDelay
     property real radius: Theme.coverRadius
     property real progress: 0
 
@@ -21,8 +22,8 @@ Shape {
     Component.onCompleted: if (active) anim.restart()
     SequentialAnimation {
         id: anim
-        PauseAnimation { duration: 150 }
-        NumberAnimation { target: ring; property: "progress"; from: 0; to: 1; duration: ring.holdTime - 150 }
+        PauseAnimation { duration: ring.delay }
+        NumberAnimation { target: ring; property: "progress"; from: 0; to: 1; duration: ring.holdTime - ring.delay }
     }
 
     readonly property real o: Theme.px(3) / 2

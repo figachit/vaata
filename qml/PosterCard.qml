@@ -216,7 +216,7 @@ Item {
         Loader {
             anchors.fill: parent
             active: root.everHeld
-            sourceComponent: HoldRing { active: root.held; holdTime: root.holdTime; radius: Theme.coverRadius }   // same width and line as the white focus ring, so it covers it exactly
+            sourceComponent: HoldRing { active: root.held; delay: root.holding ? Theme.ringDelay : Theme.mouseRingDelay; holdTime: root.holdTime; radius: Theme.coverRadius }   // same width and line as the white focus ring, so it covers it exactly
         }
     }
 

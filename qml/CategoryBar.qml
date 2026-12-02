@@ -107,6 +107,7 @@ FocusScope {
                 HoldRing {
                     radius: tabPill.radius
                     active: (tabPill.lit && tabHold.down) || (tabMouse.pressedLook)
+                    delay: tabPill.lit && tabHold.down ? Theme.ringDelay : Theme.mouseRingDelay
                 }
                 HoldMouseArea {
                     id: tabMouse
