@@ -23,7 +23,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - Settings: a Use defaults button at the top of a section that has changed settings puts them back, after asking.
 - Settings: the folder Remove button is a red pill when you reach it with the keys, the sidebar is as wide as its longest name needs, and the OpenSubtitles note is gone.
 - Settings: Viewing distance (Auto, Close, Desk, Couch) and Interface size replace Display (Handheld or TV) and Text size. Auto still reads the screen.
-- Settings: every choice among named options (text size, display, subtitle font, accent colour and more) is a pill that pops a list out; numbers keep their ‹ › arrows.
+- Settings: every choice among named options (text size, display, subtitle font, accent colour and more) is a pill that pops a list out; numbers keep their ‹ › arrows. A closed select is not changed with the arrows or D-pad: open it first.
 - Settings, Experiments: a Favorites tab after All on Home, and a switch to hide the All tab.
 - Desktop: touchpad scrolling now glides and slows to a stop.
 - Artwork: the screen stops redrawing itself once its pictures have loaded.
@@ -32,7 +32,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - Series: hold a season tab (A, ☰ or a long press) to mark the whole season watched or unwatched.
 - Settings: ◀ past a library folder's first type moves to its Remove button, so it can be removed with arrows or the D-pad.
 - Button hints show only when you use a keyboard, controller or remote, never for the mouse.
-- Space works like Enter on every screen, also when held. In the player Space still plays and pauses; in its side panels and Go to time it selects.
+- Space works like Enter on every screen, also when held. In the player Space does what Enter does on the focused control, and plays or pauses only on the seek bar or when the controls are hidden.
 - Screen readers can name every button and Settings control and read its value.
 - Player: a Fit / Fill button (key Z) enlarges the picture to cover the screen without distorting it, remembered per movie and series. Fill also leaves out black borders that are part of the video.
 - Settings, Appearance, High contrast: brighter text and lines, a stronger focus ring and darker shading behind text on pictures.

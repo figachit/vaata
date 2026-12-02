@@ -71,14 +71,6 @@ TestCase {
         compare(acts.count, 1)
     }
 
-    function test_spaceCanPass() {
-        make({ text: "Subtitles", spaceActivates: false })
-        var passed = spy("spacePassed")
-        keyClick(Qt.Key_Space)
-        compare(passed.count, 1)
-        compare(acts.count, 0)
-    }
-
     function test_holdKeysReportPressAndRelease() {
         make({ text: "Back", holdKeys: true })
         var held = spy("keyHeld")

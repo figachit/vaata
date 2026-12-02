@@ -109,8 +109,6 @@ Rectangle {
             spacing: Theme.pad(10)
             Button {
                 id: cardNext
-                spaceActivates: false   // Space plays and pauses, as everywhere in the player
-                onSpacePassed: nextCard.playback.video.togglePause()
                 // A plays it: the chosen-button look (the light pill), not amber, which would shout over the video. With focus in the card, only the focused button is lit.
                 selected: !nextCard.hasFocus
                 Keys.onRightPressed: cardCredits.forceActiveFocus()
@@ -125,8 +123,6 @@ Rectangle {
             }
             Button {
                 id: cardCredits
-                spaceActivates: false   // Space plays and pauses, as everywhere in the player
-                onSpacePassed: nextCard.playback.video.togglePause()
                 Keys.onLeftPressed: cardNext.forceActiveFocus()
                 Keys.onRightPressed: {}
                 Keys.onDownPressed: nextCard.leave()

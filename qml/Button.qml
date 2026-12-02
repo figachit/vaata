@@ -45,9 +45,6 @@ T.AbstractButton {
     property string accessibleName
     Accessible.role: Accessible.Button
     Accessible.name: text || tip || accessibleName
-    // In the player Space plays and pauses, also while a control has focus: the button passes it on instead.
-    property bool spaceActivates: true
-    signal spacePassed()
     // For secondary buttons that shouldn't compete with the content (Home's
     // Search and Settings): a dim icon at rest, brighter on hover, and the
     // label slides out beside the icon only while focused.
@@ -197,21 +194,18 @@ T.AbstractButton {
         if (root.holdKeys) root.keyHeld(e.isAutoRepeat)
         else if (!e.isAutoRepeat) root.activated()
     }
-    // Return and Enter are the app's (Qt's buttons take Space only); Space goes to the template unless passed on.
+    // Return and Enter are the app's (Qt's buttons take Space only); Space goes to the template.
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
     // A held Space comes as release and press pairs marked as repeats: they are kept from the template, which would
     // click on each, so a held Space is one press. On a button that acts while held, Space is held like Enter.
-    readonly property bool spaceHolds: holdKeys && spaceActivates
     Keys.onSpacePressed: (e) => {
-        if (root.spaceHolds) { root.keyDown(e); e.accepted = true; return }
-        e.accepted = e.isAutoRepeat || !root.spaceActivates
-        if (!root.spaceActivates && !e.isAutoRepeat) root.spacePassed()
+        if (root.holdKeys) { root.keyDown(e); e.accepted = true; return }
+        e.accepted = e.isAutoRepeat
     }
     Keys.onReleased: (e) => {
-        if (e.key === Qt.Key_Space && (e.isAutoRepeat || !root.spaceActivates)) e.accepted = true
-        else if (root.holdKeys && !e.isAutoRepeat
-                && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || (root.spaceHolds && e.key === Qt.Key_Space))) {
+        if (e.key === Qt.Key_Space && e.isAutoRepeat && !root.holdKeys) e.accepted = true
+        else if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
             root.keyReleased()
             e.accepted = true
         }

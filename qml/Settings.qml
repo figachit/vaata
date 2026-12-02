@@ -528,7 +528,7 @@ LibraryPage {
             id: defaultsBtn
             visible: page.changedRows.length > 0
             x: pane.listX + pane.listWidth - width
-            y: paneHead.y
+            y: paneHead.y + Math.round((paneHead.height - height) / 2)   // level with the title
             text: qsTr("Use defaults")
             onActivated: page.resetSection()
             Keys.onDownPressed: rowList.forceActiveFocus()
@@ -539,7 +539,8 @@ LibraryPage {
             id: rowList
             x: pane.listX
             width: pane.listWidth
-            anchors { top: paneHead.bottom; topMargin: Theme.gap(18); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
+            // Below the title and the Use defaults button (room kept for it, so the rows do not jump when it shows), with air between.
+            anchors { top: parent.top; topMargin: paneHead.y + Math.max(paneHead.height, defaultsBtn.height) + Theme.gap(28); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
             clip: true
             model: page.current.rows
             highlightMoveDuration: 120
@@ -561,7 +562,7 @@ LibraryPage {
                : rowList.selecting
                ? [{ btn: "A", text: qsTr("Pick") }, { btn: "B", text: qsTr("Close") }]
                : (((page.current.rows[rowList.currentIndex] || {}).options && (page.current.rows[rowList.currentIndex] || {}).choose)
-                  ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }]
+                  ? [{ btn: "A", text: qsTr("Choose") }]
                   : (page.current.rows[rowList.currentIndex] || {}).adjust
                   ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
                  .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])

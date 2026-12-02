@@ -39,7 +39,7 @@ the TV or handheld guess replaced by two plain settings: how far you sit (Viewin
   row, opens a list under it (above when there is no room), as wide as its widest option and at most six rows tall, then it
   scrolls. The current option is marked and starts focused.
 - ▲ ▼ move, A, Enter or Space or a click picks and closes, B, Escape or a click outside closes. Focus returns to the row.
-  ◀ ▶ on the closed row still step the value, as now.
+  ◀ ▶ on the closed row do nothing to it (changed by the user after first choosing stepping): it has to be opened first.
 - Not modal: nothing dims. While open it takes the keys (a key it does not use is dropped, not passed to the page).
 - Rows give `options()` (labels), `choose(i)`, `value()`; an optional `optionColors()` puts a colour dot before each
   label (accent colour). Rows without `options` keep ‹ value ›.

@@ -24,6 +24,12 @@ TestCase {
         options: function() { return ["Auto", "Default", "Large"] },
         choose: function(i) { tc.log("choose:" + i) },
         adjust: function(d) { if (tc.kind + d < 0 || tc.kind + d > 2) return false; tc.kind += d; tc.log("adjust:" + d); return true } })
+    readonly property var folderSelectRow: ({ label: "Movies", detail: "/media/Movies", adjustable: true,
+        value: function() { return ["Auto", "Movies"][tc.kind] },
+        options: function() { return ["Auto", "Movies"] },
+        choose: function(i) { tc.log("choose:" + i) },
+        adjust: function(d) { tc.kind += d; tc.log("adjust:" + d); return true },
+        remove: function() { tc.log("remove") } })
     readonly property var plainRow: ({ label: "Add folder…", action: function() { tc.log("action") } })
 
     FormList { id: list; width: 800; height: 560; focus: true }
@@ -145,14 +151,37 @@ TestCase {
         compare(backs.count, 0)
         verify(list.activeFocus)
     }
-    function test_leftStillStepsASelectRow() {
+    // A closed select is not worked with the arrows: it opens first (A, Space or a click), and then they pick.
+    function test_leftOnASelectRowDoesNotStep() {
         list.model = [selectRow]
         wait(0)
         list.currentIndex = 0
         kind = 1
         keyClick(Qt.Key_Left)
-        compare(calls, ["adjust:-1"])
+        compare(calls, [])
+        compare(kind, 1)
+        compare(backs.count, 1, "◀ goes back to the categories, as on any row with nothing to step")
         verify(!selectOf(0).listOpen)
+    }
+    function test_rightOnASelectRowDoesNothing() {
+        list.model = [selectRow]
+        wait(0)
+        list.currentIndex = 0
+        keyClick(Qt.Key_Right)
+        compare(calls, [])
+        compare(kind, 0)
+        verify(!selectOf(0).listOpen)
+    }
+    function test_leftOnAFolderSelectReachesTrash() {
+        list.model = [folderSelectRow]
+        wait(0)
+        list.currentIndex = 0
+        keyClick(Qt.Key_Left)
+        verify(list.onRemove)
+        compare(calls, [])
+        keyClick(Qt.Key_Right)
+        verify(!list.onRemove)
+        compare(calls, [], "▶ goes back to the row and changes nothing")
     }
     function test_rebuildClosesTheList() {
         list.model = [selectRow]

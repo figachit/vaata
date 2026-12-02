@@ -489,9 +489,6 @@ PlaybackOverlay {
         text: qsTr("Skip intro")
         primary: true
         onActivated: player.nextChapter()
-        // Space plays and pauses here too.
-        spaceActivates: false
-        onSpacePassed: { mpv.togglePause(); player.showOsd(osd.activeFocus ? undefined : "bar") }
     }
 
     // Up next: appears when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next episode starts by itself after a countdown.
