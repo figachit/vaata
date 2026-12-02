@@ -42,7 +42,7 @@ Column {
         id: keyPill
         readonly property bool missing: library.tmdbKeyStatus === "none"
         visible: missing || library.tmdbKeyStatus === "invalid"
-        width: Math.min(keyText.implicitWidth + Theme.px(28), notices.maxWidth)
+        width: Math.min(Math.ceil(keyText.implicitWidth) + Theme.px(28), notices.maxWidth)
         x: Math.round((notices.maxWidth - width) / 2)
         height: Theme.pillH
         onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
@@ -71,7 +71,7 @@ Column {
         }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
-        Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
+        Keys.onDownPressed: (drivePill.visible ? drivePill : notices.featuredRow).forceActiveFocus()
         Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
@@ -158,7 +158,7 @@ Column {
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
         Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
-        Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
+        Keys.onUpPressed: (keyPill.visible ? keyPill : notices.page.searchBtn).forceActiveFocus()
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
 }

@@ -11,6 +11,8 @@ Item {
     property string text
     property int restTime: 800
     readonly property bool shown: tip.item !== null
+    readonly property real pillWidth: tip.item ? (tip.item as T.Popup).width : 0
+    readonly property real pillHeight: tip.item ? (tip.item as T.Popup).height : 0
     width: 0
     height: 0
 
@@ -48,8 +50,12 @@ Item {
         sourceComponent: T.ToolTip {
             parent: root.target
             // Under and to the right of where the pointer rests, clear of the pointer itself.
-            x: hover.point.position.x + Theme.px(8)
-            y: hover.point.position.y + Theme.px(28)
+            x: Math.round(hover.point.position.x + Theme.px(8))
+            y: Math.round(hover.point.position.y + Theme.px(28))
+            // A popup template has no size of its own: the pill is as big as its text, and keeps clear of the window's edge.
+            implicitWidth: Math.ceil(contentItem.implicitWidth)
+            implicitHeight: Math.ceil(contentItem.implicitHeight)
+            margins: Theme.pad(8)
             visible: true
             closePolicy: T.Popup.NoAutoClose
             padding: 0

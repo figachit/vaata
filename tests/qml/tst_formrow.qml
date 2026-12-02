@@ -155,6 +155,20 @@ TestCase {
         Theme.textScale = text
     }
 
+    // On a whole pixel, or its round edge blends differently from the top and bottom.
+    function test_removeSitsOnAWholePixel() {
+        var rm = find(row(4), function(c) { return c.Accessible.name === "Remove" })
+        verify(rm)
+        for (var s of [1, 1.25, 1.5, 1.8]) {
+            Theme.scale = s
+            wait(0)
+            var p = rm.mapToItem(row(4), 0, 0)
+            compare(p.x % 1, 0, "x at scale " + s)
+            compare(p.y % 1, 0, "y at scale " + s)
+        }
+        Theme.scale = 1
+    }
+
     function test_noRemoveWithoutRemove() {
         for (var i = 0; i < 4; ++i)
             verify(!find(row(i), function(c) { return c.Accessible.name === "Remove" }))

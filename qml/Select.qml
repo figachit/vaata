@@ -19,7 +19,8 @@ T.ComboBox {
     focusPolicy: Qt.NoFocus
     hoverEnabled: true
     padding: 0
-    implicitWidth: Math.max(Theme.px(120), label.implicitWidth + chevron.width + 3 * Theme.pad(14))
+    // Whole even pixels: a pill on a fraction blurs its round edge, and the Remove button beside it with it.
+    implicitWidth: Theme.even(Math.ceil(Math.max(Theme.px(120), label.implicitWidth + chevron.width + 3 * Theme.pad(14))))
     implicitHeight: Theme.controlH - Theme.pad(10)
     Accessible.role: Accessible.ComboBox
     Accessible.name: accessibleName

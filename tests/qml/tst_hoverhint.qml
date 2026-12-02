@@ -87,6 +87,14 @@ TestCase {
         keyInjector.mouseActive = false
         tryVerify(function() { return !hint.shown })
     }
+    // The pill has a size of its own: a popup template has none, and a hint without one is bare text.
+    function test_hasAPillAroundTheText() {
+        mouseMove(tile, 40, 40)
+        tryVerify(function() { return hint.shown }, 2000)
+        verify(hint.pillWidth > Theme.px(60), "wide enough for its words: " + hint.pillWidth)
+        verify(hint.pillHeight > Theme.px(16), "tall enough: " + hint.pillHeight)
+        compare(hint.pillWidth % 1, 0)
+    }
     function test_saysWhatItIsToldTo() {
         mouseMove(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)

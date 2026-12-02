@@ -39,6 +39,18 @@ TestCase {
         make()
         compare(select.displayText, "Large")
     }
+    // The Remove button beside it must land on a whole pixel to stay a circle: a pill of whole even pixels.
+    function test_pillIsWholeEvenPixels() {
+        make()
+        for (var s of [1, 1.25, 1.37, 1.5, 1.8, 2.7]) {
+            Theme.scale = s
+            make({ model: ["Handheld", "TV shows", "A fairly long choice of words"], currentIndex: 2 })
+            compare(select.width % 1, 0, "scale " + s)
+            compare(select.width % 2, 0, "even at scale " + s)
+            compare(select.height % 2, 0, "height at scale " + s)
+        }
+        Theme.scale = 1
+    }
     function test_clickOpens() {
         make()
         mouseClick(select)

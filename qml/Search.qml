@@ -178,6 +178,8 @@ LibraryPage {
         height: page.headerHeight
         sourceItem: resultArea
         sourceRect: Qt.rect(0, 0, width, height)
+        // The results under it are not there to click, hover or drag (the wheel still scrolls them).
+        MouseArea { anchors.fill: parent; hoverEnabled: true }
     }
 
     // The results' own area: the whole page, so the frosted bar blurs a full-width copy.
@@ -211,7 +213,7 @@ LibraryPage {
 
     EmptyState {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: page.headerHeight / 2
+        anchors.verticalCenterOffset: Math.round(page.headerHeight / 2)
         visible: grid.count === 0
         art: "search"
         title: kb.text === "" ? qsTr("Nothing here yet") : qsTr("Nothing found for “%1”").arg(kb.text)
