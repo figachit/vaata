@@ -503,7 +503,11 @@ LibraryPage {
                ? [{ btn: "A", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }]
                : nav.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "LB", text: qsTr("Previous") }, { btn: "RB", text: qsTr("Next") }, { btn: "B", text: qsTr("Back") }]
-               : ((page.current.rows[rowList.currentIndex] || {}).adjust
+               : rowList.selecting
+               ? [{ btn: "A", text: qsTr("Pick") }, { btn: "B", text: qsTr("Close") }]
+               : (((page.current.rows[rowList.currentIndex] || {}).options && (page.current.rows[rowList.currentIndex] || {}).choose)
+                  ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }]
+                  : (page.current.rows[rowList.currentIndex] || {}).adjust
                   ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
                  .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])
                  .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go

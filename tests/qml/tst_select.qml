@@ -83,6 +83,16 @@ TestCase {
         tryVerify(function() { return !select.listOpen })
         compare(chosen.count, 0)
     }
+    // A second click on the pill closes the list, as a combo box does.
+    function test_secondClickOnThePillCloses() {
+        make()
+        mouseClick(select)
+        tryVerify(function() { return select.listOpen })
+        mouseClick(select)
+        tryVerify(function() { return !select.listOpen })
+        wait(100)
+        verify(!select.listOpen, "and it stays closed")
+    }
     function test_clickOutsideCloses() {
         make()
         open()

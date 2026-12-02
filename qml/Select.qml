@@ -114,19 +114,19 @@ T.ComboBox {
 
     popup: T.Popup {
         id: pop
-        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
+        closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent   // the pill's own click toggles it
         modal: false
         focus: true
         padding: Theme.pad(6)
         width: root.listWidth
         height: Math.min(list.contentHeight, root.visibleRows * root.rowH + (root.visibleRows - 1) * list.spacing) + 2 * padding
-        parent: T.Overlay.overlay
-        // Placed when it opens: under the pill, right edges level; above it when the list would pass the window's bottom edge.
+        // Placed when it opens, in the pill's coordinates: under it, right edges level; above it when the list would pass
+        // the window's bottom edge.
         function place() {
-            const at = root.mapToItem(parent, 0, 0)
-            x = Math.max(0, at.x + root.width - width)
-            const below = at.y + root.height + Theme.pad(6)
-            y = below + height > parent.height ? Math.max(0, at.y - height - Theme.pad(6)) : below
+            x = root.width - width
+            const below = root.height + Theme.pad(6)
+            const room = T.Overlay.overlay.height - root.mapToItem(T.Overlay.overlay, 0, 0).y - below
+            y = height > room ? -height - Theme.pad(6) : below
         }
         onHeightChanged: if (visible) place()
         onAboutToShow: {

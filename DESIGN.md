@@ -151,9 +151,9 @@ Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), 
 
 ### Text size and big screens
 
-A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance → Text
-size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large on a TV (see Display, below) and Default on a
-handheld. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
+A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance →
+Interface size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large from the couch (see Viewing distance, below) and Default
+nearer. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
 0.75, page and display 0.5 (already big).
 
 | | Deck | 1080p, Large | 4K, Large |
@@ -331,7 +331,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Empty and error states** (`EmptyState`, `Illustration`): a spot illustration (line drawing, 64-unit grid, one detail in the accent over a soft glow), a title, one sentence saying what to do (two get a line each, with an explicit break in the string), at most two actions. Errors use the same layout with the detail in red, never a red screen. Say *why* it's empty.
 - **TV safe area:** text and controls keep 5% from the sides (Android TV's overscan margin, 96 px at 1080p) and 60 pt from top and bottom of a 1920×1080 picture (tvOS, scaled). `Theme.gutter`, `edgeTop`, `safeX`, `safeY` carry it. Backdrops, video and frosted bars still reach the edges. Button-hint rows stay 16 px from the edge, as on-demand help.
 - **Pages without art** (Settings, Search, pickers) paint their own `bg`. A new page fades in over the old one, and the old one must not show through when the fade ends.
-- **Settings row height** follows the screen (`Theme.density`): compact on a handheld (52 px, 58 with help, on the
+- **Settings row height** follows the screen (`Theme.density`): compact at Close distance (52 px, 58 with help, on the
   Deck), comfortable on a TV up to about 1080p (as 60 and 68 at Deck size), roomy above that (68 and 76). Category
   rows grow with it. Player panels and other lists keep their own height.
 - **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among named options (anything but on/off) is a pill with the value and a chevron that pops a list out under it (`Select`, not a modal: A, Enter, Space or a click opens it, ▲▼ move, A picks, B closes; ◀▶ still step the value on the closed row); a number keeps ‹ value › in one pill (`Stepper`), its arrows always shown. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label. With a mouse, a click on a switch, value or options row only selects it and its control acts (the switch, ‹ ›, an option); a plain action or a › row acts on a click and shows the hand cursor. A library folder has a trash icon button before its kind, named by the tip "Remove": dim at rest, red on hover, the same confirmation as X. Space does what A does.
@@ -483,9 +483,9 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Covers follow the screen, not the text size**: seven across on a TV by default, though Android TV suggests about five. Settings,
   Appearance, "Covers per row" (Auto, 5 to 8) lets people choose; a count the screen can't fit is held back, never squeezed.
 - **TV safe area:** 5% at the sides, as Android TV; top and bottom keep tvOS's 60 pt.
-- **Display** (Auto, Handheld, TV) decides the Auto of text size, TV safe area and volume button together, since all three
-  mean "watched from across a room". Auto reads the kernel's display connectors (an external screen alone, or the only one showing, means TV; only
-  the built-in panel means handheld; a sleeping screen never changes the answer), not the pixel count or ppi: under gamescope Qt reports a made-up 96 ppi, and a TV can
+- **Viewing distance** (Auto, Close, Desk, Couch; it replaced Display) decides the Auto of interface size, TV safe area and volume button together, since all three
+  follow how far you sit (the line above gives each). Auto reads the kernel's display connectors (an external screen alone, or the only one showing, means Couch; only
+  the built-in panel means Close; a sleeping screen never changes the answer), not the pixel count or ppi: under gamescope Qt reports a made-up 96 ppi, and a TV can
   have the Deck's resolution. The screen size is the fallback when the connectors can't be read. Settings, About shows what
   was read, for checking on a TV.
 - **Qt stays on 6.11** (the KDE runtime has no 6.12).
