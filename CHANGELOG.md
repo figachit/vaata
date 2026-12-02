@@ -65,5 +65,4 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Fixed
 - Covers in the grid are sharp on scaled screens: they decode at the screen's real pixel width, not the logical one.
-
 - `./build.sh` works from a clone on an NTFS, exFAT or FAT drive: it builds in the home folder.
