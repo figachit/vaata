@@ -443,7 +443,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
   confirmation), another ◀ goes back to the categories.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
-- **Experiments in Settings** hold switches to try before deciding: a Favorites tab after All, and hiding the All tab. Search and Move to category are unchanged. Browse all opens the first tab when All is hidden.
+- **Experiments in Settings** hold switches to try before deciding: a Favorites tab after All, and hiding the All tab. Search and Move to category are unchanged. Browse all opens Movies when All is hidden, so it never lands on an empty Favorites tab.
 - **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
 - **High contrast** is a setting, off by default.
 - **Recent searches** end in a Clear entry, since the TV is shared.

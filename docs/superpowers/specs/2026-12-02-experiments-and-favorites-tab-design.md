@@ -37,7 +37,8 @@ either stays. Experiments is a place in Settings for switches like these: things
 - Home: `categories` follows the settings. The saved category falls back to the first tab when it is not in the list.
   When the list changes under Home, the current tab moves to the first one if it is gone, and the counts and grid reload.
 - (call) Search and "Move to category" are unchanged.
-- (call) "Browse all" at the end of the Home row opens "All", or the first tab when All is hidden.
+- (call) "Browse all" at the end of the Home row opens "All", or Movies when All is hidden (changed by the user after
+  review: the first tab could be an empty Favorites).
 - (call) An empty Favorites tab shows a heart, "No favorites yet" and "Hold A on a title, then choose Add to favorites."
 - (call) "Show, Favorites" in Sort and filter stays as it is.
 

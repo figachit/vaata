@@ -190,7 +190,7 @@ FocusScope {
         switchAnim.restart()
     }
     function openFeatured(card) {
-        if (card.type === "more") enterBrowse(categories.some(function(c) { return c.k === "all" }) ? "all" : categories[0].k)
+        if (card.type === "more") enterBrowse(categories.some(function(c) { return c.k === "all" }) ? "all" : Theme.categories[0].k)
         else app.openCard(card)
     }
 
