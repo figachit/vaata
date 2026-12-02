@@ -62,6 +62,7 @@ bool KeyInjector::pointerEvent(QEvent *event)
             return true;
         m_lastPointer = p;
         setMouseActive(true);
+        emit pointerMoved(p);
         return true;
     }
     case QEvent::MouseButtonPress: {
