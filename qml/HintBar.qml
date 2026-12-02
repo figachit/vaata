@@ -25,9 +25,21 @@ Row {
             id: hint
             required property var modelData
             readonly property string hintText: modelData.text
+            readonly property bool isHold: modelData.hold === true
+            readonly property alias holdLabel: holdWord
             spacing: Theme.pad(8)
             Accessible.role: Accessible.StaticText
-            Accessible.name: hintText
+            Accessible.name: isHold ? qsTr("Hold") + " " + hintText : hintText
+            // A hold entry: "Hold" before its button.
+            Text {
+                id: holdWord
+                visible: hint.isHold
+                text: qsTr("Hold")
+                color: Theme.textFaint
+                font.family: Theme.font
+                font.pixelSize: Theme.fontCaption
+                anchors.verticalCenter: parent.verticalCenter
+            }
             ButtonGlyph {
                 btn: hint.modelData.btn
                 anchors.verticalCenter: parent.verticalCenter

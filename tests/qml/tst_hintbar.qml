@@ -30,6 +30,19 @@ TestCase {
 
     function test_hiddenUntilNeeded() { verify(!bar.shown) }
 
+    // A hold entry says so with a dim word before its button, and keeps its text.
+    function test_holdEntryShowsTheWord() {
+        app.hintsShown = true
+        bar.hints = [{ btn: "A", text: "Open" }, { btn: "A", text: "More options", hold: true }]
+        tryVerify(function() { return hint("More options") !== null })
+        verify(hint("More options").isHold)
+        verify(!hint("Open").isHold)
+        verify(hint("More options").holdLabel.visible)
+        verify(!hint("Open").holdLabel.visible)
+        compare(hint("More options").hintText, "More options")
+        bar.hints = [{ btn: "◀▶", text: "Change" }, { btn: "X", text: "Remove" }, { btn: "B", text: "Back" }]
+    }
+
     function test_hiddenForTheMouse() {
         app.hintsShown = true
         keyInjector.mouseActive = true

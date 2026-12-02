@@ -289,7 +289,14 @@ FocusScope {
             }
 
             // Scanning, offline, a drive away: top left (HomeNotices).
-            HomeNotices { id: notices; page: home; featuredRow: row }
+            HomeNotices {
+                id: notices
+                page: home
+                featuredRow: row
+                // The hints take the notices' place at the top centre while they show (not over a notice that has the focus).
+                opacity: !home.browsing && hints.shown && !drivePill.activeFocus && !keyPill.activeFocus ? 0 : 1
+                Behavior on opacity { NumberAnimation { duration: Theme.move(200) } }
+            }
 
             ImmersiveInfo {
                 anchors { left: parent.left; leftMargin: Theme.gutter; bottom: row.top; bottomMargin: Theme.space(34) }
@@ -452,12 +459,12 @@ FocusScope {
                : keyPill.activeFocus && keyPill.visible
                ? [{ btn: "A", text: qsTr("Open Settings") }, { btn: "B", text: qsTr("Back") }]
                : row.activeFocus
-               ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }]
+               ? [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus
-               ? [{ btn: "A", text: qsTr("Hold for sort and filter") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Show") }, { btn: "A", text: qsTr("Sort and filter"), hold: true }, { btn: "B", text: qsTr("Back") }]
                : catBar.activeFocus
                ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {

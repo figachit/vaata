@@ -537,12 +537,12 @@ LibraryPage {
         hints: descBox.activeFocus
                ? [{ btn: "▲▼", text: qsTr("Scroll") }, { btn: "B", text: qsTr("Back") }]
                : episodeList.activeFocus
-               ? [{ btn: "A", text: qsTr("Play") }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
+               ? [{ btn: "A", text: qsTr("Play") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
                  .concat(page.isShow ? [{ btn: "LB/RB", text: qsTr("Season") }] : [])
                  .concat([{ btn: "B", text: qsTr("Back") }])
                : seasonTabs.activeFocus
                ? [{ btn: "◀▶", text: qsTr("Season") }]
-                 .concat(page.season && page.season.season >= 0 ? [{ btn: "☰", text: qsTr("More options") }] : [])
+                 .concat(page.season && page.season.season >= 0 ? [{ btn: "A", text: qsTr("Season actions"), hold: true }, { btn: "☰", text: qsTr("More options") }] : [])
                  .concat([{ btn: "X", text: page.season && page.season.watched ? qsTr("Mark season unwatched") : qsTr("Mark season watched") }, { btn: "B", text: qsTr("Back") }])
                : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Back") }]
     }

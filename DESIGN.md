@@ -448,6 +448,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **A missing TMDB key is a notice, not a dot:** a pill among Home's notices, "Add a TMDB key to get covers and info", that opens Settings on the key row and goes once the key works.
 - **Hover hints name what a hold does and nothing else** ("Hold for menu", "Hold for sort and filter", "Hold for season actions"): a small pill under the pointer after it rests 0.8 s on a poster, a Home category tab, a season tab or an episode, only while the mouse is in use. Not for obvious controls, and never with keys, a controller or touch.
 - **Text fields take the mouse:** a click puts the caret there, a drag selects, a double click selects a word, Shift+click and Shift+arrows extend, Ctrl+A selects all, Ctrl+C and Ctrl+X copy and cut, and typing, Backspace, Delete or a paste replace the selection.
+- **Hold actions are on the hint bar:** a dim "Hold" before the button (`Hold A: More options`) on Home, a show's page and Search, beside the ☰ and X entries.
 - **Search's header is frosted** like Home's category bar: the results run under it and show through blurred.
 - **Use defaults** sits at the right of a Settings section's title, shown only while something in it differs from its default; it asks first and lists what goes back. ▲ from the first row reaches it.
 - **Named choices pop out** in a list under their pill, not in a dialog, with the colour dot for the accent colours.
