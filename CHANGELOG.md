@@ -64,5 +64,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - README shortened to install, usage, caveats, contributing and license. The controls manual, settings, network share and HDMI-CEC how-tos and the development notes were removed (the development notes now live in `CLAUDE.md`).
 
 ### Fixed
+- Hover works on covers, category tabs, season tabs and episodes without clicking first: the item that hid the cursor sat over the whole window and took the hover from everything under it.
+- The hint bar keeps its height when it shows or hides, so a page no longer jumps at the larger Interface sizes.
 - Covers in the grid are sharp on scaled screens: they decode at the screen's real pixel width, not the logical one.
 - `./build.sh` works from a clone on an NTFS, exFAT or FAT drive: it builds in the home folder.

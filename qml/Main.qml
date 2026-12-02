@@ -307,20 +307,16 @@ Window {
     }
 
     // Mouse: the cursor hides after a moment of inactivity. Right-click or the mouse's Back button acts as Back (KeyInjector).
-    Item {
-        anchors.fill: parent
-        z: 10000
-        // The cursor hides after a while at rest. The pointer itself is followed in KeyInjector, which sees it under
-        // dialogs too.
-        HoverHandler { cursorShape: cursorTimer.running ? Qt.ArrowCursor : Qt.BlankCursor }
-    }
+    // The cursor is hidden by KeyInjector as an application override: an item over the whole window (a HoverHandler for
+    // the cursor shape) would take the hover from every item under it.
     Connections {
         target: keyInjector
         function onPointerMoved(pos) { cursorTimer.restart(); app.pointerPos = pos }
         // Mouse press or touch: hide the button glyphs (KeyInjector marks the mouse in use).
         function onPointerPressed(pos) { sounds.input(); app.pointerPos = pos }
     }
-    Timer { id: cursorTimer; interval: 2500 }
+    Timer { id: cursorTimer; interval: 2500; onRunningChanged: keyInjector.hideCursor(!running) }
+    Component.onCompleted: keyInjector.hideCursor(true)
 
     // Desktop Mode: KDE keeps an active fullscreen window above everything, including Steam's on-screen keyboard, which would then open hidden behind us. While it is open, drop to a maximised window.
     property bool fullScreenBeforeSteamKeyboard: false

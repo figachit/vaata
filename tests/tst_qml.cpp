@@ -128,6 +128,7 @@ class KeyInjectorStub : public QObject {
 public:
     using QObject::QObject;
     // What a dialog passed on as Enter: "press" or "release", " repeat" for a repeat.
+    Q_INVOKABLE void hideCursor(bool) { }
     Q_INVOKABLE void spaceAsEnter(bool press, bool autoRepeat)
     {
         m_spaced.append(QString::fromLatin1(press ? "press" : "release") + QLatin1String(autoRepeat ? " repeat" : ""));

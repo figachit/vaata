@@ -31,6 +31,24 @@ TestCase {
 
     function test_hiddenUntilNeeded() { verify(!bar.shown) }
 
+    // Pages anchor to the bar, so its height must not change when it shows or hides (no layout jump), at any screen
+    // scale or Interface size.
+    function test_heightIsTheSameShownOrHidden() {
+        const cases = [[1, 1], [0.6, 1], [1.5, 1], [1, 1.3], [1, 1.6], [0.7, 1.6], [2, 1.3]]
+        for (const c of cases) {
+            Theme.scale = c[0]; Theme.textScale = c[1]
+            app.hintsShown = false
+            keyInjector.mouseActive = false
+            wait(300)
+            const hidden = bar.height
+            app.hintsShown = true
+            tryVerify(function() { return hint("Remove") !== null })
+            wait(50)
+            compare(bar.height, hidden, "scale " + c[0] + " text " + c[1])
+        }
+        Theme.scale = 1; Theme.textScale = 1
+    }
+
     // With the mouse the bar shows what the hovered item does with it, and nothing else.
     function test_mouseBarShowsTheMouseHints() {
         keyInjector.mouseActive = true

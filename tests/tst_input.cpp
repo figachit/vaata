@@ -270,6 +270,21 @@ private slots:
 
     // The pointer, read from the window's events before any item sees them, so it works under a dialog too: any move,
     // click or touch marks the mouse in use and says where the pointer is; a right click or the mouse's Back button is B.
+    // The cursor hides at rest as an application override, not as an item over the window: an item there takes the hover
+    // from everything under it (grid covers, tabs, season tabs).
+    void cursorHidesAndComesBack()
+    {
+        QVERIFY(!QGuiApplication::overrideCursor());
+        m_keys->hideCursor(true);
+        m_keys->hideCursor(true);
+        QVERIFY(QGuiApplication::overrideCursor());
+        QCOMPARE(QGuiApplication::overrideCursor()->shape(), Qt::BlankCursor);
+        m_keys->hideCursor(false);
+        QVERIFY(!QGuiApplication::overrideCursor());
+        m_keys->hideCursor(false);
+        QVERIFY(!QGuiApplication::overrideCursor());
+    }
+
     void pointerSeenByTheWindow()
     {
         QSignalSpy moved(m_keys, &KeyInjector::pointerMoved);

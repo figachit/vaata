@@ -52,6 +52,17 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
 }
 
 // True when the event was a pointer event (it is never swallowed: the items still get it).
+void KeyInjector::hideCursor(bool hide)
+{
+    if (hide == m_cursorHidden)
+        return;
+    m_cursorHidden = hide;
+    if (hide)
+        QGuiApplication::setOverrideCursor(Qt::BlankCursor);
+    else
+        QGuiApplication::restoreOverrideCursor();
+}
+
 bool KeyInjector::pointerEvent(QEvent *event)
 {
     switch (event->type()) {

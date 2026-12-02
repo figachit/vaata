@@ -47,6 +47,8 @@ public:
     bool mouseActive() const { return m_mouseActive; }
     Q_SIGNAL void mouseActiveChanged();
     Q_INVOKABLE void noteMouse() { setMouseActive(true); }
+    // Hides the mouse cursor (an application-wide override) or gives it back. Safe to repeat.
+    Q_INVOKABLE void hideCursor(bool hide);
 
     // The pointer, read from the window's own events before any item sees them, so also under a dialog (a popup's
     // items take the pointer from the page's): a real move (not content moving under a resting cursor), and a press
@@ -65,6 +67,7 @@ private:
     bool m_mouseActive = false;
     bool m_spaceAsEnter = false; // a Space press went on as Enter and is still held
     QPointF m_lastPointer{-100, -100};
+    bool m_cursorHidden = false;
     QString m_inputMode = "gamepad";
     QHash<int, QTimer *> m_repeat; // held keys (a null timer: no repeat)
     QHash<int, QSet<QString>> m_holders; // held key -> who holds it

@@ -419,6 +419,7 @@ LibraryPage {
                 sel: index === page.tabIndex
                 lit: sel && seasonTabs.activeFocus
                 height: seasonTabs.height
+                hovered: seasonMouse.containsMouse && app.hoverAt(seasonMouse)
                 pressedLook: seasonMouse.pressed
                 // Hold A on the lit tab, or press and hold it: the accent draws round the pill and the season's actions
                 // open (as Sort & filter does on Home's tabs).

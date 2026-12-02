@@ -16,8 +16,10 @@ Row {
     // While hidden (and faded out) there are no hint items to rebuild: the
     // hints of a page change on every step of a list.
     readonly property bool built: shown || opacity > 0
-    // The pages anchor to the bar: it keeps its height (a glyph's) with no items.
-    height: built ? implicitHeight : Theme.px(24)
+    // The pages anchor to the bar, so it always has the height it has with items (a glyph's, or a line of text when the
+    // Interface size makes that taller): showing or hiding it moves nothing.
+    FontMetrics { id: lineMetrics; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
+    height: Math.max(Theme.px(24), Math.ceil(lineMetrics.height))
     spacing: Theme.pad(22)
 
     Repeater {
@@ -27,6 +29,7 @@ Row {
             required property var modelData
             readonly property string hintText: modelData.text
             readonly property bool isHold: modelData.hold === true
+            height: root.height
             readonly property alias holdLabel: holdWord
             spacing: Theme.pad(8)
             Accessible.role: Accessible.StaticText
