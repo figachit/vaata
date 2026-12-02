@@ -121,7 +121,7 @@ FocusScope {
                         catBar.page.openOptions(0)
                     }
                 }
-                HoverHint { target: tabMouse; text: catBar.page.browsing ? qsTr("Hold for sort and filter") : "" }
+                HoverHint { target: tabMouse; over: tabMouse.containsMouse; text: catBar.page.browsing ? qsTr("Hold for sort and filter") : "" }
             }
         }
     }

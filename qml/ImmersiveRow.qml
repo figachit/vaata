@@ -83,7 +83,7 @@ ListView {
             onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); row.page.openFeatured(tile.card) }
             onHeld: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
         }
-        HoverHint { target: tileMouse; text: tile.card.type === "more" ? "" : qsTr("Hold for menu") }
+        HoverHint { target: tileMouse; over: tileMouse.containsMouse; text: tile.card.type === "more" ? "" : qsTr("Hold for menu") }
     }
 
     // Tap A opens, hold A (or ☰) shows the title menu.

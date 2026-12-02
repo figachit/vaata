@@ -16,7 +16,8 @@ TestCase {
         id: tile
         x: 50; y: 50; width: 200; height: 100
         color: "gray"
-        HoverHint { id: hint; target: tile; text: "Hold for menu"; restTime: 200 }
+        HoldMouseArea { id: tileArea; anchors.fill: parent }
+        HoverHint { id: hint; target: tileArea; over: tileArea.containsMouse; text: "Hold for menu"; restTime: 200 }
     }
     Item { id: away; x: 300; y: 200; width: 20; height: 20 }
     // As a poster row has it: a hold area in a list's delegate.
@@ -29,39 +30,45 @@ TestCase {
         delegate: Item {
             width: 80; height: 60
             HoldMouseArea { id: cell; anchors.fill: parent }
-            HoverHint { target: cell; text: "Hold for menu"; restTime: 200 }
+            HoverHint { target: cell; over: cell.containsMouse; text: "Hold for menu"; restTime: 200 }
         }
+    }
+
+    // A real move also reaches KeyInjector, which says so.
+    function pointerTo(item, x, y) {
+        mouseMove(item, x, y)
+        keyInjector.pointerMoved(item.mapToItem(null, x, y))
     }
 
     function init() {
         keyInjector.mouseActive = true
         app.hoverAll = true
-        mouseMove(away, 5, 5)
+        pointerTo(away, 5, 5)
         wait(50)
         verify(!hint.shown)
     }
 
     function test_showsAfterTheRest() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         wait(100)
         verify(!hint.shown, "not before the rest")
         tryVerify(function() { return hint.shown }, 2000)
     }
     function test_movingStartsTheRestAgain() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
-        mouseMove(tile, 90, 60)
+        pointerTo(tile, 90, 60)
         verify(!hint.shown, "gone as soon as the pointer moves")
         tryVerify(function() { return hint.shown }, 2000)
     }
     function test_goesWhenThePointerLeaves() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
-        mouseMove(away, 5, 5)
+        pointerTo(away, 5, 5)
         tryVerify(function() { return !hint.shown })
     }
     function test_goesOnAPress() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
         keyInjector.pointerPressed(Qt.point(100, 100))
         verify(!hint.shown)
@@ -70,33 +77,33 @@ TestCase {
     }
     function test_inAListDelegate() {
         var cell = strip.itemAtIndex(1)
-        mouseMove(cell, 20, 20)
+        pointerTo(cell, 20, 20)
         tryVerify(function() { return cell.children[1].shown }, 2000)
-        mouseMove(away, 5, 5)
+        pointerTo(away, 5, 5)
         tryVerify(function() { return !cell.children[1].shown })
     }
     function test_neverWithKeys() {
         keyInjector.mouseActive = false
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         wait(500)
         verify(!hint.shown)
     }
     function test_goesWhenAKeyIsUsed() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
         keyInjector.mouseActive = false
         tryVerify(function() { return !hint.shown })
     }
     // The pill has a size of its own: a popup template has none, and a hint without one is bare text.
     function test_hasAPillAroundTheText() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
         verify(hint.pillWidth > Theme.px(60), "wide enough for its words: " + hint.pillWidth)
         verify(hint.pillHeight > Theme.px(16), "tall enough: " + hint.pillHeight)
         compare(hint.pillWidth % 1, 0)
     }
     function test_saysWhatItIsToldTo() {
-        mouseMove(tile, 40, 40)
+        pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
         compare(hint.text, "Hold for menu")
     }
