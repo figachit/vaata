@@ -8,8 +8,9 @@ FocusScope {
     readonly property var categories: Theme.homeCategories(settings.favoritesTab, settings.hideAllTab)
     property var featured: []          // cards plus a trailing {type: "more"}
     property var gridItems: []
-    // The tab you were on, also after a restart.
-    property string category: categories.some(function(c) { return c.k === settings.homeCategory }) ? settings.homeCategory : categories[0].k
+    // The tab you were on, also after a restart (set once the page is made, see below: a binding would read the setting
+    // that onCategoryChanged writes).
+    property string category: ""
     onCategoryChanged: settings.homeCategory = category
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
@@ -148,7 +149,10 @@ FocusScope {
     // Each half of the page is drawn only while in the window or sliding through it. Qt Quick would still process the other half's covers every frame.
     readonly property bool heroShown: !browsing || content.y > -heroSection.height
     readonly property bool gridShown: browsing || content.y < 0
-    Component.onCompleted: refresh()
+    Component.onCompleted: {
+        category = categories.some(function(c) { return c.k === settings.homeCategory }) ? settings.homeCategory : categories[0].k
+        refresh()
+    }
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
