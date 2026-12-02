@@ -66,7 +66,7 @@ class AppSettings : public QObject {
     // Experiments (Settings): a Favorites tab after All on Home, and no All tab.
     KZ_SETTING(bool, favoritesTab, FavoritesTab, "experiments/favoritesTab", false)
     KZ_SETTING(bool, hideAllTab, HideAllTab, "experiments/hideAllTab", false)
-    // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
+    // Interface size: "smaller", "default", "larger" or "largest", a step from the base the viewing distance gives.
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("default"))
     // Home's category tab, kept between launches.
     KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
@@ -76,8 +76,8 @@ class AppSettings : public QObject {
     KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())
     // Searches that led to a title, newest first (at most 6).
     KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
-    // Where the app is shown: "auto" (read from the connected screen), "handheld" or "tv". Auto text size, the TV safe area and the
-    // volume button follow it.
+    // How far you sit: "auto" (read from the connected screen), "close", "desk" or "couch". The base interface size, the TV safe
+    // area and the volume button follow it.
     KZ_SETTING(QString, display, Display, "ui/display",
                QStringLiteral("auto")) // the Viewing distance: auto, close, desk or couch
     // TV safe area: "auto" (on with a TV), "on", "off".

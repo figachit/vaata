@@ -113,8 +113,8 @@ QtObject {
     // --- Type ---
     // Five roles, each a Deck pixel size: caption 13, body 16, title 22, page 32, display 46. Weight, tracking and colour
     // go with the role (DESIGN.md, Typography).
-    // Text size (Settings → Appearance): 1.0 Default, 1.1 Large, 1.2 Larger; Auto is Large off the Deck's own screen
-    // (Main sets textScale). A role takes a share of that growth: small text all of it, since it is read from a
+    // Interface size (Settings → Appearance): a step (-0.1 to +0.2) from the base the viewing distance gives (1.0, 1.1 from
+    // the couch), see DisplayInfo::textScaleFor. Main sets textScale. A role takes a share of that growth: small text all of it, since it is read from a
     // distance, big text less, since it is already big.
     property real textScale: 1.0
     function fs(v, share) { return Math.round(px(v) * Math.pow(textScale, share === undefined ? 1 : share)) }

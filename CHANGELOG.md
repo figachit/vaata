@@ -24,7 +24,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - Settings: a Use defaults button at the top of a section that has changed settings puts them back, after asking.
 - Settings: the folder Remove button is a red pill when you reach it with the keys, the sidebar is as wide as its longest name needs, and the OpenSubtitles note is gone.
 - Settings, About: "Detected display" says Built-in screen or External screen, not Handheld or TV, since a laptop and a Steam Deck look the same to the check.
-- Settings: Viewing distance (Auto, Close, Desk, Couch) replaces Display (Handheld or TV). Interface size (Smaller, Default, Larger, Largest) replaces Text size and is a step from the size the distance suggests. Auto still reads the screen; a saved Large or Larger carries over as Larger or Largest.
+- Settings: Viewing distance (Auto, Close, Desk, Couch) replaces Display (Handheld or TV). Interface size (Smaller, Default, Larger, Largest) replaces Text size and is a step from the size the distance suggests. Auto still reads the screen; a saved Large or Larger carries over as Larger or Largest, which on a TV looks one step bigger than before.
 - Settings: every choice among named options (text size, display, subtitle font, accent colour and more) is a pill that pops a list out; numbers keep their ‹ › arrows. A closed select is not changed with the arrows or D-pad: open it first.
 - Settings, Experiments: a Favorites tab after All on Home, and a switch to hide the All tab.
 - Desktop: touchpad scrolling now glides and slows to a stop.

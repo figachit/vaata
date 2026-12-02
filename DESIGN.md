@@ -49,7 +49,7 @@ edge between two pixels: it blurs, leaves a seam, or moves centred text by half 
 - **Text is centred on its cap height** with `CapText`, which rounds its own offset.
 - Video, artwork and the blurred glass bars are scaled by their own rendering and are exempt.
 
-Check at 1280×800 and at a TV size with larger text (1080p Large, 4K Larger), looking at edges: no soft borders, no
+Check at 1280×800 and at a TV size with larger text (1080p and 4K at Couch, and at Largest), looking at edges: no soft borders, no
 1 px seams, no text a pixel off centre.
 
 ## Colour
@@ -129,7 +129,7 @@ Inter, embedded (`fonts/`, loaded in `main.cpp`) and set as the application font
 - **Bold:** page titles and display text.
 - **SemiBold** (`Font.DemiBold`): titles, buttons, setting values, labels, badges, tabs.
 - **Regular:** body and secondary text.
-- **Medium:** the application font when text size is Large or Larger (or Auto on a TV), so unweighted text reads
+- **Medium:** the application font when the text scale is 1.1 or more (Couch at Default, or a larger Interface size), so unweighted text reads
   better across a room.
 
 No other weights. A state (focus, selected, current) never changes a text's weight: that would change its width and
@@ -156,7 +156,7 @@ Interface size is a step from the base the viewing distance gives (1.0, and 1.1 
 below): Smaller -0.1, Default, Larger +0.1, Largest +0.2, kept between 0.8 and 1.4. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
 0.75, page and display 0.5 (already big).
 
-| | Deck | 1080p, Large | 4K, Large |
+| | Deck | 1080p, Couch | 4K, Couch |
 |---|---|---|---|
 | Caption | 13 | 20 | 39 |
 | Body | 16 | 24 | 48 |
@@ -178,7 +178,7 @@ screen scale × text size (1 on the Deck at Default); a tier takes a share k of 
 - Values are written on a **2 px grid** (2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 …) and come out as whole,
   even pixels (Whole pixels).
 - Controls get their height from text: `Theme.controlH` = a line of body text + 2 × `pad(12)` (44 px on the Deck, 58 at
-  1080p Large). Tabs are `tabH`, notice pills `pillH`, badges and count chips `chipH`. A row is its text plus
+  1080p at Couch). Tabs are `tabH`, notice pills `pillH`, badges and count chips `chipH`. A row is its text plus
   `pad(10)` above and below, so bigger text always gets its room.
 - `px()` stays for sizes that follow only the screen: covers, icons, bars, radii, hit areas.
 - One dialog pattern (`Modal`): the card padding is `inset` (`space(32)`) on all sides, the parts of its content are
