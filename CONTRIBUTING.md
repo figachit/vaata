@@ -42,7 +42,7 @@ user text, database migrations, watch state must survive rescans) are in `CLAUDE
 
 1. Open a pull request from `next` into `main`, titled "Release x.y". Let all checks pass.
 2. Merge it with a merge commit (not squash), so the history of `next` stays.
-3. Tag the release on `main`. `./build.sh` writes the installer (`kinazala.flatpak`).
+3. Tag the release on `main` (`v1.0.0-alpha.2`, `v1.0.0-beta.1`, then `v1.0.0`). Raise `KINAZALA_VERSION_STRING` in `CMakeLists.txt` and the release line in the metainfo file in the pull request. `./build.sh` writes the installer (`kinazala.flatpak`).
 
 ## Hotfixes (maintainers)
 

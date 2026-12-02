@@ -10,6 +10,6 @@
   </description>
   <launchable type="desktop-id">org.kinazala.Kinazala.desktop</launchable>
   <releases>
-    <release version="0.1.0" date="2026-10-31"/>
+    <release version="1.0.0~alpha.1" date="2026-12-02"/>
   </releases>
 </component>

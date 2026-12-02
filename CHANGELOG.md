@@ -2,7 +2,8 @@
 
 All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
-[Semantic Versioning](https://semver.org/).
+[Semantic Versioning](https://semver.org/). The project is in alpha: the current version is `1.0.0-alpha.1`, a beta
+(`1.0.0-beta.1`) comes next, and `1.0.0` is the first release.
 
 Maintenance rule: every user-facing change lands an entry under `[Unreleased]` in the matching
 category (**Added · Changed · Deprecated · Removed · Fixed · Security**), grouped one heading

@@ -1,5 +1,11 @@
 cmake_minimum_required(VERSION 3.25)   # as CMakePresets.json needs
-project(kinazala VERSION 0.1.0 LANGUAGES CXX)
+project(kinazala VERSION 1.0.0 LANGUAGES CXX)
+# The release label: 1.0.0-alpha.N, then 1.0.0-beta.N, then 1.0.0 (Semantic Versioning pre-releases). CMake's own version
+# cannot carry the label, so the full one is here, and it must start with it.
+set(KINAZALA_VERSION_STRING "1.0.0-alpha.1")
+if(NOT KINAZALA_VERSION_STRING MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
+    message(FATAL_ERROR "KINAZALA_VERSION_STRING (${KINAZALA_VERSION_STRING}) does not start with the project version ${PROJECT_VERSION}")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -111,7 +117,7 @@ add_library(kinazala_app STATIC
 )
 target_include_directories(kinazala_app PUBLIC src src/player)
 target_link_libraries(kinazala_app PUBLIC kinazala_core Qt6::Quick Qt6::DBus Qt6::Multimedia PkgConfig::MPV)
-target_compile_definitions(kinazala_app PUBLIC KINAZALA_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(kinazala_app PUBLIC KINAZALA_VERSION="${KINAZALA_VERSION_STRING}")
 kinazala_dev_options(kinazala_app)
 if(SDL3_FOUND)
     target_link_libraries(kinazala_app PRIVATE PkgConfig::SDL3)

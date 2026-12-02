@@ -45,7 +45,8 @@ mentions, not uses, so a doc can name a banned term. Released CHANGELOG history 
 
 ## 4. Versioning and releases
 
-[Semantic versioning](https://semver.org/). Every user-facing change lands a CHANGELOG entry
+[Semantic versioning](https://semver.org/), with pre-releases first: `1.0.0-alpha.N`, then `1.0.0-beta.N`, then `1.0.0`. The label
+lives in `CMakeLists.txt` (`KINAZALA_VERSION_STRING`; the metainfo file writes it as `1.0.0~alpha.N`). Every user-facing change lands a CHANGELOG entry
 under `[Unreleased]` in the same PR. Cutting a release renames `[Unreleased]` to the dated
 version, bumps the version manifest in the same commit, and opens a fresh `[Unreleased]`. The
 lint holds the newest CHANGELOG version and the manifest in lockstep once a first release

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![VERSION: 0.1.0](.github/assets/pills/version.svg)](CHANGELOG.md)
+[![VERSION: 1.0.0-alpha.1](.github/assets/pills/version.svg)](CHANGELOG.md)
 [![LICENSE: GPL-3.0-or-later](.github/assets/pills/license.svg)](LICENSE)
 ![QT: 6.11](.github/assets/pills/qt.svg)
 
