@@ -8,22 +8,66 @@ FocusScope {
     // Caret position. Text set from outside puts it at the end.
     property int cursor: 0
     property bool editing: false
-    onTextChanged: if (!editing) cursor = text.length
+    // A selection runs from selAnchor to the caret (-1: none). The mouse, Ctrl+A and Shift+arrows make one; typing,
+    // Backspace, Delete and pasting act on it; moving the caret or setting the text from outside drops it.
+    property int selAnchor: -1
+    readonly property bool hasSelection: selAnchor >= 0 && selAnchor !== cursor
+    readonly property int selStart: hasSelection ? Math.min(selAnchor, cursor) : cursor
+    readonly property int selEnd: hasSelection ? Math.max(selAnchor, cursor) : cursor
+    readonly property string selectedText: text.slice(selStart, selEnd)
+    onTextChanged: {
+        if (!editing) { cursor = text.length; selAnchor = -1 }
+    }
 
     function edit(newText, newCursor) {
         editing = true
         text = newText
         cursor = Math.max(0, Math.min(newText.length, newCursor))
+        selAnchor = -1
         editing = false
     }
-    function insert(str) { edit(text.slice(0, cursor) + str + text.slice(cursor), cursor + str.length) }
-    function backspace() { if (cursor > 0) edit(text.slice(0, cursor - 1) + text.slice(cursor), cursor - 1) }
-    function deleteForward() { if (cursor < text.length) edit(text.slice(0, cursor) + text.slice(cursor + 1), cursor) }
+    function insert(str) { edit(text.slice(0, selStart) + str + text.slice(selEnd), selStart + str.length) }
+    function backspace() {
+        if (hasSelection) edit(text.slice(0, selStart) + text.slice(selEnd), selStart)
+        else if (cursor > 0) edit(text.slice(0, cursor - 1) + text.slice(cursor), cursor - 1)
+    }
+    function deleteForward() {
+        if (hasSelection) edit(text.slice(0, selStart) + text.slice(selEnd), selStart)
+        else if (cursor < text.length) edit(text.slice(0, cursor) + text.slice(cursor + 1), cursor)
+    }
     function deleteWord() {
+        if (hasSelection) { backspace(); return }
         const before = text.slice(0, cursor).replace(/\s*\S+\s*$/, "")
         edit(before + text.slice(cursor), before.length)
     }
-    function moveCursor(d) { cursor = Math.max(0, Math.min(text.length, cursor + d)) }
+    function moveCursor(d) { selAnchor = -1; cursor = Math.max(0, Math.min(text.length, cursor + d)) }
+    // Shift+arrow: the caret moves and the selection follows it.
+    function extendSelection(d) {
+        if (selAnchor < 0) selAnchor = cursor
+        cursor = Math.max(0, Math.min(text.length, cursor + d))
+    }
+    function selectAll() { selAnchor = 0; cursor = text.length }
+    // The word around position i (or the blanks, when it is on those).
+    function selectWordAt(i) {
+        const p = Math.max(0, Math.min(text.length, i))
+        if (text.length === 0) return
+        const isSpace = function(c) { return /\s/.test(c) }
+        const at = Math.min(p, text.length - 1)
+        const blank = isSpace(text[at])
+        let a = at, b = at + 1
+        while (a > 0 && isSpace(text[a - 1]) === blank) --a
+        while (b < text.length && isSpace(text[b]) === blank) ++b
+        selAnchor = a
+        cursor = b
+    }
+    // Copy and cut go through the same hidden editor as paste.
+    function copySelection() {
+        if (!hasSelection) return
+        clip.text = selectedText
+        clip.selectAll()
+        clip.copy()
+    }
+    function cutSelection() { copySelection(); backspace() }
     // ◀ on a row's first key goes to its last, and ▶ on its last goes to its first. A page that takes ◀ or ▶ off the edge itself (exitLeft, exitRight) turns that side off. Up and down never wrap: rows differ in length, and the pages use them to leave the keyboard.
     property bool wrapLeft: true
     property bool wrapRight: true
@@ -212,13 +256,37 @@ FocusScope {
             paste(); e.accepted = true; return
         }
         // While typing on a physical keyboard, arrows and Home/End move the caret.
+        // A modifier on its own is not typing (and must not end it: Shift comes before the arrow it extends the selection with).
+        if (e.key === Qt.Key_Shift || e.key === Qt.Key_Control || e.key === Qt.Key_Alt || e.key === Qt.Key_Meta || e.key === Qt.Key_AltGr) {
+            e.accepted = false
+            return
+        }
+        if (e.key === Qt.Key_A && (e.modifiers & Qt.ControlModifier)) { selectAll(); typing = true; e.accepted = true; return }
+        if ((e.key === Qt.Key_C || e.key === Qt.Key_X) && (e.modifiers & Qt.ControlModifier) && hasSelection) {
+            if (e.key === Qt.Key_C) copySelection(); else cutSelection()
+            e.accepted = true
+            return
+        }
         if (typing) {
+            const extend = (e.modifiers & Qt.ShiftModifier) !== 0
             switch (e.key) {
             // Without the keys on screen, the caret at either end lets ◀ ▶ leave (to the keyboard button), so no one walks through the text to get there.
-            case Qt.Key_Left: if (!shown && cursor === 0) exitLeft(); else moveCursor(-1); e.accepted = true; return
-            case Qt.Key_Right: if (!shown && cursor === text.length) exitRight(); else moveCursor(1); e.accepted = true; return
-            case Qt.Key_Home: cursor = 0; e.accepted = true; return
-            case Qt.Key_End: cursor = text.length; e.accepted = true; return
+            case Qt.Key_Left:
+                if (extend) extendSelection(-1)
+                else if (!shown && cursor === 0) exitLeft()
+                else moveCursor(-1)
+                e.accepted = true; return
+            case Qt.Key_Right:
+                if (extend) extendSelection(1)
+                else if (!shown && cursor === text.length) exitRight()
+                else moveCursor(1)
+                e.accepted = true; return
+            case Qt.Key_Home:
+                if (extend) { if (selAnchor < 0) selAnchor = cursor } else selAnchor = -1
+                cursor = 0; e.accepted = true; return
+            case Qt.Key_End:
+                if (extend) { if (selAnchor < 0) selAnchor = cursor } else selAnchor = -1
+                cursor = text.length; e.accepted = true; return
             case Qt.Key_Delete: deleteForward(); e.accepted = true; return
             }
         }
@@ -233,8 +301,8 @@ FocusScope {
             break
         case Qt.Key_Left: if (!shown) exitLeft(); else if (col > 0) col--; else if (wrapLeft) col = layout[row].length - 1; else exitLeft(); break
         case Qt.Key_Right: if (!shown) exitRight(); else if (col < layout[row].length - 1) col++; else if (wrapRight) col = 0; else exitRight(); break
-        case Qt.Key_Home: cursor = 0; break
-        case Qt.Key_End: cursor = text.length; break
+        case Qt.Key_Home: selAnchor = -1; cursor = 0; break
+        case Qt.Key_End: selAnchor = -1; cursor = text.length; break
         case Qt.Key_Delete: deleteForward(); break
         case Qt.Key_Up:
             if (row === 0 || !shown) exitUp()

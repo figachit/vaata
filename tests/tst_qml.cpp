@@ -15,6 +15,7 @@ class AppStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(double holdKeyAt MEMBER m_holdKeyAt)
     Q_PROPERTY(bool hintsShown MEMBER m_hintsShown NOTIFY changed)
+    Q_PROPERTY(bool builtinKeyboard MEMBER m_builtinKeyboard NOTIFY changed)
     Q_PROPERTY(bool pointerShown MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(bool hoverAll MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(QString confirmTitle MEMBER m_confirmTitle NOTIFY changed)
@@ -29,6 +30,7 @@ public:
     Q_INVOKABLE int missed() const { return m_missed; }
     Q_INVOKABLE void resetMissed() { m_missed = 0; }
     Q_INVOKABLE void toast(const QString &) { }
+    Q_INVOKABLE void steamKeyboardShown(bool) { }
     Q_INVOKABLE void back() { }
     // The last dialog asked for.
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
@@ -45,6 +47,7 @@ signals:
 private:
     double m_holdKeyAt = 0;
     bool m_hintsShown = false;
+    bool m_builtinKeyboard = false;
     bool m_hoverAll = true;
     int m_missed = 0;
     QString m_confirmTitle;
@@ -194,6 +197,7 @@ public slots:
     {
         engine->addImportPath(QStringLiteral(KINAZALA_QMLTEST_DIR));
         engine->rootContext()->setContextProperty(QStringLiteral("app"), new AppStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("launchedFromSteam"), false);
         engine->rootContext()->setContextProperty(QStringLiteral("sounds"), new SoundsStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("library"), new LibraryStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("settings"), new SettingsStub(engine));

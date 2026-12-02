@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Text fields (Search, Settings): click to place the caret, drag or double-click to select, Ctrl+A, Shift+arrows, Ctrl+C and Ctrl+X, and typing over a selection.
 - Desktop: a small hint under the pointer tells what a hold does on posters, category tabs, season tabs and episodes.
 - Search: the keyboard, field and filters sit on a frosted bar that the results scroll under, as on Home.
 - A missing or rejected TMDB key shows a notice on Home that opens Settings on the key row, instead of a red dot on the Settings button.

@@ -21,6 +21,24 @@ Item {
 
     height: Theme.controlH + Theme.pad(8)
 
+    // The boundary before character `i` of the shown text, as an x in the field; and the one nearest an x in the text.
+    TextMetrics { id: probe; font: shownText.font }
+    function pointOfIndex(i) {
+        probe.text = shownText.text.slice(0, i)
+        return textArea.mapToItem(field, textArea.scrollX + textArea.inset + probe.advanceWidth, 0).x
+    }
+    function indexAtX(px) {
+        const t = shownText.text
+        let prev = 0
+        for (let i = 1; i <= t.length; ++i) {
+            probe.text = t.slice(0, i)
+            const w = probe.advanceWidth
+            if (px < (prev + w) / 2) return i - 1
+            prev = w
+        }
+        return t.length
+    }
+
     // First stop right of the field: Clear, else off the end.
     function focusActions() {
         if (clearBtn.wanted) clearBtn.forceActiveFocus()
@@ -110,6 +128,19 @@ Item {
                 font: shownText.font
                 elide: Text.ElideRight
             }
+            // The selection: behind the text, from its first boundary to its last.
+            TextMetrics { id: selFrom; font: shownText.font; text: shownText.text.slice(0, field.board.selStart) }
+            TextMetrics { id: selTo; font: shownText.font; text: shownText.text.slice(0, field.board.selEnd) }
+            Rectangle {
+                visible: field.board.hasSelection
+                x: textArea.scrollX + textArea.inset + selFrom.advanceWidth
+                width: selTo.advanceWidth - selFrom.advanceWidth
+                height: Theme.even(shownText.font.pixelSize * 1.2)
+                y: Math.round((parent.height - height) / 2)
+                radius: Theme.px(3)
+                color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.4)
+                z: -1
+            }
             CaretBlink { id: blink; active: field.board.activeFocus }
             Connections {
                 target: field.board
@@ -125,10 +156,31 @@ Item {
                 color: Theme.accent
             }
         }
-        // A touch or click on the field is the same as A.
+        // A click puts the caret there, a drag selects, a double click selects a word. (On the Deck a tap also opens Steam's
+        // keyboard.)
         MouseArea {
+            id: textMouse
             anchors { left: kbBtn.right; right: parent.right; top: parent.top; bottom: parent.bottom }
-            onClicked: { field.board.typing = false; field.board.forceActiveFocus(); field.board.openSteamKeyboard() }
+            cursorShape: Qt.IBeamCursor
+            property bool dragged: false
+            function indexAt(m) { return field.indexAtX(textMouse.mapToItem(shownText, m.x, 0).x) }
+            onPressed: (m) => {
+                dragged = false
+                field.board.forceActiveFocus()
+                field.board.typing = true
+                const i = indexAt(m)
+                // Shift+click extends the selection from where the caret was.
+                if ((m.modifiers & Qt.ShiftModifier) && field.board.selAnchor < 0) field.board.selAnchor = field.board.cursor
+                else if (!(m.modifiers & Qt.ShiftModifier)) field.board.selAnchor = i
+                field.board.cursor = i
+            }
+            onPositionChanged: (m) => {
+                if (!pressed) return
+                dragged = true
+                field.board.cursor = indexAt(m)
+            }
+            onDoubleClicked: (m) => { if (!field.secret) field.board.selectWordAt(indexAt(m)); else field.board.selectAll() }
+            onClicked: if (!dragged && !field.board.hasSelection) field.board.openSteamKeyboard()
         }
 
         FieldAction {
