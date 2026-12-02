@@ -6,6 +6,7 @@ Column {
     property var page           // Home
     property ListView featuredRow   // where focus goes back to
     readonly property Item drive: drivePill   // for focus from the row
+    readonly property Item keyNotice: keyPill
     // The same room on both sides, so the pills stay centred on the screen and clear of the buttons even when one has grown to show its label and hint.
     readonly property real side: Theme.gutter + Theme.px(230)
     readonly property real maxWidth: Math.max(0, notices.page.width - 2 * side)
@@ -35,6 +36,44 @@ Column {
             font.family: Theme.font
             font.pixelSize: Theme.fontCaption
         }
+    }
+    // No TMDB key, or one TMDB did not accept: without it there are no covers or info. A or a click opens Settings on that row.
+    FocusScope {
+        id: keyPill
+        readonly property bool missing: library.tmdbKeyStatus === "none"
+        visible: missing || library.tmdbKeyStatus === "invalid"
+        width: Math.min(keyText.implicitWidth + Theme.px(28), notices.maxWidth)
+        x: Math.round((notices.maxWidth - width) / 2)
+        height: Theme.pillH
+        onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: keyPill.activeFocus ? Theme.text : keyMouse.containsMouse && app.hoverAt(keyMouse) ? Theme.surfaceHi : Theme.glass
+            Behavior on color { ColorAnimation { duration: Theme.anim } }
+            Text {
+                id: keyText
+                anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+                width: parent.width - Theme.px(28)
+                elide: Text.ElideRight
+                text: keyPill.missing ? qsTr("Add a TMDB key to get covers and info") : qsTr("Your TMDB key wasn't accepted")
+                color: keyPill.activeFocus ? Theme.bg : Theme.text
+                font.family: Theme.font
+                font.pixelSize: Theme.fontCaption
+            }
+            MouseArea {
+                id: keyMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: app.openSettings("tmdbKey")
+            }
+        }
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
+        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
+        Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
+        Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
+        Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
     // One pill in two parts, a hairline of clear space between: the notice, and its ✕. ▲ from the row focuses the ✕ only; A (or a click on it) dismisses.
     FocusScope {

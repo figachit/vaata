@@ -156,7 +156,7 @@ FocusScope {
 
     // Something inside the page must always hold focus (rows arrive async).
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || drivePill.activeFocus || settingsBtn.activeFocus || searchBtn.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || drivePill.activeFocus || keyPill.activeFocus || settingsBtn.activeFocus || searchBtn.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
@@ -195,6 +195,9 @@ FocusScope {
     }
 
     readonly property Item drivePill: notices.drive
+    readonly property Item keyPill: notices.keyNotice
+    // The notice ▼ from Search and ▲ from the row reach: the drive's, else the key's.
+    readonly property Item noticeFocus: drivePill.visible ? drivePill : keyPill.visible ? keyPill : null
     readonly property Item tabsFocus: catBar.tabsItem
     // Corner buttons sit at the same height on the hero and in the category bar. The bar is fixed, so cornerY is the one source.
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.controlH) / 2
@@ -391,7 +394,7 @@ FocusScope {
             Keys.onRightPressed: (home.browsing ? tabsFocus : settingsBtn).forceActiveFocus()
             Keys.onDownPressed: {
                 if (home.browsing) tabsFocus.forceActiveFocus()
-                else if (drivePill.visible) drivePill.forceActiveFocus()
+                else if (home.noticeFocus) home.noticeFocus.forceActiveFocus()
                 else if (row.count > 0) row.forceActiveFocus()
                 else emptyState.forceActiveFocus()
             }
@@ -418,27 +421,9 @@ FocusScope {
             Keys.onLeftPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.searchable) searchBtn.forceActiveFocus() }
             Keys.onDownPressed: {
                 if (home.browsing) tabsFocus.forceActiveFocus()
-                else if (drivePill.visible) drivePill.forceActiveFocus()
+                else if (home.noticeFocus) home.noticeFocus.forceActiveFocus()
                 else if (row.count > 0) row.forceActiveFocus()
                 else emptyState.forceActiveFocus()
-            }
-            Rectangle {
-                id: keyBadge
-                readonly property bool shown: library.tmdbKeyStatus === "none" || library.tmdbKeyStatus === "invalid"
-                // On the gear's top-right corner (inside the button, which clips).
-                x: Theme.px(28)
-                y: Theme.px(8)
-                width: Theme.px(10)
-                height: width
-                radius: width / 2
-                color: Theme.danger
-                border.width: Theme.px(2)
-                border.color: Theme.bg   // keeps it apart from the gear and the art behind
-                visible: opacity > 0
-                opacity: shown ? 1 : 0
-                scale: shown || Theme.reduceMotion ? 1 : 0.6
-                Behavior on opacity { NumberAnimation { duration: keyBadge.shown ? 150 : 100 } }
-                Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             }
         }
     }
@@ -458,10 +443,12 @@ FocusScope {
         // Browsing: left of the bottom strip. Immersive list: top centre, between Search and Settings (both widen when their key hints show).
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)   // between Search and Settings, which widen with their hints
         y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.controlH - height) / 2)
-        visible: home.browsing || row.activeFocus || drivePill.activeFocus
+        visible: home.browsing || row.activeFocus || drivePill.activeFocus || keyPill.activeFocus
         // Search, Sort and the category keys show their own button hints.
         hints: drivePill.activeFocus
                ? [{ btn: "A", text: qsTr("Dismiss") }, { btn: "B", text: qsTr("Back") }]
+               : keyPill.activeFocus
+               ? [{ btn: "A", text: qsTr("Open Settings") }, { btn: "B", text: qsTr("Back") }]
                : row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus

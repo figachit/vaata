@@ -30,7 +30,20 @@ LibraryPage {
         }
         return hint
     }
+    // Open on a row (the missing-key notice goes to "tmdbKey"): its section, and the row selected.
+    property string startRow: ""
+    function openOnRow() {
+        for (let i = 0; i < sections.length; ++i) {
+            const j = sections[i].rows.findIndex(function(r) { return r.id === startRow })
+            if (j < 0) continue
+            section = i
+            rowList.currentIndex = rowList.keepIndex = j
+            Qt.callLater(function() { rowList.forceActiveFocus(); rowList.positionViewAtIndex(j, ListView.Contain) })
+            return
+        }
+    }
     Component.onCompleted: {
+        if (startRow !== "") openOnRow()
         // The Storage row's size, measured in the background.
         library.measureCache()
         // Re-check on open, e.g. after the network came back.
@@ -76,7 +89,7 @@ LibraryPage {
     function metadataRows() {
         let r = []
         r.push({ header: true, label: qsTr("Titles and artwork"), icon: "image" })
-        r.push({ label: qsTr("TMDB API key"),
+        r.push({ id: "tmdbKey", label: qsTr("TMDB API key"),
                  value: function() { return settings.tmdbKey || library.tmdbKeyStatus === "none" ? page.masked(settings.tmdbKey) : qsTr("Set by the system") },
                  status: function() { return library.tmdbKeyStatus },
                  detail: function() { return page.statusText(library.tmdbKeyStatus, qsTr("Key works"), qsTr("TMDB didn't accept this key. Check it and try again."),

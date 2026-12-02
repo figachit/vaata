@@ -48,7 +48,8 @@ Window {
     function openCard(card) { stack.push(detailsComp, { type: card.type, itemId: card.id }) }
     function openDetails(type, id) { stack.push(detailsComp, { type: type, itemId: id }) }
     function openSearch(text) { stack.push(searchComp, { initialText: text || "" }) }
-    function openSettings() { stack.push(settingsComp) }
+    // rowId: a Settings row to open on, such as "tmdbKey".
+    function openSettings(rowId) { stack.push(settingsComp, rowId ? { startRow: rowId } : {}) }
     function openFolderPicker() { stack.push(folderComp) }
     function openIdentify(type, id, title, year) {
         stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
