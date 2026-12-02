@@ -179,7 +179,7 @@ LibraryPage {
                  } })
         r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
-                 detail: qsTr("Shows a volume button in the player. Auto hides it on a TV, where the remote sets volume."),
+                 detail: qsTr("Shows a volume button in the player. Auto hides it from the couch, where the remote sets volume."),
                  options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
                  choose: function(i) { settings.volumeButton = ["auto", "on", "off"][i] },
                  adjust: function(dir) {
@@ -232,12 +232,12 @@ LibraryPage {
         r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, toggle: function() { return settings.coverTitles },
                  detail: qsTr("Turn off to show only covers."),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
-        r.push({ label: qsTr("Text size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
+        r.push({ label: qsTr("Interface size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
                  value: function() {
                      const k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
                  },
-                 detail: qsTr("Larger is easier to read from the couch. Auto uses Large on a TV and Default on the Deck."),
+                 detail: qsTr("Larger is easier to read from far away. Auto uses Large from the couch and Default nearer."),
                  options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
                  choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
                  adjust: function(dir) {
@@ -246,20 +246,20 @@ LibraryPage {
                      settings.textSize = n
                      return true
                  } })
-        r.push({ label: qsTr("Display"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, adjustable: true,
-                 value: function() { return settings.display === "tv" ? qsTr("TV") : settings.display === "handheld" ? qsTr("Handheld") : qsTr("Auto") },
-                 detail: qsTr("Where you are watching. Auto reads the connected screen. It sets the text size, TV safe area and volume button for you."),
-                 options: function() { return [qsTr("Auto"), qsTr("Handheld"), qsTr("TV")] },
-                 choose: function(i) { settings.display = ["auto", "handheld", "tv"][i] },
+        r.push({ label: qsTr("Viewing distance"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, adjustable: true,
+                 value: function() { return settings.display === "couch" ? qsTr("Couch") : settings.display === "desk" ? qsTr("Desk") : settings.display === "close" ? qsTr("Close") : qsTr("Auto") },
+                 detail: qsTr("How far you sit from the screen. Auto reads the connected screen: Close on a handheld's own screen, Couch on a TV. It sets the interface size, TV safe area and volume button for you."),
+                 options: function() { return [qsTr("Auto"), qsTr("Close"), qsTr("Desk"), qsTr("Couch")] },
+                 choose: function(i) { settings.display = ["auto", "close", "desk", "couch"][i] },
                  adjust: function(dir) {
-                     const n = page.stepKey(["auto", "handheld", "tv"], settings.display || "auto", dir)
+                     const n = page.stepKey(["auto", "close", "desk", "couch"], settings.display || "auto", dir)
                      if (n === null) return false
                      settings.display = n
                      return true
                  } })
         r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
-                 detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on for TVs."),
+                 detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on from the couch."),
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
                  choose: function(i) { settings.tvSafeArea = ["auto", "on", "off"][i] },
                  adjust: function(dir) {
@@ -335,7 +335,7 @@ LibraryPage {
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
         r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("TV") : qsTr("Handheld") },
                  detail: displayInfo.reason })
-        r.push({ label: qsTr("Using"), value: function() { return (displayInfo.handheld ? qsTr("Handheld") : qsTr("TV")) + (settings.display === "auto" ? "" : qsTr(" (set by you)")) } })
+        r.push({ label: qsTr("Viewing distance in use"), value: function() { return (displayInfo.distance === "couch" ? qsTr("Couch") : displayInfo.distance === "desk" ? qsTr("Desk") : qsTr("Close")) + (settings.display === "auto" ? "" : qsTr(" (set by you)")) } })
         for (const o of displayInfo.outputs)
             r.push({ label: qsTr("Output"), value: function() { return o } })
         r.push({ label: qsTr("Device"), value: function() { return displayInfo.device || qsTr("Unknown") } })

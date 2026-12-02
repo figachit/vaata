@@ -97,7 +97,7 @@ int main(int argc, char *argv[])
     auto applyTextWeight = [&settings, &displayInfo]() {
         const QString size = settings.textSize();
         const bool larger = size == QLatin1String("large") || size == QLatin1String("larger")
-            || (size != QLatin1String("default") && !displayInfo.handheld());
+            || (size != QLatin1String("default") && displayInfo.distance() == QLatin1String("couch"));
         QFont font(QStringLiteral("Inter"));
         font.setWeight(larger ? QFont::Medium : QFont::Normal);
         QGuiApplication::setFont(font);

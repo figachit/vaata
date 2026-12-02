@@ -36,10 +36,16 @@ DisplayInfo::DisplayInfo(AppSettings *settings, QObject *parent)
     m_timer.start();
 }
 
-bool DisplayInfo::handheld() const
+QString DisplayInfo::distance() const
 {
-    const QString s = m_settings->display();
-    return s == QLatin1String("handheld") || (s != QLatin1String("tv") && !m_verdict.tv);
+    return distanceFor(m_settings->display(), m_verdict.tv);
+}
+
+QString DisplayInfo::distanceFor(const QString &setting, bool detectedTv)
+{
+    if (setting == QLatin1String("close") || setting == QLatin1String("desk") || setting == QLatin1String("couch"))
+        return setting;
+    return detectedTv ? QStringLiteral("couch") : QStringLiteral("close");
 }
 
 QStringList DisplayInfo::outputs() const

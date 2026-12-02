@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Settings: Viewing distance (Auto, Close, Desk, Couch) and Interface size replace Display (Handheld or TV) and Text size. Auto still reads the screen.
 - Settings: every choice among named options (text size, display, subtitle font, accent colour and more) is a pill that pops a list out; numbers keep their ‹ › arrows.
 - Settings, Experiments: a Favorites tab after All on Home, and a switch to hide the All tab.
 - Desktop: touchpad scrolling now glides and slows to a stop.

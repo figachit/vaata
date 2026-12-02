@@ -3,7 +3,9 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include "core/AppSettings.h"
 #include "core/DisplayInfo.h"
+#include <QStandardPaths>
 
 // Handheld or TV, worked out from a copy of the kernel's display connectors made here.
 class TstDisplayInfo : public QObject {
@@ -32,6 +34,53 @@ class TstDisplayInfo : public QObject {
     }
 
 private slots:
+    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
+    // How far you sit: what you set wins, and Auto follows the screen check (Close or Couch, never Desk).
+    void distanceFollowsTheSetting()
+    {
+        for (const bool tv : {false, true}) {
+            QCOMPARE(DisplayInfo::distanceFor("close", tv), QStringLiteral("close"));
+            QCOMPARE(DisplayInfo::distanceFor("desk", tv), QStringLiteral("desk"));
+            QCOMPARE(DisplayInfo::distanceFor("couch", tv), QStringLiteral("couch"));
+        }
+    }
+
+    void autoFollowsTheScreenCheck()
+    {
+        for (const QString &s : {QStringLiteral("auto"), QString(), QStringLiteral("nonsense")}) {
+            QCOMPARE(DisplayInfo::distanceFor(s, true), QStringLiteral("couch"));
+            QCOMPARE(DisplayInfo::distanceFor(s, false), QStringLiteral("close"));
+        }
+    }
+
+    // What the old Display setting held becomes the distance it meant, once.
+    void oldDisplayValuesMigrate()
+    {
+        {
+            AppSettings a;
+            a.setDisplay("handheld");
+        }
+        {
+            AppSettings b;
+            QCOMPARE(b.display(), QStringLiteral("close"));
+            b.setDisplay("tv");
+        }
+        {
+            AppSettings c;
+            QCOMPARE(c.display(), QStringLiteral("couch"));
+            c.setDisplay("desk");
+        }
+        {
+            AppSettings d;
+            QCOMPARE(d.display(), QStringLiteral("desk"));
+            d.setDisplay("auto");
+        }
+        {
+            AppSettings e;
+            QCOMPARE(e.display(), QStringLiteral("auto"));
+        }
+    }
     void onlyThePanelIsAHandheld()
     {
         QTemporaryDir root;

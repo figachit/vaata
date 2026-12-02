@@ -30,18 +30,18 @@ Window {
     }
     Connections { target: coverSizer; function onCoverWidthChanged() { coverSizeTimer.restart() } }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
-    // Handheld (the device's own screen, in your hands) or TV (a TV or monitor, from across the room, that may crop the edges).
-    // The Display setting, or else what displayInfo reads from the connected screens.
-    readonly property bool handheld: displayInfo.handheld
-    readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && !handheld)
-    // On a TV its remote sets the volume, so the player's button goes (Auto).
-    readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && handheld)
+    // How far you sit: close (a handheld's own screen, in your hands), desk (a monitor at arm's length) or couch (a TV across
+    // the room, which may crop the edges). The Viewing distance setting, or else what displayInfo reads from the screens.
+    readonly property string distance: displayInfo.distance
+    readonly property bool tvSafe: settings.tvSafeArea === "on" || (settings.tvSafeArea !== "off" && distance === "couch")
+    // On the couch the TV's remote sets the volume, so the player's button goes (Auto).
+    readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && distance !== "couch")
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 0.05 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    // Text size: Auto is Large on a TV and Default on a handheld. Larger is 1.2 (see Theme.fs for what each role takes of it).
+    // Interface size: Auto is Large from the couch and Default nearer. Larger is 1.2 (see Theme.fs for what each role takes of it).
     readonly property string textSize: settings.textSize === "auto" || !settings.textSize
-                                       ? (handheld ? "default" : "large") : settings.textSize
-    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.handheld, Theme.scale) }
+                                       ? (distance === "couch" ? "large" : "default") : settings.textSize
+    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close", Theme.scale) }
     Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.2 : app.textSize === "large" ? 1.1 : 1.0 }
 
     // Always the title page; an episode opens its show's, on that episode.

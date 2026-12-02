@@ -78,7 +78,8 @@ class AppSettings : public QObject {
     KZ_SETTING(QStringList, recentSearches, RecentSearches, "ui/recentSearches", QStringList())
     // Where the app is shown: "auto" (read from the connected screen), "handheld" or "tv". Auto text size, the TV safe area and the
     // volume button follow it.
-    KZ_SETTING(QString, display, Display, "ui/display", QStringLiteral("auto"))
+    KZ_SETTING(QString, display, Display, "ui/display",
+               QStringLiteral("auto")) // the Viewing distance: auto, close, desk or couch
     // TV safe area: "auto" (on with a TV), "on", "off".
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     // Short sounds for moving around, pressing, toggles and notices.

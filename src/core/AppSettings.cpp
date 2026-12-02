@@ -6,6 +6,12 @@
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
 {
+    // The Display setting held "handheld" or "tv" before it became the viewing distance.
+    const QString display = m_s.value("ui/display").toString();
+    if (display == QLatin1String("handheld"))
+        m_s.setValue("ui/display", QStringLiteral("close"));
+    else if (display == QLatin1String("tv"))
+        m_s.setValue("ui/display", QStringLiteral("couch"));
     // Before the position counted from the bottom, it was mpv's sub-pos (100 = bottom, the text 7% above the edge): 7 more for each point lower.
     if (m_s.contains("subs/pos")) {
         if (!m_s.contains("subs/lift"))

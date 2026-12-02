@@ -9,13 +9,14 @@
 
 class AppSettings;
 
-// Whether the app is on a handheld's own screen or on a TV or monitor, exposed to QML as `displayInfo`.
+// How far from the screen you sit, exposed to QML as `displayInfo`. Detected: a handheld's own screen or a TV or monitor.
 // Qt cannot tell: under gamescope it reports a made-up 96 ppi screen, so the size is useless there. The kernel's
 // display connectors can: an external one in use means a TV or monitor, only the built-in panel means a handheld.
 class DisplayInfo : public QObject {
     Q_OBJECT
-    // What the app should act on: the Display setting if it is not Auto, else what was detected.
-    Q_PROPERTY(bool handheld READ handheld NOTIFY changed)
+    // How far you sit, which the app acts on: the Viewing distance setting ("close", "desk" or "couch") if it is not Auto,
+    // else "couch" for a TV and "close" for a handheld, as detected.
+    Q_PROPERTY(QString distance READ distance NOTIFY changed)
     Q_PROPERTY(bool detectedTv READ detectedTv NOTIFY changed)
     // Why it was detected so, in a sentence, and what it looked at (for the About page).
     Q_PROPERTY(QString reason READ reason NOTIFY changed)
@@ -39,7 +40,9 @@ public:
 
     explicit DisplayInfo(AppSettings *settings, QObject *parent = nullptr);
 
-    bool handheld() const;
+    QString distance() const;
+    // The distance for a Viewing distance setting and a TV verdict. Auto never gives "desk".
+    static QString distanceFor(const QString &setting, bool detectedTv);
     bool detectedTv() const { return m_verdict.tv; }
     QString reason() const { return m_verdict.reason; }
     QString device() const { return m_device; }
