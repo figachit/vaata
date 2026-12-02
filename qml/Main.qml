@@ -154,6 +154,10 @@ Window {
 
     // Button hints stay hidden until keys keep doing nothing (two presses within 4 s that no page handled), then fade in for a while.
     property bool hintsShown: false
+    // What the pointer's item does with the mouse, for the hint bar: [{btn: "click", text}, ...]. HoldMouseArea sets it
+    // while hovered and takes it back only if it is still the owner.
+    property var mouseHints: []
+    property var mouseHintsOwner: null
     // The pointer's real position and whether the cursor shows. Hover goes through hoverAt(): a MouseArea's containsMouse can stay true after a tap (Steam turns taps into clicks that jump the pointer), so a tapped card would keep its outline.
     property point pointerPos: Qt.point(-1, -1)
     readonly property bool pointerShown: cursorTimer.running

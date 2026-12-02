@@ -22,7 +22,9 @@ Rectangle {
                                           "LB": "CH−", "RB": "CH+", "LB/RB": "CH−/+", "◀▶": "◀ ▶", "▲▼": "▲ ▼" })
     readonly property var remoteColors: ({ "X": "#3FA34D", "Y": "#D9363E", "☰": "#2F6FD6", "VIEW": "#E8C030" })
 
+    readonly property bool isMouse: btn === "click" || btn === "hold" || btn === "right"
     readonly property string label: {
+        if (isMouse) return ({ "click": qsTr("Click"), "hold": qsTr("Hold click"), "right": qsTr("Right-click") })[btn]
         if (mode === "keyboard") return keyboardNames[btn] || btn
         if (mode === "remote") return remoteNames[btn] || btn
         switch (style) {
@@ -37,6 +39,7 @@ Rectangle {
         return btn === "VIEW" ? "View" : btn
     }
     readonly property color fill: {
+        if (isMouse) return Theme.surfaceHi
         if (mode === "keyboard") return Theme.surfaceHi
         if (mode === "remote") return remoteColors[btn] || Theme.surfaceHi
         switch (style) {

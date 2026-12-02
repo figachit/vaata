@@ -16,6 +16,8 @@ class AppStub : public QObject {
     Q_PROPERTY(double holdKeyAt MEMBER m_holdKeyAt)
     Q_PROPERTY(bool hintsShown MEMBER m_hintsShown NOTIFY changed)
     Q_PROPERTY(bool builtinKeyboard MEMBER m_builtinKeyboard NOTIFY changed)
+    Q_PROPERTY(QVariantList mouseHints MEMBER m_mouseHints NOTIFY changed)
+    Q_PROPERTY(QVariant mouseHintsOwner MEMBER m_mouseHintsOwner NOTIFY changed)
     Q_PROPERTY(bool pointerShown MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(bool hoverAll MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(QString confirmTitle MEMBER m_confirmTitle NOTIFY changed)
@@ -48,6 +50,8 @@ private:
     double m_holdKeyAt = 0;
     bool m_hintsShown = false;
     bool m_builtinKeyboard = false;
+    QVariantList m_mouseHints;
+    QVariant m_mouseHintsOwner;
     bool m_hoverAll = true;
     int m_missed = 0;
     QString m_confirmTitle;
@@ -137,7 +141,6 @@ public:
 signals:
     void changed();
     void pointerPressed(const QPointF &pos);
-    void pointerMoved(const QPointF &pos);
 
 private:
     bool m_mouseActive = false;

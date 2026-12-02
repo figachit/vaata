@@ -89,9 +89,10 @@ GridView {
         HoldMouseArea {
             id: cellMouse
             anchors.fill: parent
+            clickText: qsTr("Open")
+            holdText: qsTr("More options")
             onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); grid.activate(cell.index) }
             onHeld: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(grid.items[cell.index]) }
         }
-        HoverHint { target: cellMouse; text: qsTr("Hold for menu") }
     }
 }

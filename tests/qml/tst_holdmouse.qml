@@ -26,6 +26,54 @@ TestCase {
     }
     SignalSpy { id: chosen; target: choice; signalName: "activated" }
 
+    // Two hold areas side by side, and a bare corner: what the hint bar shows for the mouse while one is hovered.
+    Item {
+        x: 10; y: 10; width: 240; height: 60
+        HoldMouseArea { id: first; x: 0; width: 100; height: 60; clickText: "Open"; holdText: "More options" }
+        HoldMouseArea { id: second; x: 120; width: 100; height: 60; clickText: "Play"; holdText: "Episode menu" }
+        HoldMouseArea { id: plain; x: 230; width: 10; height: 60 }
+    }
+    Item { id: corner; x: 500; y: 350; width: 20; height: 20 }
+
+    function init() {
+        keyInjector.mouseActive = true
+        app.mouseHints = []
+        mouseMove(corner, 5, 5)
+        wait(30)
+    }
+    function words() { return app.mouseHints.map(function(h) { return h.btn + ":" + h.text }) }
+
+    function test_hoverSetsTheMouseHints() {
+        mouseMove(first, 20, 20)
+        tryCompare(app, "mouseHints", app.mouseHints)   // settle
+        compare(words(), ["click:Open", "hold:More options", "right:Back"])
+    }
+    function test_leavingClearsThem() {
+        mouseMove(first, 20, 20)
+        verify(app.mouseHints.length === 3)
+        mouseMove(corner, 5, 5)
+        tryVerify(function() { return app.mouseHints.length === 0 })
+    }
+    function test_movingToAnotherAreaKeepsTheNewOnes() {
+        mouseMove(first, 20, 20)
+        mouseMove(second, 20, 20)
+        tryVerify(function() { return words()[0] === "click:Play" })
+        compare(words(), ["click:Play", "hold:Episode menu", "right:Back"])
+        mouseMove(corner, 5, 5)
+        tryVerify(function() { return app.mouseHints.length === 0 })
+    }
+    function test_noWordsNoHints() {
+        mouseMove(plain, 5, 20)
+        wait(50)
+        compare(app.mouseHints.length, 0)
+    }
+    function test_noHintsWithKeys() {
+        keyInjector.mouseActive = false
+        mouseMove(first, 20, 20)
+        wait(50)
+        compare(app.mouseHints.length, 0)
+    }
+
     function test_releaseAfterHoldDoesNothing() {
         mousePress(tab, 50, 20)
         tryVerify(function() { return dialog.opened }, 3000)

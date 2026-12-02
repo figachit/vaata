@@ -111,6 +111,8 @@ FocusScope {
                 HoldMouseArea {
                     id: tabMouse
                     anchors.fill: parent
+                    clickText: qsTr("Show")
+                    holdText: catBar.page.browsing ? qsTr("Sort and filter") : ""
                     onClicked: {
                         if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.modelData.k)
                         else { catBar.page.setCategory(tabPill.modelData.k); tabsFocus.forceActiveFocus() }
@@ -121,7 +123,6 @@ FocusScope {
                         catBar.page.openOptions(0)
                     }
                 }
-                HoverHint { target: tabMouse; text: catBar.page.browsing ? qsTr("Hold for sort and filter") : "" }
             }
         }
     }

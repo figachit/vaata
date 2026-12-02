@@ -452,7 +452,7 @@ FocusScope {
         // Browsing: left of the bottom strip. Immersive list: top centre, between Search and Settings (both widen when their key hints show).
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)   // between Search and Settings, which widen with their hints
         y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.controlH - height) / 2)
-        visible: home.browsing || row.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible)
+        visible: home.browsing || row.activeFocus || (keyInjector.mouseActive && app.mouseHints.length > 0) || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible)
         // Search, Sort and the category keys show their own button hints.
         hints: drivePill.activeFocus && drivePill.visible
                ? [{ btn: "A", text: qsTr("Dismiss") }, { btn: "B", text: qsTr("Back") }]

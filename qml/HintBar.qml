@@ -2,14 +2,15 @@ import QtQuick
 
 // Bottom hint strip: [{btn: "A", text: "Play"}, ...]. Glyphs follow the
 // last input used (see ButtonGlyph): controller, keyboard or TV remote.
-// The mouse gets no hints.
+// The mouse gets the bar only over an item with a hold action (app.mouseHints, set by HoldMouseArea).
 Row {
     id: root
     property var hints: []
     // Hidden unless the app decided hints would help (see Main.qml); set for
     // hints that are the only prompt for an action (e.g. "Next episode").
     property bool always: false
-    readonly property bool shown: !keyInjector.mouseActive && (always || app.hintsShown)
+    readonly property bool mouseMode: keyInjector.mouseActive
+    readonly property bool shown: mouseMode ? app.mouseHints.length > 0 : (always || app.hintsShown)
     opacity: shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 250 } }
     // While hidden (and faded out) there are no hint items to rebuild: the
@@ -20,7 +21,7 @@ Row {
     spacing: Theme.pad(22)
 
     Repeater {
-        model: root.built ? root.hints : []
+        model: root.built ? (root.mouseMode ? app.mouseHints : root.hints) : []
         Row {
             id: hint
             required property var modelData

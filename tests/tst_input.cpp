@@ -272,14 +272,11 @@ private slots:
     // click or touch marks the mouse in use and says where the pointer is; a right click or the mouse's Back button is B.
     void pointerSeenByTheWindow()
     {
-        QSignalSpy moved(m_keys, &KeyInjector::pointerMoved);
         QSignalSpy pressed(m_keys, &KeyInjector::pointerPressed);
         QCOMPARE(m_keys->mouseActive(), false);
         QMouseEvent move(QEvent::MouseMove, QPointF(30, 40), QPointF(30, 40), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QCoreApplication::sendEvent(m_win, &move);
         QCOMPARE(m_keys->mouseActive(), true);
-        QCOMPARE(moved.size(), 1);
-        QCOMPARE(moved.first().first().toPointF(), QPointF(30, 40));
 
         QMouseEvent left(QEvent::MouseButtonPress, QPointF(5, 6), QPointF(5, 6), Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
         QCoreApplication::sendEvent(m_win, &left);

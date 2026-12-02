@@ -20,6 +20,7 @@ TestCase {
     function init() {
         app.hintsShown = false
         keyInjector.mouseActive = false
+        app.mouseHints = []
     }
     // The hint item showing `text`.
     function hint(text) {
@@ -29,6 +30,29 @@ TestCase {
     }
 
     function test_hiddenUntilNeeded() { verify(!bar.shown) }
+
+    // With the mouse the bar shows what the hovered item does with it, and nothing else.
+    function test_mouseBarShowsTheMouseHints() {
+        keyInjector.mouseActive = true
+        app.hintsShown = false
+        app.mouseHints = []
+        verify(!bar.shown)
+        app.mouseHints = [{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }, { btn: "right", text: "Back" }]
+        verify(bar.shown)
+        tryVerify(function() { return hint("More options") !== null })
+        verify(hint("Open") !== null)
+        verify(hint("Remove") === null, "not the page's hints")
+        app.mouseHints = []
+        verify(!bar.shown)
+    }
+    function test_mouseBarGoesWithAKey() {
+        keyInjector.mouseActive = true
+        app.mouseHints = [{ btn: "click", text: "Open" }]
+        verify(bar.shown)
+        keyInjector.mouseActive = false
+        verify(!bar.shown)
+        app.mouseHints = []
+    }
 
     // A hold entry says so with a dim word before its button, and keeps its text.
     function test_holdEntryShowsTheWord() {

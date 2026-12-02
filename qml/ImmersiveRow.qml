@@ -80,10 +80,11 @@ ListView {
             id: tileMouse
             width: tile.width
             height: row.tileH
+            clickText: qsTr("Open")
+            holdText: tile.card.type === "more" ? "" : qsTr("More options")
             onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); row.page.openFeatured(tile.card) }
             onHeld: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
         }
-        HoverHint { target: tileMouse; text: tile.card.type === "more" ? "" : qsTr("Hold for menu") }
     }
 
     // Tap A opens, hold A (or ☰) shows the title menu.

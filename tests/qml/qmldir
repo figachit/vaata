@@ -12,7 +12,6 @@ Stepper 1.0 Stepper.qml
 FormRow 1.0 FormRow.qml
 FormList 1.0 FormList.qml
 Select 1.0 Select.qml
-HoverHint 1.0 HoverHint.qml
 OnScreenKeyboard 1.0 OnScreenKeyboard.qml
 EntryField 1.0 EntryField.qml
 FieldAction 1.0 FieldAction.qml

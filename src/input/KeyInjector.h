@@ -51,7 +51,6 @@ public:
     // The pointer, read from the window's own events before any item sees them, so also under a dialog (a popup's
     // items take the pointer from the page's): a real move (not content moving under a resting cursor), and a press
     // or touch, in window coordinates. Either marks the mouse in use. A right click or the mouse's Back button is B.
-    Q_SIGNAL void pointerMoved(const QPointF &pos);
     Q_SIGNAL void pointerPressed(const QPointF &pos);
 
 protected:

@@ -233,7 +233,7 @@ adjustable rows) stay font glyphs.
 
 Interface sounds are quiet confirmations, never decoration.
 
-- **The hint bar** shows when keys keep doing nothing, and never while the mouse is in use. Its hints are text.
+- **The hint bar** shows when keys keep doing nothing, and with the mouse only over an item with a hold action. Its hints are text.
 - One sound per press, the most telling one (toggle, remove over a plain move).
 - Only in answer to the user. A page loading stays quiet.
 - Pages, menus and dialogs have open and close sounds, which replace the click or B that caused them. In the
@@ -436,8 +436,10 @@ replaces one, edit its line. Newest changes are in the commit history.
   shown, in one pill like the options, not only on hover.
 - **After a click, a faint fill** marks the focused row or button; the full look returns with the next key.
 - **Space works like A and Enter** everywhere, holds included (a poster's menu, Hold to delete), also in the player: there it acts on the focused control like A, and plays or pauses only when the seek bar has the focus or all the controls are hidden. The player's side panels and Go to time select with it.
-- **Button hints are for keys only:** they show when navigating with a keyboard, controller or TV remote, never for
-  the mouse. Replaces the clickable hint bar that showed while the mouse was in use. Right-click stays Back.
+- **The hint bar is for keys, and for the mouse only over a hold:** key hints show when navigating with a keyboard,
+  controller or TV remote. With the mouse, the same bar shows only while the pointer is over an item that has a hold
+  action (a poster, a category tab, a season tab, an episode): `Click Open`, `Hold click More options`, `Right-click
+  Back`, as text pills, each item in its own words. Nothing for other controls. Right-click stays Back.
 - **Holding a season tab** opens a dialog with that season's actions.
 - **Use default** is a visible button on the artwork screen, shown only when there is a default to go back to.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
@@ -446,7 +448,6 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Experiments in Settings** hold switches to try before deciding: a Favorites tab after All, and hiding the All tab. Search and Move to category are unchanged. Browse all opens Movies when All is hidden, so it never lands on an empty Favorites tab.
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
 - **A missing TMDB key is a notice, not a dot:** a pill among Home's notices, "Add a TMDB key to get covers and info", that opens Settings on the key row and goes once the key works.
-- **Hover hints name what a hold does and nothing else** ("Hold for menu", "Hold for sort and filter", "Hold for season actions"): a small pill under the pointer after it rests 0.8 s on a poster, a Home category tab, a season tab or an episode, only while the mouse is in use. Not for obvious controls, and never with keys, a controller or touch.
 - **Text fields take the mouse:** a click puts the caret there, a drag selects, a double click selects a word, Shift+click and Shift+arrows extend, Ctrl+A selects all, Ctrl+C and Ctrl+X copy and cut, and typing, Backspace, Delete or a paste replace the selection.
 - **Hold actions are on the hint bar:** a dim "Hold" before the button (`Hold A: More options`) on Home, a show's page and Search, beside the ☰ and X entries.
 - **Search's header is frosted** like Home's category bar: the results run under it and show through blurred.

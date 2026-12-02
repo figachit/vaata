@@ -429,10 +429,11 @@ LibraryPage {
                 HoldMouseArea {
                     id: seasonMouse
                     anchors.fill: parent
+                    clickText: qsTr("Show")
+                    holdText: modelData.season >= 0 ? qsTr("Season actions") : ""
                     onClicked: page.goSeason(index)
                     onHeld: { page.goSeason(index); page.seasonMenu(modelData) }
                 }
-                HoverHint { target: seasonMouse; text: modelData.season >= 0 ? qsTr("Hold for season actions") : "" }
             }
             HoldAction {
                 id: seasonHold
@@ -497,11 +498,12 @@ LibraryPage {
                 HoldMouseArea {
                     id: epMouse
                     anchors.fill: parent
+                    clickText: qsTr("Play")
+                    holdText: qsTr("More options")
                     // Selects it too, so focus comes back to it after playback.
                     onClicked: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.playItem(page.episodes[index].id) }
                     onHeld: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
                 }
-                HoverHint { target: epMouse; text: qsTr("Hold for menu") }
             }
             // Tap A plays, hold A (or ☰) opens the episode menu.
             HoldAction {
