@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Search: the keyboard, field and filters sit on a frosted bar that the results scroll under, as on Home.
 - A missing or rejected TMDB key shows a notice on Home that opens Settings on the key row, instead of a red dot on the Settings button.
 - Settings: a Use defaults button at the top of a section that has changed settings puts them back, after asking.
 - Settings: the folder Remove button is a red pill when you reach it with the keys, the sidebar is as wide as its longest name needs, and the OpenSubtitles note is gone.

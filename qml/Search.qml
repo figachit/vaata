@@ -47,8 +47,12 @@ LibraryPage {
     readonly property Item belowField: recent.visible ? recent : filters
     readonly property real fieldWidth: page.width - Theme.gutter * 2 - (kb.shown ? kb.width + top.spacing : 0)
 
+    // The header (keyboard, field, recent searches, filters) is a frosted bar over the results, which scroll under it.
+    readonly property real headerHeight: top.y + top.height + Theme.pad(14)
+
     Row {
         id: top
+        z: 2
         x: Theme.gutter
         y: Theme.edgeTop
         spacing: Theme.space(36)
@@ -167,26 +171,47 @@ LibraryPage {
         }
     }
 
-    CoverGrid {
-        id: grid
-        span: page.width - Theme.gutter * 2
-        anchors { top: top.bottom; topMargin: Theme.gap(28) - layout.cardY + Theme.pad(10); bottom: hints.top; bottomMargin: Theme.pad(8) }
+    // Frosted while the results pass under it, as Home's category bar.
+    GlassPanel {
+        z: 1
+        width: page.width
+        height: page.headerHeight
+        sourceItem: resultArea
+        sourceRect: Qt.rect(0, 0, width, height)
+    }
+
+    // The results' own area: the whole page, so the frosted bar blurs a full-width copy.
+    Item {
+        id: resultArea
+        anchors.fill: parent
         clip: true
-        model: resultKeys
-        items: page.results
-        onOpened: (card) => { page.remember(); app.openCard(card) }
-        onUpFromTop: kb.forceActiveFocus()
-        // (☰ is the grid's own.)
-        Keys.onPressed: (e) => {
-            const c = page.results[currentIndex]
-            if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
-            else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
-            else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }
+
+        CoverGrid {
+            id: grid
+            span: page.width - Theme.gutter * 2
+            anchors { top: parent.top; bottom: parent.bottom; bottomMargin: hints.height + Theme.gap(16) + Theme.pad(8) }
+            topMargin: page.headerHeight + Theme.pad(12) - layout.cardY
+            // The margin changes with the keyboard shown or hidden: the first row stays in view.
+            onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
+            preferredHighlightBegin: topMargin + Theme.px(10)
+            preferredHighlightEnd: height - Theme.px(80)
+            model: resultKeys
+            items: page.results
+            onOpened: (card) => { page.remember(); app.openCard(card) }
+            onUpFromTop: kb.forceActiveFocus()
+            // (☰ is the grid's own.)
+            Keys.onPressed: (e) => {
+                const c = page.results[currentIndex]
+                if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
+                else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
+                else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }
+            }
         }
     }
 
     EmptyState {
-        anchors.centerIn: grid
+        anchors.centerIn: parent
+        anchors.verticalCenterOffset: page.headerHeight / 2
         visible: grid.count === 0
         art: "search"
         title: kb.text === "" ? qsTr("Nothing here yet") : qsTr("Nothing found for “%1”").arg(kb.text)
