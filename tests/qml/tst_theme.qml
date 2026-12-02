@@ -130,6 +130,15 @@ TestCase {
                 { tag: "1440p", handheld: false, scale: 1.8, d: 2 }, { tag: "4K", handheld: false, scale: 2.7, d: 2 }]
     }
     function test_density(data) { compare(Theme.densityFor(data.handheld, data.scale), data.d) }
+    function keys(list) { return list.map(function(c) { return c.k }) }
+    function test_homeCategoriesDefault() { compare(keys(Theme.homeCategories(false, false)), ["all", "movies", "shows", "other"]) }
+    function test_homeCategoriesFavoritesAfterAll() {
+        compare(keys(Theme.homeCategories(true, false)), ["all", "favorites", "movies", "shows", "other"])
+    }
+    function test_homeCategoriesHideAll() { compare(keys(Theme.homeCategories(false, true)), ["movies", "shows", "other"]) }
+    function test_homeCategoriesBoth() { compare(keys(Theme.homeCategories(true, true)), ["favorites", "movies", "shows", "other"]) }
+    function test_homeCategoriesNameFavorites() { compare(Theme.homeCategories(true, false)[1].t, "Favorites") }
+
     function test_rowHeightsOnTheDeckSize() {
         const want = [[52, 10, 46], [60, 14, 54], [68, 18, 60]]
         for (let d = 0; d < 3; ++d) {

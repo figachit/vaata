@@ -63,6 +63,9 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, highContrast, HighContrast, "ui/highContrast", false)
     // B on Home asks before closing the app.
     KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
+    // Experiments (Settings): a Favorites tab after All on Home, and no All tab.
+    KZ_SETTING(bool, favoritesTab, FavoritesTab, "experiments/favoritesTab", false)
+    KZ_SETTING(bool, hideAllTab, HideAllTab, "experiments/hideAllTab", false)
     // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
     // Home's category tab, kept between launches.

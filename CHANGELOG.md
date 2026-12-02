@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Settings, Experiments: a Favorites tab after All on Home, and a switch to hide the All tab.
 - Desktop: touchpad scrolling now glides and slows to a stop.
 - Artwork: the screen stops redrawing itself once its pictures have loaded.
 - Artwork: clicking a picture no longer makes its row jump.

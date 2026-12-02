@@ -5,11 +5,11 @@ import QtQuick.Controls as QQC
 FocusScope {
     id: home
     readonly property int maxFeatured: 20
-    readonly property var categories: Theme.allCategories
+    readonly property var categories: Theme.homeCategories(settings.favoritesTab, settings.hideAllTab)
     property var featured: []          // cards plus a trailing {type: "more"}
     property var gridItems: []
     // The tab you were on, also after a restart.
-    property string category: categories.some(function(c) { return c.k === settings.homeCategory }) ? settings.homeCategory : "all"
+    property string category: categories.some(function(c) { return c.k === settings.homeCategory }) ? settings.homeCategory : categories[0].k
     onCategoryChanged: settings.homeCategory = category
     property bool browsing: false      // scrolled down to the grid
     property int slideDir: 1
@@ -118,6 +118,19 @@ FocusScope {
         target: library
         function onRevisionChanged() { if (home.onTop) home.refresh(); else home.stale = true }
     }
+    // The Experiments switches in Settings: the tabs follow when Home is shown again. A tab that is gone gives way to the first.
+    function tabsChanged() {
+        if (!categories.some(function(c) { return c.k === category })) {
+            category = categories[0].k
+            grid.currentIndex = 0
+        }
+        if (onTop) refresh(); else stale = true
+    }
+    Connections {
+        target: settings
+        function onFavoritesTabChanged() { home.tabsChanged() }
+        function onHideAllTabChanged() { home.tabsChanged() }
+    }
     Connections {
         target: settings
         // A held ◀ ▶ in Sort & filter changes options many times a second: reload once it rests.
@@ -173,7 +186,7 @@ FocusScope {
         switchAnim.restart()
     }
     function openFeatured(card) {
-        if (card.type === "more") enterBrowse("all")
+        if (card.type === "more") enterBrowse(categories.some(function(c) { return c.k === "all" }) ? "all" : categories[0].k)
         else app.openCard(card)
     }
 

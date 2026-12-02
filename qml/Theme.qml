@@ -74,6 +74,12 @@ QtObject {
     readonly property var categories: [{ k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") },
                                        { k: "other", t: qsTr("Other") }]
     readonly property var allCategories: [{ k: "all", t: qsTr("All") }].concat(categories)
+    // Home's tabs: All (unless hidden), the Favorites experiment after it, then the categories.
+    function homeCategories(favorites, hideAll) {
+        return (hideAll ? [] : [{ k: "all", t: qsTr("All") }])
+            .concat(favorites ? [{ k: "favorites", t: qsTr("Favorites") }] : [])
+            .concat(categories)
+    }
 
     // A metadata line (e.g. "2020 · 1h 25m · ★ 6.6 · Drama") as styled text:
     // the parts in the text colour, only the rating in the accent.

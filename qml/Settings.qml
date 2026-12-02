@@ -44,7 +44,7 @@ LibraryPage {
         const i = list.indexOf(cur) + dir
         return i >= 0 && i < list.length ? list[i] : null
     }
-    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), aboutRows())
+    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), experimentRows(), aboutRows())
     function libraryRows() {
         let r = []
         r.push({ header: true, label: qsTr("Library folders"), icon: "grid" })
@@ -304,6 +304,17 @@ LibraryPage {
         r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
+        return r
+    }
+    function experimentRows() {
+        let r = []
+        r.push({ header: true, label: qsTr("Experiments"), icon: "flask", note: qsTr("These may change or go away") })
+        r.push({ label: qsTr("Favorites tab"), defaultText: qsTr("Off"), changed: function() { return settings.favoritesTab }, toggle: function() { return settings.favoritesTab },
+                 detail: qsTr("Adds a tab after All with the titles you marked as favorites."),
+                 action: function() { settings.favoritesTab = !settings.favoritesTab } })
+        r.push({ label: qsTr("Hide All tab"), defaultText: qsTr("Off"), changed: function() { return settings.hideAllTab }, toggle: function() { return settings.hideAllTab },
+                 detail: qsTr("Home opens on the first tab that is left."),
+                 action: function() { settings.hideAllTab = !settings.hideAllTab } })
         return r
     }
     function aboutRows() {
