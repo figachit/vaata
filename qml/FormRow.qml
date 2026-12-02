@@ -119,6 +119,7 @@ T.ItemDelegate {
             focusPolicy: Qt.NoFocus
             // ◀ past the folder's first type moves here (see FormList).
             selected: formRow.cur && formRow.list.onRemove === true && !keyInjector.mouseActive   // qmllint disable missing-property
+            danger: selected   // red while the keys have it, as on hover
             onActivated: { formRow.selected(); formRow.r.remove() }
         }
 

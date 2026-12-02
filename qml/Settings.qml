@@ -195,7 +195,7 @@ LibraryPage {
     }
     function subtitleRows() {
         let r = []
-        r.push({ header: true, label: qsTr("Online subtitles"), icon: "subtitles", note: qsTr("From OpenSubtitles.com") })
+        r.push({ header: true, label: qsTr("Online subtitles"), icon: "subtitles" })
         r.push({ label: qsTr("OpenSubtitles API key"), value: function() { return page.masked(settings.osApiKey) },
                  status: function() { return opensubs.keyStatus },
                  detail: function() { return page.statusText(opensubs.keyStatus, qsTr("Key works"), qsTr("OpenSubtitles didn't accept this key. Check it and try again."),
@@ -363,7 +363,22 @@ LibraryPage {
     // --- Categories ---------------------------------------------------------
     Item {
         id: sidebar
-        width: Theme.px(300)
+        // As wide as the longest category name needs (icon, gaps and the row's padding with it), never under 300 px.
+        property real namesWidth: 0
+        width: Math.max(Theme.px(300), namesWidth)
+        TextMetrics { id: navMetrics; font.family: Theme.font; font.pixelSize: Theme.fontBody }
+        function measureNames() {
+            let w = 0
+            for (let i = 0; i < page.sections.length; ++i) {
+                navMetrics.text = page.sections[i].title
+                w = Math.max(w, navMetrics.width)
+            }
+            // The row: its left padding, the icon and the gap, the name, and room to its right as on the left; the sidebar's
+            // own left margin and the gap to the divider.
+            namesWidth = w + Theme.gutter - Theme.pad(14) + 2 * Theme.pad(14) + Theme.px(20) + Theme.pad(12) + Theme.pad(14) + Theme.gap(16)
+        }
+        Component.onCompleted: measureNames()
+        Connections { target: Theme; function onFontBodyChanged() { sidebar.measureNames() } }
         anchors { top: parent.top; bottom: hints.top; left: parent.left }
 
         Text {

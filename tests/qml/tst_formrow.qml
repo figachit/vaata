@@ -32,6 +32,7 @@ TestCase {
 
     ListView {
         id: list
+        property bool onRemove: false   // what FormList has: the Remove button holds the key focus
         width: 800
         height: 560
         model: tc.rows
@@ -122,6 +123,36 @@ TestCase {
         mouseClick(rm)
         compare(calls, ["remove"])
         verify(list.activeFocus, "the list keeps the focus")
+    }
+
+    // Focused with the keys the Remove button is a red pill with a white icon, like its hover; it is a circle.
+    function test_removeIsRedWhenKeyFocused() {
+        var rm = find(row(4), function(c) { return c.Accessible.name === "Remove" })
+        verify(rm)
+        verify(!rm.keyLit)
+        list.currentIndex = 4
+        list.forceActiveFocus()
+        list.onRemove = true
+        verify(rm.keyLit)
+        verify(rm.danger)
+        tryCompare(rm.background, "color", Theme.dangerFill)   // it eases in
+        list.onRemove = false
+    }
+    function test_removeIsACircle() {
+        var rm = find(row(4), function(c) { return c.Accessible.name === "Remove" })
+        verify(rm)
+        var scale = Theme.scale, text = Theme.textScale
+        for (var s of [0.8, 1, 1.25, 1.5, 1.8, 2.7]) {
+            for (var ts of [1, 1.1, 1.2]) {
+                Theme.scale = s
+                Theme.textScale = ts
+                wait(0)
+                compare(rm.width, rm.height, "at scale " + s + ", text " + ts)
+                compare(rm.width % 2, 0, "whole even pixels at scale " + s + ", text " + ts)
+            }
+        }
+        Theme.scale = scale
+        Theme.textScale = text
     }
 
     function test_noRemoveWithoutRemove() {
