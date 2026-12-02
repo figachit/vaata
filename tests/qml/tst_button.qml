@@ -124,6 +124,20 @@ TestCase {
         verify(btn.hoverLook)
     }
 
+    // The round Search and Settings buttons show their label under the pointer, as they do when focused.
+    function test_subtleButtonOpensUnderThePointer() {
+        make({ text: "Search", subtle: true })
+        other.forceActiveFocus()
+        keyInjector.mouseActive = true
+        mouseMove(other, 2, 2)
+        verify(btn.collapsed)
+        mouseMove(btn, btn.width / 2, btn.height / 2)
+        verify(btn.hoverLook)
+        verify(!btn.collapsed)
+        mouseMove(other, 2, 2)
+        verify(btn.collapsed)
+    }
+
     function test_accessibleName() {
         make({ text: "Play" })
         compare(btn.Accessible.name, "Play")

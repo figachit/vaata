@@ -51,7 +51,7 @@ T.AbstractButton {
     property bool subtle: false
     property bool dimResting: true     // a subtle button's icon is dim at rest (off: full white, over artwork)
     // (Its glyph hint, when shown, brings the label out too: "Y Search".)
-    readonly property bool collapsed: subtle && !activeFocus && !hintShown
+    readonly property bool collapsed: subtle && !activeFocus && !hintShown && !hoverLook
     signal activated()
     // A toggle answers with its own sound when flipped, only soon after a press, so a page refreshing its state stays quiet.
     property real pressedAt: 0
