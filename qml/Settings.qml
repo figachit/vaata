@@ -539,8 +539,9 @@ LibraryPage {
             id: rowList
             x: pane.listX
             width: pane.listWidth
-            // Below the title and the Use defaults button (room kept for it, so the rows do not jump when it shows), with air between.
-            anchors { top: parent.top; topMargin: paneHead.y + Math.max(paneHead.height, defaultsBtn.height) + Theme.gap(28); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
+            // The first row starts where the first category's row does, in line across the divider. Never above the title and the
+            // Use defaults button (room kept for it, so the rows do not jump when it shows).
+            anchors { top: parent.top; topMargin: Math.max(nav.y, paneHead.y + Math.max(paneHead.height, defaultsBtn.height) + Theme.px(8)); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
             clip: true
             model: page.current.rows
             highlightMoveDuration: 120
