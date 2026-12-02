@@ -294,7 +294,7 @@ FocusScope {
                 page: home
                 featuredRow: row
                 // The hints take the notices' place at the top centre while they show (not over a notice that has the focus).
-                opacity: !home.browsing && hints.shown && !drivePill.activeFocus && !keyPill.activeFocus ? 0 : 1
+                opacity: !home.browsing && hints.visible && hints.shown && !drivePill.activeFocus && !keyPill.activeFocus ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Theme.move(200) } }
             }
 

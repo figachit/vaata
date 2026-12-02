@@ -30,7 +30,9 @@ Row {
             readonly property alias holdLabel: holdWord
             spacing: Theme.pad(8)
             Accessible.role: Accessible.StaticText
-            Accessible.name: isHold ? qsTr("Hold") + " " + hintText : hintText
+            Accessible.name: ({ "click": qsTr("Click"), "hold": qsTr("Hold click"), "right": qsTr("Right-click") })[modelData.btn] ?
+                             ({ "click": qsTr("Click"), "hold": qsTr("Hold click"), "right": qsTr("Right-click") })[modelData.btn] + " " + hintText
+                             : isHold ? qsTr("Hold") + " " + hintText : hintText
             // A hold entry: "Hold" before its button.
             Text {
                 id: holdWord

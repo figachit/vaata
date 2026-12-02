@@ -45,6 +45,14 @@ TestCase {
         app.mouseHints = []
         verify(!bar.shown)
     }
+    function test_mouseEntriesAreNamedWithTheirButton() {
+        keyInjector.mouseActive = true
+        app.mouseHints = [{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }]
+        tryVerify(function() { return hint("More options") !== null })
+        compare(hint("Open").Accessible.name, "Click Open")
+        compare(hint("More options").Accessible.name, "Hold click More options")
+        app.mouseHints = []
+    }
     function test_mouseBarGoesWithAKey() {
         keyInjector.mouseActive = true
         app.mouseHints = [{ btn: "click", text: "Open" }]

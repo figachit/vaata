@@ -10,7 +10,7 @@ MouseArea {
     // What a click and a hold do here, for the mouse's hint bar (both empty: no hints).
     property string clickText
     property string holdText
-    readonly property bool hinting: containsMouse && keyInjector.mouseActive && !menuOpened && clickText !== "" && holdText !== ""
+    readonly property bool hinting: containsMouse && app.hoverAt(root) && keyInjector.mouseActive && !menuOpened && clickText !== "" && holdText !== ""
     onHintingChanged: hinting ? publishHints() : withdrawHints()
     Component.onDestruction: withdrawHints()
     function publishHints() {
@@ -27,5 +27,7 @@ MouseArea {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onPressed: menuOpened = false
+    // The menu a hold opened is over once the pointer has moved off: the item may show its hints again.
+    onContainsMouseChanged: if (!containsMouse) menuOpened = false
     onPressAndHold: { menuOpened = true; held() }
 }

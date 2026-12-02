@@ -67,6 +67,25 @@ TestCase {
         wait(50)
         compare(app.mouseHints.length, 0)
     }
+    // A tap leaves containsMouse true on a touchscreen: the app's own hoverAt says whether the pointer is really there.
+    function test_noHintsWhenThePointerIsNotReallyThere() {
+        app.hoverAll = false
+        mouseMove(first, 20, 20)
+        wait(50)
+        compare(app.mouseHints.length, 0)
+        app.hoverAll = true
+    }
+    // After a hold's menu closes, hovering the item again shows the hints again.
+    function test_hintsReturnAfterAMenu() {
+        mouseMove(first, 20, 20)
+        verify(app.mouseHints.length === 3)
+        mousePress(first, 20, 20)
+        tryVerify(function() { return app.mouseHints.length === 0 }, 3000)
+        mouseRelease(first, 20, 20)
+        mouseMove(corner, 5, 5)
+        mouseMove(first, 20, 20)
+        tryVerify(function() { return app.mouseHints.length === 3 })
+    }
     function test_noHintsWithKeys() {
         keyInjector.mouseActive = false
         mouseMove(first, 20, 20)
