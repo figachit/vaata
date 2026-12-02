@@ -23,6 +23,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - A missing or rejected TMDB key shows a notice on Home that opens Settings on the key row, instead of a red dot on the Settings button.
 - Settings: a Use defaults button at the top of a section that has changed settings puts them back, after asking.
 - Settings: the folder Remove button is a red pill when you reach it with the keys, the sidebar is as wide as its longest name needs, and the OpenSubtitles note is gone.
+- Settings, About: "Detected display" says Built-in screen or External screen, not Handheld or TV, since a laptop and a Steam Deck look the same to the check.
 - Settings: Viewing distance (Auto, Close, Desk, Couch) and Interface size replace Display (Handheld or TV) and Text size. Auto still reads the screen.
 - Settings: every choice among named options (text size, display, subtitle font, accent colour and more) is a pill that pops a list out; numbers keep their ‹ › arrows. A closed select is not changed with the arrows or D-pad: open it first.
 - Settings, Experiments: a Favorites tab after All on Home, and a switch to hide the All tab.

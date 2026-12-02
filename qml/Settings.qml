@@ -346,7 +346,7 @@ LibraryPage {
         // What the app saw of the screen, for working out why a TV looks wrong.
         r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + app.textSize },
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
-        r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("TV") : qsTr("Handheld") },
+        r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("External screen") : qsTr("Built-in screen") },
                  detail: displayInfo.reason })
         r.push({ label: qsTr("Viewing distance in use"), value: function() { return (displayInfo.distance === "couch" ? qsTr("Couch") : displayInfo.distance === "desk" ? qsTr("Desk") : qsTr("Close")) + (settings.display === "auto" ? "" : qsTr(" (set by you)")) } })
         for (const o of displayInfo.outputs)

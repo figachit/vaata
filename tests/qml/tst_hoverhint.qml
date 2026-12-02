@@ -17,7 +17,7 @@ TestCase {
         x: 50; y: 50; width: 200; height: 100
         color: "gray"
         HoldMouseArea { id: tileArea; anchors.fill: parent }
-        HoverHint { id: hint; target: tileArea; over: tileArea.containsMouse; text: "Hold for menu"; restTime: 200 }
+        HoverHint { id: hint; target: tileArea; text: "Hold for menu"; restTime: 200 }
     }
     Item { id: away; x: 300; y: 200; width: 20; height: 20 }
     // As a poster row has it: a hold area in a list's delegate.
@@ -30,15 +30,11 @@ TestCase {
         delegate: Item {
             width: 80; height: 60
             HoldMouseArea { id: cell; anchors.fill: parent }
-            HoverHint { target: cell; over: cell.containsMouse; text: "Hold for menu"; restTime: 200 }
+            HoverHint { target: cell; text: "Hold for menu"; restTime: 200 }
         }
     }
 
-    // A real move also reaches KeyInjector, which says so.
-    function pointerTo(item, x, y) {
-        mouseMove(item, x, y)
-        keyInjector.pointerMoved(item.mapToItem(null, x, y))
-    }
+    function pointerTo(item, x, y) { mouseMove(item, x, y) }
 
     function init() {
         keyInjector.mouseActive = true
@@ -70,8 +66,9 @@ TestCase {
     function test_goesOnAPress() {
         pointerTo(tile, 40, 40)
         tryVerify(function() { return hint.shown }, 2000)
-        keyInjector.pointerPressed(Qt.point(100, 100))
+        mousePress(tile, 40, 40)
         verify(!hint.shown)
+        mouseRelease(tile, 40, 40)
         wait(400)
         verify(!hint.shown, "and does not come back until the pointer moves")
     }

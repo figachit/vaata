@@ -2,16 +2,16 @@ import QtQuick
 import QtQuick.Templates as T
 
 // What a hold does, said in a small pill under the pointer once it has rested on something (a poster, a tab): "Hold for
-// menu". `over` is whether the pointer is on that item (its MouseArea's containsMouse). Only while the mouse is in use, and
-// it goes when the pointer moves, leaves or presses, or a key is used. The pill is a popup, so a grid's clip does not cut
-// it, and it is made only while it shows (there is one of these on every poster). It takes no room.
+// menu". `target` is the item's hold area (a MouseArea with hoverEnabled), which says where the pointer is and whether
+// it is over it. Only while the mouse is in use, and it goes when the pointer moves, leaves or presses, or a key is used.
+// The pill is a popup, so a grid's clip does not cut it, and it is made only while it shows (there is one of these on
+// every poster). It takes no room.
 //
-// The pointer comes from KeyInjector (the same moves that drive hover looks everywhere else) and `over` from the item's own
-// hover, not from a pointer handler of its own: those are what the rest of the app relies on.
+// It needs nothing but the hold area's own hover and the "mouse in use" flag: no pointer handler of its own, and not
+// the cursor-hiding timer.
 Item {
     id: root
-    required property Item target
-    property bool over: false
+    required property MouseArea target
     property string text
     property int restTime: 800
     readonly property bool shown: tip.item !== null
@@ -23,26 +23,24 @@ Item {
     property bool rested: false
     // Where the pointer last was, in the target's own coordinates.
     property point at: Qt.point(0, 0)
-    // The pointer is on the item (a tap on the Deck leaves Qt's hover on: ask where it really is) and the mouse is in use.
-    readonly property bool armed: root.text !== "" && root.over && keyInjector.mouseActive && app.hoverAt(root.target)
+    readonly property bool armed: root.text !== "" && root.target.containsMouse && keyInjector.mouseActive
     onArmedChanged: {
         rested = false
         if (armed) timer.restart(); else timer.stop()
     }
 
-    property point last: Qt.point(-100, -100)
     Connections {
-        target: keyInjector
+        target: root.target
+        ignoreUnknownSignals: true
         // A move starts the rest again, and takes the pill away. (Only real moves: Qt also reports the pointer again when
         // the pill itself opens.)
-        function onPointerMoved(pos) {
-            if (Math.abs(pos.x - root.last.x) + Math.abs(pos.y - root.last.y) < 3) return
-            root.last = pos
-            root.at = root.target.mapFromItem(null, pos.x, pos.y)
+        function onPositionChanged(mouse) {
+            if (Math.abs(mouse.x - root.at.x) + Math.abs(mouse.y - root.at.y) < 3) return
+            root.at = Qt.point(mouse.x, mouse.y)
             root.rested = false
             if (root.armed) timer.restart()
         }
-        function onPointerPressed() { root.rested = false; timer.stop() }
+        function onPressed() { root.rested = false; timer.stop() }
     }
     Timer { id: timer; interval: root.restTime; onTriggered: root.rested = root.armed }
 
