@@ -319,7 +319,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 ### New titles and episodes
 
 - **New titles** (Home grid): a soft light outline (text at 40%, 2 px, not the accent) on the focus ring's line until first focused. A soft band of light sweeps across the cover once when the grid comes into view (staggered 50 ms per tile, capped; none with Reduce motion).
-- **New episodes:** an amber "+2" at the top right of a show's cover and before a season tab's count chip. An episode tile shows "New" at the top right. A series under way has a progress bar along the bottom of its cover. A new film has only the outline.
+- **New episodes:** an amber "+2" at the top right of a show's cover and as an amber end cap on a season tab's count chip. An episode tile shows "New" at the top right. A series under way has a progress bar along the bottom of its cover. A new film has only the outline.
 
 ### Controls and dialogs
 
@@ -449,6 +449,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
 - **A missing TMDB key is a notice, not a dot:** a pill among Home's notices, "Add a TMDB key to get covers and info", that opens Settings on the key row and goes once the key works.
 - **Text fields take the mouse:** a click puts the caret there, a drag selects, a double click selects a word, Shift+click and Shift+arrows extend, Ctrl+A selects all, Ctrl+C and Ctrl+X copy and cut, and typing, Backspace, Delete or a paste replace the selection.
+- **A season tab with new episodes has one chip, not two:** the count chip ends in an amber "+N" cap (square where it meets the count, round at the end), in the accent colour. Chosen over a tab behind the chip, an all-amber chip and a corner tag; the tab stays as tall as before and the count keeps its colours.
 - **No item over the whole window:** the cursor hides at rest through the application (KeyInjector), not through an item with a HoverHandler on top of the page, which takes the hover from every item under it. The hint bar has the same height shown or hidden, at every screen and Interface size, so pages anchored to it never move.
 - **Hold actions are on the hint bar:** a dim "Hold" before the button (`Hold A: More options`) on Home, a show's page and Search, beside the ☰ and X entries.
 - **Search's header is frosted** like Home's category bar: the results run under it and show through blurred.
