@@ -71,6 +71,21 @@ TestCase {
         compare(hint("More options").Accessible.name, "Hold click More options")
         app.mouseHints = []
     }
+    // Moving from one tile to the next leaves the pointer over nothing for a moment: the words stay while the bar fades
+    // (an empty list would blank them at once, and they would pop back in), then the next item's replace them.
+    function test_mouseWordsStayWhileTheBarFades() {
+        keyInjector.mouseActive = true
+        app.mouseHints = [{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }]
+        tryVerify(function() { return hint("Open") !== null })
+        app.mouseHints = []
+        wait(30)
+        verify(!bar.shown)
+        verify(hint("Open") !== null, "still drawn while it fades")
+        app.mouseHints = [{ btn: "click", text: "Play" }]
+        tryVerify(function() { return hint("Play") !== null })
+        verify(hint("Open") === null)
+        app.mouseHints = []
+    }
     function test_mouseBarGoesWithAKey() {
         keyInjector.mouseActive = true
         app.mouseHints = [{ btn: "click", text: "Open" }]

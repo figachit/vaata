@@ -10,6 +10,14 @@ Row {
     // hints that are the only prompt for an action (e.g. "Next episode").
     property bool always: false
     readonly property bool mouseMode: keyInjector.mouseActive
+    // The mouse's words last seen. Between two tiles the pointer is over nothing for a moment and app.mouseHints is empty:
+    // the bar fades and keeps its words, so the next item's replace them without a blink.
+    property var lastMouseHints: []
+    Component.onCompleted: lastMouseHints = app.mouseHints
+    Connections {
+        target: app
+        function onMouseHintsChanged() { if (app.mouseHints.length > 0) root.lastMouseHints = app.mouseHints }
+    }
     readonly property bool shown: mouseMode ? app.mouseHints.length > 0 : (always || app.hintsShown)
     opacity: shown ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 250 } }
@@ -23,7 +31,7 @@ Row {
     spacing: Theme.pad(22)
 
     Repeater {
-        model: root.built ? (root.mouseMode ? app.mouseHints : root.hints) : []
+        model: root.built ? (root.mouseMode ? root.lastMouseHints : root.hints) : []
         Row {
             id: hint
             required property var modelData
