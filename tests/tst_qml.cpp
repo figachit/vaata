@@ -133,6 +133,7 @@ public:
     }
 signals:
     void changed();
+    void pointerPressed(const QPointF &pos);
 
 private:
     bool m_mouseActive = false;

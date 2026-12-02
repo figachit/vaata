@@ -1,0 +1,95 @@
+import QtQuick
+import QtTest
+import KinazalaUnderTest
+
+// What a hold does, said under the pointer after it has rested on something: only with the mouse, never with keys, and it
+// goes when the pointer moves, leaves or presses.
+TestCase {
+    id: tc
+    name: "HoverHint"
+    width: 400
+    height: 300
+    visible: true
+    when: windowShown
+
+    Rectangle {
+        id: tile
+        x: 50; y: 50; width: 200; height: 100
+        color: "gray"
+        HoverHint { id: hint; target: tile; text: "Hold for menu"; restTime: 200 }
+    }
+    Item { id: away; x: 300; y: 200; width: 20; height: 20 }
+    // As a poster row has it: a hold area in a list's delegate.
+    ListView {
+        id: strip
+        x: 10; y: 200; width: 250; height: 60
+        orientation: ListView.Horizontal
+        model: 3
+        clip: true
+        delegate: Item {
+            width: 80; height: 60
+            HoldMouseArea { id: cell; anchors.fill: parent }
+            HoverHint { target: cell; text: "Hold for menu"; restTime: 200 }
+        }
+    }
+
+    function init() {
+        keyInjector.mouseActive = true
+        app.hoverAll = true
+        mouseMove(away, 5, 5)
+        wait(50)
+        verify(!hint.shown)
+    }
+
+    function test_showsAfterTheRest() {
+        mouseMove(tile, 40, 40)
+        wait(100)
+        verify(!hint.shown, "not before the rest")
+        tryVerify(function() { return hint.shown }, 2000)
+    }
+    function test_movingStartsTheRestAgain() {
+        mouseMove(tile, 40, 40)
+        tryVerify(function() { return hint.shown }, 2000)
+        mouseMove(tile, 90, 60)
+        verify(!hint.shown, "gone as soon as the pointer moves")
+        tryVerify(function() { return hint.shown }, 2000)
+    }
+    function test_goesWhenThePointerLeaves() {
+        mouseMove(tile, 40, 40)
+        tryVerify(function() { return hint.shown }, 2000)
+        mouseMove(away, 5, 5)
+        tryVerify(function() { return !hint.shown })
+    }
+    function test_goesOnAPress() {
+        mouseMove(tile, 40, 40)
+        tryVerify(function() { return hint.shown }, 2000)
+        keyInjector.pointerPressed(Qt.point(100, 100))
+        verify(!hint.shown)
+        wait(400)
+        verify(!hint.shown, "and does not come back until the pointer moves")
+    }
+    function test_inAListDelegate() {
+        var cell = strip.itemAtIndex(1)
+        mouseMove(cell, 20, 20)
+        tryVerify(function() { return cell.children[1].shown }, 2000)
+        mouseMove(away, 5, 5)
+        tryVerify(function() { return !cell.children[1].shown })
+    }
+    function test_neverWithKeys() {
+        keyInjector.mouseActive = false
+        mouseMove(tile, 40, 40)
+        wait(500)
+        verify(!hint.shown)
+    }
+    function test_goesWhenAKeyIsUsed() {
+        mouseMove(tile, 40, 40)
+        tryVerify(function() { return hint.shown }, 2000)
+        keyInjector.mouseActive = false
+        tryVerify(function() { return !hint.shown })
+    }
+    function test_saysWhatItIsToldTo() {
+        mouseMove(tile, 40, 40)
+        tryVerify(function() { return hint.shown }, 2000)
+        compare(hint.text, "Hold for menu")
+    }
+}

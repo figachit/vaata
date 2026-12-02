@@ -432,6 +432,7 @@ LibraryPage {
                     onClicked: page.goSeason(index)
                     onHeld: { page.goSeason(index); page.seasonMenu(modelData) }
                 }
+                HoverHint { target: seasonMouse; text: modelData.season >= 0 ? qsTr("Hold for season actions") : "" }
             }
             HoldAction {
                 id: seasonHold
@@ -500,6 +501,7 @@ LibraryPage {
                     onClicked: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.playItem(page.episodes[index].id) }
                     onHeld: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
                 }
+                HoverHint { target: epMouse; text: qsTr("Hold for menu") }
             }
             // Tap A plays, hold A (or ☰) opens the episode menu.
             HoldAction {
