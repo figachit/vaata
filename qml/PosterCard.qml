@@ -53,7 +53,8 @@ Item {
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     // Decode size, and background loading (grids scroll smoothly). A cover whose size settles over the first frames fixes the first and turns the second off, so it is not reloaded at each size.
-    property real artSourceWidth: artWidth * 1.15
+    // In device pixels: on a screen scaled above 1 the cover is drawn wider than its logical size, and a decode at the logical size would be stretched soft.
+    property real artSourceWidth: artWidth * 1.15 * Screen.devicePixelRatio
     property bool loadAsync: true
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
     readonly property string art: landscape ? (card.still || card.fanart || "") : (card.poster || "")

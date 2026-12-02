@@ -249,7 +249,7 @@ Interface sounds are quiet confirmations, never decoration.
   panels and buttons.
 - **Home grid** fills the width between the gutters. Covers stay nearest 150 px, then whole-pixel cells stretch them
   under ±8% so the columns end exactly at both gutters. Fractional cell widths drop a column.
-- **Covers** are 2:3, backdrops and stills 16:9. Images decode at their shown size (`sourceSize.width` ≈ shown × 1.15).
+- **Covers** are 2:3, backdrops and stills 16:9. Images decode at their shown size (`sourceSize.width` ≈ shown × 1.15 × the screen's device pixel ratio).
   TMDB posters are fetched at w342, sharp up to ~340 px.
 
 ## Surfaces and states

@@ -64,5 +64,6 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - README shortened to install, usage, caveats, contributing and license. The controls manual, settings, network share and HDMI-CEC how-tos and the development notes were removed (the development notes now live in `CLAUDE.md`).
 
 ### Fixed
+- Covers in the grid are sharp on scaled screens: they decode at the screen's real pixel width, not the logical one.
 
 - `./build.sh` works from a clone on an NTFS, exFAT or FAT drive: it builds in the home folder.
