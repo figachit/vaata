@@ -104,6 +104,8 @@ LibraryPage {
                      library.updateDetails(); app.toast(qsTr("Updating title info…"))
                  } })
         r.push({ label: qsTr("Info language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
+                 options: function() { return page.languages.slice() },
+                 choose: function(i) { settings.metadataLanguage = page.languages[i] },
                  adjust: function(dir) {
                      const n = page.stepKey(page.languages, settings.metadataLanguage, dir)
                      if (n === null) return false
@@ -214,6 +216,9 @@ LibraryPage {
         r.push({ label: qsTr("Accent color"), defaultText: qsTr("Amber"), changed: function() { return settings.accentColor !== "amber" }, adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
+                 options: function() { return Theme.accents.map(function(a) { return a.t }) },
+                 optionColors: function() { return Theme.accents.map(function(a) { return a.c }) },
+                 choose: function(i) { settings.accentColor = Theme.accents[i].k },
                  adjust: function(dir) {
                      const n = page.stepKey(Theme.accents.map(function(a) { return a.k }), Theme.accentEntry(settings.accentColor).k, dir)
                      if (n === null) return false

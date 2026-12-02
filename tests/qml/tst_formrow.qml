@@ -92,12 +92,23 @@ TestCase {
         compare(list.currentIndex, 1)
     }
 
-    function test_segmentPicks() {
-        var sg = find(row(2), function(c) { return c.option !== undefined })
-        verify(sg)
-        mouseClick(sg.option(1))
+    // Rows with named choices show a pill that pops a list out; a click on an option picks it, and the row keeps the focus.
+    function test_selectPicks() {
+        var pill = find(row(2), function(c) { return c.Accessible.role === Accessible.ComboBox })
+        verify(pill)
+        compare(pill.displayText, "Auto")
+        mouseClick(pill)
+        tryVerify(function() { return pill.listOpen })
+        var it = pill.popup.contentItem.itemAtIndex(1)
+        var p = it.mapToItem(tc, 10, 10)
+        mouseClick(tc, p.x, p.y)
         compare(calls, ["choose:1"])
         compare(list.currentIndex, 2)
+        verify(list.activeFocus)
+    }
+    function test_noSegmentsAnyMore() {
+        verify(!find(row(2), function(c) { return c.option !== undefined }))
+        verify(!find(row(1), function(c) { return c.Accessible.role === Accessible.ComboBox }), "a value row without options keeps ‹ value ›")
     }
 
     function test_actionRowActivates() {

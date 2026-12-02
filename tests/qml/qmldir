@@ -9,7 +9,6 @@ ButtonGlyph 1.0 ButtonGlyph.qml
 Button 1.0 Button.qml
 Switch 1.0 Switch.qml
 Stepper 1.0 Stepper.qml
-Segmented 1.0 Segmented.qml
 FormRow 1.0 FormRow.qml
 FormList 1.0 FormList.qml
 Select 1.0 Select.qml

@@ -1,7 +1,7 @@
 import QtQuick
 
 // The rows of a Settings section (see Settings.rows and FormRow), worked with keys. ▲ ▼ move, ◀ ▶ step a value, A and
-// Space run the row. ◀ on the first value, or on a row with no value, asks to go back (as B does); on a library folder
+// Space run the row (a row with named choices opens its list). ◀ on the first value, or on a row with no value, asks to go back (as B does); on a library folder
 // it first moves to the row's Remove button.
 ListView {
     id: formList
@@ -13,8 +13,11 @@ ListView {
 
     onCurrentIndexChanged: onRemove = false
     onActiveFocusChanged: if (!activeFocus) onRemove = false
+    property bool selecting: false   // the current row's list is open
     onModelChanged: {
         onRemove = false
+        // The rows are made again, and an open list goes with its row: the keys come back to the list.
+        if (selecting) { selecting = false; Qt.callLater(function() { formList.forceActiveFocus() }) }
         Qt.callLater(function() {
             formList.currentIndex = Math.max(0, Math.min(formList.keepIndex, formList.count - 1))
             formList.positionViewAtIndex(formList.currentIndex, ListView.Contain)
@@ -24,6 +27,7 @@ ListView {
     delegate: FormRow {
         Keys.onSpacePressed: (e) => formList.spacePressed(e)
         Keys.onReleased: (e) => formList.released(e)
+        onSelectOpenChanged: if (ListView.isCurrentItem) formList.selecting = selectOpen
         onSelected: formList.select(index)
         onActivated: { formList.select(index); formList.activate() }
     }
@@ -34,6 +38,7 @@ ListView {
         const r = row()
         if (!r) return
         if (onRemove) r.remove()
+        else if ((currentItem as FormRow)?.hasSelect) (currentItem as FormRow).openSelect()
         else if (r.action) r.action()
         else if (r.adjust) r.adjust(1)
     }

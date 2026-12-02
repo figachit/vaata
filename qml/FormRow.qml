@@ -46,25 +46,13 @@ T.ItemDelegate {
     readonly property color ink: Theme.text
     readonly property color soft: cur ? Theme.textSoft : Theme.textDim
 
-    // A choice with few, short options shows them all side by side (r.options() and r.choose(i); the text of each is what r.value() returns when it is picked). More than maxSegments, or wider than maxSegmentsWidth (long labels, a larger text size), and it keeps ◀ value ▶: a crowded bar is harder to read than cycling.
-    readonly property int maxSegments: 4
-    readonly property real maxSegmentsWidth: Theme.px(380)
-    readonly property int segInset: Theme.pad(2)   // the lit segment sits this far inside its pill
+    // A choice among named options is a pop-out select (r.options() and r.choose(i); the text of each is what r.value()
+    // returns when it is picked). Other adjustable rows (numbers) keep ‹ value ›.
     readonly property var options: r.options ? r.options() : []
     readonly property int optionIndex: options.indexOf(value)
-    readonly property bool segmented: r.adjustable === true && !!r.choose && options.length >= 2 && options.length <= maxSegments
-                                      && measure.width + 2 * segInset <= maxSegmentsWidth
-    // The width the segments would take, measured whether or not they show.
-    Row {
-        id: measure
-        visible: false
-        spacing: Theme.pad(2)
-        Repeater {
-            model: formRow.options
-            Text { required property string modelData; text: modelData; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
-                   width: implicitWidth + 2 * Theme.pad(12) }
-        }
-    }
+    readonly property bool hasSelect: r.adjustable === true && !!r.choose && options.length >= 2
+    readonly property bool selectOpen: choice.listOpen
+    function openSelect() { choice.openList() }
 
     width: formRow.list.width
     height: Theme.even(Math.max(Theme.formRowMin, texts.height + 2 * Theme.formRowPad, control.height + 2 * Theme.pad(10)))
@@ -143,19 +131,22 @@ T.ItemDelegate {
             onClicked: { formRow.selected(); formRow.r.action() }
         }
 
-        // A choice among few, short options: all of them, the picked one lit.
-        Segmented {
-            visible: formRow.segmented
+        // A choice among named options: a pill that pops a list out.
+        Select {
+            id: choice
+            visible: formRow.hasSelect
             anchors.verticalCenter: parent.verticalCenter
-            options: formRow.options
+            model: formRow.options
             currentIndex: formRow.optionIndex
+            displayText: formRow.value
+            colors: formRow.r.optionColors ? formRow.r.optionColors() : []
             accessibleName: formRow.r.label
             onChosen: (i) => { formRow.selected(); formRow.r.choose(i) }
         }
 
-        // A choice among many, or long, options: ‹ value ›.
+        // A number stepped up or down: ‹ value ›.
         Stepper {
-            visible: formRow.r.adjustable === true && !formRow.segmented
+            visible: formRow.r.adjustable === true && !formRow.hasSelect
             anchors.verticalCenter: parent.verticalCenter
             value: formRow.value
             accessibleName: formRow.r.label

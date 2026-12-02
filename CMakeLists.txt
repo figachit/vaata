@@ -175,7 +175,6 @@ qt_add_qml_module(kinazala
         qml/Button.qml
         qml/Switch.qml
         qml/Stepper.qml
-        qml/Segmented.qml
         qml/LoadingLogo.qml
         qml/GlassPanel.qml
         qml/PixelScale.qml
@@ -269,7 +268,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # Qt Quick Tests for the QML logic with no C++ behind it and for the shared controls. They run copies of the real QML files as
 # one module (KinazalaUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
-foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button Switch Stepper Segmented FormRow FormList HintBar Modal TitleActions HoldMouseArea
+foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button Switch Stepper FormRow FormList HintBar Modal TitleActions HoldMouseArea
         Select ArtworkPicker LibraryPage Shimmer RoundedImage MaskPool CapText Badge PixelScale EmptyState Illustration)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/KinazalaUnderTest/${f}.qml COPYONLY)
 endforeach()

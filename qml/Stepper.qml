@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Templates as T
 
 // A value stepped through a list (Text size, Info language): one pill holding ‹, the value and ›, like the options of
-// a Segmented row. The ‹ › segments are Qt Quick Controls buttons that take no focus: the row keeps it, and ◀ ▶ on the
+// a Select. The ‹ › segments are Qt Quick Controls buttons that take no focus: the row keeps it, and ◀ ▶ on the
 // row step the value as before.
 Rectangle {
     id: root
