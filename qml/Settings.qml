@@ -103,7 +103,7 @@ LibraryPage {
                      if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a TMDB API key above first")); return }
                      library.updateDetails(); app.toast(qsTr("Updating title info…"))
                  } })
-        r.push({ label: qsTr("Info language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
+        r.push({ label: qsTr("Info language"), defaultText: "en-US", changed: function() { return settings.metadataLanguage !== "en-US" }, reset: function() { settings.metadataLanguage = "en-US" }, value: function() { return settings.metadataLanguage }, adjustable: true,
                  options: function() { return page.languages.slice() },
                  choose: function(i) { settings.metadataLanguage = page.languages[i] },
                  adjust: function(dir) {
@@ -126,21 +126,21 @@ LibraryPage {
     function playbackRows() {
         let r = []
         r.push({ header: true, label: qsTr("Playback"), icon: "play" })
-        r.push({ label: qsTr("Subtitle languages"), defaultText: "en,eng", changed: function() { return settings.subtitleLanguages !== "en,eng" }, value: function() { return settings.subtitleLanguages || qsTr("Any") },
+        r.push({ label: qsTr("Subtitle languages"), defaultText: "en,eng", changed: function() { return settings.subtitleLanguages !== "en,eng" }, reset: function() { settings.subtitleLanguages = "en,eng" }, value: function() { return settings.subtitleLanguages || qsTr("Any") },
                  detail: qsTr("Language codes, best first, separated by commas. Example: en,uk"),
                  action: function() { editor.edit(qsTr("Subtitle languages"), settings.subtitleLanguages, function(v) { settings.subtitleLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Audio languages"), defaultText: "en,eng", changed: function() { return settings.audioLanguages !== "en,eng" }, value: function() { return settings.audioLanguages || qsTr("Original language") },
+        r.push({ label: qsTr("Audio languages"), defaultText: "en,eng", changed: function() { return settings.audioLanguages !== "en,eng" }, reset: function() { settings.audioLanguages = "en,eng" }, value: function() { return settings.audioLanguages || qsTr("Original language") },
                  action: function() { editor.edit(qsTr("Audio languages"), settings.audioLanguages, function(v) { settings.audioLanguages = v.replace(/\s+/g, "") }) } })
-        r.push({ label: qsTr("Autoplay next episode"), defaultText: qsTr("On"), changed: function() { return settings.autoplayNext !== true }, toggle: function() { return settings.autoplayNext },
+        r.push({ label: qsTr("Autoplay next episode"), defaultText: qsTr("On"), changed: function() { return settings.autoplayNext !== true }, reset: function() { settings.autoplayNext = true }, toggle: function() { return settings.autoplayNext },
                  action: function() { settings.autoplayNext = !settings.autoplayNext } })
-        r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, toggle: function() { return settings.skipIntro },
+        r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, reset: function() { settings.skipIntro = false }, toggle: function() { return settings.skipIntro },
                  detail: qsTr("Works when the video marks where the intro ends."),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
-        r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, toggle: function() { return settings.pauseWhenAway },
+        r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, reset: function() { settings.pauseWhenAway = true }, toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pauses when you open the Steam menu or another app. Resumes when you return."),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
         // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
-        r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, adjustable: true,
+        r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, reset: function() { settings.subFont = "dejavu" }, adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("Applies to simple subtitles. Fancy subtitles keep their own font."),
                  options: function() { return page.subFonts.map(function(f) { return f.name }) },
@@ -151,7 +151,7 @@ LibraryPage {
                      settings.subFont = n
                      return true
                  } })
-        r.push({ label: qsTr("Subtitle size"), defaultText: "100%", changed: function() { return settings.subScale !== 1.0 }, adjustable: true,
+        r.push({ label: qsTr("Subtitle size"), defaultText: "100%", changed: function() { return settings.subScale !== 1.0 }, reset: function() { settings.subScale = 1.0 }, adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
                  adjust: function(dir) {
                      const v = Math.round((settings.subScale + dir * 0.1) * 10) / 10
@@ -159,7 +159,7 @@ LibraryPage {
                      settings.subScale = v
                      return true
                  } })
-        r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, adjustable: true,
+        r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, reset: function() { settings.subLeading = 1.4 }, adjustable: true,
                  value: function() { return settings.subLeading.toFixed(2) },
                  detail: qsTr("How far apart lines sit. Higher means more space."),
                  adjust: function(dir) {
@@ -168,7 +168,7 @@ LibraryPage {
                      settings.subLeading = v
                      return true
                  } })
-        r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, adjustable: true,
+        r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, reset: function() { settings.subLift = 7 }, adjustable: true,
                  value: function() { return settings.subLift + "%" },
                  detail: qsTr("How high subtitles sit above the bottom edge. 0% is the very bottom."),
                  adjust: function(dir) {
@@ -177,7 +177,7 @@ LibraryPage {
                      settings.subLift = v
                      return true
                  } })
-        r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, adjustable: true,
+        r.push({ label: qsTr("Volume button"), defaultText: qsTr("Auto"), changed: function() { return settings.volumeButton !== "auto" }, reset: function() { settings.volumeButton = "auto" }, adjustable: true,
                  value: function() { return settings.volumeButton === "on" ? qsTr("Show") : settings.volumeButton === "off" ? qsTr("Hide") : qsTr("Auto") },
                  detail: qsTr("Shows a volume button in the player. Auto hides it from the couch, where the remote sets volume."),
                  options: function() { return [qsTr("Auto"), qsTr("Show"), qsTr("Hide")] },
@@ -188,7 +188,7 @@ LibraryPage {
                      settings.volumeButton = n
                      return true
                  } })
-        r.push({ label: qsTr("Night mode"), defaultText: qsTr("Off"), changed: function() { return settings.nightMode !== false }, toggle: function() { return settings.nightMode },
+        r.push({ label: qsTr("Night mode"), defaultText: qsTr("Off"), changed: function() { return settings.nightMode !== false }, reset: function() { settings.nightMode = false }, toggle: function() { return settings.nightMode },
                  detail: qsTr("Evens out loud and quiet scenes. Also in the player's Audio menu."),
                  action: function() { settings.nightMode = !settings.nightMode } })
         return r
@@ -213,7 +213,7 @@ LibraryPage {
     function appearanceRows() {
         let r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
-        r.push({ label: qsTr("Accent color"), defaultText: qsTr("Amber"), changed: function() { return settings.accentColor !== "amber" }, adjustable: true,
+        r.push({ label: qsTr("Accent color"), defaultText: qsTr("Amber"), changed: function() { return settings.accentColor !== "amber" }, reset: function() { settings.accentColor = "amber" }, adjustable: true,
                  value: function() { return Theme.accentEntry(settings.accentColor).t },
                  detail: qsTr("Highlights, progress bars and the main buttons"),
                  options: function() { return Theme.accents.map(function(a) { return a.t }) },
@@ -229,10 +229,10 @@ LibraryPage {
                      let ks = Theme.accents.map(function(a) { return a.k })
                      settings.accentColor = Theme.cycle(ks, Theme.accentEntry(settings.accentColor).k, 1)
                  } })
-        r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, toggle: function() { return settings.coverTitles },
+        r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, reset: function() { settings.coverTitles = true }, toggle: function() { return settings.coverTitles },
                  detail: qsTr("Turn off to show only covers."),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
-        r.push({ label: qsTr("Interface size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, adjustable: true,
+        r.push({ label: qsTr("Interface size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, reset: function() { settings.textSize = "auto" }, adjustable: true,
                  value: function() {
                      const k = settings.textSize || "auto"
                      return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
@@ -246,7 +246,7 @@ LibraryPage {
                      settings.textSize = n
                      return true
                  } })
-        r.push({ label: qsTr("Viewing distance"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, adjustable: true,
+        r.push({ label: qsTr("Viewing distance"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, reset: function() { settings.display = "auto" }, adjustable: true,
                  value: function() { return settings.display === "couch" ? qsTr("Couch") : settings.display === "desk" ? qsTr("Desk") : settings.display === "close" ? qsTr("Close") : qsTr("Auto") },
                  detail: qsTr("How far you sit from the screen. Auto reads the connected screen: Close on a handheld's own screen, Couch on a TV. It sets the interface size, TV safe area and volume button for you."),
                  options: function() { return [qsTr("Auto"), qsTr("Close"), qsTr("Desk"), qsTr("Couch")] },
@@ -257,7 +257,7 @@ LibraryPage {
                      settings.display = n
                      return true
                  } })
-        r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, adjustable: true,
+        r.push({ label: qsTr("TV safe area"), defaultText: qsTr("Auto"), changed: function() { return settings.tvSafeArea !== "auto" }, reset: function() { settings.tvSafeArea = "auto" }, adjustable: true,
                  value: function() { return settings.tvSafeArea === "on" ? qsTr("On") : settings.tvSafeArea === "off" ? qsTr("Off") : qsTr("Auto") },
                  detail: qsTr("Keeps text away from edges some TVs cut off. Auto turns it on from the couch."),
                  options: function() { return [qsTr("Auto"), qsTr("On"), qsTr("Off")] },
@@ -268,7 +268,7 @@ LibraryPage {
                      settings.tvSafeArea = n
                      return true
                  } })
-        r.push({ label: qsTr("Covers per row"), defaultText: qsTr("Auto"), changed: function() { return settings.coverColumns !== 0 }, adjustable: true,
+        r.push({ label: qsTr("Covers per row"), defaultText: qsTr("Auto"), changed: function() { return settings.coverColumns !== 0 }, reset: function() { settings.coverColumns = 0 }, adjustable: true,
                  value: function() { return settings.coverColumns === 0 ? qsTr("Auto") : String(settings.coverColumns) },
                  detail: qsTr("How many covers fit across. Auto picks for your screen; a small screen shows fewer than you ask for."),
                  options: function() { return [qsTr("Auto"), "5", "6", "7", "8", "9"] },
@@ -280,16 +280,16 @@ LibraryPage {
                      return true
                  } })
         if (!gamingMode)
-            r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, toggle: function() { return app.visibility === Window.FullScreen },
+            r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, reset: function() { if (app.visibility !== Window.FullScreen) app.toggleFullScreen() }, toggle: function() { return app.visibility === Window.FullScreen },
                      detail: qsTr("Turn off to use a movable window. F11 switches it anywhere."),
                      action: function() { app.toggleFullScreen() } })
-        r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, toggle: function() { return settings.uiSounds },
+        r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, reset: function() { settings.uiSounds = true }, toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds when you move, choose, or get a notice. In the player, only while paused."),
                  action: function() { settings.uiSounds = !settings.uiSounds } })
-        r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, toggle: function() { return settings.reduceMotion },
+        r.push({ label: qsTr("Reduce motion"), defaultText: qsTr("Off"), changed: function() { return settings.reduceMotion !== false }, reset: function() { settings.reduceMotion = false }, toggle: function() { return settings.reduceMotion },
                  detail: qsTr("Fade screens in instead of sliding or zooming."),
                  action: function() { settings.reduceMotion = !settings.reduceMotion } })
-        r.push({ label: qsTr("High contrast"), defaultText: qsTr("Off"), changed: function() { return settings.highContrast !== false }, toggle: function() { return settings.highContrast },
+        r.push({ label: qsTr("High contrast"), defaultText: qsTr("Off"), changed: function() { return settings.highContrast !== false }, reset: function() { settings.highContrast = false }, toggle: function() { return settings.highContrast },
                  detail: qsTr("Brighter text and lines, and darker shading behind text on pictures."),
                  action: function() { settings.highContrast = !settings.highContrast } })
         r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
@@ -303,10 +303,10 @@ LibraryPage {
     function inputRows() {
         let r = []
         r.push({ header: true, label: qsTr("Remote and controller"), icon: "keyboard" })
-        r.push({ label: qsTr("Ask before quitting"), defaultText: qsTr("On"), changed: function() { return settings.confirmQuit !== true }, toggle: function() { return settings.confirmQuit },
+        r.push({ label: qsTr("Ask before quitting"), defaultText: qsTr("On"), changed: function() { return settings.confirmQuit !== true }, reset: function() { settings.confirmQuit = true }, toggle: function() { return settings.confirmQuit },
                  detail: qsTr("B on the home screen asks before closing the app. Off closes it at once."),
                  action: function() { settings.confirmQuit = !settings.confirmQuit } })
-        r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, toggle: function() { return settings.cecEnabled },
+        r.push({ label: qsTr("HDMI-CEC TV remote"), defaultText: qsTr("On"), changed: function() { return settings.cecEnabled !== true }, reset: function() { settings.cecEnabled = true }, toggle: function() { return settings.cecEnabled },
                  detail: function() { return cec.status }, action: function() { settings.cecEnabled = !settings.cecEnabled } })
         r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
         return r
@@ -314,10 +314,10 @@ LibraryPage {
     function experimentRows() {
         let r = []
         r.push({ header: true, label: qsTr("Experiments"), icon: "flask", note: qsTr("These may change or go away") })
-        r.push({ label: qsTr("Favorites tab"), defaultText: qsTr("Off"), changed: function() { return settings.favoritesTab }, toggle: function() { return settings.favoritesTab },
+        r.push({ label: qsTr("Favorites tab"), defaultText: qsTr("Off"), changed: function() { return settings.favoritesTab }, reset: function() { settings.favoritesTab = false }, toggle: function() { return settings.favoritesTab },
                  detail: qsTr("Adds a tab after All with the titles you marked as favorites."),
                  action: function() { settings.favoritesTab = !settings.favoritesTab } })
-        r.push({ label: qsTr("Hide All tab"), defaultText: qsTr("Off"), changed: function() { return settings.hideAllTab }, toggle: function() { return settings.hideAllTab },
+        r.push({ label: qsTr("Hide All tab"), defaultText: qsTr("Off"), changed: function() { return settings.hideAllTab }, reset: function() { settings.hideAllTab = false }, toggle: function() { return settings.hideAllTab },
                  detail: qsTr("Home opens on the first tab that is left."),
                  action: function() { settings.hideAllTab = !settings.hideAllTab } })
         return r
@@ -353,6 +353,20 @@ LibraryPage {
     }
     property int section: 0
     readonly property var current: sections[Math.min(section, sections.length - 1)] || ({ title: "", rows: [] })
+    // Rows of the section on show that differ from their default, and putting them back (after asking).
+    readonly property var changedRows: current.rows.filter(function(r) { return r.changed && r.changed() })
+    function resetSection() {
+        const rows = page.changedRows
+        if (rows.length === 0) return
+        const title = page.current.title
+        app.confirm(qsTr("Reset %1 to defaults?").arg(title), rows.map(function(r) { return r.label }).join("\n"), [
+            { text: qsTr("Reset"), action: function() {
+                rows.forEach(function(r) { if (r.reset) r.reset() })
+                app.toast(qsTr("%1 reset to defaults").arg(title))
+                rowList.forceActiveFocus()
+            } },
+            { text: qsTr("Cancel"), action: null } ], null, { plain: true })
+    }
     function goSection(i) {
         if (i < 0 || i >= sections.length || i === section) return
         section = i
@@ -496,6 +510,18 @@ LibraryPage {
             }
         }
 
+        // Back to the defaults, only while something in this section differs.
+        Button {
+            id: defaultsBtn
+            visible: page.changedRows.length > 0
+            x: pane.listX + pane.listWidth - width
+            y: paneHead.y
+            text: qsTr("Use defaults")
+            onActivated: page.resetSection()
+            Keys.onDownPressed: rowList.forceActiveFocus()
+            onVisibleChanged: if (!visible && activeFocus) rowList.forceActiveFocus()
+        }
+
         FormList {
             id: rowList
             x: pane.listX
@@ -508,6 +534,7 @@ LibraryPage {
             preferredHighlightEnd: height * 0.7
             highlightRangeMode: ListView.ApplyRange
             onBack: nav.forceActiveFocus()
+            onUpFromTop: if (defaultsBtn.visible) defaultsBtn.forceActiveFocus()
         }
     }
 

@@ -6,6 +6,7 @@ import QtQuick
 ListView {
     id: formList
     signal back()
+    signal upFromTop()   // ▲ on the first row
     property bool onRemove: false   // the current row's Remove button has the focus
     // Rows are rebuilt when library folders change, and a new model resets the list to the top: go back to the row the
     // user was on.
@@ -44,7 +45,7 @@ ListView {
     }
     function goBack() { onRemove = false; back() }
 
-    Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1
+    Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1; else upFromTop()
     Keys.onDownPressed: if (currentIndex < count - 1) currentIndex = keepIndex = currentIndex + 1
     Keys.onLeftPressed: {
         const r = row()

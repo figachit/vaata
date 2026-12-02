@@ -445,6 +445,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
 - **Experiments in Settings** hold switches to try before deciding: a Favorites tab after All, and hiding the All tab. Search and Move to category are unchanged. Browse all opens Movies when All is hidden, so it never lands on an empty Favorites tab.
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: Interface size Auto is Default, Default, Large; TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
+- **Use defaults** sits at the right of a Settings section's title, shown only while something in it differs from its default; it asks first and lists what goes back. ▲ from the first row reaches it.
 - **Named choices pop out** in a list under their pill, not in a dialog, with the colour dot for the accent colours.
 - **Season tabs** are the same pills as Home's categories, not Android TV's bar-indicator tabs.
 - **High contrast** is a setting, off by default.

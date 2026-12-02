@@ -28,6 +28,7 @@ TestCase {
 
     FormList { id: list; width: 800; height: 560; focus: true }
     SignalSpy { id: backs; target: list; signalName: "back" }
+    SignalSpy { id: ups; target: list; signalName: "upFromTop" }
 
     function init() {
         calls = []
@@ -38,6 +39,7 @@ TestCase {
         list.currentIndex = 0
         list.forceActiveFocus()
         backs.clear()
+        ups.clear()
     }
     function removeButton() {
         function find(item) {
@@ -164,6 +166,15 @@ TestCase {
         verify(list.currentIndex >= 0 && list.currentIndex < list.count)
         keyClick(Qt.Key_Down)
         compare(list.currentIndex, 1)
+    }
+    function test_upFromTopSaysSo() {
+        keyClick(Qt.Key_Up)
+        compare(ups.count, 1)
+        compare(list.currentIndex, 0)
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Up)
+        compare(ups.count, 1, "not from the second row")
+        compare(list.currentIndex, 0)
     }
     function test_f2StillRemoves() {
         keyClick(Qt.Key_F2)
