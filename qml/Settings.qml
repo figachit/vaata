@@ -245,23 +245,23 @@ LibraryPage {
         r.push({ label: qsTr("Titles under covers"), defaultText: qsTr("On"), changed: function() { return settings.coverTitles !== true }, reset: function() { settings.coverTitles = true }, toggle: function() { return settings.coverTitles },
                  detail: qsTr("Turn off to show only covers."),
                  action: function() { settings.coverTitles = !settings.coverTitles } })
-        r.push({ label: qsTr("Interface size"), defaultText: qsTr("Auto"), changed: function() { return settings.textSize !== "auto" }, reset: function() { settings.textSize = "auto" }, adjustable: true,
+        r.push({ label: qsTr("Interface size"), defaultText: qsTr("Default"), changed: function() { return settings.textSize !== "default" }, reset: function() { settings.textSize = "default" }, adjustable: true,
                  value: function() {
-                     const k = settings.textSize || "auto"
-                     return k === "default" ? qsTr("Default") : k === "large" ? qsTr("Large") : k === "larger" ? qsTr("Larger") : qsTr("Auto")
+                     const k = settings.textSize
+                     return k === "smaller" ? qsTr("Smaller") : k === "larger" ? qsTr("Larger") : k === "largest" ? qsTr("Largest") : qsTr("Default")
                  },
-                 detail: qsTr("Larger is easier to read from far away. Auto uses Large from the couch and Default nearer."),
-                 options: function() { return [qsTr("Auto"), qsTr("Default"), qsTr("Large"), qsTr("Larger")] },
-                 choose: function(i) { settings.textSize = ["auto", "default", "large", "larger"][i] },
+                 detail: qsTr("A step smaller or larger than your viewing distance suggests."),
+                 options: function() { return [qsTr("Smaller"), qsTr("Default"), qsTr("Larger"), qsTr("Largest")] },
+                 choose: function(i) { settings.textSize = ["smaller", "default", "larger", "largest"][i] },
                  adjust: function(dir) {
-                     const n = page.stepKey(["auto", "default", "large", "larger"], settings.textSize || "auto", dir)
+                     const n = page.stepKey(["smaller", "default", "larger", "largest"], settings.textSize || "default", dir)
                      if (n === null) return false
                      settings.textSize = n
                      return true
                  } })
         r.push({ label: qsTr("Viewing distance"), defaultText: qsTr("Auto"), changed: function() { return settings.display !== "auto" }, reset: function() { settings.display = "auto" }, adjustable: true,
                  value: function() { return settings.display === "couch" ? qsTr("Couch") : settings.display === "desk" ? qsTr("Desk") : settings.display === "close" ? qsTr("Close") : qsTr("Auto") },
-                 detail: qsTr("How far you sit from the screen. Auto reads the connected screen: Close on a handheld's own screen, Couch on a TV. It sets the interface size, TV safe area and volume button for you."),
+                 detail: qsTr("How far you sit from the screen. Auto reads the connected screen: Close on a handheld's own screen, Couch on a TV. It sets the base interface size, TV safe area and volume button for you."),
                  options: function() { return [qsTr("Auto"), qsTr("Close"), qsTr("Desk"), qsTr("Couch")] },
                  choose: function(i) { settings.display = ["auto", "close", "desk", "couch"][i] },
                  adjust: function(dir) {
@@ -344,7 +344,7 @@ LibraryPage {
         r.push({ label: "Qt", value: function() { return about.qtVersion() } })
         r.push({ label: qsTr("Licenses and credits"), value: function() { return "" }, action: function() { creditsDialog.open() } })
         // What the app saw of the screen, for working out why a TV looks wrong.
-        r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + app.textSize },
+        r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + Theme.textScale.toFixed(1) },
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
         r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("External screen") : qsTr("Built-in screen") },
                  detail: displayInfo.reason })

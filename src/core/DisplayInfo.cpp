@@ -41,6 +41,20 @@ QString DisplayInfo::distance() const
     return distanceFor(m_settings->display(), m_verdict.tv);
 }
 
+double DisplayInfo::textScaleFor(const QString &distance, const QString &size)
+{
+    const double base = distance == QLatin1String("couch") ? 1.1 : 1.0;
+    double step = 0.0;
+    if (size == QLatin1String("smaller"))
+        step = -0.1;
+    else if (size == QLatin1String("larger"))
+        step = 0.1;
+    else if (size == QLatin1String("largest"))
+        step = 0.2;
+    // Rounded to a tenth: the steps are decimal ones and the callers compare them.
+    return qBound(0.8, qRound((base + step) * 10) / 10.0, 1.4);
+}
+
 QString DisplayInfo::distanceFor(const QString &setting, bool detectedTv)
 {
     if (setting == QLatin1String("close") || setting == QLatin1String("desk") || setting == QLatin1String("couch"))

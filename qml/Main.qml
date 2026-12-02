@@ -38,11 +38,9 @@ Window {
     readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && distance !== "couch")
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 0.05 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    // Interface size: Auto is Large from the couch and Default nearer. Larger is 1.2 (see Theme.fs for what each role takes of it).
-    readonly property string textSize: settings.textSize === "auto" || !settings.textSize
-                                       ? (distance === "couch" ? "large" : "default") : settings.textSize
+    // The text scale: the distance's base (a little bigger from the couch) plus the Interface size's step. See DisplayInfo.
     Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close", Theme.scale) }
-    Binding { target: Theme; property: "textScale"; value: app.textSize === "larger" ? 1.2 : app.textSize === "large" ? 1.1 : 1.0 }
+    Binding { target: Theme; property: "textScale"; value: displayInfo.textScaleFor(app.distance, settings.textSize) }
 
     // Always the title page; an episode opens its show's, on that episode.
     function openCard(card) { stack.push(detailsComp, { type: card.type, itemId: card.id }) }

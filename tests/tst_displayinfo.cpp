@@ -5,6 +5,7 @@
 
 #include "core/AppSettings.h"
 #include "core/DisplayInfo.h"
+#include <QSettings>
 #include <QStandardPaths>
 
 // Handheld or TV, worked out from a copy of the kernel's display connectors made here.
@@ -52,6 +53,51 @@ private slots:
             QCOMPARE(DisplayInfo::distanceFor(s, true), QStringLiteral("couch"));
             QCOMPARE(DisplayInfo::distanceFor(s, false), QStringLiteral("close"));
         }
+    }
+
+    // The text scale is the distance's base plus the size's step, kept in range.
+    void textScaleByDistanceAndSize()
+    {
+        QCOMPARE(DisplayInfo::textScaleFor("close", "default"), 1.0);
+        QCOMPARE(DisplayInfo::textScaleFor("desk", "default"), 1.0);
+        QCOMPARE(DisplayInfo::textScaleFor("couch", "default"), 1.1);
+        QCOMPARE(DisplayInfo::textScaleFor("couch", "largest"), 1.3);
+        QCOMPARE(DisplayInfo::textScaleFor("close", "smaller"), 0.9);
+        QCOMPARE(DisplayInfo::textScaleFor("close", "larger"), 1.1);
+        QCOMPARE(DisplayInfo::textScaleFor("close", "nonsense"), 1.0);
+        QCOMPARE(DisplayInfo::textScaleFor("nowhere", "default"), 1.0);
+        for (const QString &d : {QStringLiteral("close"), QStringLiteral("desk"), QStringLiteral("couch")}) {
+            for (const QString &s :
+                 {QStringLiteral("smaller"), QStringLiteral("default"), QStringLiteral("larger"), QStringLiteral("largest")}) {
+                const double v = DisplayInfo::textScaleFor(d, s);
+                QVERIFY2(v >= 0.8 && v <= 1.4, qPrintable(d + " " + s));
+            }
+        }
+    }
+
+    // Interface size was Auto, Default, Large or Larger (absolute); it is now a step from the distance's base, once.
+    void oldTextSizesMigrate()
+    {
+        const QList<QPair<QString, QString>> cases{
+            {"auto", "default"}, {"default", "default"}, {"large", "larger"}, {"larger", "largest"}};
+        for (const auto &c : cases) {
+            {
+                QSettings raw;
+                raw.setValue("ui/textSize", c.first);
+                raw.remove("ui/textSizeMigrated");
+            }
+            AppSettings a;
+            QCOMPARE(a.textSize(), c.second);
+            AppSettings again; // a second start must not step "larger" up to "largest"
+            QCOMPARE(again.textSize(), c.second);
+        }
+        {
+            QSettings raw;
+            raw.remove("ui/textSize");
+            raw.remove("ui/textSizeMigrated");
+        }
+        AppSettings fresh;
+        QCOMPARE(fresh.textSize(), QStringLiteral("default"));
     }
 
     // What the old Display setting held becomes the distance it meant, once.

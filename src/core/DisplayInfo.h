@@ -43,6 +43,8 @@ public:
     QString distance() const;
     // The distance for a Viewing distance setting and a TV verdict. Auto never gives "desk".
     static QString distanceFor(const QString &setting, bool detectedTv);
+    // The text scale: the distance's base (Couch a little bigger) plus the Interface size's step, kept in range.
+    Q_INVOKABLE static double textScaleFor(const QString &distance, const QString &size);
     bool detectedTv() const { return m_verdict.tv; }
     QString reason() const { return m_verdict.reason; }
     QString device() const { return m_device; }

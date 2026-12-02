@@ -152,8 +152,8 @@ Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), 
 ### Text size and big screens
 
 A font size is `Theme.fs(v, share)`, never `px()` directly: `round(px(v) × textScale^share)`. Settings → Appearance →
-Interface size: Default 1.0, Large 1.1, Larger 1.2; Auto is Large from the couch (see Viewing distance, below) and Default
-nearer. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
+Interface size is a step from the base the viewing distance gives (1.0, and 1.1 from the couch; see Viewing distance,
+below): Smaller -0.1, Default, Larger +0.1, Largest +0.2, kept between 0.8 and 1.4. A role takes a share of the text size: caption and body all of it (share 1, read from a distance), titles
 0.75, page and display 0.5 (already big).
 
 | | Deck | 1080p, Large | 4K, Large |
@@ -444,7 +444,7 @@ replaces one, edit its line. Newest changes are in the commit history.
   confirmation), another ◀ goes back to the categories.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
 - **Experiments in Settings** hold switches to try before deciding: a Favorites tab after All, and hiding the All tab. Search and Move to category are unchanged. Browse all opens Movies when All is hidden, so it never lands on an empty Favorites tab.
-- **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: Interface size Auto is Default, Default, Large; TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
+- **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
 - **A missing TMDB key is a notice, not a dot:** a pill among Home's notices, "Add a TMDB key to get covers and info", that opens Settings on the key row and goes once the key works.
 - **Hover hints name what a hold does and nothing else** ("Hold for menu", "Hold for sort and filter", "Hold for season actions"): a small pill under the pointer after it rests 0.8 s on a poster, a Home category tab, a season tab or an episode, only while the mouse is in use. Not for obvious controls, and never with keys, a controller or touch.
 - **Text fields take the mouse:** a click puts the caret there, a drag selects, a double click selects a word, Shift+click and Shift+arrows extend, Ctrl+A selects all, Ctrl+C and Ctrl+X copy and cut, and typing, Backspace, Delete or a paste replace the selection.
@@ -488,7 +488,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Covers follow the screen, not the text size**: seven across on a TV by default, though Android TV suggests about five. Settings,
   Appearance, "Covers per row" (Auto, 5 to 8) lets people choose; a count the screen can't fit is held back, never squeezed.
 - **TV safe area:** 5% at the sides, as Android TV; top and bottom keep tvOS's 60 pt.
-- **Viewing distance** (Auto, Close, Desk, Couch; it replaced Display) decides the Auto of interface size, TV safe area and volume button together, since all three
+- **Viewing distance** (Auto, Close, Desk, Couch; it replaced Display) decides the base interface size and the Auto of TV safe area and volume button together, since all three
   follow how far you sit (the line above gives each). Auto reads the kernel's display connectors (an external screen alone, or the only one showing, means Couch; only
   the built-in panel means Close; a sleeping screen never changes the answer), not the pixel count or ppi: under gamescope Qt reports a made-up 96 ppi, and a TV can
   have the Deck's resolution. The screen size is the fallback when the connectors can't be read. Settings, About shows what

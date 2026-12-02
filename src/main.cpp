@@ -93,11 +93,9 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("displayInfo", &displayInfo);
     ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
 
-    // Larger text also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
+    // Larger text (a scale of 1.1 or more) also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
     auto applyTextWeight = [&settings, &displayInfo]() {
-        const QString size = settings.textSize();
-        const bool larger = size == QLatin1String("large") || size == QLatin1String("larger")
-            || (size != QLatin1String("default") && displayInfo.distance() == QLatin1String("couch"));
+        const bool larger = DisplayInfo::textScaleFor(displayInfo.distance(), settings.textSize()) >= 1.1;
         QFont font(QStringLiteral("Inter"));
         font.setWeight(larger ? QFont::Medium : QFont::Normal);
         QGuiApplication::setFont(font);

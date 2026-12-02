@@ -12,6 +12,18 @@ AppSettings::AppSettings(QObject *parent)
         m_s.setValue("ui/display", QStringLiteral("close"));
     else if (display == QLatin1String("tv"))
         m_s.setValue("ui/display", QStringLiteral("couch"));
+    // Interface size was Auto, Default, Large or Larger (absolute sizes); it is now a step from the distance's base: Smaller,
+    // Default, Larger or Largest. Moved over once (the old "larger" is "largest" now, so it must not run twice).
+    if (!m_s.value("ui/textSizeMigrated", false).toBool()) {
+        const QString size = m_s.value("ui/textSize").toString();
+        if (size == QLatin1String("large"))
+            m_s.setValue("ui/textSize", QStringLiteral("larger"));
+        else if (size == QLatin1String("larger"))
+            m_s.setValue("ui/textSize", QStringLiteral("largest"));
+        else if (size == QLatin1String("auto"))
+            m_s.setValue("ui/textSize", QStringLiteral("default"));
+        m_s.setValue("ui/textSizeMigrated", true);
+    }
     // Before the position counted from the bottom, it was mpv's sub-pos (100 = bottom, the text 7% above the edge): 7 more for each point lower.
     if (m_s.contains("subs/pos")) {
         if (!m_s.contains("subs/lift"))

@@ -67,7 +67,7 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, favoritesTab, FavoritesTab, "experiments/favoritesTab", false)
     KZ_SETTING(bool, hideAllTab, HideAllTab, "experiments/hideAllTab", false)
     // Text size: "auto" (larger on a TV, default on the Deck's own screen), "default", "large", "larger".
-    KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("auto"))
+    KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("default"))
     // Home's category tab, kept between launches.
     KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
     // Pause while the app is not the active one (Steam menu, another app). Play on when it returns.
