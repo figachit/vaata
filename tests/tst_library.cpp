@@ -236,6 +236,35 @@ private slots:
         QVERIFY(!lib.hasCustomArtwork("movie", heat));
     }
 
+    // Favorites list as a collection of their own, without hidden titles.
+    void favoritesAreACollection()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat.1995.mkv", 'a');
+        write(media.path(), "Alien.1979.mkv", 'b');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int heat = card(lib, "Heat").value("id").toInt();
+        QCOMPARE(lib.browseGrid("favorites", {}).size(), 0);
+        lib.toggleFavorite("movie", heat);
+        const QVariantList favorites = lib.browseGrid("favorites", {});
+        QCOMPARE(favorites.size(), 1);
+        QCOMPARE(favorites.first().toMap().value("title").toString(), QStringLiteral("Heat"));
+        QVariantMap counts = lib.gridCounts({{"favorites", QVariantMap()}, {"all", QVariantMap()}});
+        QCOMPARE(counts.value("favorites").toInt(), 1);
+        QCOMPARE(counts.value("all").toInt(), 2);
+        lib.setHidden("movie", heat, true);
+        QCOMPARE(lib.browseGrid("favorites", {}).size(), 0);
+        QCOMPARE(lib.gridCounts({{"favorites", QVariantMap()}}).value("favorites").toInt(), 0);
+        lib.setHidden("movie", heat, false);
+        lib.toggleFavorite("movie", heat);
+        QCOMPARE(lib.browseGrid("favorites", {}).size(), 0);
+    }
+
     void cropIsAnsweredForEveryRequest()
     {
         QTemporaryDir data, media;

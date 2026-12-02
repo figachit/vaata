@@ -29,6 +29,18 @@
 
 using namespace LibraryInternal;
 
+namespace {
+// A grid's collection: everything, the favorites, or a section (movies, shows, other).
+bool matchesCollection(const QVariantMap &card, const QString &what)
+{
+    if (what == QLatin1String("all"))
+        return true;
+    if (what == QLatin1String("favorites"))
+        return card.value("favorite").toBool();
+    return card.value("section").toString() == what;
+}
+} // namespace
+
 QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
 {
     QVariantList out;
@@ -51,7 +63,7 @@ QVariantMap Library::gridCounts(const QVariantMap &optionsByCategory)
         int n = 0;
         for (const QVariant &v : cards) {
             const QVariantMap c = v.toMap();
-            if ((it.key() == "all" || c.value("section").toString() == it.key()) && passesOptions(c, opts))
+            if (matchesCollection(c, it.key()) && passesOptions(c, opts))
                 ++n;
         }
         out.insert(it.key(), n);
@@ -386,7 +398,7 @@ QVariantList Library::collect(const QString &what, bool hiddenOnly)
 {
     QVariantList out;
     for (const QVariant &v : allCards(hiddenOnly))
-        if (what == "all" || v.toMap().value("section").toString() == what)
+        if (matchesCollection(v.toMap(), what))
             out.append(v);
     return out;
 }
