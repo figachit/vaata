@@ -12,6 +12,7 @@ Stepper 1.0 Stepper.qml
 Segmented 1.0 Segmented.qml
 FormRow 1.0 FormRow.qml
 FormList 1.0 FormList.qml
+Select 1.0 Select.qml
 TitleActions 1.0 TitleActions.qml
 HoldMouseArea 1.0 HoldMouseArea.qml
 ArtworkPicker 1.0 ArtworkPicker.qml
