@@ -46,6 +46,7 @@ Item {
                 model: gridSection.keys
                 items: gridSection.page.gridItems
                 showNew: true
+                showFavorite: gridSection.page.gridCategory !== "favorites"
                 shineActive: gridSection.page.browsing
                 onOpened: (card) => app.openCard(card)
                 onUpFromTop: gridSection.page.tabsFocus.forceActiveFocus()

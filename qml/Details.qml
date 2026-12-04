@@ -410,7 +410,7 @@ LibraryPage {
                 required property var modelData
                 required property int index
                 label: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
-                // How many episodes (new ones end the chip in amber; a watched season has its ✓).
+                // How many episodes (the chip turns the accent colour when some are new; a watched season has its ✓).
                 count: !modelData.episodes || modelData.episodes.length === 0 ? "" : modelData.episodes.length
                 news: page.newIn(modelData)
                 chip: true

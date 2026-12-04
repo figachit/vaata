@@ -63,8 +63,8 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, highContrast, HighContrast, "ui/highContrast", false)
     // B on Home asks before closing the app.
     KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
-    // Experiments (Settings): Home without its All tab.
-    KZ_SETTING(bool, hideAllTab, HideAllTab, "experiments/hideAllTab", false)
+    // Experiments (Settings): a Favorites tab first on Home.
+    KZ_SETTING(bool, favoritesTab, FavoritesTab, "experiments/favoritesTab", false)
     // Interface size: "smaller", "default", "larger" or "largest", a step from the base the viewing distance gives.
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("default"))
     // Home's category tab, kept between launches.

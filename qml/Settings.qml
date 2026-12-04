@@ -327,9 +327,9 @@ LibraryPage {
     function experimentRows() {
         let r = []
         r.push({ header: true, label: qsTr("Experiments"), icon: "flask", note: qsTr("These may change or go away") })
-        r.push({ label: qsTr("Hide All tab"), defaultText: qsTr("Off"), changed: function() { return settings.hideAllTab }, reset: function() { settings.hideAllTab = false }, toggle: function() { return settings.hideAllTab },
-                 detail: qsTr("Home opens on Movies instead."),
-                 action: function() { settings.hideAllTab = !settings.hideAllTab } })
+        r.push({ label: qsTr("Favorites tab"), defaultText: qsTr("Off"), changed: function() { return settings.favoritesTab }, reset: function() { settings.favoritesTab = false }, toggle: function() { return settings.favoritesTab },
+                 detail: qsTr("Adds a first tab with your favorites, while you have any."),
+                 action: function() { settings.favoritesTab = !settings.favoritesTab } })
         return r
     }
     function aboutRows() {

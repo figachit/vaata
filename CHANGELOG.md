@@ -18,8 +18,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
-- Season tabs show the number of episodes instead of watched of all.
-- A season tab with new episodes shows one chip: the count with an amber "+N" end cap, instead of two chips.
+- Season tabs show the number of episodes instead of watched of all, in the accent colour when some are new.
 - Desktop: the round Search and Settings buttons show their label when the pointer is over them, as they do when focused.
 - The hint bar shows hold actions: Hold A for the title menu, Sort and filter and season actions, on Home, a show's page and Search.
 - Text fields (Search, Settings): click to place the caret, drag or double-click to select, Ctrl+A, Shift+arrows, Ctrl+C and Ctrl+X, and typing over a selection.
@@ -31,8 +30,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 - Settings, About: "Detected display" says Built-in screen or External screen, not Handheld or TV, since a laptop and a Steam Deck look the same to the check.
 - Settings: Viewing distance (Auto, Close, Desk, Couch) replaces Display (Handheld or TV). Interface size (Smaller, Default, Larger, Largest) replaces Text size and is a step from the size the distance suggests. Auto still reads the screen; a saved Large or Larger carries over as Larger or Largest, which on a TV looks one step bigger than before.
 - Settings: every choice among named options (text size, display, subtitle font, accent colour and more) is a pill that pops a list out; numbers keep their ‹ › arrows. A closed select is not changed with the arrows or D-pad: open it first.
-- A Favorites tab first on Home, shown while there are favorites.
-- Settings, Experiments: a switch to hide the All tab.
+- Settings, Experiments: a Favorites tab first on Home, shown while there are favorites. Its covers carry no heart.
 - Desktop: touchpad scrolling now glides and slows to a stop.
 - Artwork: the screen stops redrawing itself once its pictures have loaded.
 - Artwork: clicking a picture no longer makes its row jump.

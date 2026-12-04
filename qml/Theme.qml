@@ -74,11 +74,10 @@ QtObject {
     readonly property var categories: [{ k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") },
                                        { k: "other", t: qsTr("Other") }]
     readonly property var allCategories: [{ k: "all", t: qsTr("All") }].concat(categories)
-    // Home's tabs: Favorites first while there are any, All (unless hidden), then the categories.
-    function homeCategories(favorites, hideAll) {
+    // Home's tabs: Favorites first (when asked for), then All and the categories.
+    function homeCategories(favorites) {
         return (favorites ? [{ k: "favorites", t: qsTr("Favorites") }] : [])
-            .concat(hideAll ? [] : [{ k: "all", t: qsTr("All") }])
-            .concat(categories)
+            .concat(allCategories)
     }
 
     // A metadata line (e.g. "2020 · 1h 25m · ★ 6.6 · Drama") as styled text:

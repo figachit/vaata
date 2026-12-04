@@ -9,6 +9,7 @@ GridView {
     property bool menuOnTap: false
     property real cardOpacity: 1
     property bool showNew: false
+    property bool showFavorite: true   // the heart (off where everything is a favorite)
     property bool shineActive: false
     readonly property CoverGridLayout layout: CoverGridLayout { span: grid.span }
     readonly property int columns: layout.columns
@@ -77,6 +78,7 @@ GridView {
             showLabel: grid.layout.labels
             card: grid.items[cell.index] || ({})
             showNew: grid.showNew
+            showFavorite: grid.showFavorite
             newWord: false
             shineActive: grid.shineActive
             shineDelay: Math.min(cell.index, 12) * 50   // a light stagger, capped

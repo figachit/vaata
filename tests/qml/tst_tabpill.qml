@@ -2,8 +2,8 @@ import QtQuick
 import QtTest
 import KinazalaUnderTest
 
-// A tab with new episodes shows one chip: the count with an amber "+N" end cap, not a second chip. Without a count chip
-// the news is a chip of its own.
+// A tab with a count chip: new episodes only turn the chip to the accent. The number stays the total, and there is no
+// second chip.
 TestCase {
     id: tc
     name: "TabPill"
@@ -12,38 +12,39 @@ TestCase {
     visible: true
     when: windowShown
 
-    Component { id: pillComp; TabPill { label: "Season 2"; chip: true } }
+    Component { id: pillComp; TabPill { label: "Season 2"; chip: true; count: "8" } }
 
-    // The chips drawn inside the pill, by their size.
-    function chips(pill) {
-        const found = []
-        const walk = function(item) {
-            for (let i = 0; i < item.children.length; ++i) {
-                const c = item.children[i]
-                if (c.visible && c.height === Theme.chipH && c.radius !== undefined) found.push(c)
-                walk(c)
-            }
+    // The visible chips and the texts drawn inside the pill.
+    function walk(item, chips, texts) {
+        for (let i = 0; i < item.children.length; ++i) {
+            const c = item.children[i]
+            if (!c.visible) continue
+            if (c.height === Theme.chipH && c.radius !== undefined) chips.push(c)
+            if (c.text !== undefined && c.text !== "") texts.push(c.text)
+            walk(c, chips, texts)
         }
-        walk(pill)
-        return found
+    }
+    function read(props) {
+        const p = createTemporaryObject(pillComp, tc, props)
+        wait(Theme.anim + 80)
+        const chips = [], texts = []
+        walk(p, chips, texts)
+        return { chips: chips, texts: texts }
     }
 
-    function test_newsJoinsTheCountChip() {
-        const p = createTemporaryObject(pillComp, tc, { count: "1/8", news: 2 })
-        verify(p.capped)
-        wait(50)
-        // One top-level chip holds the count and the cap; the old separate badge is not there.
-        const top = chips(p).filter(function(c) { return c.width > Theme.chipH })
-        compare(top.length >= 1, true)
-        const plain = createTemporaryObject(pillComp, tc, { count: "1/8" })
-        verify(!plain.capped)
-        wait(50)
-        verify(top[0].width > chips(plain)[0].width, "the chip is wider with the cap")
+    function test_newEpisodesTurnTheChipToTheAccent() {
+        const r = read({ news: 2 })
+        compare(r.chips.length, 1)
+        verify(Qt.colorEqual(r.chips[0].color, Theme.accent))
+        compare(r.texts, ["Season 2", "8"])
     }
-
-    function test_noCapWithoutNewsOrWithoutChip() {
-        verify(!createTemporaryObject(pillComp, tc, { count: "1/8", news: 0 }).capped)
-        verify(!createTemporaryObject(pillComp, tc, { count: "1/8", news: 2, chip: false }).capped)
-        verify(!createTemporaryObject(pillComp, tc, { count: "", news: 2 }).capped, "news with no count stays its own chip")
+    function test_theSameInEveryState() {
+        for (const props of [{ news: 2, sel: true }, { news: 2, sel: true, lit: true }])
+            verify(Qt.colorEqual(read(props).chips[0].color, Theme.accent))
+    }
+    function test_noNewEpisodesNoAccent() {
+        const r = read({ news: 0 })
+        compare(r.chips.length, 1)
+        verify(!Qt.colorEqual(r.chips[0].color, Theme.accent))
     }
 }
