@@ -74,10 +74,10 @@ QtObject {
     readonly property var categories: [{ k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") },
                                        { k: "other", t: qsTr("Other") }]
     readonly property var allCategories: [{ k: "all", t: qsTr("All") }].concat(categories)
-    // Home's tabs: All (unless hidden), the Favorites experiment after it, then the categories.
+    // Home's tabs: Favorites first while there are any, All (unless hidden), then the categories.
     function homeCategories(favorites, hideAll) {
-        return (hideAll ? [] : [{ k: "all", t: qsTr("All") }])
-            .concat(favorites ? [{ k: "favorites", t: qsTr("Favorites") }] : [])
+        return (favorites ? [{ k: "favorites", t: qsTr("Favorites") }] : [])
+            .concat(hideAll ? [] : [{ k: "all", t: qsTr("All") }])
             .concat(categories)
     }
 

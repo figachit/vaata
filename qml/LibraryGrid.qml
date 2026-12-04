@@ -77,16 +77,14 @@ Item {
         readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
         readonly property bool filtered: show !== "" || !!opts.genre || !!opts.decade
         readonly property string name: gridSection.page.categories[gridSection.page.categoryIndex(gridSection.page.category)].t
-        readonly property bool favoritesTab: gridSection.page.category === "favorites"
-        art: show === "favorites" || (favoritesTab && !filtered) ? "heart" : filtered ? "search" : "folder"
+        art: show === "favorites" ? "heart" : filtered ? "search" : "folder"
         title: show === "favorites" ? qsTr("No favorites in %1").arg(name)
-             : favoritesTab && !filtered ? qsTr("No favorites yet")
              : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("All caught up in %1").arg(name)
              : filtered ? qsTr("Nothing matches these filters")
              : gridSection.page.category === "movies" ? qsTr("No movies yet")
              : gridSection.page.category === "shows" ? qsTr("No series yet")
              : qsTr("Nothing in Other yet")
-        message: show === "favorites" || (favoritesTab && !filtered) ? qsTr("Hold A on a title, then choose Add to favorites.")
+        message: show === "favorites" ? qsTr("Hold A on a title, then choose Add to favorites.")
                : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("You've watched everything here.")
                : filtered ? ""
                : gridSection.page.category === "other"

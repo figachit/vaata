@@ -132,12 +132,12 @@ TestCase {
     function test_density(data) { compare(Theme.densityFor(data.handheld, data.scale), data.d) }
     function keys(list) { return list.map(function(c) { return c.k }) }
     function test_homeCategoriesDefault() { compare(keys(Theme.homeCategories(false, false)), ["all", "movies", "shows", "other"]) }
-    function test_homeCategoriesFavoritesAfterAll() {
-        compare(keys(Theme.homeCategories(true, false)), ["all", "favorites", "movies", "shows", "other"])
+    function test_homeCategoriesFavoritesFirst() {
+        compare(keys(Theme.homeCategories(true, false)), ["favorites", "all", "movies", "shows", "other"])
     }
     function test_homeCategoriesHideAll() { compare(keys(Theme.homeCategories(false, true)), ["movies", "shows", "other"]) }
     function test_homeCategoriesBoth() { compare(keys(Theme.homeCategories(true, true)), ["favorites", "movies", "shows", "other"]) }
-    function test_homeCategoriesNameFavorites() { compare(Theme.homeCategories(true, false)[1].t, "Favorites") }
+    function test_homeCategoriesNameFavorites() { compare(Theme.homeCategories(true, false)[0].t, "Favorites") }
 
     function test_rowHeightsOnTheDeckSize() {
         const want = [[52, 10, 46], [60, 14, 54], [68, 18, 60]]

@@ -5,7 +5,12 @@ import QtQuick.Controls as QQC
 FocusScope {
     id: home
     readonly property int maxFeatured: 20
-    readonly property var categories: Theme.homeCategories(settings.favoritesTab, settings.hideAllTab)
+    // The Favorites tab is there only while a title is a favorite (updateTabs).
+    property bool hasFavorites: false
+    readonly property var categories: Theme.homeCategories(hasFavorites, settings.hideAllTab)
+    // Where Home starts, and where it goes when its tab is gone: All, or the first category with All hidden. Never
+    // Favorites, which is only where you put it.
+    readonly property string mainCategory: settings.hideAllTab ? Theme.categories[0].k : "all"
     property var featured: []          // cards plus a trailing {type: "more"}
     property var gridItems: []
     // The tab you were on, also after a restart (set once the page is made, see below: a binding would read the setting
@@ -53,6 +58,7 @@ FocusScope {
     property list<string> absentDrives: []
     function refresh() {
         stale = false
+        updateTabs()
         // Not during a scan: it changes the library every 400 ms, and the pill is hidden then. The scan's last change refreshes it.
         if (!library.scanning) absentDrives = library.absentDrives()
         // Titles move as the row is re-ordered, so keep focus on the same title. Back from playback, focus the title just played.
@@ -119,18 +125,18 @@ FocusScope {
         target: library
         function onRevisionChanged() { if (home.onTop) home.refresh(); else home.stale = true }
     }
-    // The Experiments switches in Settings: the tabs follow when Home is shown again. A tab that is gone gives way to the first.
-    function tabsChanged() {
-        if (!categories.some(function(c) { return c.k === category })) {
-            category = categories[0].k
+    // The tabs follow the library (the first or last favorite) and the Hide All experiment.
+    function hasTab(k) { return categories.some(function(c) { return c.k === k }) }
+    function updateTabs() {
+        hasFavorites = library.gridCounts({ "favorites": {} }).favorites > 0
+        if (category !== "" && !hasTab(category)) {
+            category = mainCategory
             grid.currentIndex = 0
         }
-        if (onTop) refresh(); else stale = true
     }
     Connections {
         target: settings
-        function onFavoritesTabChanged() { home.tabsChanged() }
-        function onHideAllTabChanged() { home.tabsChanged() }
+        function onHideAllTabChanged() { if (home.onTop) home.refresh(); else { home.updateTabs(); home.stale = true } }
     }
     Connections {
         target: settings
@@ -150,7 +156,8 @@ FocusScope {
     readonly property bool heroShown: !browsing || content.y > -heroSection.height
     readonly property bool gridShown: browsing || content.y < 0
     Component.onCompleted: {
-        category = categories.some(function(c) { return c.k === settings.homeCategory }) ? settings.homeCategory : categories[0].k
+        updateTabs()   // first: the remembered tab may be Favorites
+        category = hasTab(settings.homeCategory) ? settings.homeCategory : mainCategory
         refresh()
     }
 
@@ -190,7 +197,7 @@ FocusScope {
         switchAnim.restart()
     }
     function openFeatured(card) {
-        if (card.type === "more") enterBrowse(categories.some(function(c) { return c.k === "all" }) ? "all" : Theme.categories[0].k)
+        if (card.type === "more") enterBrowse(mainCategory)
         else app.openCard(card)
     }
 
