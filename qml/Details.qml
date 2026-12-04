@@ -410,10 +410,8 @@ LibraryPage {
                 required property var modelData
                 required property int index
                 label: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
-                // Watched of all, like the cover's badge (the Favorites tab just counts).
-                count: !modelData.episodes || modelData.episodes.length === 0 ? ""
-                     : modelData.favorites ? modelData.episodes.length
-                     : modelData.episodes.filter(function(e) { return e.watched }).length + "/" + modelData.episodes.length
+                // How many episodes (new ones end the chip in amber; a watched season has its ✓).
+                count: !modelData.episodes || modelData.episodes.length === 0 ? "" : modelData.episodes.length
                 news: page.newIn(modelData)
                 chip: true
                 sel: index === page.tabIndex

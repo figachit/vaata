@@ -18,6 +18,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 ### Added
 
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
+- Season tabs show the number of episodes instead of watched of all.
 - A season tab with new episodes shows one chip: the count with an amber "+N" end cap, instead of two chips.
 - Desktop: the round Search and Settings buttons show their label when the pointer is over them, as they do when focused.
 - The hint bar shows hold actions: Hold A for the title menu, Sort and filter and season actions, on Home, a show's page and Search.

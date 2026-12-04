@@ -297,7 +297,7 @@ from scale, outline, glow and colour; the app uses scale (in whole pixels), outl
 - **Current** (accent, dark text): the one in use. "In use" on artwork.
 - **New** (amber): arrived since you last looked. The word or the "+" says which kind of new.
 - **Favorite:** red circle with a white ♥.
-- **Neutral** (`bg` at 80%, hairline edge, white text): information. An image's size, a season's watched of all.
+- **Neutral** (`bg` at 80%, hairline edge, white text): information. An image's size.
 
 Placement by meaning: state at the top right, the heart always in the very corner, other state to its left. Facts
 at the bottom right. Progress bar along the bottom. The top left stays empty, since posters often put their own
@@ -450,6 +450,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
 - **A missing TMDB key is a notice, not a dot:** a pill among Home's notices, "Add a TMDB key to get covers and info", that opens Settings on the key row and goes once the key works.
 - **Text fields take the mouse:** a click puts the caret there, a drag selects, a double click selects a word, Shift+click and Shift+arrows extend, Ctrl+A selects all, Ctrl+C and Ctrl+X copy and cut, and typing, Backspace, Delete or a paste replace the selection.
+- **A season tab counts its episodes**, not watched of all; a fully watched season has its ✓.
 - **A season tab with new episodes has one chip, not two:** the count chip ends in an amber "+N" cap (square where it meets the count, round at the end), in the accent colour. Chosen over a tab behind the chip, an all-amber chip and a corner tag; the tab stays as tall as before and the count keeps its colours.
 - **The mouse's hint bar waits for the pointer to rest:** 700 ms on an item before it shows, so crossing the screen does not flash it. Once showing, moving to the next item swaps the words at once; after the pointer has been over nothing for 400 ms it waits again.
 - **The hold ring waits longer for the mouse:** 300 ms after a press (150 ms for keys and the controller), so an ordinary click never flashes it. The hold still fires at 550 ms.
