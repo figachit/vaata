@@ -2,14 +2,14 @@
 # Code checks, the same ones CI runs.
 #
 #   scripts/check.sh          all checks
-#   scripts/check.sh docs     the docs standard (README, CHANGELOG, CONVENTIONS, LICENSE; needs Node)
 #   scripts/check.sh deps     CI installs every dependency CMakeLists.txt needs
 #   scripts/check.sh format   C++ formatting (clang-format)
 #   scripts/check.sh fix      apply C++ formatting (all files, or the ones given)
 #   scripts/check.sh tidy     clang-tidy (bugs, performance)
 #   scripts/check.sh clazy    clazy (Qt-specific checks)
 #   scripts/check.sh qml      qmllint (Qt 6.5+ build)
-#   scripts/check.sh test     unit tests
+#   scripts/check.sh test     unit tests, and the repo tests (scripts/check.sh repo)
+#   scripts/check.sh repo     the repo tests: workflows, release config, scripts (Python; Node for the release config)
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
 #   scripts/check.sh report   the coverage report of the last test run (a build with KINAZALA_COVERAGE, e.g. ci)
 #
@@ -116,10 +116,11 @@ deps() {
             status=1
         fi
     done
-    # Every job sets up the same way, so none can miss one.
+    # Every job that builds sets up the same way, so none can miss one. A job that needs no toolchain (a title check,
+    # the release tool) says so on its line: `name:   # no toolchain`.
     for wf in .github/workflows/*.yml; do
-        jobs=$(sed -n '/^jobs:/,$p' "$wf" | grep -cE "^  [a-z_-]+:$")
-        uses=$(grep -c "uses: ./.github/actions/setup" "$wf")
+        jobs=$(sed -n '/^jobs:/,$p' "$wf" | grep -cE "^  [a-z_-]+:$" || true)
+        uses=$(grep -c "uses: ./.github/actions/setup" "$wf" || true)
         if [ "$uses" -lt "$jobs" ]; then
             echo "Each job in $wf should use ./.github/actions/setup ($uses of $jobs do)" >&2
             status=1
@@ -167,9 +168,9 @@ report() {
     echo "Report: $BUILD/coverage.html (summary in $BUILD/coverage.txt)"
 }
 
-docs() {
-    echo "== docs standard"
-    node acceptance/test-repo-standard.mjs
+repo() {
+    echo "== repo tests"
+    python3 -m unittest discover -s tests/repo
 }
 
 qml() {
@@ -188,6 +189,7 @@ test_() {
     need_build
     echo "== tests"
     QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure
+    repo
 }
 
 case "$what" in
@@ -198,13 +200,12 @@ case "$what" in
     clazy) clazy_ ;;
     qml) qml ;;
     test) test_ ;;
-    docs) docs ;;
+    repo) repo ;;
     coverage) coverage ;;
     report) report ;;
     all)
         status=0
         deps || status=1
-        docs || status=1
         format || status=1
         tidy || status=1
         clazy_ || status=1

@@ -2,7 +2,6 @@
 
 <div align="center">
 
-[![VERSION: 1.0.0-alpha.1](.github/assets/pills/version.svg)](CHANGELOG.md)
 [![LICENSE: GPL-3.0-or-later](.github/assets/pills/license.svg)](LICENSE)
 ![QT: 6.11](.github/assets/pills/qt.svg)
 
@@ -136,6 +135,9 @@ the pinned versions are used.
 
 Pull requests go against the `next` branch. See [CONTRIBUTING.md](CONTRIBUTING.md) for the steps and what CI
 checks, and [CONVENTIONS.md](CONVENTIONS.md) for the house rules.
+
+Releases are automated: the pull request titles (Conventional Commits) decide the version, and the release notes are
+on the [GitHub releases](https://github.com/figachit/urban-octo-fiesta/releases).
 
 ## License
 

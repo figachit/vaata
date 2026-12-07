@@ -8,6 +8,12 @@ pre-commit:
       run: scripts/check.sh fix {staged_files}
       stage_fixed: true
 
+commit-msg:
+  commands:
+    # Commit messages are Conventional Commits, as the PR title and the release tool need (AGENTS.md).
+    conventional:
+      run: scripts/check-commits.sh --message {1}
+
 pre-push:
   commands:
     # Last line of defence: nothing unformatted leaves this clone.

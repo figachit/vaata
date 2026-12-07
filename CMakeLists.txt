@@ -1,11 +1,13 @@
 cmake_minimum_required(VERSION 3.25)   # as CMakePresets.json needs
-project(kinazala VERSION 1.0.0 LANGUAGES CXX)
-# The release label: 1.0.0-alpha.N, then 1.0.0-beta.N, then 1.0.0 (Semantic Versioning pre-releases). CMake's own version
-# cannot carry the label, so the full one is here, and it must start with it.
-set(KINAZALA_VERSION_STRING "1.0.0-alpha.1")
-if(NOT KINAZALA_VERSION_STRING MATCHES "^${PROJECT_VERSION}(-[0-9A-Za-z.]+)?$")
-    message(FATAL_ERROR "KINAZALA_VERSION_STRING (${KINAZALA_VERSION_STRING}) does not start with the project version ${PROJECT_VERSION}")
+# The version comes from the release tag: CI computes it from the commit titles (semantic-release) and
+# scripts/build.sh <version> passes it in. Any other build is a development one. Never write a version here by hand.
+set(KINAZALA_VERSION_STRING "0.0.0-dev" CACHE STRING "Release version (Semantic Versioning), set by scripts/build.sh")
+# CMake's own version cannot carry a pre-release label (-alpha.N), so it takes the numbers in front.
+string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" KINAZALA_VERSION_NUMBER "${KINAZALA_VERSION_STRING}")
+if(NOT KINAZALA_VERSION_NUMBER)
+    message(FATAL_ERROR "KINAZALA_VERSION_STRING (${KINAZALA_VERSION_STRING}) is not a Semantic Versioning version")
 endif()
+project(kinazala VERSION ${KINAZALA_VERSION_NUMBER} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -256,7 +258,11 @@ file(GLOB KINAZALA_SOUNDS sounds/*.wav)
 install(FILES ${KINAZALA_SOUNDS} DESTINATION share/kinazala/sounds)
 install(FILES licenses/uisfx-audio-CC0.txt DESTINATION share/kinazala/licenses)
 install(FILES packaging/org.kinazala.Kinazala.desktop DESTINATION share/applications)
-install(FILES packaging/org.kinazala.Kinazala.metainfo.xml DESTINATION share/metainfo)
+# AppStream writes a pre-release as 1.0.0~alpha.1, so it sorts before 1.0.0.
+string(REPLACE "-" "~" KINAZALA_METAINFO_VERSION "${KINAZALA_VERSION_STRING}")
+string(TIMESTAMP KINAZALA_RELEASE_DATE "%Y-%m-%d" UTC)
+configure_file(packaging/org.kinazala.Kinazala.metainfo.xml.in org.kinazala.Kinazala.metainfo.xml @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/org.kinazala.Kinazala.metainfo.xml DESTINATION share/metainfo)
 install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolor/scalable/apps)
 
 enable_testing()

@@ -10,8 +10,8 @@ name: Checks
 # - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
 #   after a merge: it is the code the pull request just passed.
 # - A draft pull request doesn't start it: open work in progress as a draft (gh pr create --draft) and mark it ready
-#   when it should be checked. A change to docs only (see the Scope step) runs just the docs standard, about a minute;
-#   changes under .claude/, steam/ and scripts/atlas* don't start it.
+#   when it should be checked. A change to docs only (see the Scope step) runs just the repo tests, about a minute.
+#   Every other pull request runs it, so the required `checks` check (scripts/setup-repo.sh) always reports.
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
 # - clang-tidy and clazy (and their install) only run when C++ or the build changed, and only on the changed .cpp
 #   files, unless a header or build file changed.
@@ -21,10 +21,6 @@ name: Checks
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - '.claude/**'
-      - 'steam/**'
-      - 'scripts/atlas*'
   workflow_dispatch:
 
 concurrency:
@@ -44,10 +40,10 @@ jobs:
         with:
           fetch-depth: 0   # to see what the pull request changed
 
-      # The docs standard (README, CHANGELOG, CONVENTIONS, LICENSE, ...): a few seconds of Node, no build. It runs on
-      # every change, docs-only ones included, which is why the steps below skip when only docs changed.
-      - name: Docs standard
-        run: node acceptance/test-repo-standard.mjs
+      # The workflows, the release config and the repo scripts (tests/repo): a few seconds of Python and Node, no
+      # build. They run on every change, docs-only ones included.
+      - name: Repo tests
+        run: scripts/check.sh repo
 
       # Before anything is installed: names a module or library missing below
       # instead of a CMake error in every job.
@@ -61,7 +57,7 @@ jobs:
           base=""
           [ "${{ github.event_name }}" = "pull_request" ] && base="origin/${{ github.base_ref }}"
           echo "base=$base" >> "$GITHUB_OUTPUT"
-          docs='\.md$|^docs/|^LICENSE$|^\.repo-standard\.json$|^acceptance/|^\.github/assets/|^\.github/pull_request_template|^\.claude/|^steam/|^scripts/atlas'
+          docs='\.md$|^docs/|^LICENSE$|^\.github/assets/|^\.github/ISSUE_TEMPLATE/|^\.github/pull_request_template|^\.github/dependabot\.yml$|^\.claude/|^steam/|^scripts/atlas'
           if [ -z "$base" ] || git diff --name-only "$base"...HEAD | grep -qvE "$docs"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else

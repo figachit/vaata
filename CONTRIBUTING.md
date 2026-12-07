@@ -1,50 +1,185 @@
 # Contributing
 
-Thanks for helping. This page says where to send changes and what is checked.
+Thanks for your interest! By participating you agree to follow our
+[Code of Conduct](CODE_OF_CONDUCT.md). Security issues: do not open a public
+issue; see [SECURITY.md](SECURITY.md).
+
+## Quick rules
+
+1. Fork the repo and branch from `next`.
+2. Open your pull request against `next` (the default branch), as a **draft** while it is not ready: a draft is not
+   checked. Mark it ready when it should be.
+3. Write the PR title as a Conventional Commit, e.g. `feat(player): remember the audio track`.
+4. Keep one logical change per PR.
+5. Do not change version numbers or CHANGELOG.md. Releases are automated.
 
 ## Branches
 
-- `main` is released code. It is always releasable. Only two kinds of pull request go into it: a release
-  (`next` into `main`) and a hotfix.
-- `next` is work for the next version. **Open your pull request against `next`.**
+| Branch     | Purpose                                      | Who targets it            |
+|------------|----------------------------------------------|---------------------------|
+| `next`     | Integration branch; source of alpha builds   | All feature and fix PRs   |
+| `main`     | Latest stable, released code                 | Maintainers only          |
+| `hotfix/*` | Urgent fix for the current stable release    | Only when a maintainer asks |
 
-GitHub's default is `main`, so check the "base" branch when you open a pull request.
+If your PR targets `main` by mistake, a check fails; change the base to `next`.
 
-## Sending a change
+## Development setup
 
-1. Branch from `next` (on a fork, if you don't have write access).
-2. Set up the tools once: `pip install -r requirements-dev.txt && lefthook install`, in a Python virtual
-   environment (the commands are in [README.md](README.md#set-up-a-development-machine)). The hooks format
-   your C++ on commit and refuse a push with unformatted code or a dependency CI doesn't install.
-3. Build and check: `cmake --preset ci && cmake --build --preset ci`, then `BUILD=build/ci scripts/check.sh`.
-   Fix everything it reports. `CLAUDE.md`, Build and test, lists the presets and the Flatpak SDK loop.
-   Newer Qt, clang-tidy or clazy than CI's (a rolling distribution) report findings in code you didn't touch. You
-   don't have to fix those: the CI result on your pull request decides.
-4. Open the pull request against `next` as a **draft**. A draft is not checked. Mark it ready when it should
-   be checked.
-5. Keep it small and on one topic. Say what you checked and what you could not (the template asks).
+Set up the tools once: the packages and the pinned developer tools in
+[README.md, Set up a development machine](README.md#set-up-a-development-machine), then `lefthook install`. The
+hooks format your C++ on commit, refuse a commit message that is not a Conventional Commit, and refuse a push with
+unformatted code or a dependency CI doesn't install.
 
-A user-facing change adds a line to `CHANGELOG.md` under `[Unreleased]`. New logic needs a test (`tests/`, Qt Test; Qt Quick Tests for QML helpers). Conventions (QML style, `tr()` for
-user text, database migrations, watch state must survive rescans) are in `CLAUDE.md`.
+```bash
+cmake --preset dev && cmake --build --preset dev   # build in build/dev
+./build/dev/kinazala --windowed                    # run
+scripts/lint.sh                                    # lint: the ci build (warnings are errors, sanitizers), format, clang-tidy, clazy, qmllint
+scripts/test.sh                                    # test: the Qt tests and the repo tests on the same build
+./build.sh install                                 # build the Flatpak and install it on this device
+```
 
-## What CI checks
+Fix everything lint and test report. Newer Qt, clang-tidy or clazy than CI's (a rolling distribution) report findings
+in code you didn't touch; you don't have to fix those: the CI result on your pull request decides. New logic needs a
+test (`tests/`, Qt Test; Qt Quick Tests for QML helpers). The house rules (QML style, `tr()` for user text, database
+migrations, watch state that survives rescans) are in [AGENTS.md](AGENTS.md) and [CONVENTIONS.md](CONVENTIONS.md).
 
-- **Every pull request:** the docs standard (`node acceptance/test-repo-standard.mjs`, or `scripts/check.sh docs`):
-  README, CHANGELOG, CONVENTIONS and LICENSE keep a fixed shape. A change to docs only runs just this.
-- **A pull request into `next`:** build with warnings as errors and the sanitizers, all tests, qmllint,
-  clang-format, and clang-tidy and clazy on the changed files. The QML is not compiled to C++ here, to keep it fast.
-  The coverage number is in the run summary. It never fails a run.
-- **A pull request into `main`** (a release or a hotfix): the same, plus the QML-to-C++ compile the shipped app
-  uses.
-- GitHub may hold a first-time contributor's run until a maintainer approves it (a repository setting).
+## Pull request title
 
-## Releases (maintainers)
+Every PR is squash-merged. The title becomes the commit in history, decides the
+next version and appears in the release notes.
 
-1. Open a pull request from `next` into `main`, titled "Release x.y". Let all checks pass.
-2. Merge it with a merge commit (not squash), so the history of `next` stays.
-3. Tag the release on `main` (`v1.0.0-alpha.2`, `v1.0.0-beta.1`, then `v1.0.0`). Raise `KINAZALA_VERSION_STRING` in `CMakeLists.txt` and the release line in the metainfo file in the pull request. `./build.sh` writes the installer (`kinazala.flatpak`).
+Format: `<type>(<optional scope>)<optional !>: <description>`, description
+starting lowercase, no trailing period.
 
-## Hotfixes (maintainers)
+| Type | Use for | Release |
+|------|---------|---------|
+| `feat` | new user-facing feature | minor |
+| `fix` | bug fix | patch |
+| `perf` | performance improvement | patch |
+| `revert` | reverting a change | patch, see below |
+| `docs`, `refactor`, `test`, `build`, `ci`, `chore`, `style` | everything else | none |
 
-1. Branch from `main`, fix, and open a pull request into `main`.
-2. After it is merged, merge `main` back into `next`, so `next` has the fix.
+Reverts release a patch only if the title is `revert: <description>` without a
+scope and the PR description contains the line `This reverts commit <sha>.`
+
+Breaking changes: add `!` (e.g. `feat(config)!: rename settings file`) and end
+the PR description with a paragraph starting with the words "BREAKING CHANGE"
+and a colon, explaining the migration. Only the uppercase form with the colon, at
+the start of a line, counts.
+
+## After you open a PR
+
+1. A maintainer approves the first CI run for external contributors.
+2. The title, branch target and guard checks run, and `checks`: one build with warnings as errors and the
+   sanitizers, all tests, qmllint, clang-format, and clang-tidy and clazy on the changed files. A change to docs only
+   runs just the repo tests. The coverage number is in the run summary; it never fails a run.
+3. A maintainer may add the `run-full-tests` label to run the full lint and tests on every configured system
+   (Ubuntu unless the `FULL_TEST_OS` variable says otherwise).
+4. The PR is squash-merged into `next` and ships in the next prerelease, later in
+   a stable release.
+
+AI tools are welcome; you are responsible for every line you submit. Agents must
+follow [AGENTS.md](AGENTS.md). By contributing you agree your work is licensed
+under the [GPL-3.0-or-later license](LICENSE).
+
+---
+
+# Maintainer guide
+
+| Pull request | Merge with |
+|--------------|------------|
+| Topic branch -> `next` | **Squash and merge** |
+| Release `next` -> `main` | **Create a merge commit** (the only option on `main`) |
+| Hotfix -> `main` | **Create a merge commit** (the only option on `main`) |
+| Back-merge -> `next` | **Create a merge commit** (GitHub also offers squash: do not use it) |
+
+## Releasing
+
+`next` releases by hand; `main` releases automatically. Versions come from the
+commit titles, and nothing is published without a `feat`, `fix`, `perf` or
+breaking change since the last release.
+
+| You need | Do this | You get |
+|----------|---------|---------|
+| Testers to try recent work | Run the release on `next` | pre-release `X.Y.Z-alpha.N` |
+| Everything on `next` shipped as stable | PR `next` -> `main` titled `chore: release X.Y.Z`, **merge commit** | stable `X.Y.Z` |
+| An urgent fix without the unreleased work | `hotfix/<topic>` from `main`, PR to `main` with a `fix:` title, **merge commit** | stable patch |
+
+To delay a stable release, leave the release PR open. After every stable release
+or hotfix, do the [back-merge](#back-merge). Hotfixes work only after 1.0.0
+exists; until then everything goes to `next`. Every commit in a hotfix must be a
+Conventional Commit, because each one reaches `main`; the `guard` check enforces it.
+
+### Run a pre-release
+
+- Terminal: `gh workflow run release.yml --ref next`
+- Browser: **Actions** -> **release** -> **Run workflow** -> branch `next`
+
+The run tests on every configured system, calculates the version, then creates the tag
+and the GitHub release with its notes. No files are attached yet: build the Flatpak
+for a release with `scripts/build.sh <version>` (it writes `dist/`) and attach it by
+hand if needed.
+
+### If a release run fails
+
+Rerun the failed jobs from the run page. A release on `main` can also be started
+by hand: `gh workflow run release.yml --ref main`.
+
+### Release tool versions
+
+`release.yml` pins `semantic-release` and its add-ons to major versions.
+Dependabot does not update these pins; raise them together by hand and try a
+pre-release. An unpinned preset has already broken a release once.
+
+## Back-merge
+
+**When:** after every release or hotfix on `main`. The release run's summary
+reminds you.
+
+**Why:** the stable tag sits on `main`. Until `main` is merged into `next`,
+`next` cannot see it and computes wrong versions; hotfixes are also missing there.
+
+**How:**
+
+```bash
+gh pr create --base next --head main \
+  --title "chore: back-merge main into next" --body "Back-merge after release."
+gh pr merge <number> --merge      # after checks pass
+```
+
+Always **Create a merge commit**. Never squash or rebase: that drops the link to
+the tag.
+
+### If it conflicts
+
+Do not resolve on `main`. Use a sync branch:
+
+```bash
+git fetch origin
+git switch -c sync/main-to-next-$(git rev-parse --short origin/main) origin/main
+git merge origin/next             # resolve conflicts, then: git commit
+git push -u origin HEAD
+gh pr create --base next --title "chore: back-merge main into next" \
+  --body "Back-merge with conflicts resolved."
+```
+
+Merge it with a merge commit. Close the conflicting `main` -> `next` PR if GitHub
+has not already marked it as merged.
+
+### If it was skipped or squashed
+
+Do the back-merge now, with a merge commit, before the next prerelease. After a
+squashed one, `main`'s commits are still missing from `next`: open the
+`main` -> `next` PR again, or use the sync branch steps above if it conflicts.
+Check the result with the next prerelease's version number.
+
+### Future idea: automate with a GitHub App
+
+A bot could back-merge after each release and open a PR only on conflicts:
+
+1. Create a GitHub App with *Contents* and *Pull requests* write access.
+2. Install it on the repo; store its ID as a variable and its private key as a secret.
+3. Add the app to the bypass list of the `protect-next` ruleset (and teach
+   `scripts/setup-repo.sh` to keep it there).
+4. Replace the `back-merge-reminder` job in `release.yml` with a job that uses
+   `actions/create-github-app-token` and pushes the merge.

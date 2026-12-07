@@ -5,6 +5,9 @@
 #   ./build.sh ~/out.flatpak    the same, written to the given path
 #   ./build.sh install          build and install for the current user (no file)
 #
+# The version: KINAZALA_VERSION=1.2.0 (scripts/build.sh sets it for a release), else the nearest tag plus the
+# commits since (1.0.0-alpha.1-4-gabc1234), else 0.0.0-dev.
+#
 # The first run downloads the KDE SDK and builds mpv (~15 min on a Steam
 # Deck); later runs only rebuild the app itself.
 #
@@ -36,9 +39,20 @@ case "$(stat -f -c %t .)" in
         repo="$HOME/.cache/kinazala-fb-repo" ;;
 esac
 
+version=${KINAZALA_VERSION:-$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')}
+manifest=org.kinazala.Kinazala.yml
+if [ -n "$version" ]; then
+    # The same manifest with the version added to the app's CMake options. It stays next to the original, because
+    # the app's source path (.) is relative to the manifest.
+    manifest=.flatpak-version.yml
+    awk -v v="$version" '{ print } /- -DCMAKE_BUILD_TYPE=RelWithDebInfo/ { sub(/-.*/, ""); print $0 "- -DKINAZALA_VERSION_STRING=" v }' \
+        org.kinazala.Kinazala.yml > "$manifest"
+    grep -q "DKINAZALA_VERSION_STRING=$version" "$manifest" || { echo "Could not add the version to the manifest" >&2; exit 1; }
+fi
+
 build() {
     flatpak run org.flatpak.Builder --user --force-clean --ccache --disable-updates \
-        --state-dir="$state" "$@" "$out" org.kinazala.Kinazala.yml
+        --state-dir="$state" "$@" "$out" "$manifest"
 }
 
 if [ "$1" = install ]; then
@@ -58,4 +72,4 @@ flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakr
 echo
 echo "Bundle: $(realpath "$OUT") ($(du -h "$OUT" | cut -f1))"
 echo "SHA-256: $(sha256sum "$OUT" | cut -d' ' -f1)"
-echo "Version: $(git describe --always --dirty 2>/dev/null || echo unknown)"
+echo "Version: ${version:-0.0.0-dev} ($(git describe --always --dirty 2>/dev/null || echo unknown))"

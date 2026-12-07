@@ -25,10 +25,8 @@
   },
   "paletteSource": { "kind": "custom" },
   "pills": [
-    { "file": "version.svg", "label": "VERSION", "value": "1.0.0-alpha.1", "scheme": "alt", "href": "CHANGELOG.md",
-      "source": { "file": "CMakeLists.txt", "match": "set\\(KINAZALA_VERSION_STRING \"([0-9A-Za-z.-]+)\"" } },
     { "file": "license.svg", "label": "LICENSE", "value": "GPL-3.0-or-later", "scheme": "accent", "href": "LICENSE",
-      "source": { "file": "packaging/org.kinazala.Kinazala.metainfo.xml", "match": "<project_license>([^<]+)</project_license>" } },
+      "source": { "file": "packaging/org.kinazala.Kinazala.metainfo.xml.in", "match": "<project_license>([^<]+)</project_license>" } },
     { "file": "qt.svg", "label": "QT", "value": "6.11", "scheme": "accent",
       "source": { "file": "org.kinazala.Kinazala.yml", "match": "runtime-version: '([0-9.]+)'" } }
   ],

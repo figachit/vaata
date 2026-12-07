@@ -1,13 +1,19 @@
 <!-- Open this pull request against `next`. `main` only takes a release or a hotfix (see CONTRIBUTING.md). -->
 
-## Summary
+## What and why
 
-<!-- What changed and why, in a few lines. -->
+<!-- One or two sentences. Link the issue: Closes #123 -->
 
-## Checked here / not checked
+## How tested
 
-<!-- What you ran (BUILD=build/ci scripts/check.sh, the app, a device) and what you could not check. -->
+<!-- What you ran (scripts/lint.sh, scripts/test.sh, the app, a device) and what you could not check. -->
 
 ## Risk
 
 <!-- What could break for users. -->
+
+## Checklist
+
+- [ ] Targets `next` (hotfixes to `main` only when a maintainer asks)
+- [ ] PR title is a Conventional Commit, with `!` if breaking
+- [ ] No version or CHANGELOG.md changes

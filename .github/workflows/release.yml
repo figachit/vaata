@@ -1,0 +1,76 @@
+name: release
+# Tags a release and publishes its notes on GitHub (semantic-release, release.config.cjs). The version comes from the
+# commit titles since the last tag: next gives X.Y.Z-alpha.N (started by hand), main gives X.Y.Z (every merge).
+# No files are attached yet: the Flatpak is built locally (scripts/build.sh <version>). To attach it later, add a job
+# that runs scripts/build.sh on the version, uploads dist/, and attests it (actions/attest, public repos only).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {} # run on next to cut a prerelease
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:   # no toolchain here: full-tests.yml sets up its own
+    uses: ./.github/workflows/full-tests.yml
+  version:   # no toolchain
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: v
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx -y -p semantic-release@25 -p @semantic-release/exec@7 \
+            -p conventional-changelog-conventionalcommits@9 semantic-release --dry-run
+          if [ -f .release-version ]; then echo "version=$(cat .release-version)" >> "$GITHUB_OUTPUT"; fi
+  publish:   # no toolchain
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx -y -p semantic-release@25 -p @semantic-release/exec@7 \
+            -p conventional-changelog-conventionalcommits@9 semantic-release
+  back-merge-reminder:   # no toolchain
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ## Back-merge needed
+
+          \`main\` has a new release. Open the back-merge pull request:
+
+              gh pr create -R $GITHUB_REPOSITORY --base next --head main --title "chore: back-merge main into next" --body "Back-merge after release."
+
+          Merge it with **Create a merge commit** (never squash or rebase).
+          Conflicts: see the Back-merge section in CONTRIBUTING.md.
+          EOF

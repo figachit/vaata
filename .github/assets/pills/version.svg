@@ -1,9 +1,0 @@
-<svg width="180" height="26" viewBox="0 0 180 26" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="VERSION: 1.0.0-alpha.1">
-  <clipPath id="r"><rect width="180" height="26" rx="4"/></clipPath>
-  <g clip-path="url(#r)" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="0.5">
-    <rect width="68" height="26" fill="#161A21"/>
-    <rect x="68" width="112" height="26" fill="#FEF3C7"/>
-    <text x="34" y="17.5" fill="#A3ACB9">VERSION</text>
-    <text x="124" y="17.5" fill="#92400E">1.0.0-alpha.1</text>
-  </g>
-</svg>
