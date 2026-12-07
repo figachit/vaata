@@ -49,6 +49,7 @@ Window {
     // rowId: a Settings row to open on, such as "tmdbKey".
     function openSettings(rowId) { stack.push(settingsComp, rowId ? { startRow: rowId } : {}) }
     function openFolderPicker() { stack.push(folderComp) }
+    function openSetup() { setupWizard.open() }
     function openIdentify(type, id, title, year) {
         stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
     }
@@ -302,6 +303,7 @@ Window {
     Component { id: artworkComp; ArtworkPicker {} }
 
     ConfirmDialog { id: dialog }
+    SetupWizard { id: setupWizard }
     FileInfoDialog { id: fileInfoDialog }
     Toast { id: toastItem }
     }
@@ -316,7 +318,11 @@ Window {
         function onPointerPressed(pos) { sounds.input(); app.pointerPos = pos }
     }
     Timer { id: cursorTimer; interval: 2500; onRunningChanged: keyInjector.hideCursor(!running) }
-    Component.onCompleted: keyInjector.hideCursor(true)
+    Component.onCompleted: {
+        keyInjector.hideCursor(true)
+        // A fresh install starts with the setup; one that has folders or a key is marked done instead (AppSettings).
+        if (settings.shouldRunSetup()) Qt.callLater(openSetup)
+    }
 
     // Desktop Mode: KDE keeps an active fullscreen window above everything, including Steam's on-screen keyboard, which would then open hidden behind us. While it is open, drop to a maximised window.
     property bool fullScreenBeforeSteamKeyboard: false

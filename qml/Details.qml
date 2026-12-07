@@ -274,7 +274,7 @@ LibraryPage {
                     radius: width / 2
                     color: Theme.accent
                     opacity: descBox.activeFocus ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                    Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
                 Flickable {
                     id: descFlick

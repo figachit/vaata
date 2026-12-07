@@ -85,7 +85,7 @@ Rectangle {
         anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
         width: Theme.px(48); height: Theme.px(28); radius: height / 2
         color: root.on ? Theme.accent : Theme.track
-        Behavior on color { ColorAnimation { duration: Theme.anim } }
+        Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         Rectangle {
             width: Theme.px(24); height: width; radius: width / 2
             anchors.verticalCenter: parent.verticalCenter

@@ -21,6 +21,9 @@ ListView {
     clip: false
     visible: count > 0
     leftMargin: Theme.gutter
+    // The gutter follows the screen size and text scale, which settle a moment after start (the distance is read
+    // from the display). Without this the first tile stayed at the old gutter until the next refresh pulled it over.
+    onLeftMarginChanged: if (currentIndex <= 0 && !moving) Qt.callLater(function() { row.contentX = row.originX - row.leftMargin })
     rightMargin: Theme.gutter
     cacheBuffer: Theme.px(1200)
     preferredHighlightBegin: Theme.gutter

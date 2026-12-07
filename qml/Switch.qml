@@ -24,7 +24,7 @@ T.Switch {
         height: root.height
         radius: height / 2
         color: root.checked ? Theme.accent : root.hoverLook ? Theme.fillStrong : Theme.track
-        Behavior on color { ColorAnimation { duration: Theme.anim } }
+        Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         Rectangle {
             width: Theme.px(24); height: width; radius: width / 2
             anchors.verticalCenter: parent.verticalCenter

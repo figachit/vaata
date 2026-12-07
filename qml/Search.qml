@@ -79,6 +79,7 @@ LibraryPage {
                 id: field
                 width: page.fieldWidth
                 board: kb
+                fill: Theme.surfaceHi
                 placeholder: qsTr("Search movies and shows")
                 onButtonDown: page.belowField.forceActiveFocus()
                 // Shown, the keys are to its left: their top row ends here.

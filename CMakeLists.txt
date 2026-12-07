@@ -67,8 +67,14 @@ pkg_check_modules(AV REQUIRED IMPORTED_TARGET libavformat libavcodec libswscale 
 qt_standard_project_setup(REQUIRES 6.5)
 qt_policy(SET QTP0004 NEW)
 
+# Nayuki's QR code generator, vendored as it is (MIT, licenses/qrcodegen-MIT.txt): no project warning flags on it.
+add_library(qrcodegen STATIC src/third_party/qrcodegen/qrcodegen.cpp)
+target_include_directories(qrcodegen PUBLIC src/third_party/qrcodegen)
+
 # Library code shared by the app and the tests.
 add_library(kinazala_core STATIC
+    src/core/QrCode.cpp
+    src/core/PhoneEntry.cpp
     src/core/FilenameParser.cpp
     src/core/Scanner.cpp
     src/core/NfoReader.cpp
@@ -94,7 +100,7 @@ add_library(kinazala_core STATIC
     src/core/MatchScore.cpp
 )
 target_include_directories(kinazala_core PUBLIC src)
-target_link_libraries(kinazala_core PUBLIC Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
+target_link_libraries(kinazala_core PUBLIC qrcodegen Qt6::Core Qt6::Gui Qt6::Sql Qt6::Network Qt6::Concurrent PkgConfig::AV)
 kinazala_dev_options(kinazala_core)
 
 # The app's other C++ (input, subtitles, trailers, system helpers): a library
@@ -178,6 +184,10 @@ qt_add_qml_module(kinazala
         qml/Settings.qml
         qml/Search.qml
         qml/FolderPicker.qml
+        qml/SetupWizard.qml
+        qml/QrView.qml
+        qml/KeyPanel.qml
+        qml/PhonePanel.qml
         qml/Button.qml
         qml/Switch.qml
         qml/Stepper.qml
@@ -239,6 +249,7 @@ install(FILES steam/grid-portrait.png steam/header.png steam/hero.png steam/logo
         DESTINATION share/kinazala/steam)
 # Inter for subtitles too (mpv reads fonts from files, not Qt resources).
 install(FILES fonts/Inter-Medium.ttf fonts/OFL.txt DESTINATION share/kinazala/fonts)
+install(FILES licenses/qrcodegen-MIT.txt DESTINATION share/kinazala/licenses)
 install(FILES licenses/tabler-icons.txt DESTINATION share/kinazala/licenses)   # the icons in qml/Icon.qml
 # Interface sounds (UiSounds): UI SFX's "zen" pack, CC0 (licenses/uisfx-audio-CC0.txt).
 file(GLOB KINAZALA_SOUNDS sounds/*.wav)
@@ -250,7 +261,7 @@ install(FILES packaging/org.kinazala.Kinazala.svg DESTINATION share/icons/hicolo
 
 enable_testing()
 foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
-        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders)
+        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_setup tst_qrcode tst_phoneentry)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_core Qt6::Test)
     kinazala_dev_options(${t})
@@ -275,7 +286,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # one module (KinazalaUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button Switch Stepper FormRow FormList HintBar Modal TitleActions HoldMouseArea OnScreenKeyboard EntryField FieldAction
-        Select ArtworkPicker LibraryPage Shimmer RoundedImage MaskPool CapText Badge TabPill HoldRing PixelScale EmptyState Illustration)
+        Select ArtworkPicker LibraryPage Shimmer RoundedImage MaskPool CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/KinazalaUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/KinazalaUnderTest/qmldir COPYONLY)

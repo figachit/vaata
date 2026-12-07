@@ -124,7 +124,7 @@ LibraryPage {
                 font.pixelSize: Theme.fontTitle
                 font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
                 font.weight: Font.DemiBold
-                Behavior on color { ColorAnimation { duration: Theme.anim } }
+                Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             }
             Text {
                 anchors.baseline: headingText.baseline
@@ -272,7 +272,7 @@ LibraryPage {
                         border.width: Theme.px(3)
                         border.color: Theme.text
                         opacity: cell.focused ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+                        Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                     }
                     MouseArea {
                         id: thumbMouse

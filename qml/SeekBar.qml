@@ -63,7 +63,7 @@ FocusScope {
                     anchors.fill: parent
                     radius: 0
                     color: piece.sel ? Theme.trackLit : Theme.track
-                    Behavior on color { ColorAnimation { duration: Theme.anim } }
+                    Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
                 // White at rest; the accent while the bar is focused (or hovered), when it is the thing being used.
                 Rectangle {
@@ -72,7 +72,7 @@ FocusScope {
                     radius: 0
                     visible: width > 0
                     color: track.lit ? Theme.accent : Theme.text
-                    Behavior on color { ColorAnimation { duration: Theme.anim } }
+                    Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
             }
         }

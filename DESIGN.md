@@ -254,6 +254,16 @@ Interface sounds are quiet confirmations, never decoration.
 
 ## Surfaces and states
 
+### Every input
+
+- **Three ways in, always:** controller, keyboard and mouse. A control that can be focused can also be hovered and
+  clicked, and the other way round. Design each state: rest, hover (a step lighter: `fillRowHover` for rows,
+  `fillStrong` for tiles and buttons; pointer cursor), focus, pressed, chosen, disabled. Hover goes through
+  `app.hoverAt(item)`, never a bare `containsMouse` (a tap on the Deck leaves it stuck).
+- **Every focusable thing can be reached with the D-pad** from every other control, both ways. When a step has
+  controls above the buttons at the bottom, Up from those buttons must land on the last one, and Down must come back.
+  Check by walking the screen with Up, Down, Left and Right.
+
 ### Focus and covers
 
 - **Focus:** the focused item grows by about 16 px and gets a 3 px `text` ring outside the image (radius + 3).
@@ -347,7 +357,7 @@ staggered entrances.
 
 | Duration | Use |
 |---|---|
-| 100–160 ms | Feedback: focus zoom (`Theme.anim` = 160), badge pop, exits |
+| 90–160 ms | Feedback: focus and colour changes (`Theme.anim` = 90, ease-out), badge pop, exits |
 | 180–300 ms | State changes: page fade, dialogs, side panels, toasts, hint fades |
 | 380–500 ms | Layout and backdrop changes: Home to the grid, backdrop cross-fade |
 | ~450 ms | The title page entrance |
@@ -394,6 +404,11 @@ Nothing blurs or filters full-screen layers while video plays.
 
 Calls the maintainer made. They are decisions, not defaults: do not change one without asking. When a later call
 replaces one, edit its line. Newest changes are in the commit history.
+
+### Motion
+
+- **Focus and colour changes are snappy**: `Theme.anim` is 90 ms with an ease-out, everywhere, so a held D-pad never
+  runs ahead of the highlight. It was 160 ms and felt too slow and smooth.
 
 ### Picture framing
 
@@ -505,9 +520,43 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.
 - **README Usage** names the TMDB key and nothing else about first start.
 
+### First-run setup
+
+- **A wizard, one question a screen**, not a checklist: how you watch, folders, TMDB key, OpenSubtitles key, done. A
+  controller handles one choice at a time best, and it is a one-time screen.
+- **No app name in it.**
+- **"Where will you watch?" is three cards** (Handheld, TV, Desktop, each with an icon, a line of what changes and a
+  "Detected" tag on the guess), not a row of pills: chosen from the mockup. Likewise from the mockup: the key step's
+  QR beside three white lines and an amber "Waiting" dot; a green panel for a key that works (masked, at most three
+  groups and the last four, so it never overflows); a Welcome with a small amber label and no picture; a Done in the
+  Welcome's shape (green check and label, big title, a line, chips for what was set, the scan bar); Back at the left
+  and Continue at the right; the button hints (A, B, Y) at the bottom of the screen, always shown. Buttons keep the
+  app's own look: no extra ring on Continue.
+- **Folders are rows, not buttons**: a checkbox, the name on the left, the path on the right. "Browse" is a button and
+  opens the folder list inside the same dialog (B goes up, then back to the rows), not a page over it. Typing the key
+  uses the on-screen keyboard with no Check key button.
+- **"Use a different key" and the OpenSubtitles key use the phone code too**: the same QR view (the page asks for that
+  one key only), with typing as the other way; the OpenSubtitles step stays optional.
+- **Focus and choice share one look: plain white** with dark text (device cards, folder rows). The chosen card stays
+  white after focus moves on; a ticked folder is told by its accent checkbox, not by a coloured outline or tint.
+- **Numbered steps** use tabular figures (`tnum`), so the text after each number lines up. Body copy is
+  held to about 75 characters a line.
+- **A refused replacement keeps the old key**: after "Use a different key", a key TMDB refuses is undone and a line
+  says the working one is kept. In the folder browser B goes up one level, like the "Up one level" row.
+- **OpenSubtitles asks for the API key only.** The account (username, password) stays in Settings: the app works
+  without it, so first run does not ask for a password.
+- **In Settings, the key dialogs (TMDB and OpenSubtitles) have a "Use my phone" button** under the field, on its own line,
+  that turns the same dialog into the code view (B or "Type it instead" goes back), not a separate row and not the
+  wizard: chosen over the code always beside the field and a phone icon inside it.
+- **The TMDB key comes from a phone first**, with a QR code, and typing is the fallback: typing 32 characters with a
+  controller is the worst moment of first run.
+- **Run again from Settings, About** ("Run setup again"). It starts from what is set and never removes a folder or a key.
+- **Opens only on a fresh install.** An install that already has a folder or a key is marked done and never sees it.
+
 ## Checking a change
 
 - Fullscreen at 1280×800 (`flatpak run org.kinazala.Kinazala --script "…; shot <file>"`), and a TV size when layout changes.
 - Whole pixels at both sizes (Whole pixels).
+- Walk it with the D-pad (every control reachable, both ways) and with the mouse (hover on everything clickable).
 - New colour pairs: compute the contrast ratio.
 - `scripts/check.sh` before committing. qmllint must be clean.

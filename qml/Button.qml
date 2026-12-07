@@ -94,7 +94,7 @@ T.AbstractButton {
                                 : (root.primary ? Theme.fillSelected : root.restFill)
         border.width: root.checked && !root.keyLit && !root.tinted ? Theme.px(2) : 0
         border.color: Theme.accent
-        Behavior on color { ColorAnimation { duration: Theme.anim } }
+        Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     }
 
     // Matches the background drawn above: accent (primary), red (danger)
@@ -105,11 +105,11 @@ T.AbstractButton {
                                          : (root.subtle && root.dimResting || root.quietDanger && root.iconOnly) && !root.hoverLook ? Theme.textDim : Theme.text
     // The label and glyph follow the pill's colour with the same animation, so they never show another state mid-way.
     property color fgNow: fg
-    Behavior on fgNow { ColorAnimation { duration: Theme.anim } }
+    Behavior on fgNow { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     // On the light focused pill the green is darkened to keep 3:1.
     readonly property color iconTarget: !tinted ? fg : keyLit ? Qt.darker(checkedTint, 1.35) : checkedTint
     property color iconNow: iconTarget
-    Behavior on iconNow { ColorAnimation { duration: Theme.anim } }
+    Behavior on iconNow { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
     contentItem: Item {
     Row {

@@ -6,12 +6,14 @@
 
 namespace {
 constexpr int kMaxInFlight = 4;
-const char *kBase = "https://api.themoviedb.org/3";
 } // namespace
 
 TmdbClient::TmdbClient(QNetworkAccessManager *nam, QObject *parent)
     : QObject(parent)
     , m_nam(nam)
+    // $KINAZALA_TMDB_BASE points the client at a fake server (scripts/setup-shots.sh); nothing else sets it. Read once here,
+    // not per request.
+    , m_base(qEnvironmentVariable("KINAZALA_TMDB_BASE", QStringLiteral("https://api.themoviedb.org/3")))
 {
 }
 
@@ -49,7 +51,7 @@ void TmdbClient::verify(const QString &rawKey, const std::function<void(int)> &c
 {
     const QString key = rawKey.trimmed();
     const bool bearer = key.size() > 40;
-    QUrl url(QString::fromLatin1(kBase) + "/authentication");
+    QUrl url(m_base + "/authentication");
     if (!bearer)
         url.setQuery(QUrlQuery{{"api_key", key}});
     QNetworkRequest req(url);
@@ -74,7 +76,7 @@ void TmdbClient::pump()
             q.addQueryItem("api_key", m_key);
         if (!q.hasQueryItem("language"))
             q.addQueryItem("language", m_lang);
-        QUrl url(QString::fromLatin1(kBase) + p.path);
+        QUrl url(m_base + p.path);
         url.setQuery(q);
 
         QNetworkRequest req(url);

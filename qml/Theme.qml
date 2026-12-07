@@ -173,7 +173,7 @@ QtObject {
     readonly property int formRowPad: pad([10, 14, 18][density])             // above and below its label and help
     readonly property int formRowSpacing: pad([2, 4, 4][density])            // between label and help
     readonly property int navRowH: controlH + pad([2, 10, 16][density])      // a Settings category
-    readonly property int anim: 160
+    readonly property int anim: 90   // focus and state changes: quick enough to keep up with the D-pad
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550
     // The hold ring starts after this, so a tap does not flash it; a mouse click lasts longer than a key tap, so it waits longer.

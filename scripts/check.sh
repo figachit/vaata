@@ -26,7 +26,7 @@ BUILD_GIVEN=${BUILD:-}
 BUILD=${BUILD:-build/dev}
 what=${1:-all}
 
-cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp'; }
+cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' ':!src/third_party'; }
 
 # The same clang-format as CI, so formatting doesn't depend on the machine.
 CLANG_FORMAT_VERSION=23.1.5
@@ -64,7 +64,7 @@ fix() {
 # The files to tidy: all of them, or with TIDY_BASE=<git ref> (a pull request's base, in CI) only the .cpp files changed
 # since it. A changed header, build file or .clang-tidy can affect any file, so those mean all of them.
 tidy_files() {
-    all=$(git ls-files 'src/*.cpp' 'tests/*.cpp')
+    all=$(git ls-files 'src/*.cpp' 'tests/*.cpp' ':!src/third_party')
     [ -n "$TIDY_BASE" ] || { echo "$all"; return; }
     changed=$(git diff --name-only --diff-filter=d "$TIDY_BASE"...HEAD 2>/dev/null) || { echo "$all"; return; }
     if echo "$changed" | grep -qE '\.(h|hpp)$|(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-tidy$'; then

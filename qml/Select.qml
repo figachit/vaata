@@ -30,7 +30,7 @@ T.ComboBox {
     background: Rectangle {
         radius: height / 2
         color: root.listOpen ? Theme.fillStrong : root.hoverLook ? Theme.fillSelected : Theme.fillControl
-        Behavior on color { ColorAnimation { duration: Theme.anim } }
+        Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     }
     contentItem: Item {
         Text {

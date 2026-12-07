@@ -23,7 +23,7 @@ Rectangle {
     width: row.implicitWidth + padding
     radius: height / 2
     color: lit ? Theme.text : sel && selFill ? Theme.fillSelected : hovered ? Theme.fillControl : "transparent"
-    Behavior on color { ColorAnimation { duration: Theme.anim } }
+    Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     scale: pressedLook ? 0.96 : 1
     Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
 
@@ -36,7 +36,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: pill.label
             color: pill.lit ? Theme.bg : pill.sel || pill.hovered ? Theme.text : Theme.textDim
-            Behavior on color { ColorAnimation { duration: Theme.anim } }
+            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             font.family: Theme.font
             font.pixelSize: pill.fontSize
             font.weight: pill.caps ? Font.Bold : Font.DemiBold
@@ -48,7 +48,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             text: pill.count
             color: pill.lit ? Theme.inkOnLight : Theme.textFaint   // 5.5:1 on the lit pill
-            Behavior on color { ColorAnimation { duration: Theme.anim } }
+            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             font.family: Theme.font
             font.pixelSize: pill.fontSize
             font.weight: Font.DemiBold
@@ -63,13 +63,13 @@ Rectangle {
             // Solid and the opposite of its surroundings, so the number reads over any backdrop: grey at rest, white on
             // the selected tab, dark on the lit (white) one. With new episodes: the accent, whatever the tab's state.
             color: pill.news > 0 ? Theme.accent : pill.lit ? Theme.bg : pill.sel ? Theme.text : Theme.textDim
-            Behavior on color { ColorAnimation { duration: Theme.anim } }
+            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             CapText {
                 id: chipText
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 text: pill.count
                 color: pill.news > 0 ? Theme.accentText : pill.lit ? Theme.text : Theme.bg   // 8.5:1 or better on each chip
-                Behavior on color { ColorAnimation { duration: Theme.anim } }
+                Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 font.family: Theme.font
                 font.pixelSize: Theme.fontCaption
                 font.weight: Font.DemiBold

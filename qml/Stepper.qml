@@ -34,7 +34,7 @@ Rectangle {
         background: Rectangle {
             radius: height / 2
             color: seg.pressed ? Theme.text : seg.hoverLook ? Theme.fillSelected : "transparent"
-            Behavior on color { ColorAnimation { duration: Theme.anim } }
+            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         }
         contentItem: Item {
             Icon { anchors.centerIn: parent; name: seg.glyph; size: Theme.px(18); color: seg.pressed ? Theme.bg : Theme.text }

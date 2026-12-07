@@ -13,5 +13,8 @@
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "qt-development-skills@anthropic-plugin-directory": true
   }
 }

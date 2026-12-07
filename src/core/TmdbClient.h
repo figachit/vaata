@@ -51,6 +51,7 @@ private:
     QNetworkAccessManager *m_nam;
     QString m_key;
     QString m_lang = "en-US";
+    QString m_base;
     QQueue<Pending> m_queue;
     int m_inFlight = 0;
 };

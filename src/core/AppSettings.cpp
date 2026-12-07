@@ -62,7 +62,8 @@ void AppSettings::setRoots(const QVariantList &roots)
 QList<LibraryRoot> AppSettings::libraryRoots() const
 {
     QList<LibraryRoot> out;
-    for (const QVariant &v : roots()) {
+    const QVariantList all = roots();
+    for (const QVariant &v : all) {
         const QVariantMap r = v.toMap();
         out.append({r.value("path").toString(), r.value("kind", "auto").toString(), excludedPaths()});
     }
@@ -73,6 +74,16 @@ QString AppSettings::effectiveTmdbKey() const
 {
     const QString k = tmdbKey().trimmed();
     return k.isEmpty() ? qEnvironmentVariable("KINAZALA_TMDB_KEY") : k;
+}
+
+bool AppSettings::shouldRunSetup()
+{
+    if (setupDone())
+        return false;
+    if (roots().isEmpty() && effectiveTmdbKey().isEmpty())
+        return true;
+    setSetupDone(true);
+    return false;
 }
 
 bool AppSettings::addRoot(const QString &path, const QString &kind)

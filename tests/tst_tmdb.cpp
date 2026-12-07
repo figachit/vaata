@@ -185,6 +185,19 @@ private slots:
         QTRY_COMPARE(status, 0); // no network
         QVERIFY(m_nam.requests.constLast().hasRawHeader("Authorization"));
     }
+
+    // A test hook: the run-through of the first-run setup points the client at a fake server.
+    void baseCanBeOverridden()
+    {
+        qputenv("KINAZALA_TMDB_BASE", "http://127.0.0.1:1/3");
+        TmdbClient tmdb(&m_nam); // the base is read when the client is made
+        int status = -1;
+        tmdb.verify("short-key", [&status](int s) { status = s; });
+        qunsetenv("KINAZALA_TMDB_BASE");
+        QTRY_VERIFY(status != -1);
+        QCOMPARE(m_nam.requests.constLast().url().toString(QUrl::RemoveQuery),
+                 QStringLiteral("http://127.0.0.1:1/3/authentication"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TstTmdb)

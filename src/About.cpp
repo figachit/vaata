@@ -112,5 +112,6 @@ QVariantList About::credits() const
         credit("Inter", {}, "OFL-1.1"),
         credit("Tabler Icons", {}, "MIT"),
         credit("UI SFX", {}, "CC0-1.0"),
+        credit("QR Code generator", {}, "MIT"),
     };
 }

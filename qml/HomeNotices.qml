@@ -50,7 +50,7 @@ Column {
             anchors.fill: parent
             radius: height / 2
             color: keyPill.activeFocus ? Theme.text : keyMouse.containsMouse && app.hoverAt(keyMouse) ? Theme.surfaceHi : Theme.glass
-            Behavior on color { ColorAnimation { duration: Theme.anim } }
+            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             Text {
                 id: keyText
                 anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
@@ -137,7 +137,7 @@ Column {
                     color: drivePill.activeFocus ? Theme.text
                          : closeMouse.containsMouse && app.hoverAt(closeMouse) ? Theme.surfaceHi
                          : Theme.glass
-                    Behavior on color { ColorAnimation { duration: Theme.anim } }
+                    Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
                 Icon {
                     anchors.centerIn: parent

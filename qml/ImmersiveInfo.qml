@@ -16,7 +16,7 @@ Item {
         width: parent.width
         spacing: Theme.pad(8)
         opacity: info.featuredRow.activeFocus && info.page.onBrowseAll ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+        Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         TitleLogo {
             width: parent.width
             title: qsTr("Browse all titles")
@@ -47,7 +47,7 @@ Item {
         width: parent.width
         spacing: Theme.pad(8)
         opacity: info.featuredRow.activeFocus && info.page.focusedCard && info.page.infoCard ? info.page.infoIn : 0
-        Behavior on opacity { enabled: !info.swapping; NumberAnimation { duration: Theme.anim } }
+        Behavior on opacity { enabled: !info.swapping; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         transform: Translate { y: (1 - info.page.infoIn) * (Theme.reduceMotion ? 0 : Theme.px(8)) }
         readonly property var c: info.page.infoCard
         TitleLogo {

@@ -21,6 +21,8 @@
 #include "core/AppSettings.h"
 #include "core/DisplayInfo.h"
 #include "core/Library.h"
+#include "core/PhoneEntry.h"
+#include "core/QrCode.h"
 #include "input/CecDevice.h"
 #include "input/GamepadSdl.h"
 #include "input/KeyInjector.h"
@@ -84,6 +86,8 @@ int main(int argc, char *argv[])
                      [&]() { settings.cecEnabled() ? cec.start() : cec.stop(); });
 
     DisplayInfo displayInfo(&settings);
+    PhoneEntry phoneEntry;
+    QrCode qr;
     About about;
 
     QQmlApplicationEngine engine;
@@ -105,6 +109,8 @@ int main(int argc, char *argv[])
     QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &app, applyTextWeight);
     QObject::connect(&displayInfo, &DisplayInfo::changed, &app, applyTextWeight);
     ctx->setContextProperty("library", &library);
+    ctx->setContextProperty("phoneEntry", &phoneEntry);
+    ctx->setContextProperty("qr", &qr);
     ctx->setContextProperty("gamepad", &gamepad);
     ctx->setContextProperty("cec", &cec);
     ctx->setContextProperty("keyInjector", &keys);

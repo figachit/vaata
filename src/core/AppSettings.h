@@ -79,6 +79,8 @@ class AppSettings : public QObject {
     // area and the volume button follow it.
     KZ_SETTING(QString, display, Display, "ui/display",
                QStringLiteral("auto")) // the Viewing distance: auto, close, desk or couch
+    // The first-run setup has been finished or skipped, or was not needed (see shouldRunSetup).
+    KZ_SETTING(bool, setupDone, SetupDone, "ui/setupDone", false)
     // TV safe area: "auto" (on with a TV), "on", "off".
     KZ_SETTING(QString, tvSafeArea, TvSafeArea, "ui/tvSafeArea", QStringLiteral("auto"))
     // Short sounds for moving around, pressing, toggles and notices.
@@ -105,6 +107,10 @@ public:
 
     // TMDB key from settings, falling back to $KINAZALA_TMDB_KEY.
     QString effectiveTmdbKey() const;
+
+    // True on a fresh install: setup not done, no library folder, no TMDB key. An install that already has a folder or a key
+    // (one that updated) is marked done instead, so the setup never opens over a working library.
+    Q_INVOKABLE bool shouldRunSetup();
 
     // False when the folder is already a library folder.
     Q_INVOKABLE bool addRoot(const QString &path, const QString &kind);

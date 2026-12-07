@@ -17,6 +17,7 @@ releases, so unreleased work stays under `[Unreleased]` until the first tag is c
 
 ### Added
 
+- First-run setup: a wizard on a fresh install asks how you watch, where your films are, your TMDB key and, optionally, your OpenSubtitles key. The keys can be sent from your phone with a QR code, in setup and in the key dialogs in Settings. Settings, About, "Run setup again" opens it any time and removes nothing.
 - Settings works with a mouse: a switch flips when you click it, values have ‹ › buttons, options can be clicked, and a library folder has a Remove button. Clicking a row only selects it.
 - Season tabs show the number of episodes instead of watched of all, in the accent colour when some are new.
 - Desktop: the round Search and Settings buttons show their label when the pointer is over them, as they do when focused.

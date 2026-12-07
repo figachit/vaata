@@ -113,7 +113,7 @@ Item {
             radius: Theme.coverRadius   // the same corners as the art under it
             color: Theme.bg
             opacity: root.dimmed ? 0.65 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+            Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         }
 
         // A hairline inside the edge, so dark covers do not melt into a dark background.
@@ -161,7 +161,7 @@ Item {
             border.width: Theme.px(3)
             border.color: Theme.text
             opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+            Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         }
 
         // New: a light outline on the focus ring's line until focused. Not the accent: a hint, quieter than a favourite's heart.
@@ -174,7 +174,7 @@ Item {
             border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.4)
             opacity: root.isNew && !root.focused ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+            Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         }
         // A light band crosses the cover once. Made only for new titles.
         Loader {
@@ -222,7 +222,7 @@ Item {
 
     Column {
         opacity: root.dimmed ? 0.45 : 1
-        Behavior on opacity { NumberAnimation { duration: Theme.anim } }
+        Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         visible: root.showLabel
         anchors { top: frame.bottom; topMargin: Theme.pad(12); left: parent.left; right: parent.right }
         spacing: Theme.px(1)

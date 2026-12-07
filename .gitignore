@@ -13,3 +13,6 @@ testdata/
 .env
 .env.*
 !.env.example
+
+# Local working notes, plans and screenshots (files already tracked stay tracked).
+docs/
