@@ -40,7 +40,7 @@ Rectangle {
     }
     readonly property color fill: {
         if (isMouse) return Theme.surfaceHi
-        if (mode === "keyboard") return Theme.surfaceHi
+        if (mode === "keyboard") return Qt.rgba(1, 1, 1, 0.85)   // a light key, like the Deck button, with dark ink
         if (mode === "remote") return remoteColors[btn] || Theme.surfaceHi
         switch (style) {
         case "playstation":
@@ -55,12 +55,19 @@ Rectangle {
 
     width: Math.max(height, glyphText.implicitWidth + Theme.px(10))
     height: size
-    radius: label.length > 1 ? Theme.px(6) : height / 2
+    radius: label.length > 1 ? Theme.shape.sm : height / 2
     color: fill
 
+    // The letter's own ink is centred, on whole pixels: centring the text's box (advance and line height) left a letter
+    // like A off centre.
+    TextMetrics { id: ink; font: glyphText.font; text: root.label }
     Text {
         id: glyphText
-        anchors.centerIn: parent
+        // A circle's letter leaves its odd half pixel on the right (chosen for the A); a key's label (Enter, F10) is
+        // measured a little narrow at its left edge, so it rounds up, or it would sit a pixel left.
+        readonly property real centred: root.width / 2 - (ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2)
+        x: root.label.length > 1 ? Math.ceil(centred) : Math.floor(centred)
+        y: Math.round(root.height / 2 - (ink.tightBoundingRect.y + ink.tightBoundingRect.height / 2) - baselineOffset)
         text: root.label
         color: root.ink
         font.family: Theme.font

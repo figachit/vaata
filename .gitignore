@@ -14,8 +14,9 @@ testdata/
 .env.*
 !.env.example
 
-# Local working notes, plans and screenshots (files already tracked stay tracked).
-docs/
+# Local working specs and plans, and the setup screenshots scripts/setup-shots.sh makes.
+docs/superpowers/
+docs/setup-screens/
 
 # Release builds (scripts/build.sh) and the version semantic-release computes in CI.
 dist/

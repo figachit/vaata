@@ -27,6 +27,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <utility>
 
 using namespace LibraryInternal;
 
@@ -49,15 +50,16 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_chapterPool.setMaxThreadCount(1);
     connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
         const bool ok = m_frameWatcher.result();
-        m_db.writeQuiet("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
+        m_localUrls.clear();
+        // Not quiet: cards show the frame, so their cache must be rebuilt.
+        m_db.write("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
         m_frameId = 0;
-        // Refresh the UI in batches rather than once per still.
-        if (++m_framesDone % 6 == 0)
-            scheduleChanged();
+        // Each refresh rebuilds every card: one when the stills the screen asked for are all taken. Asked after nextFrame,
+        // which drops stale requests (a title that has its frame or is gone): idle after that means the last one is done.
         nextFrame();
+        if (m_frameId == 0)
+            scheduleChanged();
     });
-    // Give scanning and metadata (which may bring real stills) a head start.
-    QTimer::singleShot(15000, this, &Library::nextFrame);
 
     m_metaStatusTimer.setSingleShot(true);
     m_metaStatusTimer.setInterval(500);
@@ -67,7 +69,6 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     });
 
     m_changeTimer.setSingleShot(true);
-    m_changeTimer.setInterval(400);
     connect(&m_changeTimer, &QTimer::timeout, this, [this]() {
         ++m_revision;
         emit revisionChanged();
@@ -107,15 +108,11 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
     m_tmdb.setLanguage(m_settings->metadataLanguage());
 
-    // Downloaded data is kept whole and fresh quietly: missing files are repaired soon after start, then a few titles refresh every 10 minutes while idle.
+    // Downloaded data is kept whole quietly: missing files are repaired soon after start. Details refresh when a page opens (refreshIfOld).
     QTimer::singleShot(5000, this, [this]() {
         repairImages();
         cleanCache();
     });
-    m_upkeepTimer.setInterval(10 * 60 * 1000);
-    connect(&m_upkeepTimer, &QTimer::timeout, this, &Library::refreshStale);
-    m_upkeepTimer.start();
-    QTimer::singleShot(2 * 60 * 1000, this, &Library::refreshStale);
 }
 
 Library::~Library()
@@ -136,10 +133,18 @@ void Library::setStatus(const QString &s)
     emit statusChanged();
 }
 
+// Something the user did: the screen refreshes soon, even in the middle of a background wait.
 void Library::scheduleChanged()
 {
+    if (!m_changeTimer.isActive() || m_changeTimer.remainingTime() > kChangeDelayMs)
+        m_changeTimer.start(kChangeDelayMs);
+}
+
+// Slow background work (metadata, art, stills) writes once per title. Each refresh rebuilds every card, so batch them.
+void Library::scheduleBackgroundChanged()
+{
     if (!m_changeTimer.isActive())
-        m_changeTimer.start();
+        m_changeTimer.start(kBackgroundChangeDelayMs);
 }
 
 void Library::updateWatcher()

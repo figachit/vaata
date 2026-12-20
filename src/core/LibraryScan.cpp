@@ -118,6 +118,7 @@ struct ScanState {
 
 void Library::applyScan(const QList<ScanEntry> &entries)
 {
+    m_localUrls.clear();
     ScanState st;
     loadScanState(st, entries);
     m_db.transaction();
@@ -241,11 +242,15 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
     const bool same = !it->missing && !st.moved.contains(it->id) && it->kind == kind && it->showId == showId
         && it->season == e.season && it->episode == e.episode && it->episodeEnd == e.episodeEnd && it->size == e.size
         && it->mtime == e.mtime && it->part == e.part && (it->locked || (it->guessTitle == e.title && it->guessYear == e.year));
+    // A file changed in place (new size or time) lets its content hash go: the old one would hide a later move.
+    // hashNext() makes a new one.
     if (!same)
-        m_db.write("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, size=?, mtime=?, "
-                   "part=?, guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
-                   "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
-                   {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.part, e.title, e.year, it->id});
+        m_db.write(
+            "UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, "
+            "fhash=CASE WHEN size=? AND mtime=? THEN fhash ELSE NULL END, size=?, mtime=?, "
+            "part=?, guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
+            "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
+            {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.size, e.mtime, e.part, e.title, e.year, it->id});
 }
 
 // Not seen in this scan means missing, and the watch state stays. Titles of a drive that went away are counted.
@@ -305,7 +310,6 @@ void Library::finishScan(const ScanState &st)
     updateWatcher();
     scheduleChanged();
     startMetadata();
-    QTimer::singleShot(15000, this, &Library::nextFrame);
     QTimer::singleShot(20000, this, &Library::hashNext);
     resizeBackdrops();
     fetchExtras();
@@ -350,20 +354,28 @@ void Library::hashNext()
     }));
 }
 
-// Takes a still from the next episode without one (no TMDB still, no local thumb). Waits while a video plays.
+// A title on screen needs a picture: its frame goes first.
+void Library::requestFrame(int itemId)
+{
+    if (itemId <= 0 || itemId == m_frameId || m_frameWanted.contains(itemId))
+        return;
+    m_frameWanted.prepend(itemId);
+    nextFrame();
+}
+
+// Takes a still for the next title the screen asked about (requestFrame): an episode without a still, a part of a film, a
+// film with no picture. Only those: a library's worth of frames nobody may look at is minutes of decoding. Waits while a
+// video plays.
 void Library::nextFrame()
 {
     if (m_frameId != 0 || m_playing)
         return;
-    // Episodes without a still, and the parts of a film split over files (their tiles on the film's page).
-    const QVariantMap r = m_db.row("SELECT id, path FROM items WHERE (kind='episode' OR part>0) AND missing=0 "
-                                   "AND COALESCE(still,'')='' AND COALESCE(frame,'')='' LIMIT 1");
-    if (r.isEmpty()) {
-        if (m_framesDone > 0)
-            scheduleChanged();
-        m_framesDone = 0;
+    QVariantMap r;
+    while (r.isEmpty() && !m_frameWanted.isEmpty())
+        r = m_db.row("SELECT id, path FROM items WHERE id=? AND missing=0 AND COALESCE(frame,'')=''",
+                     {m_frameWanted.takeFirst()});
+    if (r.isEmpty())
         return;
-    }
     m_frameId = r.value("id").toInt();
     const QString path = r.value("path").toString();
     m_frameFile = m_framesDir + QStringLiteral("/%1.jpg").arg(m_frameId);

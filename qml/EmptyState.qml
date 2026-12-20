@@ -2,8 +2,8 @@ import QtQuick
 
 // An empty or error state: an illustration, a title, one sentence on what
 // to do, and up to two actions. Errors use the same calm layout with the
-// detail in red, never a red screen. A takes the first action; it takes
-// focus with forceActiveFocus() (focuses the first button).
+// detail in red, never a red screen. A takes the main action; it takes
+// focus with forceActiveFocus() (focuses the main button, the right one when there are two).
 FocusScope {
     id: root
     property string art: "search"
@@ -61,19 +61,20 @@ FocusScope {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: root.actionText !== ""
             spacing: Theme.pad(12)
-            Button {
-                id: mainBtn
-                text: root.actionText
-                focus: true
-                onActivated: root.action()
-                KeyNavigation.right: secondBtn.visible ? secondBtn : null
-            }
+            // Back (the second action) comes first in the row, as everywhere; A still starts on the main action.
             Button {
                 id: secondBtn
                 visible: root.secondaryText !== ""
                 text: root.secondaryText
                 onActivated: root.secondary()
-                KeyNavigation.left: mainBtn
+                KeyNavigation.right: mainBtn
+            }
+            Button {
+                id: mainBtn
+                text: root.actionText
+                focus: true
+                onActivated: root.action()
+                KeyNavigation.left: secondBtn.visible ? secondBtn : null
             }
         }
     }

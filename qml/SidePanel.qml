@@ -4,6 +4,8 @@ import QtQuick
 FocusScope {
     id: root
     property bool open: false
+    // Inside a dialog's card (Sort and filter): the card is its background, it fills it and gives its own sounds, and its height is the card's, up to 72% of the window.
+    property bool inline: false
     property string title
     // The body's natural height, if the panel knows it (Audio: its rows);
     // -1 keeps the card at its full height.
@@ -12,27 +14,27 @@ FocusScope {
     signal dismissRequested()
     default property alias content: body.data
 
-    readonly property real maxHeight: Math.min(Math.round(parent.height * 0.72), Theme.px(600))
-    width: Math.min(Theme.px(440), Math.round(parent.width * 0.36))
+    readonly property real maxHeight: Math.min(Math.round((inline ? Window.height : parent.height) * 0.72), Theme.px(600))
+    width: inline ? parent.width : Math.min(Theme.px(440), Math.round(parent.width * 0.36))
     height: bodyHeight < 0 ? maxHeight : Math.min(maxHeight, body.y + bodyHeight + Theme.px(20))
     // Content changes (another tab, results arriving) resize it smoothly;
     // it opens at its size, without growing into it.
-    Behavior on height { enabled: root.open && root.opacity === 1; NumberAnimation { duration: Theme.move(200); easing.type: Easing.OutCubic } }
-    x: parent.width - width - Theme.gutter
-    y: parent.height - height - Theme.px(32)
+    Behavior on height { enabled: root.open && root.opacity === 1; NumberAnimation { duration: Theme.move(Theme.dur.change); easing.type: Easing.OutCubic } }
+    x: inline ? 0 : parent.width - width - Theme.gutter
+    y: inline ? 0 : parent.height - height - Theme.px(32)
     // Grows from its bottom-right corner, towards the buttons it came from;
     // closing is a quicker fade.
     transformOrigin: Item.BottomRight
-    opacity: open ? 1 : 0
-    scale: open || Theme.reduceMotion ? 1 : 0.96
+    opacity: open || inline ? 1 : 0
+    scale: open || inline || Theme.reduceMotion ? 1 : 0.96
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: root.open ? 180 : 120 } }
-    Behavior on scale { NumberAnimation { duration: root.open ? 200 : 120; easing.type: Theme.enterEasing } }
+    Fade on opacity { duration: root.open ? Theme.dur.enter : Theme.dur.exit }
+    Behavior on scale { NumberAnimation { duration: root.open ? Theme.dur.change : Theme.dur.exit; easing.type: Theme.enterEasing } }
     // Drop focus when closing, otherwise the parent FocusScope would hand
     // focus straight back to us.
     onOpenChanged: {
         if (!open) focus = false
-        sounds.play(open ? "menu-open" : "menu-close")
+        if (!inline) sounds.play(open ? "menu-open" : "menu-close")
     }
 
     // Clicks outside the open panel close it (the catcher covers the rest of
@@ -41,7 +43,7 @@ FocusScope {
         parent: root.parent
         anchors.fill: parent
         z: root.z - 0.5
-        visible: root.open
+        visible: root.open && !root.inline
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: root.dismissRequested()
         onWheel: (w) => w.accepted = true
@@ -58,7 +60,8 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        radius: Theme.radius * 2
+        radius: Theme.shape.lg
+        visible: !root.inline
         color: Qt.rgba(Theme.surface.r, Theme.surface.g, Theme.surface.b, 0.96)
     }
 
@@ -105,7 +108,7 @@ FocusScope {
         readonly property bool deep: root.depth > 0
         // 0 on the root page, 1 on a page below it; everything else follows this one value.
         property real t: deep ? 1 : 0
-        Behavior on t { NumberAnimation { duration: Theme.move(240); easing.type: Theme.enterEasing } }
+        Behavior on t { NumberAnimation { duration: Theme.move(Theme.dur.travel); easing.type: Theme.enterEasing } }
 
         // The breadcrumb's highlight: lit while it has focus, light under the mouse. It reaches past the text so the letters keep their place.
         Rectangle {
@@ -132,14 +135,11 @@ FocusScope {
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) root.pop() }
             Keys.onDownPressed: root.focusPageRequested()
         }
-        Text {
+        Label {
             id: rootText
+            role: "title"
             text: root.title
             color: crumbFocus.activeFocus ? Theme.bg : Qt.tint(Theme.text, Qt.rgba(Theme.textFaint.r, Theme.textFaint.g, Theme.textFaint.b, heading.t))
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.DemiBold
         }
         Icon {
             x: Math.round(rootText.width + Theme.pad(14) + (1 - heading.t) * Theme.px(16))
@@ -150,16 +150,12 @@ FocusScope {
             opacity: heading.t
             visible: opacity > 0
         }
-        Text {
+        Label {
+            role: "title"
             x: Math.round(rootText.width + Theme.pad(14) + Theme.px(18) + Theme.pad(10) + (1 - heading.t) * Theme.px(24))
             text: root.shownPage
-            color: Theme.text
             opacity: heading.t
             visible: opacity > 0
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.DemiBold
         }
     }
 

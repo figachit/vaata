@@ -228,16 +228,19 @@ void Library::identifySearch(const QString &type, const QString &query, int year
 
 void Library::loadGenreNames(const QString &kind, const std::function<void()> &then)
 {
-    m_tmdb.genres(kind == QLatin1String("tv"), [this, kind, then](bool ok, const QJsonObject &json) {
-        if (ok) {
-            QHash<int, QString> names;
-            const QJsonArray genres = json.value("genres").toArray();
-            for (const auto &g : genres)
-                names.insert(g.toObject().value("id").toInt(), g.toObject().value("name").toString());
-            m_genreNames.insert(kind, names);
-        }
-        then();
-    });
+    m_tmdb.genres(
+        kind == QLatin1String("tv"),
+        [this, kind, then](bool ok, const QJsonObject &json) {
+            if (ok) {
+                QHash<int, QString> names;
+                const QJsonArray genres = json.value("genres").toArray();
+                for (const auto &g : genres)
+                    names.insert(g.toObject().value("id").toInt(), g.toObject().value("name").toString());
+                m_genreNames.insert(kind, names);
+            }
+            then();
+        },
+        true);
 }
 
 void Library::loadIdentifyDirector(int tmdbId)
@@ -277,10 +280,21 @@ void Library::cancelIdentifySearch()
     ++m_identifyGeneration;
 }
 
+// A search result's genres by name, as far as the names are known.
+static QString genreText(const QJsonObject &result, const QHash<int, QString> &names)
+{
+    QStringList out;
+    const QJsonArray ids = result.value("genre_ids").toArray();
+    for (const auto &g : ids)
+        if (names.contains(g.toInt()))
+            out << names.value(g.toInt());
+    return out.join(QStringLiteral(", "));
+}
+
 void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries, int generation)
 {
     if (queries.isEmpty()) {
-        emit identifyResults({});
+        emit identifyResults({}, false);
         return;
     }
     const auto [query, year] = queries.takeFirst();
@@ -297,11 +311,6 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
                 const QJsonArray results = json.value("results").toArray();
                 for (const auto &v : results) {
                     const QJsonObject r = v.toObject();
-                    QStringList genres;
-                    const QJsonArray genreIds = r.value("genre_ids").toArray();
-                    for (const auto &g : genreIds)
-                        if (names.contains(g.toInt()))
-                            genres << names.value(g.toInt());
                     out.append(QVariantMap{
                         {"tmdbId", r.value("id").toInt()},
                         {"title", r.value(tv ? "name" : "title").toString()},
@@ -309,7 +318,7 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
                         {"overview", r.value("overview").toString()},
                         {"poster", TmdbClient::imageUrl(r.value("poster_path").toString(), "w185")},
                         {"rating", r.value("vote_average").toDouble()},
-                        {"genres", genres.join(QStringLiteral(", "))},
+                        {"genres", genreText(r, names)},
                     });
                     if (out.size() >= 12)
                         break;
@@ -320,21 +329,31 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
                 return;
             }
             m_identifyKind = kind;
-            emit identifyResults(out);
+            emit identifyResults(out, !ok);
             // The search answer has no director: the first rows ask for theirs now, the rest when the page reaches them.
             for (int i = 0; i < out.size() && i < 6; ++i)
                 loadIdentifyDirector(out.at(i).toMap().value("tmdbId").toInt());
         };
-        // Results name their genres by number: the list comes first, once. Without it the rows simply show no genres.
-        if (ok && !json.value("results").toArray().isEmpty() && !m_genreNames.contains(kind))
-            loadGenreNames(kind, finish);
-        else
-            finish();
+        finish();
+        // Results name their genres by number. The names are asked once, after the rows show: they fill in when they come.
+        if (!ok || json.value("results").toArray().isEmpty() || m_genreNames.contains(kind))
+            return;
+        loadGenreNames(kind, [this, kind, json, generation]() {
+            const QHash<int, QString> names = m_genreNames.value(kind);
+            if (generation != m_identifyGeneration || names.isEmpty())
+                return;
+            QVariantMap genres;
+            const QJsonArray results = json.value("results").toArray();
+            for (const auto &v : results)
+                genres.insert(QString::number(v.toObject().value("id").toInt()), genreText(v.toObject(), names));
+            emit identifyGenres(genres);
+        });
     };
+    // Someone waits on the page: ahead of the background work.
     if (tv)
-        m_tmdb.searchTv(query, year, handle);
+        m_tmdb.searchTv(query, year, handle, true);
     else
-        m_tmdb.searchMovie(query, year, handle);
+        m_tmdb.searchMovie(query, year, handle, true);
 }
 
 void Library::applyMatch(const QString &type, int id, int tmdbId)
@@ -369,12 +388,14 @@ QVariantList Library::convertToMovies(int showId, int tmdbId)
             p.title = folder.title;
             p.year = folder.year;
         }
-        m_db.write("UPDATE items SET kind='movie', kind_lock='movie', show_id=0, season=0, episode=0, episode_end=-1, "
-                   "guess_title=?, guess_year=?, sort_title=?, title=NULL, overview=NULL, still=NULL, poster=NULL, fanart=NULL, "
-                   "fanart_path=NULL, logo=NULL, trailer=NULL, extras=0, genres=NULL, rating=0, runtime=0, year=0, "
-                   "tmdb_id=?, locked=?, meta_state=0, category='', favorite=?, hidden=? WHERE id=?",
-                   {p.title, p.year, sortKey(p.title), tmdbId, tmdbId > 0, show.value("favorite").toBool(),
-                    show.value("hidden").toBool(), r.value("id")});
+        m_db.write(
+            "UPDATE items SET kind='movie', kind_lock='movie', show_id=0, season=0, episode=0, episode_end=-1, "
+            "guess_title=?, guess_year=?, sort_title=?, title=NULL, overview=NULL, still=NULL, still_path=NULL, poster=NULL, "
+            "poster_path=NULL, fanart=NULL, fanart_path=NULL, logo=NULL, logo_path=NULL, trailer=NULL, extras=0, genres=NULL, "
+            "rating=0, runtime=0, year=0, "
+            "tmdb_id=?, locked=?, meta_state=0, category='', favorite=?, hidden=? WHERE id=?",
+            {p.title, p.year, sortKey(p.title), tmdbId, tmdbId > 0, show.value("favorite").toBool(),
+             show.value("hidden").toBool(), r.value("id")});
         ids.append(r.value("id"));
     }
     m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
@@ -463,7 +484,8 @@ int Library::convertToShow(int movieId, int tmdbId)
         const QVariantMap &f = files.at(i);
         const auto [season, episode] = numbers.at(i);
         m_db.write("UPDATE items SET kind='episode', kind_lock='episode', show_id=?, season=?, episode=?, episode_end=-1, "
-                   "part=0, title=NULL, overview=NULL, still=NULL, poster=NULL, fanart=NULL, fanart_path=NULL, logo=NULL, "
+                   "part=0, title=NULL, overview=NULL, still=NULL, still_path=NULL, poster=NULL, poster_path=NULL, fanart=NULL, "
+                   "fanart_path=NULL, logo=NULL, logo_path=NULL, "
                    "trailer=NULL, extras=0, genres=NULL, rating=0, runtime=0, year=0, tmdb_id=0, locked=0, meta_state=0, "
                    "category='', favorite=0, hidden=0 WHERE id=?",
                    {showId, season, episode, f.value("id")});
@@ -474,6 +496,23 @@ int Library::convertToShow(int movieId, int tmdbId)
     scheduleMetaStatus();
     scheduleChanged();
     return showId;
+}
+
+void Library::unmatchMovie(int id)
+{
+    // The file's own name, locked so rescans and "Identify unmatched" leave it, in Other, with nothing from TMDB left.
+    const QFileInfo fi(m_db.scalar("SELECT path FROM items WHERE id=?", {id}).toString());
+    const QString name = fi.isDir() ? fi.fileName() : fi.completeBaseName();
+    if (name.isEmpty())
+        return;
+    m_db.write(
+        "UPDATE items SET guess_title=?, guess_year=0, title=?, year=0, sort_title=?, locked=1, tmdb_id=0, "
+        "meta_state=?, category='other', overview=NULL, poster=NULL, poster_path=NULL, fanart=NULL, fanart_path=NULL, "
+        "logo=NULL, logo_path=NULL, still=NULL, still_path=NULL, trailer=NULL, extras=0, genres=NULL, directors=NULL, rating=0, "
+        "runtime=0, art_locked=0 WHERE id IN ("
+            + partList(id) + ")",
+        {name, name, sortKey(name), MetaDone});
+    scheduleChanged();
 }
 
 void Library::setManualTitle(const QString &type, int id, const QString &title, int year)

@@ -45,6 +45,11 @@ void Library::setHidden(const QString &type, int id, bool hidden)
     setTitleColumn(type, id, QStringLiteral("hidden"), hidden ? 1 : 0);
 }
 
+void Library::removeFromFeatured(const QString &type, int id)
+{
+    setTitleColumn(type, id, QStringLiteral("featured_off"), QDateTime::currentSecsSinceEpoch());
+}
+
 void Library::setCategory(const QString &type, int id, const QString &category)
 {
     setTitleColumn(type, id, QStringLiteral("category"), category);
@@ -87,7 +92,7 @@ QVariantMap Library::playInfo(int itemId)
     } else {
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();
-        out["logo"] = fileUrl(r.value("logo").toString());
+        out["logo"] = artOf("items", r, "logo");
         if (const int part = r.value("part").toInt(); part > 0 && filmParts(itemId).size() > 1) {
             out["part"] = part;
             out["parts"] = int(filmParts(itemId).size());

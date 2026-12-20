@@ -21,18 +21,20 @@ public:
     bool isConfigured() const { return !m_key.isEmpty(); }
     QString language() const { return m_lang; }
 
-    void get(const QString &path, const QUrlQuery &query, Callback cb);
+    // urgent: someone waits for it (an Identify search), so it goes out at once, ahead of the background queue and
+    // past the requests in flight.
+    void get(const QString &path, const QUrlQuery &query, Callback cb, bool urgent = false);
 
-    void searchMovie(const QString &title, int year, Callback cb);
-    void searchTv(const QString &title, int year, Callback cb);
+    void searchMovie(const QString &title, int year, Callback cb, bool urgent = false);
+    void searchTv(const QString &title, int year, Callback cb, bool urgent = false);
     // Details with images (logos, backdrops) and videos (trailers) appended.
-    void movie(int id, Callback cb);
-    void tv(int id, Callback cb);
-    void season(int tvId, int season, Callback cb);
+    void movie(int id, Callback cb, bool urgent = false);
+    void tv(int id, Callback cb, bool urgent = false);
+    void season(int tvId, int season, Callback cb, bool urgent = false);
     // All posters and backdrops: textless ones, the metadata language and English.
-    void images(bool tv, int id, Callback cb);
+    void images(bool tv, int id, Callback cb, bool urgent = false);
     // The genre list (id and name, in the metadata language) that search results refer to by number.
-    void genres(bool tv, Callback cb);
+    void genres(bool tv, Callback cb, bool urgent = false);
 
     // Checks a key against /authentication; cb gets the HTTP status (0 = no network).
     void verify(const QString &key, const std::function<void(int status)> &cb);
@@ -44,6 +46,7 @@ private:
         QString path;
         QUrlQuery query;
         Callback cb;
+        bool urgent = false;
     };
     void pump();
     QUrlQuery withExtras() const;

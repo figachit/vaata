@@ -118,6 +118,25 @@ private slots:
         for (int i = 0; i < 4; ++i)
             QVERIFY(got.at(i).endsWith(QStringLiteral("%1.jpg").arg(i)));
     }
+
+    void urgentGoesFirst()
+    {
+        // What the screen waits for jumps the queue: it is requested as soon as one of the four running ends.
+        m_nam.hold = true;
+        auto url = [](int i) { return QStringLiteral("https://image.tmdb.org/t/p/w342/%1.jpg").arg(i); };
+        for (int i = 0; i < 6; ++i)
+            m_cache.fetch(url(i), [](const QString &) { });
+        m_cache.fetch(url(9), [](const QString &) { }, true);
+        // Already queued, then wanted now: it moves up, and is not requested twice.
+        m_cache.fetch(url(5), [](const QString &) { }, true);
+        QCOMPARE(m_nam.requests.size(), 4);
+        m_nam.release();
+        QTRY_COMPARE(m_nam.requests.size(), 7);
+        QCOMPARE(m_nam.requests.at(4).url().toString(), url(5));
+        QCOMPARE(m_nam.requests.at(5).url().toString(), url(9));
+        QCOMPARE(m_nam.requests.at(6).url().toString(), url(4));
+        m_nam.release();
+    }
 };
 
 QTEST_GUILESS_MAIN(TstImageCache)

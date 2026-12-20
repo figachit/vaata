@@ -11,7 +11,10 @@ T.ComboBox {
     property var colors: []              // a dot before each option (accent colours); empty for none
     signal chosen(int index)
     readonly property bool listOpen: popup.visible
-    readonly property int visibleRows: 6
+    // At most this many rows, then the list scrolls. One row more is shown rather than scrolled: a single hidden row
+    // gets no edge fade (too small to hint), so nothing would say it is there.
+    readonly property int maxRows: 6
+    readonly property int visibleRows: count === maxRows + 1 ? count : maxRows
     readonly property int rowH: Theme.controlH
     function openList() { popup.open() }
     function closeList() { popup.close() }
@@ -33,13 +36,11 @@ T.ComboBox {
         Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     }
     contentItem: Item {
-        Text {
+        Label {
             id: label
+            role: "body"
             anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
             text: root.displayText
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
             font.weight: Font.DemiBold
         }
     }
@@ -95,12 +96,10 @@ T.ComboBox {
                 radius: width / 2
                 color: root.colors.length > item.index ? root.colors[item.index] : "transparent"
             }
-            Text {
+            Label {
+                role: "body"
                 anchors { left: parent.left; leftMargin: Theme.pad(14) + (dotRect.visible ? Theme.px(26) : 0); verticalCenter: parent.verticalCenter }
                 text: String(item.modelData)
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 font.weight: item.index === root.currentIndex ? Font.DemiBold : Font.Normal
             }
             Icon {
@@ -137,7 +136,7 @@ T.ComboBox {
             list.positionViewAtIndex(list.currentIndex, ListView.Contain)
         }
         background: Rectangle {
-            radius: Theme.radius * 2
+            radius: Theme.shape.lg
             color: Theme.surface
             border.width: 1
             border.color: Theme.hairline

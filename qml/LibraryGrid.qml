@@ -22,7 +22,7 @@ Item {
     Item {
         id: gridClip
         y: gridSection.page.browsing ? 0 : gridSection.bar.height
-        Behavior on y { NumberAnimation { duration: Theme.move(300); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.travelSlow); easing.type: Easing.OutCubic } }
         width: parent.width
         height: parent.height - y
         clip: true
@@ -32,6 +32,9 @@ Item {
             y: -gridClip.y
             width: parent.width
             height: gridSection.height
+            // Faded as one picture while the tab changes: faded part by part, a watched cover's dark layer fades with its art
+            // and the cover looks no darker than the others until the fade ends.
+            layer.enabled: gridSection.page.switching
 
             CoverGrid {
                 id: grid
@@ -76,17 +79,18 @@ Item {
         visible: grid.count === 0 && !gridSection.page.switching
         readonly property var opts: gridSection.page.gridOptionsNow
         readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
-        readonly property bool filtered: show !== "" || !!opts.genre || !!opts.decade
+        readonly property bool narrowed: !!(opts.genres && opts.genres.length) || !!(opts.decades && opts.decades.length)   // by genre or decade
+        readonly property bool filtered: show !== "" || narrowed
         readonly property string name: gridSection.page.categories[gridSection.page.categoryIndex(gridSection.page.category)].t
         art: show === "favorites" ? "heart" : filtered ? "search" : "folder"
         title: show === "favorites" ? qsTr("No favorites in %1").arg(name)
-             : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("All caught up in %1").arg(name)
+             : show === "unwatched" && !narrowed ? qsTr("All caught up in %1").arg(name)
              : filtered ? qsTr("Nothing matches these filters")
              : gridSection.page.category === "movies" ? qsTr("No movies yet")
              : gridSection.page.category === "shows" ? qsTr("No series yet")
              : qsTr("Nothing in Other yet")
         message: show === "favorites" ? qsTr("Hold A on a title, then choose Add to favorites.")
-               : show === "unwatched" && !opts.genre && !opts.decade ? qsTr("You've watched everything here.")
+               : show === "unwatched" && !narrowed ? qsTr("You've watched everything here.")
                : filtered ? ""
                : gridSection.page.category === "other"
                  ? qsTr("Hold A on a title, then choose Move to category.\nOr set a folder to Other in Settings.")

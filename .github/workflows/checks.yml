@@ -13,8 +13,9 @@ name: Checks
 #   when it should be checked. A change to docs only (see the Scope step) runs just the repo tests, about a minute.
 #   Every other pull request runs it, so the required `checks` check (scripts/setup-repo.sh) always reports.
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
-# - clang-tidy and clazy (and their install) only run when C++ or the build changed, and only on the changed .cpp
-#   files, unless a header or build file changed.
+# - clang-tidy and clazy only run when C++ or the build changed, and only on the changed .cpp files and the ones that
+#   include a changed header (all of them when a build file changed), and not on a file already found clean by an
+#   earlier push (scripts/lint_cache.py).
 # Caches made on a branch are only seen by that branch and by `main`. To make new branches start warm, run this workflow
 # by hand on `main` now and then (Actions, Checks, Run workflow); unused caches expire after a week.
 
@@ -34,6 +35,9 @@ jobs:
   checks:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
+    # The toolchain is one image (ci/Dockerfile), published with scripts/ci-local.sh --push, which also pins its digest here and in the other workflows: the same one scripts/ci-local.sh runs on
+    # a developer machine, so a failure here reproduces there. Public, so no login and no storage quota.
+    container: ghcr.io/figachit/urban-octo-fiesta-ci@sha256:cedd68a7dc643fa42c40a62ac06e887b51f12734a38cb6688144f6e30d5e4cfa
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -69,11 +73,8 @@ jobs:
             echo "cpp=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/ccache
         if: steps.scope.outputs.code == 'true'
-        with:
-          apt-extra: ${{ steps.scope.outputs.cpp == 'true' && 'clang-tidy clazy' || '' }}
-          dev-tools: 'true'
 
       # Debug, -Werror, AddressSanitizer + UBSan.
       # A pull request into main (a release or a hotfix) also compiles the QML to C++, as the shipped app does; the
@@ -88,7 +89,7 @@ jobs:
 
       - name: Tests
         if: steps.scope.outputs.code == 'true'
-        run: ctest --preset ci
+        run: ctest --preset ci -j "$(nproc)"
 
       # The same build carries coverage, so this costs a report, not a build. A number to watch, never a gate:
       # the step can't fail the run.
@@ -107,20 +108,25 @@ jobs:
         if: steps.scope.outputs.code == 'true'
         run: scripts/check.sh format
 
+      # The files clang-tidy and clazy found clean (scripts/lint_cache.py): a push that left a file and its headers
+      # alone skips it. Saved when the job passes, so only clean files are ever in it.
+      - name: Files already found clean
+        if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
+        uses: actions/cache@v6
+        with:
+          path: build/ci/lint-cache
+          key: lint-${{ github.sha }}
+          restore-keys: lint-
+
       - name: clang-tidy
         if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh tidy
         env:
           TIDY_BASE: ${{ steps.scope.outputs.base }}
 
-      # Ubuntu's clazy uses an older clang that can't parse GCC 14's headers:
-      # give it GCC 13's (the compiler CI builds with).
+      # CLAZY_ARGS (the GCC 13 headers Ubuntu's older clang can parse) is set in the image.
       - name: clazy
         if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh clazy
         env:
           TIDY_BASE: ${{ steps.scope.outputs.base }}
-          CLAZY_ARGS: >-
-            --extra-arg=-nostdinc++ --extra-arg=-isystem/usr/include/c++/13
-            --extra-arg=-isystem/usr/include/x86_64-linux-gnu/c++/13
-            --extra-arg=-isystem/usr/include/c++/13/backward

@@ -19,13 +19,14 @@ SidePanel {
         rootList.focusStart()
     }
     function close() { open = false; closed() }
-    function focusPage() {
+    // keep: coming back down from the title keeps the row you left, not the selected one
+    function focusPage(keep) {
         if (!open) return
         if (page === "root") rootList.forceActiveFocus()
-        else trackList.focusStart()
+        else keep ? trackList.forceActiveFocus() : trackList.focusStart()
     }
     onPageChanged: Qt.callLater(focusPage)
-    onFocusPageRequested: focusPage()
+    onFocusPageRequested: focusPage(true)
 
     readonly property var speeds: [0.75, 0.9, 1.0, 1.1, 1.25, 1.5]
     property real audioDelay: 0
@@ -42,7 +43,7 @@ SidePanel {
             if (ch) tags.push(ch === 1 ? qsTr("Mono") : ch === 2 ? qsTr("Stereo") : ch === 6 ? "5.1" : ch === 8 ? "7.1" : qsTr("%1 channels").arg(ch))
             if (t.external) tags.push(qsTr("External"))
             if (t["default"]) tags.push(qsTr("Default"))
-            out.push({ id: t.id, label: (t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")) + (t.title ? " \u2013 " + t.title : ""), detail: tags.join(" · ") })
+            out.push({ id: t.id, label: mpv.trackName(t.lang || "", t.title || ""), detail: tags.join(" · ") })
         }
         return out
     }
@@ -59,7 +60,7 @@ SidePanel {
     readonly property var rootRows: {
         const r = []
         if (tracks.length === 0) r.push({ id: "track", kind: "info", label: qsTr("Audio track"), value: qsTr("None in this video") })
-        else if (tracks.length === 1) r.push({ id: "track", kind: "info", label: qsTr("Audio track"), value: tracks[0].label, detail: tracks[0].detail })
+        else if (tracks.length === 1) r.push({ id: "track", kind: "info", label: qsTr("Audio track"), value: tracks[0].label })
         else r.push({ id: "track", label: qsTr("Audio track"), adjustable: true, chevron: true, value: function() { return panel.trackLabel() } })
         r.push({ id: "sep", kind: "separator" })
         r.push({ id: "night", label: qsTr("Night mode"), detail: qsTr("Evens out loud and quiet scenes"),

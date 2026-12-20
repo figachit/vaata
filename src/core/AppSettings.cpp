@@ -109,7 +109,15 @@ void AppSettings::removeRoot(int index)
 
 QVariantMap AppSettings::gridOptions(const QString &category) const
 {
-    return m_s.value(QStringLiteral("grid/") + category).toMap();
+    QVariantMap o = m_s.value(QStringLiteral("grid/") + category).toMap();
+    // Saved with one genre or decade, before they took several: the same pick, as a list.
+    const QString genre = o.take(QStringLiteral("genre")).toString();
+    if (!genre.isEmpty() && !o.contains(QStringLiteral("genres")))
+        o.insert(QStringLiteral("genres"), QStringList{genre});
+    const int decade = o.take(QStringLiteral("decade")).toInt();
+    if (decade > 0 && !o.contains(QStringLiteral("decades")))
+        o.insert(QStringLiteral("decades"), QVariantList{decade});
+    return o;
 }
 
 void AppSettings::setGridOptions(const QString &category, const QVariantMap &options)

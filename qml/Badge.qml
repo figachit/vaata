@@ -20,8 +20,8 @@ Rectangle {
     visible: opacity > 0
     opacity: shown ? 1 : 0
     scale: shown || Theme.reduceMotion ? 1 : 0.6
-    Behavior on opacity { NumberAnimation { duration: root.shown ? 150 : 100 } }
-    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+    Fade on opacity { duration: root.shown ? Theme.dur.enterQuick : Theme.dur.exitQuick }
+    Behavior on scale { NumberAnimation { duration: Theme.dur.enterQuick; easing.type: Easing.OutCubic } }
 
     CapText {
         id: label
@@ -34,11 +34,11 @@ Rectangle {
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
-    // 14 in 22 keeps the heart on whole pixels. One pixel lower than centre: its weight is in the lobes. Only a shown favourite makes its heart; every cover has a hidden one.
+    // 14 in 22 keeps the heart on whole pixels. Centred by its box: measured, its ink is then centred in the circle too. Only a shown favourite makes its heart; every cover has a hidden one.
     Loader {
         active: root.isFavorite && root.visible
         x: Math.round((parent.width - width) / 2)
-        y: Math.round((parent.height - height) / 2 + Theme.px(1))
+        y: Math.round((parent.height - height) / 2)
         sourceComponent: Icon { name: "heart"; size: Math.round(Theme.px(14)); color: "white" }
     }
 }

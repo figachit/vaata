@@ -24,12 +24,10 @@ Rectangle {
                 color: Theme.accent
             }
         }
-        Text {
+        Label {
+            role: "body"
             anchors.verticalCenter: parent.verticalCenter
             text: app.muted ? qsTr("Muted") : Math.round(app.volume) + "%"
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
             font.features: { "tnum": 1 }
         }
     }

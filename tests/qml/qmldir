@@ -2,10 +2,17 @@ module KinazalaUnderTest
 singleton Theme 1.0 Theme.qml
 HoldAction 1.0 HoldAction.qml
 CaretBlink 1.0 CaretBlink.qml
+CoverGrid 1.0 CoverGrid.qml
 CoverGridLayout 1.0 CoverGridLayout.qml
 singleton IconData 1.0 IconData.qml
 Icon 1.0 Icon.qml
 ButtonGlyph 1.0 ButtonGlyph.qml
+Pressable 1.0 Pressable.qml
+DialogActions 1.0 DialogActions.qml
+Dialog 1.0 Dialog.qml
+ListRow 1.0 ListRow.qml
+SettingRow 1.0 SettingRow.qml
+RowControl 1.0 RowControl.qml
 Button 1.0 Button.qml
 Switch 1.0 Switch.qml
 Stepper 1.0 Stepper.qml
@@ -15,13 +22,22 @@ Select 1.0 Select.qml
 OnScreenKeyboard 1.0 OnScreenKeyboard.qml
 EntryField 1.0 EntryField.qml
 FieldAction 1.0 FieldAction.qml
+KeyCap 1.0 KeyCap.qml
 TitleActions 1.0 TitleActions.qml
+TapArea 1.0 TapArea.qml
+ScrollPane 1.0 ScrollPane.qml
+FocusList 1.0 FocusList.qml
 HoldMouseArea 1.0 HoldMouseArea.qml
 ArtworkPicker 1.0 ArtworkPicker.qml
 LibraryPage 1.0 LibraryPage.qml
 Shimmer 1.0 Shimmer.qml
+Fade 1.0 Fade.qml
+FocusRing 1.0 FocusRing.qml
+Picture 1.0 Picture.qml
+PictureFailed 1.0 PictureFailed.qml
 RoundedImage 1.0 RoundedImage.qml
 singleton MaskPool 1.0 MaskPool.qml
+singleton ArtKeeper 1.0 ArtKeeper.qml
 CapText 1.0 CapText.qml
 Badge 1.0 Badge.qml
 PixelScale 1.0 PixelScale.qml
@@ -32,3 +48,20 @@ Modal 1.0 Modal.qml
 TabPill 1.0 TabPill.qml
 HoldRing 1.0 HoldRing.qml
 QrView 1.0 QrView.qml
+Spring 1.0 Spring.qml
+EdgeMask 1.0 EdgeMask.qml
+Spinner 1.0 Spinner.qml
+FileInfoDialog 1.0 FileInfoDialog.qml
+FocusGroup 1.0 FocusGroup.qml
+Label 1.0 Label.qml
+Checkbox 1.0 Checkbox.qml
+Menu 1.0 Menu.qml
+GridOptions 1.0 GridOptions.qml
+SidePanel 1.0 SidePanel.qml
+PanelPage 1.0 PanelPage.qml
+PanelList 1.0 PanelList.qml
+Gallery 1.0 Gallery.qml
+PosterCard 1.0 PosterCard.qml
+SoftArt 1.0 SoftArt.qml
+DotScreen 1.0 DotScreen.qml
+EdgeProgress 1.0 EdgeProgress.qml

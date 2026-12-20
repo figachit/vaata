@@ -12,6 +12,24 @@ The interface stays neutral around it, with one accent the user chooses.
 
 Reference points: Steam's Big Picture and Steam Deck library (glass bars, pill tabs, controller hints). Not a copy.
 
+## Priorities
+
+In this order. When two clash, the higher one wins.
+
+1. **Responsive.** Every press answers at once: within one frame for focus and selection, within 100 ms for
+   anything else. When the real work takes longer (a server, a scan, a decode), show the result it will most likely
+   have (optimistic: mark watched, favorite, delete), and only when that can't be known, a loading indicator. Never a
+   half-ready screen: no empty box while a picture loads, no text that jumps in later, no layout that moves. The only
+   in-between states are the loading indicators (the breathing logo, the magnifier, the cover shimmer). Prepare
+   ahead what the user is likely to reach next (the next pictures, the next page), so it is ready when they get there.
+2. **Smooth.** No hitch the user can see. Every frame on time at the screen's rate (60 Hz on the Deck LCD, 90 on the
+   OLED, so 16 ms or 11 ms a frame). Slow work (files, the database over many rows, decoding pictures, parsing) runs
+   off the UI thread and hands its result back; the UI thread only applies it. Network calls already don't block.
+   Big jobs go in small pieces, and wait while a film plays.
+3. **Light.** Carry only what the app needs: few dependencies, small memory, little disk, no work nobody sees.
+   Preparing ahead (priority 1) stays bounded: the next few items, not the whole library. Every new feature states
+   its cost to run (CPU, memory, network, battery), to build and to maintain, and is weighed against what it gives.
+
 ## Character
 
 Calm and confident, like a good home cinema. The app knows what you watched, what's next and when you'll finish.
@@ -21,7 +39,7 @@ Calm and confident, like a good home cinema. The app knows what you watched, wha
 - **Never in the way.** No sound over a playing film. Nothing blocks or delays, and everything can be dismissed
   at once. It must still feel right the hundredth time.
 - **Truthful.** Wording never claims more than the app knows.
-- **Own materials.** The show's logo and backdrop, the aurora, the accent, short plain sentences. No whimsy, no
+- **Own materials.** The show's logo and backdrop, the dot screen, the accent, short plain sentences. No whimsy, no
   exclamation marks.
 
 ## Sizing
@@ -95,8 +113,18 @@ Translucent white fills, by role. Never write `Qt.rgba` in a screen:
 | `track` | 0.25 | Empty part of progress and volume bars |
 | `trackLit` | 0.50 | The seek bar's piece for the chapter tile selected in the strip |
 | `trackOnArt` | mid grey 0.6 | Empty part of progress bars over art: black vanished on dark art and white on light, this shows on both |
-| `glass` | `surfaceHi` 0.78 | Notices over artwork (Home, top left) |
+| `glass` | `surfaceHi` 0.78 | Notices and the hint pill over artwork (Home, top centre) |
 | `hairline` | 0.12 | Thin borders on dark panels |
+
+These names alias Material 3 roles in `Theme`, which hold the values: `surfaceContainerLowest` (bg), `…Low` (surface),
+`…High` (surfaceHi), `…Highest` (a step above), `surfaceInk` and `surfaceInkVariant` (text, textDim; Material's
+`onSurface`, renamed because QML reads `on` and a capital as a signal handler), `outline` (hairline), `primary` and
+`primaryInk` (accent, accentText), `error` (danger).
+
+**State layers**, as Material: hover lays the text colour over a fill at 8 %, a click's focus and a press at 10 %, a
+drag at 16 % (`Theme.stateOpacity(look)`, `Theme.layered(base, ink, look)`, `Pressable.stateLayer`). Focus by keys is
+not a layer: it is the white pill or the row fill, seen from the couch. The row fills for hover, a click's focus and a
+press come from these layers.
 
 ### Where the accent goes
 
@@ -148,6 +176,10 @@ Five roles. Weight, tracking and colour go with the role, so the same role looks
 | `fontDisplay` | 46 | Names without a logo, big digits | Bold | −2% |
 
 Nothing else: no one-off sizes. Glyphs and icons have their own sizes (`px()`), not type roles.
+
+In code a text takes its role: `Label { role: "caption" }` (`display`, `page`, `title`, `body`, `caption`, and `caps`
+for the SemiBold all-caps labels with +1 px), which sets the family, size, weight, tracking and colour from
+`Theme.type`. Set `color` or `font.weight` on a Label only where a state changes them.
 
 ### Text size and big screens
 
@@ -254,15 +286,26 @@ Interface sounds are quiet confirmations, never decoration.
 
 ## Surfaces and states
 
+Corners come from `Theme.shape`: `xs` 4 (covers, a text selection), `sm` 8 (keys, small boxes; `Theme.radius`), `md` 12
+(cards, rows like Checkbox), `lg` 16 (panels and dialogs), and height / 2 for a pill. A radius in pixels fails
+`tests/repo/test_loose_values.py`.
+
 ### Every input
 
 - **Three ways in, always:** controller, keyboard and mouse. A control that can be focused can also be hovered and
   clicked, and the other way round. Design each state: rest, hover (a step lighter: `fillRowHover` for rows,
   `fillStrong` for tiles and buttons; pointer cursor), focus, pressed, chosen, disabled. Hover goes through
   `app.hoverAt(item)`, never a bare `containsMouse` (a tap on the Deck leaves it stuck).
+- **Whatever reacts to focus reacts to hover too**, and every new interaction is tried with the D-pad and with the mouse
+  before it is done. Anything drawn for a focused control (a shade, a label that opens, a hint) follows the control's
+  `look` (`focus` or `hover`), never `activeFocus` alone: the Home corner shade once showed only for the D-pad.
 - **Every focusable thing can be reached with the D-pad** from every other control, both ways. When a step has
   controls above the buttons at the bottom, Up from those buttons must land on the last one, and Down must come back.
   Check by walking the screen with Up, Down, Left and Right.
+- **The D-pad moves by where things are** (`FocusGroup`, after Android's FocusFinder and Flutter's directional
+  traversal): a group finds the nearest control the way the key points, in line first. A group remembers its last
+  control (`restore`), can name where it is entered (`entry`) and where a key leaves it (`upExit` and the others).
+  Don't mix `KeyNavigation` into a group: `KeyNavigation.down: X` also sets X's Up, even while the sender is hidden.
 
 ### Focus and covers
 
@@ -297,7 +340,7 @@ from scale, outline, glow and colour; the app uses scale (in whole pixels), outl
 | Covers, stills, wide tiles, chapter tiles | Grow by about 16 px (whole pixels, `PixelScale`), 3 px `text` ring outside |
 | List rows (Settings, panels, pickers, Identify) | `fillRow`, text unchanged (High contrast adds the `ringRow` ring) |
 | Pills, tabs, buttons, keyboard keys, field buttons | `text` fill with `bg` content |
-| Text field | Lifts a notch (`fillControl`), caret in the accent |
+| Text field | Hover lifts half a notch, focus a whole one (`fillControl`; only while the keys are hidden), caret in the accent |
 | Seek bar | Turns to the accent |
 
 ### Badges
@@ -333,6 +376,12 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 
 ### Controls and dialogs
 
+- **Checkbox** (`Checkbox`): a row-sized pill with the box, a label and a detail at the right (a path). It never flips
+  itself: the owner binds `checked` and acts on `toggled()`. Fills as Button's: rest, a click's focus and hover a step
+  up each; focus is the white pill. The setup wizard's folder rows use it.
+- **Menu** (`Menu`): a short list of actions under the control that opened it (above when there is no room), the look of
+  Select's list. ▲ ▼ move, A picks, B closes, and the focus goes back to the opener; a danger item is red, a chosen one
+  has a check.
 - **Toggles** (Watched, Favorite on the title page): on = the label changes and the icon takes its colour (green ✓, red ♥); no accent ring, so amber stays for the main action.
 - **Shading over art** (`Scrim`): fades from dark to clear ease in and out (smoothstep, 11 stops). A straight ramp shows a light band at its kink. Don't hand-write `GradientStop` ramps for shading.
 - **Player cards** (Audio, Subtitles): a rounded card at the right, inset by the gutter, as tall as its content (at most ~70%), growing from the bottom-right button (scale 0.96 + fade). The video isn't dimmed, so changes show live.
@@ -344,7 +393,7 @@ Progress that is not on a picture (the seek bar, volume, settings) has its own b
 - **Settings row height** follows the screen (`Theme.density`): compact at Close distance (52 px, 58 with help, on the
   Deck), comfortable on a TV up to about 1080p (as 60 and 68 at Deck size), roomy above that (68 and 76). Category
   rows grow with it. Player panels and other lists keep their own height.
-- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among named options (anything but on/off) is a pill with the value and a chevron that pops a list out under it (`Select`, not a modal: A, Enter, Space or a click opens it, ▲▼ move, A picks, B closes; the arrows do nothing to a closed select, it has to be opened first); a number keeps ‹ value › in one pill (`Stepper`), its arrows always shown. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label. With a mouse, a click on a switch, value or options row only selects it and its control acts (the switch, ‹ ›, an option); a plain action or a › row acts on a click and shows the hand cursor. A library folder has a trash icon button before its kind, named by the tip "Remove": dim at rest, red on hover, the same confirmation as X. Space does what A does.
+- **Settings rows:** the label with its help text under it, the control on the right edge, hairline dividers. On/off is always a switch (amber when on), also in the player panels; never a row whose value reads On or Off. A choice among named options (anything but on/off) is a pill with the value and a chevron that pops a list out under it (`Select`, not a modal: A, Enter, Space or a click opens it, ▲▼ move, A picks, B closes; the arrows do nothing to a closed select, it has to be opened first); a number keeps ‹ value › in one pill (`Stepper`), its arrows always shown. A value that opens an editor or page ends in ›. A setting that differs from its default says so at the end of its help line, in a dimmer tone: "… · Default: Auto". A plain action (Add folder…, Update library) is a plain row with its label, no button inside: the row's ring is the only focus cue, and while it runs its status ("Updating…") stands in for the label. With a mouse, a click on a switch, value or options row only selects it and its control acts (the switch, ‹ ›, an option); a plain action or a › row acts on a click and shows the hand cursor. A library folder has a trash icon button before its kind, with no tooltip (its screen-reader name is "Remove"): red, the same confirmation as X. Space does what A does.
 - **Metadata line:** parts are separated by a dot with three spaces on each side (`Theme.metaSep`), also inside a part that has dots of its own ("2010 · 2h 28m"). The credit line under it has the label dim and the names in the text colour.
 - **Descriptions** on the title page: films up to 4 lines, series always 3, so moving between a series and its episodes never shifts the page.
 
@@ -355,12 +404,25 @@ staggered entrances.
 
 ### Timing
 
-| Duration | Use |
-|---|---|
-| 90–160 ms | Feedback: focus and colour changes (`Theme.anim` = 90, ease-out), badge pop, exits |
-| 180–300 ms | State changes: page fade, dialogs, side panels, toasts, hint fades |
-| 380–500 ms | Layout and backdrop changes: Home to the grid, backdrop cross-fade |
-| ~450 ms | The title page entrance |
+Every duration comes from `Theme.dur` (or `Theme.anim`), named by what the motion is for; a number in a `duration:`
+fails `tests/repo/test_loose_values.py`, and so does a name Theme does not define. The values are the ones the app
+already used most; a rare one went to the closest faster value.
+
+| Token | ms | For |
+|---|---|---|
+| `feedback` (`Theme.anim`) | 90 | Colour or opacity on focus, hover, press |
+| `exitQuick` · `exit` | 100 · 120 | Small things leaving · surfaces leaving (dialog, panel, a page's content) |
+| `enterQuick` · `enter` | 150 · 180 | Small things arriving or shifting · surfaces arriving (page, dialog, player controls) |
+| `change` | 200 | Part of a screen changing in place (a size, a margin, a small fade) |
+| `cursor` · `cursorWide` | 120 · 200 | The highlight moving in a list of rows · over covers or chapters |
+| `scroll` | 150 | A view scrolling to the focus |
+| `slide` | 220 | Content swapped sideways (a tab, a season) |
+| `travel` · `fade` | 250 | A bar or card sliding into place · a whole layer fading |
+| `travelSlow` · `fadeSlow` | 300 | Layout moving (the grid, Home's hero) · a big layer fading (the backdrop) |
+| `entrance` | 450 | A page's hero arriving (the title page) |
+| `stagger` · `spin` · `pulse` | 60 · 900 · 1400 | The step between parts that arrive in turn · a spinner's turn or a shine's sweep · a placeholder's breath |
+
+Home's backdrop and title text keep their own timeline: `Theme.beatOut`, `beatIn`, `beatSettle` (120, 300, 650).
 
 Exits are faster than entrances. `Easing.OutCubic` for routine movement, `Theme.enterEasing` (OutQuint) for
 entrances. No bounce or elastic curves.
@@ -405,10 +467,61 @@ Nothing blurs or filters full-screen layers while video plays.
 Calls the maintainer made. They are decisions, not defaults: do not change one without asking. When a later call
 replaces one, edit its line. Newest changes are in the commit history.
 
+### Missing artwork
+
+- A file never gets the dot screen while the title has some picture: no cover shows the backdrop blurred (20px blur, 20% darker, 125% zoom, 110% color), no backdrop shows the cover the same way, and the title stays on top. No hint that it is a stand-in. The aurora is left for the app's own empty state. With neither, a frame from the video is the backdrop and the cover is a blurred copy of it; a show uses its first episode's picture. A picture that fails to load falls through the same chain (the other picture, then the frame), and a frame is taken at once for a title on screen that has none. While a frame is still coming the backdrop is plain dark, never the dot screen: that stays for the app's own empty state and for files nothing can be taken from.
+
+### Player panels
+
+- **A file with one audio track shows only its name** in the Audio panel (no "AAC - Stereo - Default" line), like the
+  stepper row of a file with several tracks. The codec and channels are in the track list, one line under each name. A long
+  name was squeezing the description into a narrow, wrapped column.
+
+### Developer mode
+
+- Logs, the display details and the component gallery live in a Developer section of Settings, hidden by default. Tapping the version in About seven times turns it on (Android's way); "Turn off developer mode" in that section hides it again.
+- Part of a film (audio, subtitle and delay) carries over when you go to the next or previous part; it is matched by language and title.
+
+### Trailers
+
+- **Trailer subtitles and quality come from YouTube only**: Subtitles lists Off, the manual captions and the video's own
+  language automatic caption (no machine translations), and shows only if captions exist. Quality lists Auto and the
+  heights found (up to 1080p, no AV1); a pick lasts for that trailer only.
+
+### Dialogs
+
+- **A path in a dialog is plain faint text under the message, not on a tile**: the grey box looked heavy, and a short
+  path in a full-width box looked empty. A long path wraps onto centered lines. In the delete confirmation the path
+  sits between the title and the message (it says which file), in File info under the file name.
+
+### Sort and filter
+
+- **Genre and Decade take several picks, in the same dialog**: A opens a page of the ones the library has, sliding in
+  from the right as the player's audio tracks do (the dialog holds a `SidePanel`, no new modal). Sort by, Order and
+  Show still change in place. A title passes a list when it has any of the picks (both lists must pass).
+- **The genres are listed A to Z**, not by how many titles have them; decades newest first.
+- **A filter or sort change takes titles out or puts them in, it does not rebuild the grid** (the covers blinked), and
+  it starts the grid again from its first title; a library change (a scan) keeps the place.
+
+### Title menu and new titles
+
+- **No "Open details" in the title menu**: A on a cover already opens the page, and the menu is for what else you can do.
+- **A new title is discovered by focusing or hovering it, in the library or in the featured row** (its outline and shine
+  go). Opening its page is not needed for that: it was too much to ask.
+
+### Other
+
+- **A file nothing identified plays straight away (A) from Other**, with a frame of the video as its cover; its menu
+  (hold A) has Identify and File info. An identified title keeps its page, also when it was moved to Other.
+  Phone videos have nothing for a page to show.
+
 ### Motion
 
 - **Focus and colour changes are snappy**: `Theme.anim` is 90 ms with an ease-out, everywhere, so a held D-pad never
   runs ahead of the highlight. It was 160 ms and felt too slow and smooth.
+- **Durations are named by intent and keep the values in common use** (`Theme.dur`): a value used often stays, a rare
+  one moves to the closest faster one, and the title page and Home's backdrop, logo and metadata timing is left as it
+  was. A first pass that snapped everything to five steps moved too much.
 
 ### Picture framing
 
@@ -422,6 +535,20 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ### Controls and focus
 
+- **D-pad focus is found by position, as in Flutter** (`FocusGroup`), not wired control by control with
+  `KeyNavigation`; the setup wizard was moved first. Its bar always takes Down to the main button.
+- **Button focus is flat**: colour only, no growing. Chosen over Compose for TV's 1.1× grow, compared side by side.
+- **One Button, three tones** (neutral, accent, danger), each filled or quiet, all with the same states (rest, hover,
+  focus, pressed, disabled, checked). IconButton is the round Button; a busy button shows a spinner in place of its
+  icon; the tip is a Button prop. Tone colours are derived from one base colour each, as Android derives its roles.
+- **Checked is tonal**, not a ring: a tint of the tone's colour with a label in that colour, as Android marks a
+  selected chip; focused, the tone's solid pill. Chosen over a white-label wash and a wash with a ✓. Neutral's colour is white:
+  a stronger white wash, chosen over a light grey pill (it keeps the tonal rule) and over adding a ✓; focused, on and
+  off look the same.
+- **Any button can be quiet** (no fill at rest); a quiet danger button keeps its red label, the Remove (trash) on a
+  library folder row too.
+- **A toggle whose icon has its own colour** (Watched green, Favorite red) shows "on" with the icon alone: no checked
+  tint, the button otherwise looks as any other.
 - **Focus on a list row** is a fill alone, not a ring (the ring read as too intense) and not a white bar. Its low
   contrast was accepted; High contrast keeps the ring. Pills, keys and buttons keep the white focus.
 - **Tab count chips** invert against their surroundings in two steps: grey at rest, white when selected, dark on the
@@ -436,6 +563,41 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **A focused tab's count** is dark on its chip. A filtered tab shows "shown/total" in the normal chip, with no
   accent fill.
 - **Search filters** are tabs with count chips, with no separate "N titles" line.
+- **Tabs are one control** (Home's categories, a show's seasons, Search's filters): a quiet neutral Button. The selected
+  tab has the checked wash, the others keep dim labels so it stands out, and the selected tab is the white pill while
+  its row has the focus.
+- **Tab selection follows focus everywhere**, Search's filters too: ◀ ▶ select the next tab at once (no move-then-A),
+  so all three rows behave the same.
+- **One text field look:** every `EntryField` (Search, Identify, Settings, setup) has the same opaque `surfaceHi` fill,
+  not a translucent wash that changes with the backdrop (Identify's used to differ). Hover lifts it half a notch and
+  focus a whole one; with the keys shown only the caret says "typing". Invalid is a red wash over any state, and the page
+  clears it when the text changes; disabled fades the field to 38%.
+- **On-screen keys and the field's buttons share Button's states:** a key gets hover (real pointer only), a firmer
+  pressed look with the dip, the white focus key, and Shift-on as the neutral checked wash. The keyboard and Clear
+  buttons in a field get the same hover and pressed steps.
+- **One state resolver, `Pressable`:** Button, KeyCap and FieldAction share one `look` (rest, hover, clickFocus, focus,
+  pressed, pointerPressed, disabled), so a custom control only draws; Switch, built on Qt's Switch, keeps a small copy.
+- **Adjustable rows use the Stepper pill everywhere** (Settings and the player panels), always visible, not ◀ ▶ text
+  that appears on focus; a long value is cut with … inside the pill. Panel rows use the real Switch too.
+- **One row family:** SettingRow and FormRow share ListRow (states and fill) and RowControl (switch, stepper, select,
+  value at the right edge). A row clicked or tapped keeps its fainter fill under the pointer; only the keys and the
+  controller give the full ring. A row can be disabled (dimmed, takes no click). A stepper at the end of a range
+  that does not wrap dims that segment. The folder's trash is an IconButton.
+- **One dialog layout (Dialog, DialogActions):** art, title, text, content, then the actions. One action is a centered
+  button; two are equal buttons side by side, the main one on the right and Cancel on the left (chosen over a Material
+  end-aligned row and a full-width stack); more than two, or two labels too wide for half the card, stack with the main
+  one on top. Widths 420, 560 or 720. Art, title and text are always centered. Focus
+  starts on the first safe action (never a danger or hold one); only the main action turns amber, and only while
+  focused; B, Escape and a click outside cancel. A multi-step flow (the setup wizard, the key editor) keeps its own
+  Back / Continue bar.
+- **Spring motion (Spring, Theme.spatial*/effects*):** things that move or press use a Material 3 spring instead of a
+  duration, so a second press or a D-pad repeat bends the motion instead of restarting it. Calm by default (damping
+  0.9, no wobble in lists); the bouncier `spatialFast` (0.6) only for small playful answers: button, key and switch
+  dips, the switch thumb. The dialog card settles with the calm one. Colors and opacity keep their short fades.
+- **A dialog that leads to another keeps its backdrop:** a choice that shows more choices (More…) changes the same dialog
+  in place, and one that opens another modal (Identify, Artwork, File info) swaps without fading the first out, so the
+  dimmed page never flashes between them.
+- **A tab with no count** is only as wide as its name and padding: the hidden chip leaves no gap.
 - **Fullscreen** is a setting (off gives a movable window, F11 works anywhere) and is hidden in Gaming Mode.
 - **Network shares** are mounted by the system and listed in the folder picker. The app does not speak SMB itself.
 - **Folder picker:** an icon column, a divider between places and folders, and a chevron on what opens.
@@ -444,7 +606,8 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Back on screen:** the player keeps its ← at the top left for touch and mouse, though Android TV says not to show
   one.
 - **Action rows** in Settings are plain rows, not a button inside a row (on trial: may go back to buttons). The one
-  exception is a library folder's Remove, a trash icon button with a tip: a mouse had no way to remove a folder.
+  exception is a library folder's Remove, a red trash icon button: a mouse had no way to remove a folder. It has no
+  tooltip (dropped: the trash reads without one).
 - **Mouse and keyboard on a desktop keep the TV look**, with controls built on Qt Quick Controls' behavior instead of
   hand-made ones (not Kirigami, not a desktop style).
 - **A click on a Settings row does not change it:** the switch, the ‹ › arrows and the options do. ‹ › are always
@@ -460,9 +623,50 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
   confirmation), another ◀ goes back to the categories.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
-- **Experiments in Settings** hold switches to try before deciding: a Favorites tab on Home. All is always there; a switch to hide it was removed as redundant.
-- **The Favorites tab is first on Home, shown only while there are favorites** (and its experiment is on). All stays where Home starts and where it goes when the last favorite is removed on that tab; Browse all opens All. Named "Favorites", not "Favs".
+- **Experiments in Settings** hold switches to try before deciding. The section is hidden while there are none (the Favorites tab graduated to a normal feature). Now it holds the empty screen style: Ripple (swaying violet and blue bands, 0.5 speed) or Quiet (grey-blue patches fading toward the edges, 3x faster), both with 5px dots; they were picked from a preview page. All is always there; a switch to hide it was removed as redundant.
+- **The Favorites tab is first on Home, shown only while there are favorites**. All stays where Home starts and where it goes when the last favorite is removed on that tab; Browse all opens All. Named "Favorites", not "Favs".
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
+- **A pop-out list one row too long shows every row** instead of scrolling: a single hidden row gets no edge fade, so
+  nothing said it was there (the illustration colours hid Amber). Longer lists show 6 and scroll.
+- **"None" is always the first tile of each artwork row**, while TMDB's list loads, when it fails and when TMDB has
+  nothing: it needs nothing from TMDB. A failure is a toast, not text on the screen; nothing found is said by the
+  heading's count (0), no message.
+- **The simple tiles keep their own looks** (chapter thumbnails, notices, picker and wizard rows, the time arrows): they
+  share only their mouse logic (`TapArea`), not `Pressable`'s standard pressed and after-click looks.
+- **Every picture on screen loads like a browser's** (`Picture`): a new size of the same picture keeps the old one until
+  the new one is ready, so a resize never flashes a placeholder; a different picture shows the placeholder until it loads.
+- **A picture that won't load shows a default look** (`PictureFailed`): a dark box with a small dimmed picture icon, chosen
+  over a plain box so the failure reads clearly. Screens with their own failure look (covers, backdrop, logo) turn it off.
+  Chapter thumbnails keep it, though they rarely fail; the loading logo falls back to the title's name, not a "Loading" text.
+- **The app opens on finished pictures.** The window stays hidden until the first screen's covers, backdrop and logo are
+  decoded from disk, at most 0.4 s (Steam's loading screen covers it on the Deck), instead of showing placeholders first.
+- **A picture shown once is shown at once after that.** Like a browser's image cache, the app holds the pictures it has shown (covers, stills, logos, backdrops) decoded, up to 256 MB, and lets the oldest go first (ArtKeeper). Coming back to a title, narrowing a search or switching a tab never shows a placeholder for a picture already seen. Qt alone keeps only about 2 MB, which is not enough for a media library.
+- **Artwork is fetched when it is shown, except for the featured row.** Every title's details come from TMDB at once (search and categories need them), but its pictures are downloaded only when a cover, backdrop or title page shows them. The featured row (the immersive view) is the main way in, so its pictures are fetched as soon as the row is known, and the backdrops two tiles either side of focus are decoded ahead: moving along it never waits. In the library grid a backdrop waits for its cover to be focused. Frames of the video are also taken only for what is shown.
+- **"Keep as a plain video" is on the Identify page** (films only), under "Use ... as title", quiet, not up front: a wrong match is an edge case. It sets the file's own name as the title, moves it to Other, clears what TMDB gave and locks it, so rescans leave it. Picking a real match in Identify undoes it.
+- **TMDB is asked only when needed:** once to match a title, then again only when its page opens and its details are older than 30 days (7 for a show still airing). No refresh in the background: film details hardly change. "Refresh info" in a title's More... asks for that title at once.
+- **A button glyph's letter is centred by its ink, on whole pixels:** when it can't be exact, it sits half a pixel left
+  rather than right (chosen over a true centre on a half pixel, which is softer).
+- **Hint labels are white** (`text`), "Hold" a notch below (`textSoft`): grey labels were hard to read on the frosted strips
+  over bright posters. Only existing colours; the glass bars keep their 62% tint.
+- **Home's notices fold into a stack:** with several at once, the first shows whole and the others peek out below it as
+  thin edges. Focus on one (▲ from the row, ▼ from Search) opens the list; leaving folds it. In front, what asks for an
+  action: an unplugged drive, then the TMDB key, then the status. On the immersive view the hints sit on a pill in the
+  notices' own look (`glass`, `pillH`). They are not a notice and never stack: while they show they take the folded
+  stack's place, and with the stack open they come first, the notices under them.
+- **"Remove from featured"** in the title menu of Home's featured row only: the title leaves the row (still in the library)
+  until it is played again, a show by any of its episodes. A new title removed before playing stays out until played.
+- **Back comes first in a row of buttons** (left), the main action after it: Back, Try again. Dialogs already put
+  Cancel or Close on the left. Focus still starts on the main action.
+- **Keyboard keys in hints are light with dark text** (Enter, Esc, F10), the same fill as the Steam Deck buttons: one light
+  button look for both, and it reads as a key. Flat, no keycap edge. Mouse hints keep their dark chip.
+- **A window resize never flashes pictures:** the covers are asked at another size a moment after a resize (1.5 s, when the
+  size step changes), and that is the same picture: the old size stays on screen until the new one is ready, and the
+  backdrop does not cross-fade or settle again for a changed cover address.
+- **The focus ring reaches 1 px under the cover's edge:** the cover's corner mask is soft by a pixel, and without the overlap
+  a thin dark line shows between the ring and the cover. The ring still shows 3 px outside.
+- **A keyboard key's label is rounded up to the next whole pixel when centred:** the measured ink is a little narrow at
+  its left, so rounding down left more space on the right.
+- **The favourite badge's heart is centred in its circle:** measured by its ink, centring the 14 px box does it; a lower or a left offset looked off.
 - **A missing TMDB key is a notice, not a dot:** a pill among Home's notices, "Add a TMDB key to get covers and info", that opens Settings on the key row and goes once the key works.
 - **Text fields take the mouse:** a click puts the caret there, a drag selects, a double click selects a word, Shift+click and Shift+arrows extend, Ctrl+A selects all, Ctrl+C and Ctrl+X copy and cut, and typing, Backspace, Delete or a paste replace the selection.
 - **No hearts on the Favorites tab:** everything there is a favorite.
@@ -470,7 +674,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **The mouse's hint bar waits for the pointer to rest:** 700 ms on an item before it shows, so crossing the screen does not flash it. Once showing, moving to the next item swaps the words at once; after the pointer has been over nothing for 400 ms it waits again.
 - **The hold ring waits longer for the mouse:** 300 ms after a press (150 ms for keys and the controller), so an ordinary click never flashes it. The hold still fires at 550 ms.
 - **No item over the whole window:** the cursor hides at rest through the application (KeyInjector), not through an item with a HoverHandler on top of the page, which takes the hover from every item under it. The hint bar has the same height shown or hidden, at every screen and Interface size, so pages anchored to it never move.
-- **Hold actions are on the hint bar:** a dim "Hold" before the button (`Hold A: More options`) on Home, a show's page and Search, beside the ☰ and X entries.
+- **Hold actions are on the hint bar:** a softer "Hold" (`textSoft`) before the button (`Hold A: More options`) on Home, a show's page and Search, beside the ☰ and X entries.
 - **Search's header is frosted** like Home's category bar: the results run under it and show through blurred.
 - **Use defaults** sits at the right of a Settings section's title, shown only while something in it differs from its default; it asks first and lists what goes back. ▲ from the first row reaches it.
 - **Named choices pop out** in a list under their pill, not in a dialog, with the colour dot for the accent colours.

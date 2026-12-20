@@ -1,6 +1,7 @@
 // Cards for the grids, the home row, search and a title's page.
 #include "Library.h"
 #include "LibraryInternal.h"
+#include <QCollator>
 
 #include "AppSettings.h"
 #include "FileHash.h"
@@ -52,6 +53,15 @@ QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
     return out;
 }
 
+CardList *Library::gridList(const QString &what, const QVariantMap &opts)
+{
+    // A cover on its way out may still read the old list, so it goes when the event loop is next idle.
+    if (m_gridList)
+        m_gridList->deleteLater();
+    m_gridList = new CardList(browseGrid(what, opts), this);
+    return m_gridList;
+}
+
 QVariantMap Library::gridCounts(const QVariantMap &optionsByCategory)
 {
     QVariantMap out;
@@ -83,11 +93,13 @@ QVariantMap Library::gridFacets(const QString &what)
             ++decades[y / 10 * 10];
     }
     QVariantList g, d;
-    for (auto it = genres.cbegin(); it != genres.cend(); ++it)
-        g.append(QVariantMap{{"name", it.key()}, {"count", it.value()}});
-    std::stable_sort(g.begin(), g.end(), [](const QVariant &a, const QVariant &b) {
-        return a.toMap().value("count").toInt() > b.toMap().value("count").toInt();
-    });
+    // A to Z (by the locale's rules), not by how many titles have it.
+    QStringList names = genres.keys();
+    QCollator collator;
+    collator.setCaseSensitivity(Qt::CaseInsensitive);
+    std::sort(names.begin(), names.end(), collator);
+    for (const QString &name : names)
+        g.append(QVariantMap{{"name", name}, {"count", genres.value(name)}});
     for (auto it = decades.cend(); it != decades.cbegin();) {
         --it;
         d.append(QVariantMap{{"decade", it.key()}, {"count", it.value()}});
@@ -131,6 +143,33 @@ void Library::markSeen(const QString &type, int id)
         scheduleChanged();
 }
 
+QString Library::localUrl(const QString &path) const
+{
+    const auto found = m_localUrls.constFind(path);
+    if (found != m_localUrls.constEnd())
+        return found.value();
+    const QString url = fileUrl(path);
+    m_localUrls.insert(path, url);
+    return url;
+}
+
+QString Library::artOf(const QString &table, const QVariantMap &r, const QString &column) const
+{
+    const QString file = r.value(column).toString();
+    const QString path = r.value(column + QLatin1String("_path")).toString();
+    if (!file.isEmpty() && !isCached(file))
+        return localUrl(file);
+    if (path.isEmpty())
+        return localUrl(file);
+    const QString size = column == QLatin1String("fanart") ? backdropSize()
+        : column == QLatin1String("logo")                  ? QStringLiteral("w500")
+        : column == QLatin1String("still")                 ? QStringLiteral("w780")
+                                                           : posterSize();
+    const QString id = table == QLatin1String("seasons") ? r.value("show_id").toString() + '-' + r.value("season").toString()
+                                                         : r.value("id").toString();
+    return artUrl(table, id, column, path, size);
+}
+
 QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
 {
     const double pos = r.value("position").toDouble();
@@ -141,15 +180,22 @@ QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
         sub << QString::number(year);
     if (const QString rt = runtimeText(r.value("runtime").toInt()); !rt.isEmpty())
         sub << rt;
+    const QString poster = artOf("items", r, "poster");
+    const QString fanart = artOf("items", r, "fanart");
     QVariantMap c{
         {"id", r.value("id")},
         {"type", "movie"},
         {"title", displayTitle(r)},
         {"subtitle", sub.join(" · ")},
         {"year", year},
-        {"poster", fileUrl(r.value("poster").toString())},
-        {"fanart", fileUrl(r.value("fanart").toString())},
-        {"logo", fileUrl(r.value("logo").toString())},
+        // With no cover and no backdrop, a frame of the video is the backdrop; the cover is a blurred copy of it (the UI does that).
+        {"poster", poster},
+        {"fanart", fanart.isEmpty() && poster.isEmpty() ? frameUrl(r) : fanart},
+        // For when the pictures above fail to load: the frame, and whether one can still be taken (frameItem is its video).
+        {"frame", frameUrl(r)},
+        {"framePending", frameWanted(r)},
+        {"frameItem", r.value("id")},
+        {"logo", artOf("items", r, "logo")},
         {"trailer", r.value("trailer").toString()},
         {"genres", r.value("genres").toString()},
         {"credit", creditText(r.value("directors").toString())},
@@ -172,13 +218,20 @@ QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
     return c;
 }
 
-QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMap *known)
+QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMap *known, const QVariantMap *first)
 {
     const int id = r.value("id").toInt();
     const QVariantMap counts = known ? *known : m_db.row(QLatin1String(kShowCountsSql) + " WHERE show_id=? AND missing=0", {id});
     const int total = counts.value("total").toInt();
     const int seen = counts.value("seen").toInt();
     const int seasons = counts.value("seasons").toInt();
+    const QVariantMap ep = first
+        ? *first
+        : m_db.row(QLatin1String(kFirstEpisodeSql) + " AND show_id=? ORDER BY season=0, season, episode LIMIT 1", {id});
+    const QString epStill = artOf("items", ep, "still");
+    const QString epPicture = !epStill.isEmpty() ? epStill : frameUrl(ep);
+    const QString poster = artOf("shows", r, "poster");
+    const QString fanart = artOf("shows", r, "fanart");
     QStringList sub;
     if (const int y = displayYear(r); y > 0)
         sub << QString::number(y);
@@ -189,9 +242,13 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"title", displayTitle(r)},
         {"subtitle", sub.join(" · ")},
         {"year", displayYear(r)},
-        {"poster", fileUrl(r.value("poster").toString())},
-        {"fanart", fileUrl(r.value("fanart").toString())},
-        {"logo", fileUrl(r.value("logo").toString())},
+        {"poster", poster},
+        // A show has no file of its own: its first episode's picture stands in when it has no artwork.
+        {"fanart", fanart.isEmpty() && poster.isEmpty() ? epPicture : fanart},
+        {"frame", epPicture},
+        {"framePending", frameWanted(ep) && epStill.isEmpty()},
+        {"frameItem", ep.value("id")},
+        {"logo", artOf("shows", r, "logo")},
         {"trailer", r.value("trailer").toString()},
         {"genres", r.value("genres").toString()},
         {"credit", creditText(r.value("creators").toString())},
@@ -230,7 +287,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         epTitle = r.value("guess_title").toString();
     if (epTitle.isEmpty())
         epTitle = tr("Episode %1").arg(episode);
-    const QString poster = show.value("poster").toString();
+    const QString still = artOf("items", r, "still");
     return {
         {"id", r.value("id")},
         {"type", "episode"},
@@ -242,11 +299,14 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"season", season},
         {"episode", episode},
         {"year", r.value("year").toInt()},
-        {"poster", fileUrl(poster)},
+        {"poster", artOf("shows", show, "poster")},
         // TMDB or local still, else a frame from the video. "-" when none is possible.
-        {"still", r.value("still").toString().isEmpty() ? frameUrl(r) : fileUrl(r.value("still").toString())},
-        {"fanart", fileUrl(show.value("fanart").toString())},
-        {"logo", fileUrl(show.value("logo").toString())},
+        {"still", still.isEmpty() ? frameUrl(r) : still},
+        // No still: a frame is taken when the tile is shown (PosterCard asks for it with frameItem).
+        {"framePending", still.isEmpty() && frameWanted(r)},
+        {"frameItem", r.value("id")},
+        {"fanart", artOf("shows", show, "fanart")},
+        {"logo", artOf("shows", show, "logo")},
         {"overview",
          r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
         // The episode's own, or empty.
@@ -337,8 +397,11 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
     takeRows("SELECT * FROM items WHERE missing=0 AND position>30 AND hidden=0 "
              "AND show_id NOT IN (SELECT id FROM shows WHERE hidden=1) ORDER BY last_played DESC",
              max, [&](const QVariantMap &r) {
+                 const qint64 played = r.value("last_played").toLongLong();
                  QVariantMap c;
                  if (r.value("kind") == "movie") {
+                     if (played <= r.value("featured_off").toLongLong())
+                         return false;
                      // A film in parts: one tile, whichever part is under way.
                      c = filmTile(row, r.value("id").toInt());
                      if (c.isEmpty())
@@ -351,18 +414,28 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                      auto show = showRows.find(sid);
                      if (show == showRows.end())
                          show = showRows.insert(sid, showRow(sid));
+                     if (played <= show->value("featured_off").toLongLong())
+                         return false;
                      c = episodeCard(r, *show);
                  }
                  c["resume"] = true;
-                 row.tiles.append({r.value("last_played").toLongLong(), c});
+                 row.tiles.append({played, c});
                  return true;
              });
     // nextUp skips shows already in the row, and hidden ones.
     QSet<int> skip = row.shows;
-    for (const QVariant &v : m_db.rows("SELECT id FROM shows WHERE hidden=1"))
-        skip.insert(v.toMap().value("id").toInt());
+    QHash<int, qint64> off;
+    for (const QVariant &v : m_db.rows("SELECT id, hidden, featured_off FROM shows WHERE hidden=1 OR featured_off>0")) {
+        const QVariantMap s = v.toMap();
+        if (s.value("hidden").toBool())
+            skip.insert(s.value("id").toInt());
+        else
+            off.insert(s.value("id").toInt(), s.value("featured_off").toLongLong());
+    }
     QList<QPair<qint64, QVariantMap>> next = nextUp(skip);
     for (auto &[lp, c] : next) {
+        if (lp <= off.value(c.value("showId").toInt()))
+            continue;
         row.shows.insert(c.value("showId").toInt());
         c["resume"] = true;
         row.tiles.append({lp, c});
@@ -376,6 +449,8 @@ void Library::addRecentTiles(FeaturedRow &row, int max)
     takeRows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND watched=0 "
              "ORDER BY MAX(added_at, new_since) DESC",
              max, [&](const QVariantMap &r) {
+                 if (arrived(r) <= r.value("featured_off").toLongLong())
+                     return false;
                  const QVariantMap c = filmTile(row, r.value("id").toInt());
                  if (c.isEmpty() || c.value("watched").toBool())
                      return false;
@@ -385,7 +460,7 @@ void Library::addRecentTiles(FeaturedRow &row, int max)
     takeRows("SELECT * FROM shows WHERE hidden=0 AND id IN (SELECT show_id FROM items WHERE missing=0 AND watched=0) "
              "ORDER BY MAX(added_at, new_since) DESC",
              max, [&](const QVariantMap &r) {
-                 if (row.shows.contains(r.value("id").toInt()))
+                 if (row.shows.contains(r.value("id").toInt()) || arrived(r) <= r.value("featured_off").toLongLong())
                      return false;
                  const QVariantMap c = cachedCard("show", r.value("id").toInt());
                  row.tiles.append({arrived(r), c.isEmpty() ? showCard(r) : c});
@@ -524,21 +599,32 @@ const QVariantList &Library::allCards(bool hiddenOnly)
                        it = m_homeVideo.insert(key, looksLikeHomeVideo(r));
                    return *it;
                }();
-        c.insert("section", section(r, homeVideo || inOtherRoot(r.value("path").toString(), other) ? "other" : "movies"));
+        const QString where = section(r, homeVideo || inOtherRoot(r.value("path").toString(), other) ? "other" : "movies");
+        c.insert("section", where);
+        // In Other and nothing identified it (a phone video): A plays it, as there is no page worth opening.
+        c.insert("playsDirectly", where == QLatin1String("other") && r.value("tmdb_id").toInt() <= 0);
         out.append(c);
     }
-    // All shows' episode totals in one query, not one query per show.
+    // All shows' episode totals and first episodes (their picture stands in) in two queries, not two per show.
     QHash<int, QVariantMap> counts;
     for (const QVariant &v : m_db.rows(QLatin1String(kShowCountsSql) + " WHERE missing=0 GROUP BY show_id")) {
         const QVariantMap r = v.toMap();
         counts.insert(r.value("show_id").toInt(), r);
+    }
+    QHash<int, QVariantMap> firsts;
+    for (const QVariant &v : m_db.rows("SELECT * FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY show_id ORDER BY season=0, "
+                                       "season, episode) AS n FROM ("
+                                       + QLatin1String(kFirstEpisodeSql) + ")) WHERE n=1")) {
+        const QVariantMap r = v.toMap();
+        firsts.insert(r.value("show_id").toInt(), r);
     }
     for (const QVariant &v : m_db.rows("SELECT * FROM shows WHERE hidden=?", {hiddenOnly ? 1 : 0})) {
         const QVariantMap r = v.toMap();
         const auto it = counts.constFind(r.value("id").toInt());
         if (it == counts.constEnd())
             continue;
-        QVariantMap c = showCard(r, true, &*it);
+        const auto first = firsts.constFind(r.value("id").toInt());
+        QVariantMap c = showCard(r, true, &*it, first == firsts.constEnd() ? nullptr : &*first);
         c.insert("section", section(r, otherShows.contains(r.value("id").toInt()) ? "other" : "shows"));
         out.append(c);
     }
@@ -652,6 +738,8 @@ QVariantList Library::partTiles(const QList<QVariantMap> &rows, const QVariantMa
             {"episodeTitle", QString()},
             {"title", film.value("title")},
             {"still", frameUrl(p)},
+            {"framePending", frameWanted(p)},
+            {"frameItem", p.value("id")},
             {"fanart", film.value("fanart")},
             {"runtime", runtimeText(minutesOf(p))},
             {"progress", progressOf(p)},
@@ -735,7 +823,7 @@ QVariantList Library::seasonTabs(int showId, const QVariantMap &show)
             {"title",
              n == 0 ? tr("Specials")
                     : (sr.value("title").toString().isEmpty() ? tr("Season %1").arg(n) : sr.value("title").toString())},
-            {"poster", fileUrl(sr.value("poster").toString())},
+            {"poster", artOf("seasons", sr, "poster")},
             {"episodes", eps},
             {"watched", allWatched(eps)},
         });

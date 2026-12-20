@@ -16,9 +16,9 @@ FocusScope {
     Item {
         id: track
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-        readonly property bool lit: barZone.activeFocus || (seekMouse.containsMouse && app.hoverAt(seekMouse))
+        readonly property bool lit: barZone.activeFocus || seekMouse.hovering
         // Whole, even pixels, so the bar and its pieces centre on whole pixels.
-        height: Theme.even(lit ? Theme.px(8) : Theme.px(6))
+        height: Theme.even(lit ? Theme.px(6) : Theme.px(4))
         readonly property real frac: barZone.bar.dur > 0 ? Math.min(1, barZone.bar.pos / barZone.bar.dur) : 0
         readonly property int gap: Theme.even(Theme.px(2))
         readonly property int lift: Theme.even(Theme.px(4))
@@ -91,7 +91,7 @@ FocusScope {
         Rectangle {
             id: bubble
             readonly property bool scrubbing: barZone.overlay.seekPreview >= 0
-            readonly property bool hovering: !scrubbing && seekMouse.containsMouse && app.hoverAt(seekMouse) && barZone.bar.dur > 0
+            readonly property bool hovering: !scrubbing && seekMouse.hovering && barZone.bar.dur > 0
             readonly property real at: scrubbing ? barZone.overlay.seekPreview : barZone.bar.dur * Math.max(0, Math.min(1, seekMouse.mouseX / track.width))
             visible: scrubbing || hovering
             readonly property real cx: scrubbing ? parent.width * track.frac : seekMouse.mouseX
@@ -109,34 +109,28 @@ FocusScope {
                 id: bubbleRow
                 anchors.centerIn: parent
                 spacing: Theme.pad(8)
-                Text {
+                Label {
+                    role: "body"
                     anchors.verticalCenter: parent.verticalCenter
                     text: Theme.formatTime(bubble.at)
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
                 }
-                Text {
+                Label {
+                    role: "caption"
                     anchors.verticalCenter: parent.verticalCenter
                     visible: bubble.scrubbing
                     // (Only while scrubbing: it needn't follow playback, four times a second, otherwise.)
                     readonly property real d: bubble.scrubbing && barZone.overlay.mpv ? barZone.overlay.seekPreview - barZone.overlay.mpv.position : 0
                     text: (d >= 0 ? "+" : "−") + Theme.formatTime(Math.abs(d))
-                    color: Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
                     font.features: { "tnum": 1 }
                 }
             }
         }
         // Click or drag to seek; the video jumps on release.
-        MouseArea {
+        TapArea {
             id: seekMouse
             anchors { fill: parent; topMargin: -Theme.px(12); bottomMargin: -Theme.px(12) }
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
             function frac(m) { return Math.max(0, Math.min(1, m.x / track.width)) }
             onPressed: (m) => { barZone.forceActiveFocus(); barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.activity() }
             onPositionChanged: (m) => { if (pressed) { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.activity() } }

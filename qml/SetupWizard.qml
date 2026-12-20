@@ -4,7 +4,7 @@ import QtQuick
 // First-run setup: one question a screen. How you watch, the library folders, the TMDB key (sent from a phone with a
 // QR code, or typed), an optional OpenSubtitles key, and a last screen. It opens on a fresh install and from
 // Settings, About ("Run setup again"); run again it starts from what is set and never removes a folder or a key.
-// The name of the app is not in it. See docs/superpowers/specs/2026-12-06-first-run-setup-design.md.
+// The name of the app is not in it.
 Modal {
     id: root
     z: 800
@@ -212,494 +212,432 @@ Modal {
         wrapMode: Text.Wrap
     }
 
-    Column {
-        id: col
+    // The D-pad moves between the step's controls by where they are (FocusGroup); the bar is a group of its own.
+    FocusGroup {
+        id: stepGroup
         x: root.inset
         y: root.inset
         width: parent.width - 2 * root.inset
-        spacing: root.section
-
-        // Progress: the four questions (not the welcome and the last screen).
-        Row {
-            visible: root.step >= 1 && root.step <= 4
-            spacing: Theme.pad(8)
-            Repeater {
-                model: 4
-                Rectangle {
-                    required property int index
-                    width: index + 1 === root.step ? Theme.even(Theme.px(36)) : Theme.even(Theme.px(12))
-                    height: Theme.even(Theme.px(12))
-                    radius: height / 2
-                    color: index + 1 <= root.step ? Theme.accent : Theme.track
-                }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("Step %1 of 4").arg(root.step)
-                color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
-            }
-        }
-
-        // 0 Welcome
+        height: col.height
         Column {
-            visible: root.name === "welcome"
+            id: col
             width: parent.width
-            spacing: Theme.gap(14)
-            Text {
-                text: qsTr("Welcome").toUpperCase()
-                color: Theme.accent
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
-                font.weight: Font.DemiBold
-                font.letterSpacing: Theme.px(3)
-            }
-            Title { text: qsTr("Let's set up your library") }
-            Body { text: qsTr("Four quick questions: where you watch, where your films are, and keys so we can fetch posters and subtitles. About two minutes. Everything can be changed later in Settings.") }
-        }
+            spacing: root.section
 
-        // 1 How you watch
-        Column {
-            visible: root.name === "distance"
-            width: parent.width
-            spacing: Theme.gap(12)
-            Title { text: qsTr("Where will you watch?") }
-            Body { text: qsTr("This sets the text size and the button hints. We guessed from this screen.") }
+            // Progress: the four questions (not the welcome and the last screen).
             Row {
-                id: distRow
-                spacing: Theme.gap(12)
+                visible: root.step >= 1 && root.step <= 4
+                spacing: Theme.pad(8)
                 Repeater {
-                    id: distRep
-                    model: root.distances
+                    model: 4
                     Rectangle {
-                        id: card
-                        required property var modelData
                         required property int index
-                        readonly property bool on: root.distance === modelData.k
-                        readonly property bool lit: on || activeFocus
-                        readonly property bool hov: cardMouse.containsMouse && app.hoverAt(card)
-                        width: Math.floor((distRow.parent.width - 2 * distRow.spacing) / 3)
-                        height: Theme.even(Math.max(Theme.px(210), cardCol.implicitHeight + tagBox.height + 3 * Theme.pad(16)))
-                        radius: Theme.px(16)
-                        // The chosen card is plain white with dark text, as a focused primary button is: no tinted fill.
-                        color: lit ? Theme.text : hov ? Theme.fillStrong : Theme.fillSelected
-                        activeFocusOnTab: true
-                        onActiveFocusChanged: if (activeFocus) root.distance = modelData.k
-                        function pick() { root.distance = modelData.k }
-                        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) pick() }
-                        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) pick() }
-                        KeyNavigation.left: index > 0 ? distRep.itemAt(index - 1) : null
-                        KeyNavigation.right: index < 2 ? distRep.itemAt(index + 1) : null
-                        KeyNavigation.down: nextBtn
-                        MouseArea { id: cardMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { card.forceActiveFocus(); card.pick() } }
-                        Column {
-                            id: cardCol
-                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.pad(16) }
-                            spacing: Theme.gap(8)
-                            Icon { name: card.modelData.icon; size: Theme.even(Theme.px(32)); color: card.lit ? Theme.accentInk : Theme.text }
-                            Text {
-                                width: parent.width
-                                text: card.modelData.t
-                                color: card.lit ? Theme.accentInk : Theme.text
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontBody
-                                font.weight: Font.DemiBold
-                            }
-                            Text {
-                                width: parent.width
-                                text: card.modelData.d
-                                wrapMode: Text.WordWrap
-                                color: card.lit ? Qt.rgba(Theme.accentInk.r, Theme.accentInk.g, Theme.accentInk.b, 0.75) : Theme.textDim
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontCaption
-                            }
-                        }
-                        Rectangle {
-                            id: tagBox
-                            visible: card.modelData.k === root.detectedDistance
-                            anchors { left: parent.left; bottom: parent.bottom; margins: Theme.pad(16) }
-                            width: tag.implicitWidth + Theme.pad(20)
-                            height: tag.implicitHeight + Theme.pad(8)
-                            radius: height / 2
-                            color: Theme.accent
-                            Text {
-                                id: tag
-                                anchors.centerIn: parent
-                                text: qsTr("Detected")
-                                color: Theme.accentText
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontCaption
-                                font.weight: Font.DemiBold
-                            }
-                        }
+                        width: index + 1 === root.step ? Theme.even(Theme.px(36)) : Theme.even(Theme.px(12))
+                        height: Theme.even(Theme.px(12))
+                        radius: height / 2
+                        color: index + 1 <= root.step ? Theme.accent : Theme.track
                     }
                 }
+                Label {
+                    role: "caption"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Step %1 of 4").arg(root.step)
+                }
             }
-        }
 
-        // 2 Folders
-        Column {
-            visible: root.name === "folders"
-            width: parent.width
-            spacing: Theme.gap(10)
-            Title { text: root.browsing ? qsTr("Add a folder") : qsTr("Where are your films and shows?") }
-            Body {
-                text: root.browsing ? (root.browsePath === "" ? qsTr("Choose a place to look in.") : root.browsePath)
-                    : settings.roots.length > 0 ? qsTr("%1 already in your library. Tick more to add.").arg(root.folderCount(settings.roots.length))
-                    : qsTr("Tick the folders to add. You can add more later in Settings.")
-                elide: Text.ElideMiddle
-                maximumLineCount: 1
-            }
+            // 0 Welcome
             Column {
-                visible: !root.browsing
+                visible: root.name === "welcome"
                 width: parent.width
-                spacing: Theme.pad(6)
-                Repeater {
-                    id: placesRep
-                    model: root.places
-                    Rectangle {
-                        id: prow
-                        required property var modelData
-                        required property int index
-                        readonly property bool on: !!root.picked[modelData.path]
-                        readonly property bool hov: rowMouse.containsMouse && app.hoverAt(prow)
-                        width: parent.width
-                        height: Theme.even(Theme.px(64))
-                        radius: Theme.px(14)
-                        color: activeFocus ? Theme.text : hov ? Theme.fillStrong : Theme.fillSelected
-                        activeFocusOnTab: true
-                        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) root.toggle(modelData.path) }
-                        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) root.toggle(modelData.path) }
-                        KeyNavigation.up: index > 0 ? placesRep.itemAt(index - 1) : null
-                        KeyNavigation.down: index < placesRep.count - 1 ? placesRep.itemAt(index + 1) : browseBtn
-                        MouseArea { id: rowMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { prow.forceActiveFocus(); root.toggle(prow.modelData.path) } }
-                        Rectangle {
-                            id: box
-                            anchors { left: parent.left; leftMargin: Theme.pad(18); verticalCenter: parent.verticalCenter }
-                            width: Theme.even(Theme.px(28)); height: width; radius: Theme.px(8)
-                            color: prow.on ? Theme.accent : "transparent"
-                            border.width: Theme.even(Theme.px(2)); border.color: prow.on ? Theme.accent : prow.activeFocus ? Theme.accentInk : Theme.textFaint
-                            Icon { anchors.centerIn: parent; visible: prow.on; name: "check"; size: Theme.even(Theme.px(20)); color: Theme.accentInk; stroke: 3 }
-                        }
-                        Text {
-                            anchors { left: box.right; leftMargin: Theme.pad(16); right: pathText.left; rightMargin: Theme.pad(16); verticalCenter: parent.verticalCenter }
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                            text: prow.modelData.name
-                            color: prow.activeFocus ? Theme.accentInk : Theme.text
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontBody
-                            font.weight: Font.DemiBold
-                        }
-                        Text {
-                            id: pathText
-                            anchors { right: parent.right; rightMargin: Theme.pad(18); verticalCenter: parent.verticalCenter }
-                            textFormat: Text.PlainText
-                            width: Math.min(implicitWidth, parent.width * 0.55)
-                            horizontalAlignment: Text.AlignRight
-                            elide: Text.ElideMiddle
-                            text: prow.modelData.path
-                            color: prow.activeFocus ? Qt.rgba(Theme.accentInk.r, Theme.accentInk.g, Theme.accentInk.b, 0.75) : Theme.textDim
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontCaption
-                        }
-                    }
-                }
-                Button {
-                    id: browseBtn
-                    text: qsTr("Browse")
-                    icon.name: "folder"
-                    onActivated: root.browse()
-                    KeyNavigation.up: placesRep.count > 0 ? placesRep.itemAt(placesRep.count - 1) : null
-                    KeyNavigation.down: nextBtn
-                }
-            }
-            ListView {
-                id: browseList
-                visible: root.browsing
-                width: parent.width
-                height: Theme.even(Theme.px(300))
-                clip: true
-                spacing: Theme.pad(2)
-                model: root.browseEntries
-                highlightMoveDuration: 100
-                KeyNavigation.down: nextBtn
-                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat && root.browseEntries[currentIndex]) root.browseOpen(root.browseEntries[currentIndex]) }
-                Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat && root.browseEntries[currentIndex]) root.browseOpen(root.browseEntries[currentIndex]) }
-                delegate: Rectangle {
-                    id: brow
-                    required property var modelData
-                    required property int index
-                    readonly property bool current: ListView.isCurrentItem && browseList.activeFocus
-                    width: browseList.width
-                    height: Theme.controlH + Theme.pad(4)
-                    radius: Theme.radius
-                    color: current ? Theme.text : bMouse.containsMouse && app.hoverAt(brow) ? Theme.fillRowHover : "transparent"
-                    MouseArea { id: bMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { browseList.forceActiveFocus(); browseList.currentIndex = brow.index; root.browseOpen(brow.modelData) } }
-                    Icon {
-                        id: bglyph
-                        x: Theme.pad(14); anchors.verticalCenter: parent.verticalCenter
-                        name: brow.modelData.icon; size: Theme.px(24)
-                        color: brow.current ? Theme.accentInk : brow.modelData.kind === "use" ? Theme.accent : Theme.textDim
-                    }
-                    Text {
-                        anchors { left: bglyph.right; leftMargin: Theme.pad(14); right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
-                        text: brow.modelData.name
-                        textFormat: Text.PlainText
-                        color: brow.current ? Theme.accentInk : brow.modelData.kind === "use" ? Theme.accent : Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
-                        elide: Text.ElideMiddle
-                    }
-                }
-            }
-        }
-
-        // 3 TMDB key
-        Column {
-            visible: root.name === "tmdb"
-            width: parent.width
-            spacing: Theme.gap(12)
-            Title { text: qsTr("Add your TMDB key") }
-            Body { text: qsTr("It fetches posters, descriptions and cast. Without it your films show as plain file names.") }
-
-            KeyPanel {
-                id: tmdbOk
-                visible: root.keyOk && !root.replacing
-                label: qsTr("Key works")
-                secret: settings.tmdbKey
-                onChange: root.replaceKey()
-                below: nextBtn
-            }
-            PhonePanel {
-                id: tmdbPhone
-                visible: root.name === "tmdb" && root.needKey && !root.typing && phoneEntry.listening
-                site: "themoviedb.org"
-                below: nextBtn
-                onTypeIt: root.typeIt()
-            }
-
-            Body { visible: root.keptOld && root.keyOk && !root.replacing; color: Theme.danger; text: qsTr("TMDB didn't accept the new key, so the one that works is kept.") }
-            // How the last check went.
-            Body {
-                visible: root.needKey && !root.keyOk && settings.tmdbKey !== "" && library.tmdbKeyStatus !== "none"
-                color: library.tmdbKeyStatus === "invalid" ? Theme.danger : Theme.textDim
-                text: library.tmdbKeyStatus === "checking" ? qsTr("Checking…")
-                    : library.tmdbKeyStatus === "invalid" ? qsTr("TMDB didn't accept this key. Check it and try again.")
-                    : qsTr("Couldn't check. You're offline. Connect and try again.")
-            }
-            Body { visible: root.needKey && root.typing; text: qsTr("No key yet? It is free: sign in at themoviedb.org, then Settings, then API.") }
-            Row {
-                spacing: Theme.pad(10)
-                Button {
-                    id: typeBtnB
-                    visible: root.needKey && !root.typing && !phoneEntry.listening
-                    text: qsTr("Type it here instead")
-                    onActivated: root.typeIt()
-                    KeyNavigation.right: phoneBtn
-                    KeyNavigation.down: nextBtn
-                }
-                Button {
-                    id: phoneBtn
-                    visible: root.needKey && !phoneEntry.listening
-                    text: qsTr("Use my phone")
-                    KeyNavigation.left: typeBtnB
-                    KeyNavigation.down: efield.button
-                    onActivated: root.usePhone()
-                }
-            }
-        }
-
-        // 4 OpenSubtitles key: optional, the same ways in.
-        Column {
-            visible: root.name === "subs"
-            width: parent.width
-            spacing: Theme.gap(12)
-            Row {
-                spacing: Theme.pad(14)
-                Title { id: subsTitle; width: implicitWidth; text: qsTr("Subtitles from OpenSubtitles") }
-                Rectangle {
-                    anchors.verticalCenter: subsTitle.verticalCenter
-                    width: optTag.implicitWidth + Theme.pad(20); height: optTag.implicitHeight + Theme.pad(8); radius: height / 2
-                    color: "transparent"; border.width: Theme.even(Theme.px(2)); border.color: Theme.hairline
-                    Text { id: optTag; anchors.centerIn: parent; text: qsTr("Optional"); color: Theme.textDim; font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold }
-                }
-            }
-            Body { text: qsTr("Lets you search and download subtitles while a film plays. The key is free at opensubtitles.com, under API consumers. Skip it and you can still use subtitle files next to the video.") }
-            KeyPanel {
-                id: osOk
-                visible: root.haveOs && !root.replacing
-                label: qsTr("Key saved")
-                secret: settings.osApiKey
-                onChange: root.replaceKey()
-                below: nextBtn
-            }
-            PhonePanel {
-                id: osPhone
-                visible: root.name === "subs" && root.needKey && !root.typing && phoneEntry.listening
-                site: "opensubtitles.com"
-                below: nextBtn
-                onTypeIt: root.typeIt()
-            }
-            Row {
-                spacing: Theme.pad(10)
-                Button {
-                    id: typeBtnS
-                    visible: root.name === "subs" && root.needKey && !root.typing && !phoneEntry.listening
-                    text: qsTr("Type it here instead")
-                    onActivated: root.typeIt()
-                    KeyNavigation.right: phoneBtnS
-                    KeyNavigation.down: nextBtn
-                }
-                Button {
-                    id: phoneBtnS
-                    visible: root.name === "subs" && root.needKey && !phoneEntry.listening
-                    text: qsTr("Use my phone")
-                    KeyNavigation.left: typeBtnS
-                    KeyNavigation.down: efield.button
-                    onActivated: root.usePhone()
-                }
-            }
-        }
-
-        // The text entry for the TMDB and OpenSubtitles keys (as in Settings).
-        Column {
-            visible: root.entryShown
-            width: parent.width
-            spacing: Theme.gap(10)
-            EntryField {
-                id: efield
-                width: ekb.width
-                board: ekb
-                fill: Theme.surfaceHi
-                placeholder: root.name === "tmdb" ? qsTr("TMDB API key") : qsTr("Paste key")
-                onButtonDown: if (ekb.shown) ekb.forceActiveFocus(); else nextBtn.forceActiveFocus()
-                onButtonUp: if (phoneBtn.visible) phoneBtn.forceActiveFocus(); else if (phoneBtnS.visible) phoneBtnS.forceActiveFocus()
-            }
-            OnScreenKeyboard {
-                id: ekb
-                onDone: root.name === "tmdb" ? root.checkTyped() : root.next()
-                onExitDown: nextBtn.forceActiveFocus()
-                onExitUp: if (shown) efield.button.forceActiveFocus()
-            }
-        }
-
-        // 5 Done: the same kind of page as the welcome: a label, a title, a line, and what was set as small chips.
-        Column {
-            visible: root.name === "done"
-            width: parent.width
-            spacing: Theme.gap(14)
-            Row {
-                spacing: Theme.pad(14)
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.even(Theme.px(40)); height: width; radius: width / 2
-                    color: Theme.good
-                    Icon { anchors.centerIn: parent; name: "check"; size: Theme.even(Theme.px(24)); color: Theme.accentInk; stroke: 3 }
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("All set").toUpperCase()
-                    color: Theme.good
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
+                spacing: Theme.gap(14)
+                Label {
+                    role: "body"
+                    text: qsTr("Welcome").toUpperCase()
+                    color: Theme.accent
                     font.weight: Font.DemiBold
                     font.letterSpacing: Theme.px(3)
                 }
+                Title { text: qsTr("Let's set up your library") }
+                Body { text: qsTr("Four quick questions: where you watch, where your films are, and keys so we can fetch posters and subtitles. About two minutes. Everything can be changed later in Settings.") }
             }
-            Title { text: qsTr("Your library is on its way") }
-            Body { text: library.scanning ? qsTr("We are looking through your folders. You can start watching while it runs.") : qsTr("Everything is in place. You can change any of it later in Settings.") }
-            Flow {
+
+            // 1 How you watch
+            Column {
+                visible: root.name === "distance"
                 width: parent.width
-                spacing: Theme.pad(10)
-                Repeater {
-                    model: [
-                        { ok: true, t: (root.distances.find(function(d) { return d.k === root.distance }) || {}).t || "" },
-                        { ok: true, t: root.folderCount(settings.roots.length) },
-                        { ok: root.keyOk, t: root.keyOk ? qsTr("TMDB connected") : qsTr("No TMDB key") },
-                        { ok: settings.osApiKey !== "", t: settings.osApiKey !== "" ? qsTr("Subtitles key added") : qsTr("Subtitles skipped") }]
-                    Rectangle {
-                        id: chip
-                        required property var modelData
-                        width: chipRow.implicitWidth + Theme.pad(28); height: Theme.even(Theme.px(44)); radius: height / 2
-                        color: Theme.fillSelected
-                        Row {
-                            id: chipRow
-                            anchors.centerIn: parent
-                            spacing: Theme.pad(8)
-                            Icon { anchors.verticalCenter: parent.verticalCenter; name: chip.modelData.ok ? "check" : "close"; size: Theme.even(Theme.px(18)); color: chip.modelData.ok ? Theme.good : Theme.textFaint }
-                            Text { anchors.verticalCenter: parent.verticalCenter; text: chip.modelData.t; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontBody }
+                spacing: Theme.gap(12)
+                Title { text: qsTr("Where will you watch?") }
+                Body { text: qsTr("This sets the text size and the button hints. We guessed from this screen.") }
+                Row {
+                    id: distRow
+                    spacing: Theme.gap(12)
+                    Repeater {
+                        id: distRep
+                        model: root.distances
+                        Rectangle {
+                            id: card
+                            required property var modelData
+                            required property int index
+                            readonly property bool on: root.distance === modelData.k
+                            readonly property bool lit: on || activeFocus
+                            readonly property bool hov: cardMouse.hovering
+                            width: Math.floor((distRow.parent.width - 2 * distRow.spacing) / 3)
+                            height: Theme.even(Math.max(Theme.px(210), cardCol.implicitHeight + tagBox.height + 3 * Theme.pad(16)))
+                            radius: Theme.shape.lg
+                            // The chosen card is plain white with dark text, as a focused primary button is: no tinted fill.
+                            color: lit ? Theme.text : hov ? Theme.fillStrong : Theme.fillSelected
+                            activeFocusOnTab: true
+                            onActiveFocusChanged: if (activeFocus) root.distance = modelData.k
+                            function pick() { root.distance = modelData.k }
+                            Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) pick() }
+                            Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) pick() }
+                            TapArea { id: cardMouse; anchors.fill: parent; onClicked: { card.forceActiveFocus(); card.pick() } }
+                            Column {
+                                id: cardCol
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.pad(16) }
+                                spacing: Theme.gap(8)
+                                Icon { name: card.modelData.icon; size: Theme.even(Theme.px(32)); color: card.lit ? Theme.accentInk : Theme.text }
+                                Label {
+                                    role: "body"
+                                    width: parent.width
+                                    text: card.modelData.t
+                                    color: card.lit ? Theme.accentInk : Theme.text
+                                    font.weight: Font.DemiBold
+                                }
+                                Label {
+                                    role: "caption"
+                                    width: parent.width
+                                    text: card.modelData.d
+                                    wrapMode: Text.WordWrap
+                                    color: card.lit ? Qt.rgba(Theme.accentInk.r, Theme.accentInk.g, Theme.accentInk.b, 0.75) : Theme.textDim
+                                }
+                            }
+                            Rectangle {
+                                id: tagBox
+                                visible: card.modelData.k === root.detectedDistance
+                                anchors { left: parent.left; bottom: parent.bottom; margins: Theme.pad(16) }
+                                width: tag.implicitWidth + Theme.pad(20)
+                                height: tag.implicitHeight + Theme.pad(8)
+                                radius: height / 2
+                                color: Theme.accent
+                                Label {
+                                    id: tag
+                                    role: "caption"
+                                    anchors.centerIn: parent
+                                    text: qsTr("Detected")
+                                    color: Theme.accentText
+                                    font.weight: Font.DemiBold
+                                }
+                            }
                         }
                     }
                 }
             }
-            Rectangle {
-                visible: library.scanning
-                width: Math.min(parent.width, Theme.px(560)); height: Theme.even(Theme.px(8)); radius: height / 2
-                color: Theme.track
-                clip: true
-                Rectangle {
-                    id: scanBar
-                    width: parent.width * 0.25; height: parent.height; radius: height / 2
-                    color: Theme.accent
-                    SequentialAnimation on x {
-                        running: library.scanning && root.shown && root.name === "done"
-                        loops: Animation.Infinite
-                        NumberAnimation { from: -scanBar.width; to: scanBar.parent.width; duration: 1400 }
+
+            // 2 Folders
+            Column {
+                visible: root.name === "folders"
+                width: parent.width
+                spacing: Theme.gap(10)
+                Title { text: root.browsing ? qsTr("Add a folder") : qsTr("Where are your films and shows?") }
+                Body {
+                    text: root.browsing ? (root.browsePath === "" ? qsTr("Choose a place to look in.") : root.browsePath)
+                        : settings.roots.length > 0 ? qsTr("%1 already in your library. Tick more to add.").arg(root.folderCount(settings.roots.length))
+                        : qsTr("Tick the folders to add. You can add more later in Settings.")
+                    elide: Text.ElideMiddle
+                    maximumLineCount: 1
+                }
+                Column {
+                    visible: !root.browsing
+                    width: parent.width
+                    spacing: Theme.pad(6)
+                    Repeater {
+                        id: placesRep
+                        model: root.places
+                        Checkbox {
+                            required property var modelData
+                            required property int index
+                            width: parent.width
+                            label: modelData.name
+                            detail: modelData.path
+                            checked: !!root.picked[modelData.path]
+                            onToggled: root.toggle(modelData.path)
+                        }
+                    }
+                    Button {
+                        id: browseBtn
+                        text: qsTr("Browse")
+                        icon.name: "folder"
+                        onActivated: root.browse()
+                    }
+                }
+                ListView {
+                    id: browseList
+                    visible: root.browsing
+                    width: parent.width
+                    height: Theme.even(Theme.px(300))
+                    clip: true
+                    spacing: Theme.pad(2)
+                    model: root.browseEntries
+                    highlightMoveDuration: Theme.move(Theme.dur.cursor)
+                    activeFocusOnTab: true   // one stop in the step's group: it moves through its own rows
+                    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat && root.browseEntries[currentIndex]) root.browseOpen(root.browseEntries[currentIndex]) }
+                    Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat && root.browseEntries[currentIndex]) root.browseOpen(root.browseEntries[currentIndex]) }
+                    delegate: Rectangle {
+                        id: brow
+                        required property var modelData
+                        required property int index
+                        readonly property bool current: ListView.isCurrentItem && browseList.activeFocus
+                        width: browseList.width
+                        height: Theme.controlH + Theme.pad(4)
+                        radius: Theme.radius
+                        color: current ? Theme.text : bMouse.hovering ? Theme.fillRowHover : "transparent"
+                        TapArea { id: bMouse; anchors.fill: parent; onClicked: { browseList.forceActiveFocus(); browseList.currentIndex = brow.index; root.browseOpen(brow.modelData) } }
+                        Icon {
+                            id: bglyph
+                            x: Theme.pad(14); anchors.verticalCenter: parent.verticalCenter
+                            name: brow.modelData.icon; size: Theme.px(24)
+                            color: brow.current ? Theme.accentInk : brow.modelData.kind === "use" ? Theme.accent : Theme.textDim
+                        }
+                        Label {
+                            role: "body"
+                            anchors { left: bglyph.right; leftMargin: Theme.pad(14); right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+                            text: brow.modelData.name
+                            textFormat: Text.PlainText
+                            color: brow.current ? Theme.accentInk : brow.modelData.kind === "use" ? Theme.accent : Theme.text
+                            elide: Text.ElideMiddle
+                        }
                     }
                 }
             }
-        }
 
-        // The buttons.
-        Item {
-            width: parent.width
-            height: nextBtn.height
-            Row {
-            anchors.right: parent.right
-            layoutDirection: Qt.RightToLeft
-            spacing: Theme.pad(10)
-            Button {
-                id: nextBtn
-                text: root.name === "welcome" ? qsTr("Get started") : root.name === "done" ? qsTr("Open library")
-                    : root.name === "subs" ? qsTr("Finish") : qsTr("Continue")
-                primary: activeFocus && root.canGo
-                enabled: root.canGo
-                onActivated: root.name === "tmdb" && root.typing && ekb.text.trim() !== "" && ekb.text.trim() !== settings.tmdbKey ? root.checkTyped() : root.next()
-                KeyNavigation.left: skipBtn.visible ? skipBtn : backBtn.visible ? backBtn : null
-                KeyNavigation.up: root.upTarget
+            // 3 TMDB key
+            Column {
+                visible: root.name === "tmdb"
+                width: parent.width
+                spacing: Theme.gap(12)
+                Title { text: qsTr("Add your TMDB key") }
+                Body { text: qsTr("It fetches posters, descriptions and cast. Without it your films show as plain file names.") }
+
+                KeyPanel {
+                    id: tmdbOk
+                    visible: root.keyOk && !root.replacing
+                    label: qsTr("Key works")
+                    secret: settings.tmdbKey
+                    onChange: root.replaceKey()
+                }
+                PhonePanel {
+                    id: tmdbPhone
+                    visible: root.name === "tmdb" && root.needKey && !root.typing && phoneEntry.listening
+                    site: "themoviedb.org"
+                    onTypeIt: root.typeIt()
+                }
+
+                Body { visible: root.keptOld && root.keyOk && !root.replacing; color: Theme.danger; text: qsTr("TMDB didn't accept the new key, so the one that works is kept.") }
+                // How the last check went.
+                Body {
+                    visible: root.needKey && !root.keyOk && settings.tmdbKey !== "" && library.tmdbKeyStatus !== "none"
+                    color: library.tmdbKeyStatus === "invalid" ? Theme.danger : Theme.textDim
+                    text: library.tmdbKeyStatus === "checking" ? qsTr("Checking…")
+                        : library.tmdbKeyStatus === "invalid" ? qsTr("TMDB didn't accept this key. Check it and try again.")
+                        : qsTr("Couldn't check. You're offline. Connect and try again.")
+                }
+                Body { visible: root.needKey && root.typing; text: qsTr("No key yet? It is free: sign in at themoviedb.org, then Settings, then API.") }
+                Row {
+                    spacing: Theme.pad(10)
+                    Button {
+                        id: typeBtnB
+                        visible: root.needKey && !root.typing && !phoneEntry.listening
+                        text: qsTr("Type it here instead")
+                        onActivated: root.typeIt()
+                    }
+                    Button {
+                        id: phoneBtn
+                        visible: root.needKey && !phoneEntry.listening
+                        text: qsTr("Use my phone")
+                        onActivated: root.usePhone()
+                    }
+                }
             }
-            Button {
-                id: skipBtn
+
+            // 4 OpenSubtitles key: optional, the same ways in.
+            Column {
                 visible: root.name === "subs"
-                text: qsTr("Skip for now")
-                onActivated: { ekb.text = ""; root.next() }
-                KeyNavigation.left: backBtn
-                KeyNavigation.right: nextBtn
-                KeyNavigation.up: root.upTarget
+                width: parent.width
+                spacing: Theme.gap(12)
+                Row {
+                    spacing: Theme.pad(14)
+                    Title { id: subsTitle; width: implicitWidth; text: qsTr("Subtitles from OpenSubtitles") }
+                    Rectangle {
+                        anchors.verticalCenter: subsTitle.verticalCenter
+                        width: optTag.implicitWidth + Theme.pad(20); height: optTag.implicitHeight + Theme.pad(8); radius: height / 2
+                        color: "transparent"; border.width: Theme.even(Theme.px(2)); border.color: Theme.hairline
+                        Text { id: optTag; anchors.centerIn: parent; text: qsTr("Optional"); color: Theme.textDim; font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold }
+                    }
+                }
+                Body { text: qsTr("Lets you search and download subtitles while a film plays. The key is free at opensubtitles.com, under API consumers. Skip it and you can still use subtitle files next to the video.") }
+                KeyPanel {
+                    id: osOk
+                    visible: root.haveOs && !root.replacing
+                    label: qsTr("Key saved")
+                    secret: settings.osApiKey
+                    onChange: root.replaceKey()
+                }
+                PhonePanel {
+                    id: osPhone
+                    visible: root.name === "subs" && root.needKey && !root.typing && phoneEntry.listening
+                    site: "opensubtitles.com"
+                    onTypeIt: root.typeIt()
+                }
+                Row {
+                    spacing: Theme.pad(10)
+                    Button {
+                        id: typeBtnS
+                        visible: root.name === "subs" && root.needKey && !root.typing && !phoneEntry.listening
+                        text: qsTr("Type it here instead")
+                        onActivated: root.typeIt()
+                    }
+                    Button {
+                        id: phoneBtnS
+                        visible: root.name === "subs" && root.needKey && !phoneEntry.listening
+                        text: qsTr("Use my phone")
+                        onActivated: root.usePhone()
+                    }
+                }
             }
-            }
-            Button {
-                id: backBtn
-                anchors.left: parent.left
-                visible: root.step > 0 && root.name !== "done"
-                text: qsTr("Back")
-                onActivated: root.back()
-                KeyNavigation.right: skipBtn.visible ? skipBtn : nextBtn
-                KeyNavigation.up: root.upTarget
-            }
-        }
 
-        // At the bottom of the screen, as on the pages, and always shown: this is the first thing the controller does.
-        HintBar {
-            parent: root.card.parent
-            always: true
-            x: Math.round((parent.width - width) / 2)
-            y: parent.height - height - Theme.space(24)
-            hints: root.name === "done" ? [{ btn: "A", text: qsTr("Select") }]
-                 : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: root.step === 0 ? qsTr("Skip setup") : qsTr("Back") },
-                    { btn: "Y", text: root.name === "subs" ? qsTr("Skip for now") : qsTr("Skip setup") }]
+            // The text entry for the TMDB and OpenSubtitles keys (as in Settings).
+            Column {
+                visible: root.entryShown
+                width: parent.width
+                spacing: Theme.gap(10)
+                EntryField {
+                    id: efield
+                    width: ekb.width
+                    board: ekb
+                    placeholder: root.name === "tmdb" ? qsTr("TMDB API key") : qsTr("Paste key")
+                    onButtonDown: if (ekb.shown) ekb.forceActiveFocus(); else nextBtn.forceActiveFocus()
+                    onButtonUp: if (phoneBtn.visible) phoneBtn.forceActiveFocus(); else if (phoneBtnS.visible) phoneBtnS.forceActiveFocus()
+                }
+                OnScreenKeyboard {
+                    id: ekb
+                    onDone: root.name === "tmdb" ? root.checkTyped() : root.next()
+                    onExitDown: nextBtn.forceActiveFocus()
+                    onExitUp: if (shown) efield.button.forceActiveFocus()
+                }
+            }
+
+            // 5 Done: the same kind of page as the welcome: a label, a title, a line, and what was set as small chips.
+            Column {
+                visible: root.name === "done"
+                width: parent.width
+                spacing: Theme.gap(14)
+                Row {
+                    spacing: Theme.pad(14)
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Theme.even(Theme.px(40)); height: width; radius: width / 2
+                        color: Theme.good
+                        Icon { anchors.centerIn: parent; name: "check"; size: Theme.even(Theme.px(24)); color: Theme.accentInk; stroke: 3 }
+                    }
+                    Label {
+                        role: "body"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("All set").toUpperCase()
+                        color: Theme.good
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: Theme.px(3)
+                    }
+                }
+                Title { text: qsTr("Your library is on its way") }
+                Body { text: library.scanning ? qsTr("We are looking through your folders. You can start watching while it runs.") : qsTr("Everything is in place. You can change any of it later in Settings.") }
+                Flow {
+                    width: parent.width
+                    spacing: Theme.pad(10)
+                    Repeater {
+                        model: [
+                            { ok: true, t: (root.distances.find(function(d) { return d.k === root.distance }) || {}).t || "" },
+                            { ok: true, t: root.folderCount(settings.roots.length) },
+                            { ok: root.keyOk, t: root.keyOk ? qsTr("TMDB connected") : qsTr("No TMDB key") },
+                            { ok: settings.osApiKey !== "", t: settings.osApiKey !== "" ? qsTr("Subtitles key added") : qsTr("Subtitles skipped") }]
+                        Rectangle {
+                            id: chip
+                            required property var modelData
+                            width: chipRow.implicitWidth + Theme.pad(28); height: Theme.even(Theme.px(44)); radius: height / 2
+                            color: Theme.fillSelected
+                            Row {
+                                id: chipRow
+                                anchors.centerIn: parent
+                                spacing: Theme.pad(8)
+                                Icon { anchors.verticalCenter: parent.verticalCenter; name: chip.modelData.ok ? "check" : "close"; size: Theme.even(Theme.px(18)); color: chip.modelData.ok ? Theme.good : Theme.textFaint }
+                                Text { anchors.verticalCenter: parent.verticalCenter; text: chip.modelData.t; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontBody }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: library.scanning
+                    width: Math.min(parent.width, Theme.px(560)); height: Theme.even(Theme.px(8)); radius: height / 2
+                    color: Theme.track
+                    clip: true
+                    Rectangle {
+                        id: scanBar
+                        width: parent.width * 0.25; height: parent.height; radius: height / 2
+                        color: Theme.accent
+                        SequentialAnimation on x {
+                            running: library.scanning && root.shown && root.name === "done"
+                            loops: Animation.Infinite
+                            NumberAnimation { from: -scanBar.width; to: scanBar.parent.width; duration: Theme.dur.pulse }
+                        }
+                    }
+                }
+            }
+
+            // The buttons: Down from the step lands on the main one; Up goes back to the step's control in use.
+            FocusGroup {
+                width: parent.width
+                height: nextBtn.height
+                entry: nextBtn
+                restore: false   // Down from the step always lands on the main button, as before
+                upExit: root.upTarget
+                Row {
+                    anchors.right: parent.right
+                    layoutDirection: Qt.RightToLeft
+                    spacing: Theme.pad(10)
+                    Button {
+                        id: nextBtn
+                        text: root.name === "welcome" ? qsTr("Get started") : root.name === "done" ? qsTr("Open library")
+                            : root.name === "subs" ? qsTr("Finish") : qsTr("Continue")
+                        tone: activeFocus && root.canGo ? "accent" : "neutral"
+                        enabled: root.canGo
+                        onActivated: root.name === "tmdb" && root.typing && ekb.text.trim() !== "" && ekb.text.trim() !== settings.tmdbKey ? root.checkTyped() : root.next()
+                    }
+                    Button {
+                        id: skipBtn
+                        visible: root.name === "subs"
+                        text: qsTr("Skip for now")
+                        onActivated: { ekb.text = ""; root.next() }
+                    }
+                }
+                Button {
+                    id: backBtn
+                    anchors.left: parent.left
+                    visible: root.step > 0 && root.name !== "done"
+                    text: qsTr("Back")
+                    onActivated: root.back()
+                }
+            }
+
+            // At the bottom of the screen, as on the pages, and always shown: this is the first thing the controller does.
+            HintBar {
+                parent: root.card.parent
+                always: true
+                x: Math.round((parent.width - width) / 2)
+                y: parent.height - height - Theme.space(24)
+                hints: root.name === "done" ? [{ btn: "A", text: qsTr("Select") }]
+                     : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: root.step === 0 ? qsTr("Skip setup") : qsTr("Back") },
+                        { btn: "Y", text: root.name === "subs" ? qsTr("Skip for now") : qsTr("Skip setup") }]
+            }
         }
     }
 

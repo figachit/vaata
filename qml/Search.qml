@@ -6,7 +6,7 @@ LibraryPage {
     followLibrary: true
     onLibraryChanged: refresh(true)
     backKeys: false   // its own Back handling, below
-    property var results: []
+    property var results: null      // a CardList
     property string filter: "all"   // all, movies, shows, other
     property string initialText: ""
 
@@ -22,17 +22,58 @@ LibraryPage {
     // the grid stays on the same title. A new search starts at the top.
     // How many titles each filter finds for the text: the number on its pill, as on Home's categories and a show's seasons.
     property var counts: ({})
+    // Every filter's titles for the text, found once a search: switching filters only shows another list, it doesn't search again.
+    property var found: ({})
     function refresh(keepPlace) {
-        let found = {}, n = {}
+        let f = {}, n = {}
         for (let i = 0; i < Theme.allCategories.length; ++i) {
             const k = Theme.allCategories[i].k
-            found[k] = library.search(kb.text, k)
-            n[k] = found[k].length
+            f[k] = library.searchList(kb.text, k)
+            n[k] = f[k].count
         }
+        found = f
         counts = n
-        results = found[filter]
-        if (keepPlace === true) Theme.syncView(grid, resultKeys, results, Theme.cardKey)
-        else Theme.syncKeys(resultKeys, results, Theme.cardKey)
+        show(keepPlace === true ? "keepPlace" : "keepCovers")
+    }
+    // A filter change: the tab lights at once and the covers follow when the presses rest, so stepping across several
+    // filters builds only the last one's grid (a screen of new covers takes a frame or more).
+    Timer { id: showTimer; interval: Theme.dur.enterQuick; onTriggered: page.show("newList") }
+    // how: "keepPlace" (the library changed: the grid stays on the same title), "keepCovers" (a new search: the titles
+    // still found keep their covers, already drawn, instead of loading them again) or "newList" (another filter: one reset
+    // is cheaper than matching a thousand keys, and it starts at the top anyway).
+    function show(how) {
+        showTimer.stop()
+        results = found[filter] || null
+        const keys = results ? results.keys : []
+        if (how === "keepPlace") Theme.syncViewKeys(grid, resultKeys, keys)
+        else if (how === "keepCovers") Theme.syncKeyList(resultKeys, keys)
+        else Theme.resetKeyList(resultKeys, keys)
+        // The first rows of every filter, decoded now (below): switching filters shows finished covers, not placeholders.
+        let urls = []
+        for (let i = 0; i < Theme.allCategories.length; ++i) {
+            const list = found[Theme.allCategories[i].k]
+            for (let j = 0; list && j < Math.min(list.count, grid.columns * 3); ++j) {
+                const p = list.at(j).poster
+                if (p && urls.indexOf(p) < 0) urls.push(p)
+            }
+        }
+        Theme.syncKeyList(aheadKeys, urls)
+    }
+    ListModel { id: aheadKeys }
+    Item {
+        visible: false
+        Repeater {
+            model: aheadKeys
+            // The same source and decode width as a cover in the grid (PosterCard), so the cover takes this picture as is.
+            Image {   // never on screen
+                required property string uid
+                source: uid
+                asynchronous: true
+                fillMode: Image.PreserveAspectCrop   // as the cover's: part of what Qt finds a picture by
+                sourceSize.width: Theme.coverDecodeWidth(grid.layout.coverWidth, Screen.devicePixelRatio)
+                onStatusChanged: if (status === Image.Ready) ArtKeeper.keep(source, Theme.coverDecodeWidth(grid.layout.coverWidth, Screen.devicePixelRatio), -1, fillMode)
+            }
+        }
     }
     Timer { id: searchTimer; interval: 150; onTriggered: page.refresh() }
     Component.onCompleted: {
@@ -79,7 +120,6 @@ LibraryPage {
                 id: field
                 width: page.fieldWidth
                 board: kb
-                fill: Theme.surfaceHi
                 placeholder: qsTr("Search movies and shows")
                 onButtonDown: page.belowField.forceActiveFocus()
                 // Shown, the keys are to its left: their top row ends here.
@@ -114,7 +154,7 @@ LibraryPage {
                     height: Theme.controlH - Theme.pad(8)
                     text: modelData !== "" ? modelData : qsTr("Clear")
                     icon.name: modelData !== "" ? "" : "close"
-                    subtle: modelData === ""
+                    revealLabel: modelData === ""
                     focus: ListView.isCurrentItem
                     onActivated: {
                         if (modelData === "") { settings.recentSearches = []; kb.forceActiveFocus(); app.toast(qsTr("Recent searches cleared")); return }
@@ -132,42 +172,36 @@ LibraryPage {
                 orientation: ListView.Horizontal
                 spacing: Theme.pad(8)
                 interactive: false
-                // ListView only handles arrow keys while interactive unless asked.
-                keyNavigationEnabled: true
                 model: Theme.allCategories
-                // Tabs like Home's categories: the selected one filled, the focused one lit, the count in a chip.
-                delegate: FocusScope {
-                    id: tab
+                // Tabs like Home's categories and a show's seasons: the row keeps the focus, ◀ ▶ select the next filter
+                // at once, the selected one is lit while the row has the focus, the count in a chip.
+                keyNavigationEnabled: false
+                currentIndex: Math.max(0, Theme.allCategories.findIndex(function(c) { return c.k === page.filter }))
+                function choose(i) {
+                    if (i < 0 || i >= count || Theme.allCategories[i].k === page.filter) return
+                    sounds.play("activate")
+                    page.filter = Theme.allCategories[i].k
+                    showTimer.restart()
+                }
+                delegate: TabPill {
+                    id: pill
                     required property var modelData
                     required property int index
                     readonly property int n: page.counts[modelData.k] || 0
-                    width: pill.width
-                    height: pill.height
-                    focus: ListView.isCurrentItem
-                    function choose() {
-                        sounds.play("activate")
-                        filters.currentIndex = index
-                        page.filter = modelData.k
-                        page.refresh()
-                    }
-                    TabPill {
-                        id: pill
-                        label: tab.modelData.t
-                        // A filter with nothing in it shows no number, unless it is the one being looked at.
-                        count: tab.n > 0 || sel ? String(tab.n) : ""
-                        chip: true
-                        sel: page.filter === tab.modelData.k
-                        lit: tab.activeFocus
-                        hovered: tabMouse.containsMouse && app.hoverAt(pill)
-                        pressedLook: tabMouse.pressed
-                    }
-                    MouseArea { id: tabMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tab.choose() }
-                    Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) tab.choose() }
-                    Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) tab.choose() }
+                    label: modelData.t
+                    // A filter with nothing in it shows no number, unless it is the one being looked at.
+                    count: n > 0 || sel ? String(n) : ""
+                    sel: page.filter === modelData.k
+                    lit: sel && filters.activeFocus
+                    onActivated: { filters.choose(index); filters.forceActiveFocus() }
                 }
                 Keys.onDownPressed: if (grid.count > 0) grid.forceActiveFocus(); else kb.forceActiveFocus()
                 Keys.onUpPressed: (recent.visible ? recent : kb.shown ? field.button : kb).forceActiveFocus()
-                Keys.onLeftPressed: if (currentIndex > 0) decrementCurrentIndex(); else kb.forceActiveFocus()
+                Keys.onLeftPressed: if (currentIndex > 0) choose(currentIndex - 1); else kb.forceActiveFocus()
+                Keys.onRightPressed: choose(currentIndex + 1)
+                // A goes down to the results, as on Home's tabs.
+                Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat && grid.count > 0) grid.forceActiveFocus() }
+                Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat && grid.count > 0) grid.forceActiveFocus() }
             }
         }
     }
@@ -192,19 +226,24 @@ LibraryPage {
         CoverGrid {
             id: grid
             span: page.width - Theme.gutter * 2
-            anchors { top: parent.top; bottom: parent.bottom; bottomMargin: hints.height + Theme.gap(16) + Theme.pad(8) }
+            anchors { top: parent.top; bottom: parent.bottom; bottomMargin: bottomBar.height }
             topMargin: page.headerHeight + Theme.pad(12) - layout.cardY
             // The margin changes with the keyboard shown or hidden: the first row stays in view.
             onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
+            // The title page's cover, decoded while focus rests here (as on Home), so opening it shows it at once.
+            onCurrentIndexChanged: pageCover.restart()
+            Timer { id: pageCover; interval: 180; onTriggered: ArtKeeper.keepPageCover(grid.cardAt(grid.currentIndex)) }
             preferredHighlightBegin: topMargin + Theme.px(10)
             preferredHighlightEnd: height - Theme.px(80)
             model: resultKeys
             items: page.results
             onOpened: (card) => { page.remember(); app.openCard(card) }
             onUpFromTop: kb.forceActiveFocus()
+            // Going down before the covers followed the tab: they catch up first, so A never opens the old tab's title.
+            onActiveFocusChanged: if (activeFocus && showTimer.running) page.show("newList")
             // (☰ is the grid's own.)
             Keys.onPressed: (e) => {
-                const c = page.results[currentIndex]
+                const c = cardAt(currentIndex)
                 if (e.key === Qt.Key_F2 && c) { library.toggleFavorite(c.type, c.id); e.accepted = true }
                 else if (e.text.length === 1 && e.text > " ") { kb.text += e.text; kb.typing = true; kb.forceActiveFocus(); e.accepted = true }
                 else if (e.key === Qt.Key_Backspace) { kb.text = kb.text.slice(0, -1); kb.forceActiveFocus(); e.accepted = true }
@@ -222,9 +261,20 @@ LibraryPage {
         compact: true
     }
 
+    // The results scroll under the hints too: they sit on a frosted strip, as on Home.
+    GlassPanel {
+        id: bottomBar
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.px(60)
+        sourceItem: resultArea
+        sourceRect: Qt.rect(0, resultArea.height - height, width, height)
+        opacity: hints.shown && grid.count > 0 ? 1 : 0
+        Fade on opacity { duration: Theme.dur.fade }
+    }
     HintBar {
         id: hints
-        anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
+        x: Theme.gutter
+        y: bottomBar.y + Math.round((bottomBar.height - height) / 2)
         hints: grid.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: qsTr("Favorite") }, { btn: "B", text: qsTr("Back") }]
                : filters.activeFocus || recent.activeFocus

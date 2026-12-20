@@ -15,17 +15,19 @@ Item {
     property bool matchTextGap: false
     readonly property real belowBaseline: label.lineCount > 0 ? label.implicitHeight / label.lineCount - label.baselineOffset : 0
 
-    readonly property bool showingLogo: logo !== "" && img.status === Image.Ready
+    readonly property bool showingLogo: logo !== "" && img.shown
     implicitHeight: showingLogo ? img.paintedHeight + (matchTextGap ? Math.round(belowBaseline) : 0) : label.implicitHeight
     height: implicitHeight
 
-    Image {
+    Picture {
         id: img
+        failedLook: false   // the title as text
         width: Math.min(root.width, root.maxLogoWidth)
         height: root.maxLogoHeight
         source: root.logo
         // Decoded at most the size of the box it fits in, not the file's full size (logos come up to 2000 px wide).
-        sourceSize: Qt.size(Math.ceil(root.maxLogoWidth), Math.ceil(root.maxLogoHeight))
+        decodeWidth: root.maxLogoWidth
+        decodeHeight: root.maxLogoHeight
         fillMode: Image.PreserveAspectFit
         x: root.centered ? Math.round((root.width - width) / 2) : 0
         horizontalAlignment: root.centered ? Image.AlignHCenter : Image.AlignLeft
@@ -34,20 +36,16 @@ Item {
         mipmap: true
         visible: root.showingLogo
     }
-    Text {
+    Label {
         id: label
+        role: "display"
         width: root.width
         visible: !root.showingLogo
         text: root.title
         horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontDisplay
-        font.letterSpacing: Theme.displaySpacing(Theme.fontDisplay)
         // Two-line titles: about 1.05 × the size (Inter's own spacing is 1.21,
         // loose for large text).
         lineHeight: 0.87
-        font.weight: Font.Bold
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight

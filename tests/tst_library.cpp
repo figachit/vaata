@@ -1,12 +1,17 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QStandardPaths>
+#include <QTcpServer>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QUrl>
+#include <memory>
 
 #include "core/AppSettings.h"
 #include "core/Database.h"
@@ -31,6 +36,17 @@ void move(const QString &root, const QString &from, const QString &to)
     QVERIFY(QDir().rename(QDir(root).filePath(from), dst));
 }
 
+// The row names its TMDB picture, as a match does. Through the library's own connection: a second Database object
+// would close it when it goes out of scope.
+void namePoster(int id, const QString &path)
+{
+    QSqlQuery q(QSqlDatabase::database(QStringLiteral("kinazala")));
+    q.prepare(QStringLiteral("UPDATE items SET poster_path=? WHERE id=?"));
+    q.addBindValue(path);
+    q.addBindValue(id);
+    QVERIFY(q.exec());
+}
+
 void scan(Library &lib)
 {
     QSignalSpy spy(&lib, &Library::scanningChanged);
@@ -39,6 +55,58 @@ void scan(Library &lib)
     if (lib.scanning())
         QVERIFY(spy.wait(10000));
 }
+
+// A TMDB on this machine: any key is good; everything else is "not found" (as TMDB says it: status code 34), or no answer
+// at all (dropped).
+class FakeTmdb {
+public:
+    bool drop = false;
+    QStringList asked; // paths, as asked
+    QHash<QByteArray, QByteArray> found; // path -> the JSON it answers with 200; any other path is not found
+    QByteArray hold; // a path left unanswered until release()
+    FakeTmdb()
+    {
+        QVERIFY(m_server.listen(QHostAddress::LocalHost));
+        QObject::connect(&m_server, &QTcpServer::newConnection, &m_server, [this]() {
+            QTcpSocket *s = m_server.nextPendingConnection();
+            QObject::connect(s, &QTcpSocket::readyRead, s, [this, s]() {
+                const QByteArray path = s->readAll().split(' ').value(1).split('?').value(0);
+                const bool key = path.endsWith("/authentication");
+                if (!key)
+                    asked << QString::fromUtf8(path);
+                if (drop && !key) {
+                    s->abort();
+                    return;
+                }
+                if (path == hold) {
+                    m_held << qMakePair(s, path);
+                    return;
+                }
+                answer(s, key ? QByteArray(R"({"success":true})") : found.value(path));
+            });
+        });
+    }
+    QByteArray base() const { return "http://127.0.0.1:" + QByteArray::number(m_server.serverPort()) + "/3"; }
+    int asks(const QString &path) const { return int(asked.count(path)); }
+    void release()
+    {
+        for (const auto &[s, path] : std::as_const(m_held))
+            answer(s, found.value(path));
+        m_held.clear();
+    }
+
+private:
+    static void answer(QTcpSocket *s, const QByteArray &json)
+    {
+        const QByteArray body = json.isEmpty() ? QByteArray(R"({"status_code":34,"success":false})") : json;
+        s->write((json.isEmpty() ? "HTTP/1.1 404 Not Found" : "HTTP/1.1 200 OK")
+                 + QByteArray("\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: ")
+                 + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+        s->disconnectFromHost();
+    }
+    QTcpServer m_server;
+    QList<QPair<QTcpSocket *, QByteArray>> m_held;
+};
 
 void writeText(const QString &root, const QString &rel, const QByteArray &text)
 {
@@ -60,8 +128,273 @@ QVariantMap card(Library &lib, const QString &title)
 
 class TstLibrary : public QObject {
     Q_OBJECT
+    QTemporaryDir m_images; // the fake TMDB image server's files
+
 private slots:
-    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        // TMDB images come from a folder here (the network manager reads file:// URLs), before anything builds an image URL.
+        QVERIFY(m_images.isValid());
+        writeText(m_images.path(), "w342/p.jpg", "POSTER");
+        qputenv("KINAZALA_TMDB_IMAGE_BASE", QUrl::fromLocalFile(m_images.path()).toString().toUtf8());
+    }
+
+    void artUrlNamesTheRowAndThePicture()
+    {
+        QCOMPARE(Library::artUrl("items", 12, "poster", "/abc.jpg", "w342"),
+                 QStringLiteral("image://art/items/12/poster/w342/abc.jpg"));
+        QVERIFY(Library::artUrl("items", 12, "poster", "", "w342").isEmpty());
+    }
+
+    // A picture is downloaded only when asked, and its file goes in the row quietly: no list rebuilds for it.
+    void fetchArtWritesColumnQuietly()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int id = card(lib, "Heat").value("id").toInt();
+        QVERIFY(id > 0);
+        QTest::qWait(600); // the scan's own refresh
+        namePoster(id, "/p.jpg");
+        const int revision = lib.revision();
+        QString got;
+        bool called = false;
+        lib.fetchArt(QStringLiteral("items/%1/poster/w342/p.jpg").arg(id), true, [&](const QString &p) {
+            got = p;
+            called = true;
+        });
+        QTRY_VERIFY(called);
+        QVERIFY2(got.endsWith(QLatin1String("w342_p.jpg")), qPrintable(got));
+        Database db;
+        QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+        QCOMPARE(db.scalar("SELECT poster FROM items WHERE id=?", {id}).toString(), got);
+        QTest::qWait(500); // past the refresh delay
+        QCOMPARE(lib.revision(), revision);
+
+        // Missing on the server: an empty answer, nothing written.
+        called = false;
+        lib.fetchArt(QStringLiteral("items/%1/fanart/w1280/none.jpg").arg(id), true, [&](const QString &p) {
+            got = p;
+            called = true;
+        });
+        QTRY_VERIFY(called);
+        QVERIFY(got.isEmpty());
+        QVERIFY(db.scalar("SELECT fanart FROM items WHERE id=?", {id}).toString().isEmpty());
+    }
+
+    // A picture already on disk at another size than the row names (from before a dock, or another Covers per row).
+    void fetchArtFollowsTheFileOnDisk()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        int id = 0;
+        QString onDisk;
+        const auto fetch = [&](Library &lib, const QString &size) {
+            QString got;
+            bool called = false;
+            lib.fetchArt(QStringLiteral("items/%1/poster/%2/p.jpg").arg(id).arg(size), true, [&](const QString &p) {
+                got = p;
+                called = true;
+            });
+            [&]() { QTRY_VERIFY(called); }();
+            return got;
+        };
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+            id = card(lib, "Heat").value("id").toInt();
+            namePoster(id, "/p.jpg");
+            onDisk = fetch(lib, "w342");
+        }
+        const auto setPoster = [&](const QString &file) {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET poster=? WHERE id=?", {file, id});
+        };
+        const auto poster = [&]() {
+            Database db;
+            return db.open(data.path() + "/data/library.sqlite")
+                ? db.scalar("SELECT poster FROM items WHERE id=?", {id}).toString()
+                : QString();
+        };
+        // The row follows the file, so the cache cleanup keeps it.
+        setPoster("/elsewhere.jpg");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            QCOMPARE(fetch(lib, "w342"), onDisk);
+        }
+        QCOMPARE(poster(), onDisk);
+        // A size that can't be had (no network after docking to a TV): the one on disk stands in, not nothing.
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            QCOMPARE(fetch(lib, "w500"), onDisk);
+        }
+        QCOMPARE(poster(), onDisk);
+    }
+
+    // A download that lands after the user chose "None" (the row names no picture now) must not put the file back.
+    void fetchArtLeavesAClearedRowAlone()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int id = card(lib, "Heat").value("id").toInt();
+        bool called = false;
+        lib.fetchArt(QStringLiteral("items/%1/poster/w342/p.jpg").arg(id), true, [&](const QString &) { called = true; });
+        QTRY_VERIFY(called);
+        Database db;
+        QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+        QVERIFY(db.scalar("SELECT poster FROM items WHERE id=?", {id}).toString().isEmpty());
+    }
+
+    // TMDB pictures are named by image://art URLs, fetched only when shown; files of the user's own (beside the video, picked
+    // by hand) stay file URLs.
+    void cardsUseArtUrls()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        write(media.path(), "Alien (1979)/Alien.1979.mkv", 'b');
+        write(media.path(), "Fargo (1996)/Fargo.1996.mkv", 'c');
+        settings.addRoot(media.path(), "auto");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+        }
+        const QString cached = data.path() + "/cache/images/w342_old.jpg";
+        QVERIFY(QImage(8, 8, QImage::Format_RGB32).save(media.path() + "/Alien (1979)/poster.jpg"));
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            // Not downloaded yet.
+            db.write("UPDATE items SET meta_state=1, poster=NULL, poster_path='/p.jpg', fanart=NULL, fanart_path='/f.jpg', "
+                     "logo=NULL, logo_path='/l.png' WHERE guess_title='Heat'");
+            // A poster.jpg beside the video wins over TMDB's.
+            db.write("UPDATE items SET meta_state=1, poster=?, poster_path='/p2.jpg' WHERE guess_title='Alien'",
+                     {media.path() + "/Alien (1979)/poster.jpg"});
+            // Downloaded before: still named by its TMDB path, so the URL doesn't change when it arrives or is cleaned.
+            db.write("UPDATE items SET meta_state=1, poster=?, poster_path='/p3.jpg' WHERE guess_title='Fargo'", {cached});
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        const QVariantMap heat = card(lib, "Heat");
+        const QString id = heat.value("id").toString();
+        QCOMPARE(heat.value("poster").toString(), "image://art/items/" + id + "/poster/w342/p.jpg");
+        QVERIFY2(heat.value("fanart").toString().startsWith("image://art/items/" + id + "/fanart/w"),
+                 qPrintable(heat.value("fanart").toString()));
+        QCOMPARE(heat.value("logo").toString(), "image://art/items/" + id + "/logo/w500/l.png");
+        // A local picture's address carries its file's time, so a file replaced under the same name is a new address.
+        const QString alienPoster = card(lib, "Alien").value("poster").toString();
+        QVERIFY2(alienPoster.startsWith(QLatin1String("file://")) && alienPoster.contains(QLatin1String("?v=")),
+                 qPrintable(alienPoster));
+        const QVariantMap fargo = card(lib, "Fargo");
+        QCOMPARE(fargo.value("poster").toString(), "image://art/items/" + fargo.value("id").toString() + "/poster/w342/p3.jpg");
+        // The title page names the same pictures, so what Home decoded is reused.
+        const QVariantMap details = lib.details("movie", heat.value("id").toInt());
+        QCOMPARE(details.value("poster").toString(), heat.value("poster").toString());
+        QCOMPARE(details.value("fanart").toString(), heat.value("fanart").toString());
+    }
+
+    // A frame of the video is taken only for a title the screen asks about, not for every title without a picture.
+    void framesOnlyWhenAsked()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        write(media.path(), "Alien (1979)/Alien.1979.mkv", 'b');
+        settings.addRoot(media.path(), "auto");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET meta_state=1"); // looked up, no picture found
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        const int heat = card(lib, "Heat").value("id").toInt();
+        QVERIFY(heat > 0);
+        QVERIFY(card(lib, "Alien").value("framePending").toBool());
+        lib.requestFrame(heat);
+        // Not a real video here: the attempt is recorded ("-"), which is enough to see it ran.
+        QTRY_VERIFY(!card(lib, "Heat").value("framePending").toBool());
+        QTest::qWait(1500);
+        QVERIFY(card(lib, "Alien").value("framePending").toBool());
+    }
+
+    // Episodes and a film's parts with no still take a frame when shown, as covers do: the tile says it can ask.
+    void episodeAndPartTilesCanAskForAFrame()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Das.Boot.1981.CD1.avi", 'c');
+        write(r, "Das.Boot.1981.CD2.avi", 'd');
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'e');
+        write(r, "Lost/Season 2/Lost.S02E01.mkv", 'f');
+        write(r, "Lost/Specials/Lost.S00E01.mkv", 'g');
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const QVariantMap ep = lib.details("show", card(lib, "Lost").value("id").toInt())
+                                   .value("seasons")
+                                   .toList()
+                                   .value(0)
+                                   .toMap()
+                                   .value("episodes")
+                                   .toList()
+                                   .value(0)
+                                   .toMap();
+        QVERIFY(ep.value("framePending").toBool());
+        QCOMPARE(ep.value("frameItem").toInt(), ep.value("id").toInt());
+        // The show's own card (the grid's, built for all shows at once) stands in with its first episode, not a special.
+        QCOMPARE(card(lib, "Lost").value("frameItem").toInt(), ep.value("id").toInt());
+        QCOMPARE(ep.value("season").toInt(), 1);
+        const QVariantMap part
+            = lib.details("movie", card(lib, "Das Boot").value("id").toInt()).value("parts").toList().value(1).toMap();
+        QVERIFY(part.value("framePending").toBool());
+        QCOMPARE(part.value("frameItem").toInt(), part.value("id").toInt());
+    }
+
+    void fetchArtBadSpec()
+    {
+        QTemporaryDir data;
+        AppSettings settings;
+        settings.setRoots({});
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        for (const QString &spec : {QStringLiteral("items/x/poster/w342/p.jpg"), QStringLiteral("items/1/overview/w342/p.jpg"),
+                                    QStringLiteral("users/1/poster/w342/p.jpg"), QStringLiteral("items/1/poster")}) {
+            bool called = false;
+            QString got = "unset";
+            lib.fetchArt(spec, true, [&](const QString &p) {
+                got = p;
+                called = true;
+            });
+            QVERIFY2(called, qPrintable(spec)); // at once
+            QVERIFY(got.isEmpty());
+        }
+    }
 
     void posterSizeStaysSharpForTheCoverWidth()
     {
@@ -90,6 +423,190 @@ private slots:
     }
 
     // The credit line on a title page: names as TMDB gave them, three at most.
+    // Genre and Decade take several picks: a title passes a list when it has any of them, and must pass both lists.
+    void gridFilterTakesSeveralPicks()
+    {
+        const QVariantMap heat{{"genres", "Crime, Drama"}, {"year", 1995}};
+        QVERIFY(LibraryInternal::passesOptions(heat, {}));
+        QVERIFY(LibraryInternal::passesOptions(heat, {{"genres", QStringList{"Comedy", "crime"}}}));
+        QVERIFY(!LibraryInternal::passesOptions(heat, {{"genres", QStringList{"Comedy", "Horror"}}}));
+        QVERIFY(LibraryInternal::passesOptions(heat, {{"decades", QVariantList{1970, 1990}}}));
+        QVERIFY(!LibraryInternal::passesOptions(heat, {{"decades", QVariantList{1970, 1980}}}));
+        QVERIFY(LibraryInternal::passesOptions(heat, {{"genres", QStringList{"Drama"}}, {"decades", QVariantList{1990}}}));
+        QVERIFY(!LibraryInternal::passesOptions(heat, {{"genres", QStringList{"Drama"}}, {"decades", QVariantList{1980}}}));
+    }
+
+    // The genres to pick from are the library's own, A to Z (not by how many titles have them), and decades newest first.
+    void genreFacetsAreAlphabetical()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat (1995)/Heat.1995.mkv", 'a');
+        write(r, "Alien (1979)/Alien.1979.mkv", 'b');
+        write(r, "Fargo (1996)/Fargo.1996.mkv", 'c');
+        settings.addRoot(r, "auto");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+        }
+        {
+            // The genres come from TMDB; here they are set in the database. Thriller is the most common one.
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET genres='Thriller, Crime' WHERE guess_title='Heat'");
+            db.write("UPDATE items SET genres='Thriller, Horror' WHERE guess_title='Alien'");
+            db.write("UPDATE items SET genres='Thriller, Comedy' WHERE guess_title='Fargo'");
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        QStringList names;
+        for (const QVariant &g : lib.gridFacets("movies").value("genres").toList())
+            names << g.toMap().value("name").toString();
+        QCOMPARE(names, (QStringList{"Comedy", "Crime", "Horror", "Thriller"}));
+        QVariantList decades = lib.gridFacets("movies").value("decades").toList();
+        QCOMPARE(decades.value(0).toMap().value("decade").toInt(), 1990);
+        QCOMPARE(decades.value(1).toMap().value("decade").toInt(), 1970);
+    }
+
+    // Other: a file nothing identified (a phone video) plays straight away and has a frame of the video for its cover; a
+    // film is only Other by hand (its folder) and keeps its page once TMDB knows it.
+    void unidentifiedOtherFilesPlayDirectly()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat.1995.mkv", 'a');
+        write(r, "Home Videos/Birthday party.mp4", 'b');
+        settings.addRoot(r, "auto");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+            QVERIFY(!card(lib, "Heat").value("playsDirectly").toBool());
+            QVERIFY(card(lib, "Birthday party").value("playsDirectly").toBool());
+            QCOMPARE(card(lib, "Birthday party").value("section").toString(), QStringLiteral("other"));
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET frame='/tmp/kinazala-frame.jpg' WHERE guess_title='Birthday party'");
+        }
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            const QVariantMap party = card(lib, "Birthday party");
+            QCOMPARE(party.value("poster").toString(), QString()); // the UI blurs the backdrop (the frame) for a cover
+            QCOMPARE(party.value("fanart").toString(), QStringLiteral("file:///tmp/kinazala-frame.jpg"));
+            QCOMPARE(party.value("frame").toString(), QStringLiteral("file:///tmp/kinazala-frame.jpg"));
+            QVERIFY(!party.value("framePending").toBool()); // taken already
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET tmdb_id=603, poster='/tmp/p.jpg' WHERE guess_title='Birthday party'");
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET category='other' WHERE guess_title='Heat'");
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        QVERIFY(card(lib, "Heat").value("playsDirectly").toBool()); // moved to Other by hand, and nothing identified it
+        const QVariantMap party = card(lib, "Birthday party");
+        QVERIFY(!party.value("playsDirectly").toBool()); // identified: its page
+        QCOMPARE(party.value("poster").toString(), QStringLiteral("file:///tmp/p.jpg")); // its own cover wins
+    }
+
+    // A season tab takes TMDB's name for the season ("Miniseries" for Chernobyl's only one), else "Season N"; season 0 is Specials.
+    // "Keep as a plain video": a film TMDB matched goes back to its file's name, in Other, and a rescan leaves it.
+    void unmatchedFilmIsAPlainVideo()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat.1995.mkv", 'a');
+        settings.addRoot(r, "auto");
+        int id = 0;
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+            id = card(lib, "Heat").value("id").toInt();
+        }
+        {
+            // The wrong film's pictures, not downloaded yet (named by their TMDB paths).
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET poster=NULL, poster_path='/p.jpg', logo=NULL, logo_path='/l.png' WHERE id=?", {id});
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        lib.unmatchMovie(id);
+        scan(lib);
+        const QVariantMap c = card(lib, "Heat.1995");
+        QCOMPARE(c.value("section").toString(), QStringLiteral("other"));
+        QVERIFY(c.value("playsDirectly").toBool());
+        QVERIFY(card(lib, "Heat").isEmpty());
+        QCOMPARE(c.value("poster").toString(), QString());
+        QCOMPARE(c.value("logo").toString(), QString()); // not the wrong film's logo
+    }
+
+    // "None" in the artwork picker: no cover, also when TMDB has one that is not downloaded yet.
+    void noCoverChosenShowsNone()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        int id = 0;
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+            id = card(lib, "Heat").value("id").toInt();
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET meta_state=1, poster=NULL, poster_path='/p.jpg' WHERE id=?", {id});
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        QVERIFY(card(lib, "Heat").value("poster").toString().startsWith(QLatin1String("image://art/"))); // TMDB's, to fetch
+        lib.setArtwork("movie", id, "poster", QString());
+        QTRY_COMPARE(card(lib, "Heat").value("poster").toString(), QString());
+    }
+
+    void seasonTabsTakeTmdbsNameWhenThereIsOne()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Chernobyl/Season 1/Chernobyl.S01E01.mkv", 'a');
+        write(r, "Chernobyl/Season 0/Chernobyl.S00E01.mkv", 'b');
+        settings.addRoot(r, "auto");
+        int show = 0;
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+            show = card(lib, "Chernobyl").value("id").toInt();
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("INSERT INTO seasons(show_id, season, title) VALUES(?, 1, 'Miniseries')", {show});
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        QStringList titles;
+        for (const QVariant &s : lib.details("show", show).value("seasons").toList())
+            titles << s.toMap().value("title").toString();
+        QCOMPARE(titles, (QStringList{"Miniseries", "Specials"}));
+    }
+
     void creditTextNamesAtMostThree()
     {
         QCOMPARE(LibraryInternal::creditText({}), QString());
@@ -161,6 +678,206 @@ private slots:
         QCOMPARE(lost2.value("id").toInt(), lost.value("id").toInt());
         QVERIFY(lost2.value("favorite").toBool());
         QCOMPARE(lib.playInfo(ep1).value("position").toDouble(), 600.0);
+        QCOMPARE(lib.browse("all", "title").size(), 2);
+    }
+
+    // TMDB saying a title or season doesn't exist settles it; no answer (network, server down) leaves it for the next
+    // scan. Episodes waiting for a season were marked unmatched for good on any failure.
+    void tmdbNotFoundSettlesNoAnswerRetries()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        settings.setTmdbKey({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        write(media.path(), "Alien (1979)/Alien.1979.mkv", 'b');
+        write(media.path(), "Dark/Season 1/Dark.S01E01.mkv", 'c');
+        settings.addRoot(media.path(), "auto");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+        }
+        // One library at a time: the database is one shared connection.
+        auto sql = [&](const QString &query) -> QVariant {
+            Database db;
+            if (!db.open(data.path() + "/data/library.sqlite"))
+                return {};
+            if (query.startsWith(QLatin1String("SELECT")))
+                return db.scalar(query);
+            db.write(query);
+            return {};
+        };
+        sql("UPDATE items SET tmdb_id=949, meta_state=0 WHERE path LIKE '%Heat%'"); // a known id (as from an NFO) to look up
+        sql("UPDATE items SET tmdb_id=348, meta_state=1, extras=0 WHERE path LIKE '%Alien%'"); // to backfill
+        sql("UPDATE shows SET tmdb_id=70523, meta_state=1, extras=1000");
+        sql("UPDATE items SET meta_state=0 WHERE kind='episode'"); // waits for its season
+        FakeTmdb tmdb;
+        settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
+        auto run = [&]() {
+            qputenv("KINAZALA_TMDB_BASE", tmdb.base());
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            qunsetenv("KINAZALA_TMDB_BASE");
+            QTRY_COMPARE_WITH_TIMEOUT(lib.tmdbKeyStatus(), QStringLiteral("valid"), 5000);
+            scan(lib);
+            QTest::qWait(1000);
+        };
+        const QString heat = "SELECT meta_state FROM items WHERE path LIKE '%Heat%'";
+        const QString episode = "SELECT meta_state FROM items WHERE kind='episode'";
+        const QString alien = "SELECT extras FROM items WHERE path LIKE '%Alien%'";
+
+        tmdb.drop = true;
+        run();
+        QVERIFY(tmdb.asks("/3/movie/949") > 0);
+        QVERIFY(tmdb.asks("/3/tv/70523/season/1") > 0);
+        QVERIFY(tmdb.asks("/3/movie/348") > 0);
+        QCOMPARE(sql(heat).toInt(), 0);
+        QCOMPARE(sql(episode).toInt(), 0);
+        QCOMPARE(sql(alien).toInt(), 0);
+
+        tmdb.drop = false;
+        run();
+        QCOMPARE(sql(heat).toInt(), 2);
+        QCOMPARE(sql(episode).toInt(), 2);
+        QVERIFY(sql(alien).toInt() > 0);
+
+        tmdb.asked.clear();
+        run();
+        QCOMPARE(tmdb.asked, QStringList());
+        settings.setTmdbKey({});
+    }
+
+    // A title's details are asked for again only when its page opens and they are old. One TMDB can't answer (a title it
+    // removed) waits its normal time too, rather than being asked for at every opening.
+    void refreshOnOpenOnlyWhenOld()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        settings.setTmdbKey({});
+        write(media.path(), "Heat (1995)/Heat.1995.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+        }
+        {
+            Database db;
+            QVERIFY(db.open(data.path() + "/data/library.sqlite"));
+            db.write("UPDATE items SET tmdb_id=949, meta_state=1, refreshed_at=0, extras=1000");
+        }
+        FakeTmdb tmdb; // the key is fine; the title is gone
+        settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
+        // One library at a time: the database is one shared connection.
+        auto dated = [&](qint64 at) -> qint64 {
+            Database db;
+            if (!db.open(data.path() + "/data/library.sqlite"))
+                return -2;
+            if (at >= 0)
+                db.write("UPDATE items SET refreshed_at=?", {at});
+            return db.scalar("SELECT refreshed_at FROM items").toLongLong();
+        };
+        auto open = [&](int times, bool now = false) {
+            qputenv("KINAZALA_TMDB_BASE", tmdb.base());
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            qunsetenv("KINAZALA_TMDB_BASE");
+            QTRY_COMPARE_WITH_TIMEOUT(lib.tmdbKeyStatus(), QStringLiteral("valid"), 5000);
+            const int id = lib.browse("all", "title").value(0).toMap().value("id").toInt();
+            for (int i = 0; i < times; ++i)
+                now ? lib.refreshTitle("movie", id) : lib.refreshIfOld("movie", id);
+            QTest::qWait(500);
+        };
+        dated(QDateTime::currentSecsSinceEpoch() - 3600);
+        open(1);
+        QCOMPARE(tmdb.asks("/3/movie/949"), 0);
+        dated(0);
+        open(2);
+        QCOMPARE(tmdb.asks("/3/movie/949"), 1);
+        QVERIFY(dated(-1) > 0);
+        // Refresh info, from the menu: asked for at once, however recent.
+        open(1, true);
+        QCOMPARE(tmdb.asks("/3/movie/949"), 2);
+        settings.setTmdbKey({});
+    }
+
+    // A search that fails (no answer, a server error) says so, rather than reading as "no matches".
+    void identifySearchFailureIsReported()
+    {
+        QTemporaryDir data;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
+        qputenv("KINAZALA_TMDB_BASE", "http://127.0.0.1:1/3"); // nothing listens there
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        qunsetenv("KINAZALA_TMDB_BASE");
+        QSignalSpy spy(&lib, &Library::identifyResults);
+        lib.identifySearch("movie", "Heat", 1995);
+        QVERIFY(spy.wait(20000));
+        QVERIFY(spy.first().at(0).toList().isEmpty());
+        QCOMPARE(spy.first().at(1).toBool(), true);
+        settings.setTmdbKey({});
+    }
+
+    // Results show as soon as the search answers: the genre names, asked once, fill in when they come.
+    void identifyResultsDoNotWaitForGenres()
+    {
+        QTemporaryDir data;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
+        FakeTmdb tmdb;
+        tmdb.found["/3/search/movie"] = R"({"results":[{"id":949,"title":"Heat","release_date":"1995-12-15","genre_ids":[80]}]})";
+        tmdb.found["/3/genre/movie/list"] = R"({"genres":[{"id":80,"name":"Crime"}]})";
+        tmdb.hold = "/3/genre/movie/list";
+        qputenv("KINAZALA_TMDB_BASE", tmdb.base());
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        qunsetenv("KINAZALA_TMDB_BASE");
+        QSignalSpy results(&lib, &Library::identifyResults);
+        QSignalSpy genres(&lib, &Library::identifyGenres);
+        lib.identifySearch("movie", "Heat", 1995);
+        QVERIFY(results.wait(5000));
+        QCOMPARE(results.first().at(0).toList().size(), 1);
+        QTRY_COMPARE(tmdb.asks("/3/genre/movie/list"), 1);
+        QVERIFY(genres.isEmpty());
+        tmdb.release();
+        QVERIFY(genres.wait(5000));
+        QCOMPARE(genres.first().at(0).toMap().value("949").toString(), QStringLiteral("Crime"));
+        settings.setTmdbKey({});
+    }
+
+    // A file changed in place (re-muxed, replaced) and later moved keeps its row: its old content hash is let go when it
+    // changes, so the move is not missed for a hash that no longer fits.
+    void changedThenMovedFileKeepsState()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat (1995)/Heat.1995.mkv", 'a');
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        // Same size as a known file: hashed as it is found.
+        write(r, "Alien (1979)/Alien.1979.mkv", 'b');
+        scan(lib);
+        const QVariantMap alien = card(lib, "Alien");
+        QVERIFY(!alien.isEmpty());
+        lib.setWatched("movie", alien.value("id").toInt(), true);
+
+        {
+            QFile f(QDir(r).filePath("Alien (1979)/Alien.1979.mkv"));
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(QByteArray(301 * 1024, 'c'));
+        }
+        scan(lib);
+        move(r, "Alien (1979)/Alien.1979.mkv", "Films/Alien (1979)/Alien.1979.mkv");
+        scan(lib);
+
+        const QVariantMap alien2 = card(lib, "Alien");
+        QCOMPARE(alien2.value("id").toInt(), alien.value("id").toInt());
+        QVERIFY(alien2.value("watched").toBool());
         QCOMPARE(lib.browse("all", "title").size(), 2);
     }
 
@@ -334,6 +1051,28 @@ private slots:
         QCOMPARE(favs.value(0).toMap().value("title").toString(), QStringLiteral("Alien"));
         QCOMPARE(lib.browseGrid("movies", {{"show", "watched"}}).size(), 1);
         QCOMPARE(lib.browseGrid("movies", {{"show", "unwatched"}}).size(), 1);
+
+        // The Home grid's list holds the same cards in the same order, and makes a card only when asked.
+        const QVariantList all = lib.browseGrid("movies", {{"sort", "year"}});
+        const CardList *list = lib.gridList("movies", {{"sort", "year"}});
+        QCOMPARE(list->count(), all.size());
+        QCOMPARE(list->keys().size(), all.size());
+        for (int i = 0; i < all.size(); ++i) {
+            QCOMPARE(list->at(i), all.at(i).toMap());
+            QCOMPARE(list->keys().at(i), QStringLiteral("movie:%1").arg(all.at(i).toMap().value("id").toInt()));
+        }
+        QVERIFY(list->at(-1).isEmpty());
+        QVERIFY(list->at(all.size()).isEmpty());
+
+        // Search's lists hold what search() finds, and belong to whoever takes them (QML frees them).
+        for (const QString &text : {QString(), QStringLiteral("ali")}) {
+            const QVariantList found = lib.search(text, "movies");
+            std::unique_ptr<CardList> l(lib.searchList(text, "movies"));
+            QVERIFY(!l->parent());
+            QCOMPARE(l->count(), found.size());
+            for (int i = 0; i < found.size(); ++i)
+                QCOMPARE(l->at(i), found.at(i).toMap());
+        }
     }
 
     void unpluggedDriveHidesAndRestores()
@@ -416,7 +1155,7 @@ private slots:
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
         QTRY_VERIFY_WITH_TIMEOUT(!card(lib, "Alien (Director's Cut)").isEmpty(), 5000);
-        QVERIFY(card(lib, "Alien (Director's Cut)").value("poster").toString().endsWith("Alien.1979-poster.jpg"));
+        QVERIFY(QUrl(card(lib, "Alien (Director's Cut)").value("poster").toString()).path().endsWith("Alien.1979-poster.jpg"));
         QTRY_VERIFY_WITH_TIMEOUT(!card(lib, "Lost (2004)").isEmpty(), 5000);
         const int show = card(lib, "Lost (2004)").value("id").toInt();
         const QVariantMap ep
@@ -483,6 +1222,43 @@ private slots:
         QCOMPARE(lib.playInfo(alien).value("position").toDouble(), 1200.0);
         QVERIFY(lib.details("movie", alien).value("resume").toBool());
         QVERIFY(card(lib, "Alien").value("watched").toBool());
+    }
+
+    // Removed from featured: out of the row, a new arrival as well as one in progress, until it is played again.
+    void removedFromFeaturedComesBackWhenPlayed()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Alien.1979.mkv", 'n');
+        write(r, "Heat.1995.mkv", 'o');
+        settings.addRoot(r, "auto");
+
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int alien = card(lib, "Alien").value("id").toInt();
+        const int heat = card(lib, "Heat").value("id").toInt();
+        auto inRow = [&](int id) {
+            for (const QVariant &v : lib.featured(10))
+                if (v.toMap().value("id").toInt() == id)
+                    return true;
+            return false;
+        };
+        QVERIFY(inRow(alien) && inRow(heat));
+        lib.saveProgress(alien, 1200, 7000);
+        // Played earlier than the removal: last_played is in seconds, so wait for the next one.
+        QTest::qWait(1100);
+        lib.removeFromFeatured("movie", alien);
+        lib.removeFromFeatured("movie", heat);
+        QVERIFY(!inRow(alien));
+        QVERIFY(!inRow(heat));
+        QVERIFY(card(lib, "Alien").value("id").toInt() == alien); // still in the library
+        QTest::qWait(1100);
+        lib.saveProgress(alien, 1300, 7000);
+        QVERIFY(inRow(alien));
+        QVERIFY(!inRow(heat));
     }
 
     // A film split over files is one card; its parts play in order; parts
@@ -789,7 +1565,7 @@ private slots:
         QSqlDatabase::removeDatabase("old");
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 11);
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), 12);
         // v10's indexes, and SQLite uses them for the queries they're for.
         QCOMPARE(db.scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN "
                            "('items_unhashed', 'items_no_still', 'items_resume', 'items_missing')")

@@ -60,6 +60,7 @@ public:
 
     // "eng" / "en" -> "English"
     Q_INVOKABLE static QString languageName(const QString &code);
+    Q_INVOKABLE static QString trackName(const QString &lang, const QString &title);
 
     mpv_handle *handle() const { return m_mpv; }
     mpv_render_context *renderContext() const { return m_gl; }

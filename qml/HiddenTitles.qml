@@ -15,24 +15,19 @@ LibraryPage {
     Component.onCompleted: { refresh(); grid.forceActiveFocus() }
     ListModel { id: keys }
 
-    Text {
+    Label {
         id: heading
+        role: "page"
         x: Theme.gutter
         y: Theme.edgeTop
         text: qsTr("Hidden titles")
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontPage
-        font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-        font.weight: Font.Bold
     }
-    Text {
+    Label {
         id: sub
+        role: "body"
         anchors { left: heading.left; top: heading.bottom; topMargin: Theme.pad(6) }
         text: qsTr("Hidden titles don't appear on the home screen, in categories or in search.")
         color: Theme.textDim
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
     }
 
     CoverGrid {

@@ -28,7 +28,7 @@ Item {
 
     opacity: shown ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: root.shown ? 300 : 180 } }
+    Fade on opacity { duration: root.shown ? Theme.dur.fadeSlow : Theme.dur.exit }
 
     Rectangle {
         anchors.fill: parent
@@ -50,8 +50,8 @@ Item {
             running: root.visible
             loops: Animation.Infinite
             onRunningChanged: if (!running) mark.opacity = 1
-            NumberAnimation { from: 1; to: 0.25; duration: 1400; easing.type: Easing.InOutSine }
-            NumberAnimation { from: 0.25; to: 1; duration: 1400; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 1; to: 0.25; duration: Theme.dur.pulse; easing.type: Easing.InOutSine }
+            NumberAnimation { from: 0.25; to: 1; duration: Theme.dur.pulse; easing.type: Easing.InOutSine }
         }
     }
 }

@@ -17,7 +17,7 @@ Rectangle {
     }
     width: parent.width
     height: kpCol.implicitHeight + 2 * Theme.pad(20)
-    radius: Theme.px(16)
+    radius: Theme.shape.lg
     color: Qt.rgba(Theme.good.r, Theme.good.g, Theme.good.b, 0.12)
     border.width: Theme.even(Theme.px(2))
     border.color: Theme.good

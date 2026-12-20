@@ -60,6 +60,13 @@ private slots:
         QCOMPARE(d.year, 2005); // <year> after <aired> replaces it
     }
 
+    // A hand-edited title with a line break or runs of spaces reads as one line: tiles and pages show it as given.
+    void titleOnOneLine()
+    {
+        const NfoData d = NfoReader::read(file("w.nfo", "<movie><title>  Spaced   Out\n  Title </title></movie>"));
+        QCOMPARE(d.title, QStringLiteral("Spaced Out Title"));
+    }
+
     void urlOnly()
     {
         const NfoData d = NfoReader::read(file("url.nfo", "https://www.themoviedb.org/movie/603-the-matrix\n"));

@@ -11,11 +11,11 @@ Rectangle {
     visible: nextCard.playback.started && nextCard.playback.hasNext && !nextCard.playback.nextDismissed && nextCard.playback.panel === "" && !nextCard.controls.chaptersOpen
              && nextCard.video.position >= nextCard.playback.creditsStart
     anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.space(200) + (nextCard.controls.volumePopupShown ? Theme.space(96) : 0) : Theme.space(48)) + Theme.safeY }
-    Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
+    Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
     width: Theme.px(440)
     // At least the still's 16:9; taller when a long title wraps.
     height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48))
-    radius: Theme.radius * 1.5
+    radius: Theme.shape.md
     color: "#EE161A21"
 
     property int countdown: 15
@@ -40,6 +40,7 @@ Rectangle {
     // The next episode's still fills the card, darkening towards the
     // bottom where the text and buttons sit (no still: the plain card).
     RoundedImage {
+        failedLook: false   // no still: the plain card
         anchors.fill: parent
         radius: nextCard.radius
         source: nextCard.playback.nextInfo.still || ""
@@ -65,7 +66,8 @@ Rectangle {
         spacing: Theme.pad(4)
         // "UP NEXT   S1 · E51": the label in amber, the episode dim; the
         // first episode of a new season says so, in amber too.
-        Text {
+        Label {
+            role: "caps"
             width: parent.width
             textFormat: Text.StyledText
             text: {
@@ -80,25 +82,16 @@ Rectangle {
                 return "<font color=\"" + Theme.accent + "\">" + Theme.escapeHtml(qsTr("Up next")) + "</font>"
                        + (ep ? "&nbsp;&nbsp;&nbsp;" + ep : "")
             }
-            color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
-            font.weight: Font.DemiBold
             font.capitalization: Font.AllUppercase
-            font.letterSpacing: Theme.capsSpacing
             font.features: { "tnum": 1 }
             elide: Text.ElideRight
         }
-        Text {
+        Label {
+            role: "title"
             width: parent.width
             visible: text !== ""
             // An episode's title; for a film's next part, the film's.
             text: nextCard.playback.nextInfo.episodeTitle || (nextCard.playback.nextInfo.part > 0 ? nextCard.playback.nextInfo.title || "" : "")
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.DemiBold
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight

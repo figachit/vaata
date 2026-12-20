@@ -21,15 +21,14 @@ Rectangle {
     opacity: shown ? 1 : 0
     scale: shown || Theme.reduceMotion ? 1 : 0.94
     transformOrigin: Item.Bottom
-    Behavior on opacity { NumberAnimation { duration: volumePop.shown ? 150 : 100 } }
-    Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-    Text {
+    Fade on opacity { duration: volumePop.shown ? Theme.dur.enterQuick : Theme.dur.exitQuick }
+    Behavior on scale { NumberAnimation { duration: Theme.dur.enterQuick; easing.type: Easing.OutCubic } }
+    Label {
         id: volText
+        role: "caption"
         anchors { top: parent.top; topMargin: Theme.pad(10); horizontalCenter: parent.horizontalCenter }
         text: volumePop.overlay.muted ? "\u2014" : Math.round(volumePop.overlay.volume)
         color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontCaption
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
@@ -46,7 +45,7 @@ Rectangle {
             height: parent.height * Math.min(1, volumePop.overlay.volume / Theme.maxVolume)
             radius: width / 2
             color: volumePop.overlay.muted ? Theme.textFaint : Theme.text
-            Behavior on height { NumberAnimation { duration: 100 } }
+            Behavior on height { NumberAnimation { duration: Theme.dur.exitQuick } }
         }
     }
     // Mouse: click or drag along the bar to set it.

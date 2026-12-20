@@ -346,10 +346,10 @@ void MpvItem::setProp(const QString &name, const QVariant &value)
 
 QString MpvItem::languageName(const QString &code)
 {
-    if (code.isEmpty())
-        return {};
-    const QLocale::Language lang = QLocale::codeToLanguage(code, QLocale::AnyLanguageCode);
-    if (lang == QLocale::AnyLanguage || lang == QLocale::C)
-        return code;
-    return QLocale::languageToString(lang);
+    return MpvNode::languageName(code);
+}
+
+QString MpvItem::trackName(const QString &lang, const QString &title)
+{
+    return MpvNode::trackName(lang, title);
 }

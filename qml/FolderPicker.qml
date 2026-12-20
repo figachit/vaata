@@ -27,23 +27,18 @@ LibraryPage {
         x: Theme.gutter
         y: Theme.edgeTop
         spacing: Theme.pad(6)
-        Text {
+        Label {
+            role: "page"
             text: qsTr("Add a library folder")
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontPage
-            font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-            font.weight: Font.Bold
         }
-        Text {
+        Label {
+            role: "body"
             text: page.path === "" ? qsTr("Choose a folder") : page.path
             color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
         }
     }
 
-    ListView {
+    FocusList {
         id: list
         anchors { top: head.bottom; topMargin: Theme.gap(20); bottom: hints.top; bottomMargin: Theme.pad(10); horizontalCenter: parent.horizontalCenter }
         width: Math.min(parent.width - Theme.gutter * 2, Theme.px(860))
@@ -51,10 +46,8 @@ LibraryPage {
         focus: true
         spacing: Theme.pad(2)
         model: page.entries
-        highlightMoveDuration: 100
         preferredHighlightBegin: height * 0.3
         preferredHighlightEnd: height * 0.7
-        highlightRangeMode: ListView.ApplyRange
         // A thin line sets the folders apart from the two actions above them.
         section.property: "group"
         section.criteria: ViewSection.FullString
@@ -69,18 +62,16 @@ LibraryPage {
             required property var modelData
             required property int index
             readonly property bool current: ListView.isCurrentItem && list.activeFocus
-            readonly property bool hovered: rowMouse.containsMouse && app.hoverAt(row)
+            readonly property bool hovered: rowMouse.hovering
             width: list.width
             height: Theme.controlH + Theme.pad(4)
             radius: Theme.radius
             border.width: current ? Theme.ringRowWidth : 0
             border.color: Theme.ringRow
-            color: current ? Theme.fillRow : rowMouse.pressed ? Theme.fillSelected : hovered ? Theme.fillRowHover : "transparent"
-            MouseArea {
+            color: current ? Theme.fillRow : rowMouse.pressed ? Theme.fillRowPressed : hovered ? Theme.fillRowHover : "transparent"
+            TapArea {
                 id: rowMouse
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
                 onClicked: { list.forceActiveFocus(); list.currentIndex = row.index; list.activate() }
             }
             Icon {
@@ -91,12 +82,11 @@ LibraryPage {
                 size: Theme.px(24)
                 color: row.modelData.kind === "use" ? Theme.accent : row.current ? Theme.text : Theme.textDim
             }
-            Text {
+            Label {
+                role: "body"
                 anchors { left: glyph.right; leftMargin: Theme.pad(14); right: tail.left; rightMargin: Theme.pad(10); verticalCenter: parent.verticalCenter }
                 text: row.modelData.name
                 color: row.modelData.kind === "use" ? Theme.accent : Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 elide: Text.ElideMiddle
             }
             // The path of a place, and a chevron on whatever opens.
@@ -104,13 +94,12 @@ LibraryPage {
                 id: tail
                 anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(10)
-                Text {
+                Label {
+                    role: "caption"
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text !== ""
                     text: row.modelData.detail || ""
                     color: row.current ? Theme.textDim : Theme.textFaint
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
                 }
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter

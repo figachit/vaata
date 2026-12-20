@@ -9,6 +9,7 @@ LibraryPage {
     property string initialQuery: ""
     property var results: []
     property bool searching: false
+    property bool searchFailed: false   // the last search got no answer from TMDB
     property bool searched: false        // a search has answered (for "no matches")
     property string searchedFor: ""
     // Covers still arriving: while there are any, one clock drives every cover's shimmer (see Shimmer), so they sweep together. Flat with Reduce motion.
@@ -16,7 +17,7 @@ LibraryPage {
     property real shimmerPhase: 0
     NumberAnimation on shimmerPhase {
         running: page.visible && page.loadingCovers > 0 && !Theme.reduceMotion
-        from: 0.001; to: 1; duration: 1400; loops: Animation.Infinite
+        from: 0.001; to: 1; duration: Theme.dur.pulse; loops: Animation.Infinite
     }
     // The rows. A ListModel, so a director that arrives later changes its row without resetting the list.
     ListModel { id: resultModel }
@@ -55,6 +56,12 @@ LibraryPage {
         app.toast(qsTr("Title saved"))
         app.back()
     }
+    // A film only: it goes back to a plain video named after its file, in Other.
+    function keepPlain() {
+        library.unmatchMovie(page.itemId)
+        app.toast(qsTr("Kept as a plain video"))
+        app.back()
+    }
     function search() {
         if (!library.metadataOnline || parsed.title === "") return
         searching = true
@@ -68,9 +75,16 @@ LibraryPage {
             for (let i = 0; i < resultModel.count; ++i)
                 if (resultModel.get(i).tmdbId === tmdbId) { resultModel.setProperty(i, "director", director); break }
         }
-        function onIdentifyResults(list) {
+        function onIdentifyGenres(genres) {
+            for (let i = 0; i < resultModel.count; ++i) {
+                const g = genres[String(resultModel.get(i).tmdbId)]
+                if (g !== undefined) resultModel.setProperty(i, "genres", g)
+            }
+        }
+        function onIdentifyResults(list, failed) {
             page.searching = false
             page.searched = true
+            page.searchFailed = failed
             page.setResults(list)
             if (list.length > 0) resultList.forceActiveFocus()
         }
@@ -99,14 +113,10 @@ LibraryPage {
         // The title, and what to search as right beside it. A show can be searched as a movie (it may be one film in parts), and a movie as a series (episodes taken for films).
         Row {
             spacing: Theme.gap(18)
-            Text {
+            Label {
                 id: pageTitle
+                role: "page"
                 text: qsTr("Identify")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontPage
-                font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-                font.weight: Font.Bold
             }
             Row {
                 anchors.verticalCenter: pageTitle.verticalCenter
@@ -148,7 +158,7 @@ LibraryPage {
                 radius: Theme.radius
                 border.width: cur ? Theme.ringRowWidth : 0
                 border.color: Theme.ringRow
-                color: cur ? Theme.fillRow : (nameMouse.containsMouse && app.hoverAt(nameMouse)) ? Theme.fillRowHover : "transparent"
+                color: cur ? Theme.fillRow : (nameMouse.hovering) ? Theme.fillRowHover : "transparent"
                 Text {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
@@ -159,7 +169,7 @@ LibraryPage {
                     font.pixelSize: Theme.fs(14)
                     elide: Text.ElideMiddle
                 }
-                MouseArea { id: nameMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                TapArea { id: nameMouse; anchors.fill: parent
                             onClicked: page.useOrigin(modelData) }
             }
             Keys.onUpPressed: { if (currentIndex > 0) decrementCurrentIndex(); else page.focusType() }
@@ -192,11 +202,10 @@ LibraryPage {
             id: searchBtn
             visible: library.metadataOnline
             width: left.width
-            primary: true
+            tone: "accent"
             text: qsTr("Search")
-            icon.name: page.searching ? "restart" : "search"
-            spinIcon: page.searching
-            opacity: page.searching ? 0.6 : 1
+            icon.name: "search"
+            busy: page.searching
             onActivated: if (!page.searching) page.search()
             Keys.onUpPressed: kb.forceActiveFocus()
             Keys.onDownPressed: typedBtn.forceActiveFocus()
@@ -206,42 +215,50 @@ LibraryPage {
             id: typedBtn
             width: left.width
             // With no TMDB key this is the only action: lit like the main one.
-            primary: !library.metadataOnline
+            tone: library.metadataOnline ? "neutral" : "accent"
             text: qsTr("Use “%1” as title").arg(page.parsed.title)
             onActivated: page.saveTitle()
             Keys.onUpPressed: (searchBtn.visible ? searchBtn : kb).forceActiveFocus()
+            Keys.onDownPressed: if (plainBtn.visible) plainBtn.forceActiveFocus()
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
-        Text {
+        // The way back for a wrong match: not a film at all (a home video).
+        Button {
+            id: plainBtn
+            visible: page.type === "movie"
+            width: left.width
+            quiet: true
+            text: qsTr("Keep as a plain video")
+            onActivated: page.keepPlain()
+            Keys.onUpPressed: typedBtn.forceActiveFocus()
+            Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
+        }
+        Label {
+            role: "caption"
             width: kb.width
             visible: !library.metadataOnline
             wrapMode: Text.Wrap
             text: qsTr("Online search is off. Add a TMDB API key in Settings to find covers and descriptions.")
             color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
         }
     }
 
-    Text {
+    Label {
         id: countText
+        role: "body"
         anchors { left: left.right; leftMargin: Theme.space(32) + Theme.px(10); top: parent.top; topMargin: Theme.edgeTop }  // the covers' left edge
         visible: resultList.count > 0
         text: resultList.count === 1 ? qsTr("1 result for “%1”").arg(page.searchedFor) : qsTr("%1 results for “%2”").arg(resultList.count).arg(page.searchedFor)
         color: Theme.textDim
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
     }
     EdgeMask { id: resultEdges; view: resultList; vertical: true; fade: Theme.px(40) }
-    ListView {
+    FocusList {
         id: resultList
         // Rows fade out at the edge where more is hidden, as in the panels (nothing where all fits); the current row stays clear of the fade.
         layer.enabled: resultEdges.active
         layer.effect: resultEdges.effect
-        highlightRangeMode: ListView.ApplyRange
         preferredHighlightBegin: resultEdges.fade
         preferredHighlightEnd: height - resultEdges.fade
-        highlightMoveDuration: Theme.move(150)
         anchors { left: left.right; leftMargin: Theme.space(32); right: parent.right; rightMargin: Theme.gutter; top: countText.bottom; topMargin: Theme.pad(10); bottom: parent.bottom; bottomMargin: Theme.space(56) }
         clip: true
         spacing: Theme.pad(6)
@@ -271,28 +288,28 @@ LibraryPage {
                 x: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(80); height: Theme.px(120)
                 // Until the picture has arrived: the shimmer. Without one, or when it failed: the icon.
-                readonly property bool pending: row.poster !== "" && (thumb.status === Image.Loading || thumb.status === Image.Null)
+                readonly property bool pending: row.poster !== "" && !thumb.shown && thumb.status !== Image.Error
                 readonly property bool missing: row.poster === "" || thumb.status === Image.Error
                 onPendingChanged: page.loadingCovers += pending ? 1 : -1
                 Component.onCompleted: if (pending) page.loadingCovers++
                 Component.onDestruction: if (pending) page.loadingCovers--
                 Rectangle { anchors.fill: parent; radius: Theme.coverRadius; color: Theme.surfaceHi }
-                Image {
+                Picture {
                     id: thumb
+                    failedLook: false   // its own icon (below)
                     anchors.fill: parent
-                    sourceSize.width: width * 2
+                    decodeWidth: width * 2
                     source: row.poster
                     fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    opacity: status === Image.Ready ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
+                    opacity: shown ? 1 : 0
+                    Fade on opacity { duration: Theme.anim }
                 }
                 Shimmer {
                     anchors.fill: parent
                     phase: page.shimmerPhase
                     opacity: cover.pending ? 1 : 0
                     visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
+                    Fade on opacity { duration: Theme.anim }
                 }
                 Icon {
                     anchors.centerIn: parent
@@ -359,7 +376,7 @@ LibraryPage {
                     elide: Text.ElideRight
                 }
             }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: page.apply(index) }
+            TapArea { anchors.fill: parent; onClicked: page.apply(index) }
         }
         Keys.onLeftPressed: kb.forceActiveFocus()
         Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; page.apply(currentIndex) }
@@ -408,25 +425,23 @@ LibraryPage {
             SequentialAnimation on opacity {
                 running: page.searching && !Theme.reduceMotion
                 loops: Animation.Infinite
-                NumberAnimation { from: 1; to: 0.25; duration: 1400; easing.type: Easing.InOutSine }
-                NumberAnimation { from: 0.25; to: 1; duration: 1400; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 1; to: 0.25; duration: Theme.dur.pulse; easing.type: Easing.InOutSine }
+                NumberAnimation { from: 0.25; to: 1; duration: Theme.dur.pulse; easing.type: Easing.InOutSine }
             }
         }
-        Text {
+        Label {
+            role: "body"
             anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("Looking up “%1”…").arg(page.searchedFor)
             color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
         }
     }
-    Text {
+    Label {
+        role: "body"
         anchors.centerIn: resultList
         visible: !page.searching && resultList.count === 0 && library.metadataOnline && !page.searched
         text: qsTr("Edit the title, then choose Search.")
         color: Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
     }
     // A search that found nothing: say so (or that TMDB couldn't be
     // reached), instead of the same prompt as before searching.
@@ -435,7 +450,7 @@ LibraryPage {
         width: Math.min(resultList.width, Theme.px(460))
         visible: !page.searching && page.searched && resultList.count === 0 && library.metadataOnline
         compact: true
-        readonly property bool offline: library.tmdbKeyStatus === "offline"
+        readonly property bool offline: page.searchFailed || library.tmdbKeyStatus === "offline"
         art: offline ? "offline" : "search"
         error: offline
         title: offline ? qsTr("Can't reach TMDB") : qsTr("No matches for “%1”").arg(page.searchedFor)

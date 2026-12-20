@@ -29,6 +29,9 @@ PlaybackOverlay {
     property bool nextDismissed: false
     property string subFile: ""          // external subtitle chosen by the user
     property bool restored: false
+    // Another part of the same film: the track choice and subtitle delay go with the viewer instead of each part
+    // starting from its own saved ones. Set by playPrev / playNext, used once by the next load.
+    property var carry: null
     property bool fill: false            // Fill instead of Fit, as saved for this movie or series
     // A frame of this file is on screen (false while it opens).
     property bool started: false
@@ -73,8 +76,8 @@ PlaybackOverlay {
         started = false
         finished = false
         failure = ""
-        subFile = info.subFile || ""
-        mpv.setProp("sub-delay", info.subDelay || 0)
+        subFile = carry ? "" : info.subFile || ""   // a sidecar file belongs to its own part
+        mpv.setProp("sub-delay", carry ? carry.subDelay : info.subDelay || 0)
         fill = info.fill === true
         applyFraming()
         mpv.loadFile(info.path, start)
@@ -92,6 +95,7 @@ PlaybackOverlay {
     // Fill enlarges the picture until it covers the screen and cuts the overflow evenly. mpv keeps this between
     // files, so every file sets it again. In Fill, black borders inside the video are then measured and cropped away.
     function applyFraming() {
+        console.log("player: framing", fill ? "Fill" : "Fit")
         mpv.setProp("video-crop", "")
         mpv.setProp("panscan", fill ? 1 : 0)
         if (fill) library.requestCrop(itemId)
@@ -103,48 +107,7 @@ PlaybackOverlay {
         app.toast(fill ? qsTr("Picture: Fill") : qsTr("Picture: Fit"))
     }
 
-    // Plain-text subtitles (SRT): the chosen font, a thin soft outline with a light shadow, and the chosen line height. Styled (ASS) subtitles keep their look.
-    //
-    // libass sizes lines by the font's own line box, which differs per font. The box is worked out from the wanted letter size, so every font shows at the same size and line height.
-    readonly property var subFonts: ({
-        dejavu: { family: "DejaVu Sans", box: 1.164 },
-        sans: { family: "sans-serif", box: 1.164 },   // whatever the system's sans is (DejaVu Sans in the Flatpak)
-        inter: { family: "Inter Medium", box: 1.210 },
-        serif: { family: "Liberation Serif", box: 1.107 },
-        mono: { family: "DejaVu Sans Mono", box: 1.164 },
-    })
-    readonly property real subEm: 29   // letter size at 720 lines, scaled to the picture
-    function applySubStyle() {
-        let f = subFonts[settings.subFont] || subFonts.dejavu
-        mpv.setProp("sub-font", f.family)
-        mpv.setProp("sub-font-size", subEm * f.box)
-        // libass adds this between line boxes, in the same 720-line units,
-        // and doesn't scale it with sub-scale, so it's scaled here.
-        mpv.setProp("sub-line-spacing", (settings.subLeading - f.box) * subEm * settings.subScale)
-        mpv.setProp("sub-blur", 0.25)
-        mpv.setProp("sub-border-color", "#E6000000")
-        mpv.setProp("sub-shadow-color", "#80000000")
-        // No margin of its own: the Position setting is the height above the bottom edge (0 is the edge itself, also on a TV).
-        mpv.setProp("sub-margin-y", 0)
-        mpv.setProp("sub-scale", settings.subScale)
-        mpv.setProp("sub-pos", 100 - settings.subLift)
-        // "strip" drops the file's own positions and styles, so these settings apply to every subtitle.
-        mpv.setProp("sub-ass-override", settings.subStandardPlacement ? "strip" : "scale")
-        mpv.setProp("sub-color", settings.subColor)
-        if (settings.subBackground === 1) {
-            mpv.setProp("sub-border-style", "background-box")
-            mpv.setProp("sub-back-color", "#B0000000")
-            mpv.setProp("sub-shadow-offset", 0)
-        } else if (settings.subBackground === 2) {
-            mpv.setProp("sub-border-style", "outline-and-shadow")
-            mpv.setProp("sub-border-size", 0)
-            mpv.setProp("sub-shadow-offset", 1.5)
-        } else {
-            mpv.setProp("sub-border-style", "outline-and-shadow")
-            mpv.setProp("sub-border-size", 2.2)
-            mpv.setProp("sub-shadow-offset", 1)
-        }
-    }
+    SubtitleStyle { id: subStyle; mpv: mpv }
     function applyAudio() {
         mpv.setProp("af", settings.nightMode ? "lavfi=[dynaudnorm=f=250:g=15:p=0.9]" : "")
     }
@@ -162,17 +125,40 @@ PlaybackOverlay {
         mpv.stop()
         app.back()
     }
+    // What is on now, by language and title, so the same track can be found in the next part.
+    function describeTracks() {
+        const pick = function(type, current) {
+            if (current === "no") return { off: true }
+            for (const t of mpv.tracks)
+                if (t.type === type && String(t.id) === current) return { id: t.id, lang: t.lang || "", title: t.title || "" }
+            return null
+        }
+        return { sub: pick("sub", mpv.sid), audio: pick("audio", mpv.aid), subDelay: mpv.subDelay }
+    }
+    function findTrack(type, want) {
+        if (!want) return -1
+        let byId = -1
+        for (const t of mpv.tracks) {
+            if (t.type !== type) continue
+            if ((t.lang || "") === want.lang && (t.title || "") === want.title) return t.id
+            if (t.id === want.id) byId = t.id
+        }
+        return byId
+    }
     function playPrev() {
         if (!hasPrev) return
+        if (info.part > 0) carry = describeTracks()
         load(info.prevId, 0)
     }
     function playNext() {
         if (!hasNext) return
         nextCard.countdown = 15   // the old file's time is still shown until the next one loads
+        const tracksBefore = describeTracks()
         save()
         library.saveProgress(itemId, mpv.duration, mpv.duration)
         endSession(true)
         itemId = 0                // saved: load() must not save the credits position over it
+        if (info.part > 0) carry = tracksBefore
         load(info.nextId, 0)
     }
 
@@ -293,7 +279,6 @@ PlaybackOverlay {
     Component.onCompleted: {
         mpv.setProp("slang", settings.subtitleLanguages)
         mpv.setProp("alang", settings.audioLanguages)
-        applySubStyle()
         applyAudio()
         load(itemId, startPosition)
     }
@@ -307,19 +292,13 @@ PlaybackOverlay {
 
     Connections {
         target: settings
-        function onSubScaleChanged() { player.applySubStyle() }
-        function onSubFontChanged() { player.applySubStyle() }
-        function onSubLeadingChanged() { player.applySubStyle() }
-        function onSubLiftChanged() { player.applySubStyle() }
-        function onSubStandardPlacementChanged() { player.applySubStyle() }
-        function onSubColorChanged() { player.applySubStyle() }
-        function onSubBackgroundChanged() { player.applySubStyle() }
         function onNightModeChanged() { player.applyAudio() }
     }
     Connections {
         target: library
         // The measurement takes a moment: by now it may be Fit, or another file.
         function onCropFound(id, crop) {
+            console.log("player: crop found", id, crop)
             if (id === player.itemId && player.fill && crop !== "") mpv.setProp("video-crop", crop)
         }
     }
@@ -346,6 +325,17 @@ PlaybackOverlay {
             // Restore the user's previous track choice once tracks are known.
             if (player.restored || tracks.length === 0) return
             player.restored = true
+            if (player.carry) {
+                const c = player.carry
+                player.carry = null
+                // A track this part doesn't have is left to the language settings (auto).
+                const sub = c.sub ? (c.sub.off ? "no" : player.findTrack("sub", c.sub)) : -1
+                const audio = c.audio && !c.audio.off ? player.findTrack("audio", c.audio) : -1
+                console.log("player: part carries sub", sub, "audio", audio)
+                if (sub !== -1) setProp("sid", sub)
+                if (audio !== -1) setProp("aid", audio)
+                return
+            }
             if (player.subFile !== "") {
                 let found = -1
                 for (let i = 0; i < tracks.length; ++i)
@@ -485,9 +475,9 @@ PlaybackOverlay {
         visible: player.inIntro && !settings.skipIntro && player.panel === "" && !osd.chaptersOpen
         // Above the controls while they show, near the bottom otherwise.
         anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.space(200) : Theme.space(48)) + Theme.safeY }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(200) } }
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
         text: qsTr("Skip intro")
-        primary: true
+        tone: "accent"
         onActivated: player.nextChapter()
     }
 

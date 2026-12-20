@@ -3,28 +3,40 @@ import QtQuick
 // File info: what's in one video file, read by MediaProbe. The file at the
 // top, its key facts as four figures, then one row per track under Video,
 // Audio and Subtitles. ▲▼ scroll a long list; A or B closes.
-Modal {
+Dialog {
     id: root
-    accessibleName: title
-    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), root.factsWidth + 2 * inset)
-    cardHeight: Math.min(root.height - Theme.px(48), body.implicitHeight + footer.height + inset)
-    property string title
+    // The box fits its content (the widest of title, file name, facts and track rows), between 420 and 720; past the
+    // maximum, track rows give way on the left (the track's name, then its language), never the codec.
+    cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), Math.max(Theme.px(420), root.factsWidth + 2 * inset))
+    readonly property real factGap: Theme.px(32)
+    message: fileName
+    detail: folder
+    bodyHeight: loading ? Theme.px(120) : body.implicitHeight
+    actions: [{ text: qsTr("Close"), action: null }]
     property var info: ({})
+    property bool loading: false   // the probe has not answered yet
     property Item returnFocus: null
 
     z: 900
 
+    function openLoading(t) { loading = true; title = t; info = {}; show() }
     function open(t, f) {
+        loading = false
         title = t
         info = f || {}
-        if (!shown) returnFocus = parent.Window.activeFocusItem   // (not the dialog's own button, when opened while shown)
-        flick.contentY = 0
-        shown = true
-        closeBtn.forceActiveFocus()
+        show()
     }
-    onDismissed: close()
+    function show() {
+        if (!shown) returnFocus = parent.Window.activeFocusItem   // (not the dialog's own button, when opened while shown)
+        flick.toTop()
+        shown = true
+        actionList.focusFirst()
+    }
+    onCancelled: close()
+    onPicked: close()
     function close() {
         shown = false
+        loading = false
         if (returnFocus && returnFocus.visible) returnFocus.forceActiveFocus()
         else app.focusPage()
     }
@@ -39,33 +51,12 @@ Modal {
         // "Matroska / WebM" → "Matroska": the first name is the one people use.
         { value: String(info.container).split(/ \/ |, /)[0], label: qsTr("File type") },
     ]
-    function videoDetail(t) {
-        let p = [t.width + "×" + t.height]
-        if (t.fps > 0) p.push(Math.round(t.fps * 1000) / 1000 + " fps")
-        if (t.hdr) p.push("HDR")
-        return p.join(" · ")
-    }
-    readonly property var sections: !readable ? [] : [
-        { name: qsTr("Video"), rows: (info.video || []).map(function(t) {
-            return { main: t.codec, sub: "", detail: root.videoDetail(t), isDefault: false } }) },
-        { name: qsTr("Audio"), rows: (info.audio || []).map(function(t) {
-            return { main: t.languageName || qsTr("Unknown language"), sub: t.title || "",
-                     detail: t.codec + (t.channels ? " · " + t.channels : ""), isDefault: t["default"] === true } }) },
-        { name: qsTr("Subtitles"), rows: (info.subtitles || []).map(function(t) {
-            return { main: t.languageName || qsTr("Unknown language"), sub: t.title || "",
-                     detail: t.codec, isDefault: t["default"] === true } }) },
-    ]
-
-    // The box fits its content (the widest of title, facts and track rows)
-    // between a minimum and a maximum; past the maximum, track rows give way
-    // on the left (the track's name, then its language), never the codec.
     FontMetrics { id: fmTitle; font.family: Theme.font; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
     FontMetrics { id: fmBody; font.family: Theme.font; font.pixelSize: Theme.fontBody }
     FontMetrics { id: fmFact; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
     FontMetrics { id: fmSmall; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
-    readonly property real factGap: Theme.px(32)
     readonly property real factsWidth: {
-        let w = Math.max(fmTitle.advanceWidth(title), Theme.px(300))
+        let w = Math.max(fmTitle.advanceWidth(title), fmBody.advanceWidth(fileName))
         let facts = 0
         for (let i = 0; i < root.facts.length; ++i)
             // (The figures use tabular digits, a little wider than the metrics say: a margin for them.)
@@ -83,65 +74,46 @@ Modal {
         }
         return Math.ceil(w)
     }
+    function videoDetail(t) {
+        let p = [t.width + "×" + t.height]
+        if (t.fps > 0) p.push(Math.round(t.fps * 1000) / 1000 + " fps")
+        if (t.hdr) p.push("HDR")
+        return p.join(" · ")
+    }
+    readonly property var sections: !readable ? [] : [
+        { name: qsTr("Video"), rows: (info.video || []).map(function(t) {
+            return { main: t.codec, sub: "", detail: root.videoDetail(t), isDefault: false } }) },
+        { name: qsTr("Audio"), rows: (info.audio || []).map(function(t) {
+            return { main: t.languageName || qsTr("Unknown language"), sub: t.title || "",
+                     detail: t.codec + (t.channels ? " · " + t.channels : ""), isDefault: t["default"] === true } }) },
+        { name: qsTr("Subtitles"), rows: (info.subtitles || []).map(function(t) {
+            return { main: t.languageName || qsTr("Unknown language"), sub: t.title || "",
+                     detail: t.codec, isDefault: t["default"] === true } }) },
+    ]
 
     MouseArea { anchors.fill: parent; onWheel: (w) => { flick.flick(0, w.angleDelta.y * 8); w.accepted = true } }
 
-    Flickable {
+    ScrollPane {
         id: flick
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top
-                  leftMargin: root.inset; rightMargin: root.inset; topMargin: root.inset }
+        anchors.fill: parent
         contentHeight: body.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        Behavior on contentY { NumberAnimation { duration: Theme.move(160); easing.type: Easing.OutCubic } }
 
         Column {
             id: body
             width: flick.width
             spacing: root.section
 
-            // --- The file ---
-            Column {
+            Item {
+                visible: root.loading
                 width: parent.width
-                spacing: Theme.pad(4)
-                Text {
-                    width: parent.width
-                    text: root.title
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontTitle
-                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                }
-                Text {
-                    width: parent.width
-                    text: root.fileName
-                    color: Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
-                    // Release names have no spaces to break at.
-                    wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                }
-                Text {
-                    width: parent.width
-                    text: root.folder
-                    color: Theme.textFaint
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
-                    elide: Text.ElideMiddle
-                }
+                height: Theme.px(120)
+                Spinner { anchors.centerIn: parent }
             }
-
-            Text {
-                visible: !root.readable
+            Label {
+                role: "body"
+                visible: !root.readable && !root.loading
                 width: parent.width
                 text: qsTr("Can't open this file. Connect its drive and try again.")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 wrapMode: Text.Wrap
             }
 
@@ -156,21 +128,18 @@ Modal {
                     Column {
                         rightPadding: root.factGap - Theme.pad(8)
                         spacing: Theme.pad(2)
-                        Text {
+                        Label {
+                            role: "body"
                             width: Math.min(implicitWidth, body.width)
                             elide: Text.ElideRight
                             text: modelData.value
-                            color: Theme.text
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
                             font.features: { "tnum": 1 }
                         }
-                        Text {
+                        Label {
+                            role: "caption"
                             text: modelData.label
                             color: Theme.textFaint
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontCaption
                         }
                     }
                 }
@@ -186,16 +155,13 @@ Modal {
                     width: body.width
                     spacing: Theme.pad(2)
                     // VIDEO / AUDIO · 3, like Settings' section headers.
-                    Text {
+                    Label {
+                        role: "caps"
                         bottomPadding: Theme.pad(6)
                         text: section.modelData.rows.length > 1
                               ? section.modelData.name + "  ·  " + section.modelData.rows.length : section.modelData.name
                         color: Theme.textFaint
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontCaption
-                        font.weight: Font.DemiBold
                         font.capitalization: Font.AllUppercase
-                        font.letterSpacing: Theme.capsSpacing
                     }
                     Repeater {
                         model: section.modelData.rows
@@ -214,24 +180,20 @@ Modal {
                                 anchors { left: parent.left; leftMargin: Theme.pad(12); verticalCenter: parent.verticalCenter }
                                 width: parent.width - detailRow.width - Theme.px(36)
                                 spacing: Theme.pad(10)
-                                Text {
+                                Label {
                                     id: mainText
+                                    role: "body"
                                     // Gives way only after the track's name has.
                                     width: Math.min(implicitWidth, parent.width)
                                     elide: Text.ElideRight
                                     text: modelData.main
-                                    color: Theme.text
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.fontBody
                                 }
-                                Text {
+                                Label {
+                                    role: "caption"
                                     width: Math.max(0, parent.width - mainText.width - parent.spacing)
                                     visible: text !== ""
                                     anchors.baseline: mainText.baseline
                                     text: modelData.sub
-                                    color: Theme.textDim
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.fontCaption
                                     elide: Text.ElideRight
                                 }
                             }
@@ -246,22 +208,18 @@ Modal {
                                     height: Theme.px(20)
                                     radius: height / 2
                                     color: Theme.fillSelected
-                                    Text {
+                                    Label {
                                         id: defaultText
+                                        role: "caption"
                                         anchors.centerIn: parent
                                         text: qsTr("Default")
-                                        color: Theme.textDim
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontCaption
                                         font.weight: Font.DemiBold
                                     }
                                 }
-                                Text {
+                                Label {
+                                    role: "caption"
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: modelData.detail
-                                    color: Theme.textDim
-                                    font.family: Theme.font
-                                    font.pixelSize: Theme.fontCaption
                                     font.features: { "tnum": 1 }
                                 }
                             }
@@ -272,32 +230,9 @@ Modal {
         }
     }
 
-    Item {
-        id: footer
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: closeBtn.height + root.section + root.inset
-        // A hint that more is below, when the list is longer than the box.
-        Scrim {
-            anchors { left: parent.left; right: parent.right; bottom: parent.top }
-            height: Theme.px(28)
-            visible: !flick.atYEnd
-            tone: Theme.surface
-            from: 0
-            to: 1
-        }
-        Button {
-            id: closeBtn
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: root.inset }
-            primary: true   // as wide as its label
-            text: qsTr("Close")
-            onActivated: root.close()
-            Keys.onUpPressed: flick.contentY = Math.max(0, flick.contentY - Theme.px(120))
-            Keys.onDownPressed: flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height), flick.contentY + Theme.px(120))
-        }
-    }
-
+    // ▲▼ scroll a list too long for the box.
     onKeyPressed: (e) => {
-        if (e.key === Qt.Key_Escape) { e.accepted = true; close(); return }
-        if (e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { close(); e.accepted = true }
+        if (e.key === Qt.Key_Up) { flick.scrollBy(-1); e.accepted = true }
+        else if (e.key === Qt.Key_Down) { flick.scrollBy(1); e.accepted = true }
     }
 }

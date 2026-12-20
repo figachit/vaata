@@ -38,7 +38,7 @@ TestCase {
         model: tc.rows
         focus: true
         delegate: FormRow {
-            onSelected: list.currentIndex = index
+            onPicked: list.currentIndex = index
             onActivated: { list.currentIndex = index; tc.log("activated") }
         }
     }
@@ -134,7 +134,9 @@ TestCase {
         list.forceActiveFocus()
         list.onRemove = true
         verify(rm.keyLit)
-        verify(rm.danger)
+        compare(rm.tone, "danger")
+        compare(rm.tip, "")   // no tooltip on the trash
+        compare(rm.Accessible.name, "Remove")
         tryCompare(rm.background, "color", Theme.dangerFill)   // it eases in
         list.onRemove = false
     }

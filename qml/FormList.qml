@@ -30,7 +30,7 @@ ListView {
         Keys.onSpacePressed: (e) => formList.spacePressed(e)
         Keys.onReleased: (e) => formList.released(e)
         onSelectOpenChanged: if (ListView.isCurrentItem) formList.selecting = selectOpen
-        onSelected: formList.select(index)
+        onPicked: formList.select(index)
         onActivated: { formList.select(index); formList.activate() }
     }
 
@@ -38,7 +38,7 @@ ListView {
     function select(i) { forceActiveFocus(); onRemove = false; currentIndex = keepIndex = i }
     function activate() {
         const r = row()
-        if (!r) return
+        if (!r || r.enabled === false) return
         if (onRemove) r.remove()
         else if ((currentItem as FormRow)?.hasSelect) (currentItem as FormRow).openSelect()
         else if (r.action) r.action()
@@ -54,6 +54,7 @@ ListView {
     Keys.onLeftPressed: {
         const r = row()
         if (onRemove) goBack()
+        else if (r && r.enabled === false) goBack()
         else if (!onSelect && r && r.adjust && r.adjust(-1)) return
         else if (r && r.remove) onRemove = true
         else goBack()
@@ -61,7 +62,7 @@ ListView {
     Keys.onRightPressed: {
         const r = row()
         if (onRemove) onRemove = false
-        else if (!onSelect && r && r.adjust) r.adjust(1)
+        else if (!onSelect && r && r.adjust && r.enabled !== false) r.adjust(1)
     }
     Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
     Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }

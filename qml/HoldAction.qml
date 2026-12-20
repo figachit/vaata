@@ -37,5 +37,6 @@ Timer {
     function keyReleased(e) { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) released(e) }
     // The hold completing is input too: what it opens answers it like a click
     // (the press itself was over half a second ago).
-    onTriggered: { down = false; sounds.input(); sounds.play("hold"); held() }
+    // The key is still down: its repeats must not reach what the hold opens.
+    onTriggered: { down = false; keyInjector.consumeHeld(); sounds.input(); sounds.play("hold"); held() }
 }

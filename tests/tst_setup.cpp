@@ -48,6 +48,21 @@ private slots:
         QVERIFY(!s.shouldRunSetup());
     }
 
+    // Grid options saved with one genre or decade (before they took several) read back as lists.
+    void oldSingleFilterBecomesAList()
+    {
+        AppSettings s;
+        s.setGridOptions("movies", {{"sort", "year"}, {"genre", "Drama"}, {"decade", 1990}});
+        const QVariantMap o = s.gridOptions("movies");
+        QCOMPARE(o.value("genres").toStringList(), QStringList{"Drama"});
+        QCOMPARE(o.value("decades").toList(), QVariantList{1990});
+        QVERIFY(!o.contains("genre"));
+        QVERIFY(!o.contains("decade"));
+        QCOMPARE(o.value("sort").toString(), QStringLiteral("year"));
+        s.setGridOptions("shows", {{"genres", QStringList{"Comedy", "Crime"}}});
+        QCOMPARE(s.gridOptions("shows").value("genres").toStringList(), (QStringList{"Comedy", "Crime"}));
+    }
+
     void doneStaysDone()
     {
         AppSettings s;

@@ -59,12 +59,13 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, fullscreen, Fullscreen, "ui/fullscreen", true)
     KZ_SETTING(bool, reduceMotion, ReduceMotion, "ui/reduceMotion", false)
     // Stronger text, lines and focus ring, darker shading over artwork.
+    KZ_SETTING(QString, emptyStyle, EmptyStyle, "ui/emptyStyle", QStringLiteral("ripple")) // the dot screen: ripple or quiet
     KZ_SETTING(int, coverColumns, CoverColumns, "ui/coverColumns", 0) // 0 auto, else 5 to 9
     KZ_SETTING(bool, highContrast, HighContrast, "ui/highContrast", false)
     // B on Home asks before closing the app.
     KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
-    // Experiments (Settings): a Favorites tab first on Home.
-    KZ_SETTING(bool, favoritesTab, FavoritesTab, "experiments/favoritesTab", false)
+    // Developer section of Settings: logs, display details, the gallery. Turned on by tapping the version in About.
+    KZ_SETTING(bool, developerMode, DeveloperMode, "developer/enabled", false)
     // Interface size: "smaller", "default", "larger" or "largest", a step from the base the viewing distance gives.
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("default"))
     // Home's category tab, kept between launches.
@@ -116,7 +117,7 @@ public:
     Q_INVOKABLE bool addRoot(const QString &path, const QString &kind);
     Q_INVOKABLE void removeRoot(int index);
     Q_INVOKABLE void setRootKind(int index, const QString &kind);
-    // Per-category grid options: {sort, reverse, genre, decade, hideWatched}.
+    // Per-category grid options: {sort, reverse, show, genres, decades}.
     Q_INVOKABLE QVariantMap gridOptions(const QString &category) const;
     Q_INVOKABLE void setGridOptions(const QString &category, const QVariantMap &options);
     Q_SIGNAL void gridOptionsChanged();

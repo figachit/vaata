@@ -11,14 +11,17 @@ Item {
     property alias asynchronous: img.asynchronous
     property alias cache: img.cache
     property real sourceWidth: 0
-    readonly property alias status: img.status
+    // Ready while a new size of the same picture decodes (Picture keeps the old one meanwhile): no placeholder for that.
+    readonly property int status: img.shown ? Image.Ready : img.status
     property real radius: Theme.coverRadius
+    property bool failedLook: true   // PictureFailed when it won't load; off when the owner draws its own
 
-    Image {
+    Picture {
         id: img
         anchors.fill: parent
         visible: false
-        sourceSize.width: root.sourceWidth
+        decodeWidth: root.sourceWidth > 0 ? root.sourceWidth : -1
+        failedLook: false   // drawn below, with this item's corners (this one isn't drawn itself)
         fillMode: Image.PreserveAspectCrop
     }
     // The mask is shared with every image of this size and radius
@@ -45,12 +48,18 @@ Item {
 
     MultiEffect {
         anchors.fill: parent
-        visible: img.status === Image.Ready && root.mask !== null
+        visible: root.status === Image.Ready && root.mask !== null
         source: img
         maskEnabled: true
         maskSource: root.mask
         // A one-pixel soft edge, so the corners aren't jagged.
         maskThresholdMin: 0.5
         maskSpreadAtMin: 1.0
+    }
+    Loader {
+        objectName: "failedLook"
+        anchors.fill: parent
+        active: root.failedLook && img.status === Image.Error
+        sourceComponent: PictureFailed { radius: root.radius }
     }
 }

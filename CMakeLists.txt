@@ -54,7 +54,7 @@ function(kinazala_dev_options target)
     endif()
 endfunction()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes Sql Network Concurrent DBus OpenGL Multimedia Test QuickTest)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Quick QuickShapes ShaderTools Sql Network Concurrent DBus OpenGL Multimedia Test QuickTest)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
 pkg_check_modules(SDL3 IMPORTED_TARGET sdl3)
@@ -81,6 +81,7 @@ add_library(kinazala_core STATIC
     src/core/Scanner.cpp
     src/core/NfoReader.cpp
     src/core/Database.cpp
+    src/core/CardList.cpp
     src/core/ImageCache.cpp
     src/core/TmdbClient.cpp
     src/core/Library.cpp
@@ -118,6 +119,7 @@ add_library(kinazala_app STATIC
     src/input/TouchpadGlide.cpp
     src/subs/OpenSubtitlesClient.cpp
     src/About.cpp
+    src/ArtImageProvider.cpp
     src/ScreenInhibitor.cpp
     src/ScriptRunner.cpp
     src/SteamArtwork.cpp
@@ -141,7 +143,7 @@ if(NOT KINAZALA_QML_CACHEGEN)
     set(KINAZALA_NO_CACHEGEN NO_CACHEGEN)
 endif()
 
-set_source_files_properties(qml/Theme.qml qml/IconData.qml qml/MaskPool.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Theme.qml qml/IconData.qml qml/MaskPool.qml qml/ArtKeeper.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(kinazala
     URI Kinazala
     VERSION 1.0
@@ -151,6 +153,7 @@ qt_add_qml_module(kinazala
         qml/Theme.qml
         qml/IconData.qml
         qml/MaskPool.qml
+        qml/ArtKeeper.qml
         qml/Home.qml
         qml/HomeNotices.qml
         qml/ImmersiveInfo.qml
@@ -179,6 +182,7 @@ qt_add_qml_module(kinazala
         qml/CapText.qml
         qml/EntryField.qml
         qml/FieldAction.qml
+        qml/KeyCap.qml
         qml/SubtitlePanel.qml
         qml/AudioPanel.qml
         qml/OnScreenKeyboard.qml
@@ -188,9 +192,22 @@ qt_add_qml_module(kinazala
         qml/FolderPicker.qml
         qml/SetupWizard.qml
         qml/QrView.qml
+        qml/Gallery.qml
         qml/KeyPanel.qml
         qml/PhonePanel.qml
+        qml/Pressable.qml
+        qml/Spring.qml
+        qml/Spinner.qml
+        qml/FocusGroup.qml
+        qml/Label.qml
+        qml/Checkbox.qml
+        qml/Menu.qml
+        qml/Dialog.qml
+        qml/DialogActions.qml
+        qml/ListRow.qml
+        qml/RowControl.qml
         qml/Button.qml
+        qml/IconButton.qml
         qml/Switch.qml
         qml/Stepper.qml
         qml/LoadingLogo.qml
@@ -198,6 +215,10 @@ qt_add_qml_module(kinazala
         qml/PixelScale.qml
         qml/Scrim.qml
         qml/HoldRing.qml
+        qml/Fade.qml
+        qml/FocusRing.qml
+        qml/Picture.qml
+        qml/PictureFailed.qml
         qml/RoundedImage.qml
         qml/FileInfoDialog.qml
         qml/Illustration.qml
@@ -219,18 +240,34 @@ qt_add_qml_module(kinazala
         qml/LibraryPage.qml
         qml/Icon.qml
         qml/TimeDialog.qml
-        qml/Aurora.qml
+        qml/DotScreen.qml
         qml/HoldAction.qml
         qml/HoldMouseArea.qml
+        qml/TapArea.qml
+        qml/ScrollPane.qml
+        qml/FocusList.qml
         qml/CaretBlink.qml
         qml/CreditsDialog.qml
+        qml/LogDialog.qml
         qml/ArtworkPicker.qml
         qml/GridOptions.qml
         qml/RemovedTitles.qml
         qml/ButtonGlyph.qml
         qml/HiddenTitles.qml
         qml/TitleLogo.qml
+        qml/SubtitleLook.qml
+        qml/CornerShade.qml
+        qml/SoftArt.qml
+        qml/SubtitleStyle.qml
+        qml/TrailerChoicePanel.qml
         qml/TrailerPlayer.qml
+)
+
+# The dot screen's shader, compiled for every graphics API at build time.
+qt_add_shaders(kinazala "shaders"
+    PREFIX "/shaders"
+    BASE shaders
+    FILES shaders/dots.frag
 )
 
 # Inter (SIL Open Font License, fonts/OFL.txt), https://rsms.me/inter/
@@ -274,12 +311,13 @@ foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 # Tests of the app's own C++ (input, player helpers, subtitles).
-foreach(t tst_input tst_player tst_opensubtitles)
+foreach(t tst_input tst_player tst_opensubtitles tst_artprovider)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE kinazala_app Qt6::Test)
     kinazala_dev_options(${t})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
+set_tests_properties(tst_artprovider PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
 # The versions and licenses shown in About, held to the Flatpak manifest.
 add_executable(tst_about tests/tst_about.cpp)
@@ -291,15 +329,16 @@ add_test(NAME tst_about COMMAND tst_about)
 # Qt Quick Tests for the QML logic with no C++ behind it and for the shared controls. They run copies of the real QML files as
 # one module (KinazalaUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
-foreach(f Theme HoldAction CaretBlink CoverGridLayout Icon IconData ButtonGlyph Button Switch Stepper FormRow FormList HintBar Modal TitleActions HoldMouseArea OnScreenKeyboard EntryField FieldAction
-        Select ArtworkPicker LibraryPage Shimmer RoundedImage MaskPool CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView)
+foreach(f Theme HoldAction CaretBlink CoverGrid CoverGridLayout Icon IconData ButtonGlyph Pressable Spring Spinner FocusGroup Label Checkbox Menu EdgeMask FileInfoDialog DialogActions Dialog ListRow RowControl SettingRow Button IconButton Switch Stepper FormRow FormList HintBar Modal TitleActions TapArea ScrollPane FocusList HoldMouseArea OnScreenKeyboard KeyCap EntryField FieldAction
+        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage MaskPool ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/KinazalaUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/KinazalaUnderTest/qmldir COPYONLY)
 add_executable(tst_qml tests/tst_qml.cpp)
 target_link_libraries(tst_qml PRIVATE Qt6::QuickTest Qt6::Quick)
 target_compile_definitions(tst_qml PRIVATE
-    KINAZALA_QMLTEST_DIR="${QMLTEST_DIR}" QUICK_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}/tests/qml")
+    KINAZALA_QMLTEST_DIR="${QMLTEST_DIR}" QUICK_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}/tests/qml"
+    KINAZALA_GOLDENS_DIR="${CMAKE_SOURCE_DIR}/tests/qml/goldens" KINAZALA_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
 kinazala_dev_options(tst_qml)
 add_test(NAME tst_qml COMMAND tst_qml)
 set_tests_properties(tst_qml PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)

@@ -8,6 +8,16 @@ T.Switch {
     id: root
     property string accessibleName
     readonly property bool hoverLook: hovered && app.hoverAt(root)
+    // The state drawn, as Button's: the gallery pins one with previewState ("rest", "hover", "pressed", "disabled").
+    // Focus is the row's (the switch takes none), so it has no look here.
+    property string previewState: ""
+    readonly property string look: previewState !== "" ? previewState : !enabled ? "disabled"
+                                 : pressed ? "pressed" : hoverLook ? "hover" : "rest"
+    // Off: a white wash that firms up on hover and press. On: the accent, lighter on hover, the accent's pressed shade
+    // when pressed (Theme.toneRoles). Disabled fades the whole switch, keeping on and off apart.
+    readonly property color trackColor: checked
+        ? (look === "pressed" ? Theme.toneRoles("accent").pressed : look === "hover" ? Qt.tint(Theme.accent, Qt.rgba(1, 1, 1, 0.15)) : Theme.accent)
+        : (look === "pressed" ? Qt.rgba(1, 1, 1, 0.42) : look === "hover" ? Qt.rgba(1, 1, 1, 0.34) : Theme.track)
     checkable: false
     focusPolicy: Qt.NoFocus
     hoverEnabled: true
@@ -23,16 +33,18 @@ T.Switch {
         width: root.width
         height: root.height
         radius: height / 2
-        color: root.checked ? Theme.accent : root.hoverLook ? Theme.fillStrong : Theme.track
+        opacity: root.look === "disabled" ? 0.38 : 1
+        color: root.trackColor
         Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         Rectangle {
             width: Theme.px(24); height: width; radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
-            x: root.checked ? parent.width - width - Theme.px(2) : Theme.px(2)
-            Behavior on x { NumberAnimation { duration: Theme.move(140); easing.type: Easing.OutCubic } }
+            x: thumbSpring.value
+            Spring { id: thumbSpring; target: root.checked ? root.width - Theme.px(24) - Theme.px(2) : Theme.px(2); stiffness: Theme.spatialFast.stiffness; damping: Theme.spatialFast.damping; epsilon: 0.1 }
             color: "white"
-            scale: root.pressed ? 0.92 : 1
+            scale: dip.value
+            Spring { id: dip; target: root.look === "pressed" ? 0.92 : 1; stiffness: Theme.spatialFast.stiffness; damping: Theme.spatialFast.damping }
         }
     }
-    HoverHandler { cursorShape: Qt.PointingHandCursor }
+    HoverHandler { cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor }
 }

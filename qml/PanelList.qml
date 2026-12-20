@@ -31,6 +31,10 @@ FocusScope {
         for (let i = 0; i < rows.length; ++i) if (focusable(rows[i])) return i
         return 0
     }
+    function focusRow(i) {
+        list.currentIndex = i
+        forceActiveFocus()
+    }
     function focusStart() {
         list.currentIndex = startIndex()
         forceActiveFocus()
@@ -45,9 +49,9 @@ FocusScope {
     }
     Component.onCompleted: { list.model = rows; list.currentIndex = startIndex() }
 
-    EdgeMask { id: edges; view: list; vertical: true; fade: Theme.px(24) }   // (the list keeps the current row clear of it, below)
+    EdgeMask { id: edges; view: list; vertical: true; fade: Theme.px(24); slack: Theme.px(24) }   // (the list keeps the current row clear of it, below)
 
-    ListView {
+    FocusList {
         id: list
         anchors.fill: parent
         focus: true
@@ -58,10 +62,8 @@ FocusScope {
         layer.enabled: edges.active
         layer.effect: edges.effect
         // The current row stays inside the unfaded part: the list scrolls once it comes within a fade's height of an edge. At the very start and end the rows still reach the edges.
-        highlightRangeMode: ListView.ApplyRange
         preferredHighlightBegin: edges.fade
         preferredHighlightEnd: height - edges.fade
-        highlightMoveDuration: Theme.move(150)
         cacheBuffer: Theme.px(2000)   // builds every row, so contentHeight (the panel's height) is exact
         delegate: SettingRow {
             id: row
@@ -76,7 +78,7 @@ FocusScope {
             switchable: r.toggle !== undefined
             on: root.val(r, "toggle", false) === true
             chevron: r.chevron === true
-            selected: root.val(r, "selected", false)
+            picked: root.val(r, "selected", false)
             current: ListView.isCurrentItem && list.activeFocus && root.focusable(r)
             onClicked: { list.forceActiveFocus(); list.currentIndex = index; root.activated(r) }
             onAdjust: (dir) => { list.forceActiveFocus(); list.currentIndex = index; root.adjusted(r, dir, false) }

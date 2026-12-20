@@ -57,7 +57,7 @@ LibraryPage {
         const i = list.indexOf(cur) + dir
         return i >= 0 && i < list.length ? list[i] : null
     }
-    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), experimentRows(), aboutRows())
+    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), experimentRows(), aboutRows(), developerRows())
     function libraryRows() {
         let r = []
         r.push({ header: true, label: qsTr("Library folders"), icon: "grid" })
@@ -82,6 +82,12 @@ LibraryPage {
             })(i, roots[i])
         }
         r.push({ label: qsTr("Add folder…"), action: function() { app.openFolderPicker() } })
+        r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
+                 detail: qsTr("Titles you hid. Show them again here."),
+                 action: function() { app.openHidden() } })
+        r.push({ label: qsTr("Removed titles"), value: function() { return String(settings.excludedPaths.length) },
+                 detail: qsTr("Files and folders you removed. Add them back here."),
+                 action: function() { app.openRemoved() } })
         r.push({ label: qsTr("Update library"), button: true, value: function() { return library.scanning ? qsTr("Updating…") : "" },
                  action: function() { library.rescan() } })
         return r
@@ -166,6 +172,7 @@ LibraryPage {
                  } })
         r.push({ label: qsTr("Subtitle size"), defaultText: "100%", changed: function() { return settings.subScale !== 1.0 }, reset: function() { settings.subScale = 1.0 }, adjustable: true,
                  value: function() { return Math.round(settings.subScale * 100) + "%" },
+                 canStep: function(dir) { const v = Math.round((settings.subScale + dir * 0.1) * 10) / 10; return v >= 0.5 && v <= 2.5 },
                  adjust: function(dir) {
                      const v = Math.round((settings.subScale + dir * 0.1) * 10) / 10
                      if (v < 0.5 || v > 2.5) return false
@@ -175,6 +182,7 @@ LibraryPage {
         r.push({ label: qsTr("Subtitle line height"), defaultText: "1.40", changed: function() { return settings.subLeading !== 1.4 }, reset: function() { settings.subLeading = 1.4 }, adjustable: true,
                  value: function() { return settings.subLeading.toFixed(2) },
                  detail: qsTr("How far apart lines sit. Higher means more space."),
+                 canStep: function(dir) { const v = Math.round((settings.subLeading + dir * 0.05) * 100) / 100; return v >= 1.0 && v <= 2.0 },
                  adjust: function(dir) {
                      const v = Math.round((settings.subLeading + dir * 0.05) * 100) / 100
                      if (v < 1.0 || v > 2.0) return false
@@ -184,6 +192,7 @@ LibraryPage {
         r.push({ label: qsTr("Subtitle position"), defaultText: "7%", changed: function() { return settings.subLift !== 7 }, reset: function() { settings.subLift = 7 }, adjustable: true,
                  value: function() { return settings.subLift + "%" },
                  detail: qsTr("How high subtitles sit above the bottom edge. 0% is the very bottom."),
+                 canStep: function(dir) { const v = settings.subLift + dir; return v >= 0 && v <= 50 },
                  adjust: function(dir) {
                      const v = settings.subLift + dir
                      if (v < 0 || v > 50) return false
@@ -305,12 +314,6 @@ LibraryPage {
         r.push({ label: qsTr("High contrast"), defaultText: qsTr("Off"), changed: function() { return settings.highContrast !== false }, reset: function() { settings.highContrast = false }, toggle: function() { return settings.highContrast },
                  detail: qsTr("Brighter text and lines, and darker shading behind text on pictures."),
                  action: function() { settings.highContrast = !settings.highContrast } })
-        r.push({ label: qsTr("Hidden titles"), value: function() { return String(library.hiddenCount) },
-                 detail: qsTr("Titles you hid. Show them again here."),
-                 action: function() { app.openHidden() } })
-        r.push({ label: qsTr("Removed titles"), value: function() { return String(settings.excludedPaths.length) },
-                 detail: qsTr("Files and folders you removed. Add them back here."),
-                 action: function() { app.openRemoved() } })
         return r
     }
     function inputRows() {
@@ -324,24 +327,41 @@ LibraryPage {
         r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
         return r
     }
+    // The section is hidden while it has no rows. Header: flask icon, "These may change or go away".
     function experimentRows() {
         let r = []
         r.push({ header: true, label: qsTr("Experiments"), icon: "flask", note: qsTr("These may change or go away") })
-        r.push({ label: qsTr("Favorites tab"), defaultText: qsTr("Off"), changed: function() { return settings.favoritesTab }, reset: function() { settings.favoritesTab = false }, toggle: function() { return settings.favoritesTab },
-                 detail: qsTr("Adds a first tab with your favorites, while you have any."),
-                 action: function() { settings.favoritesTab = !settings.favoritesTab } })
+        r.push({ label: qsTr("Empty screen style"), defaultText: qsTr("Ripple"), changed: function() { return settings.emptyStyle !== "ripple" }, reset: function() { settings.emptyStyle = "ripple" }, adjustable: true,
+                 value: function() { return settings.emptyStyle === "quiet" ? qsTr("Quiet") : qsTr("Ripple") },
+                 detail: qsTr("The dot screen behind an empty library and titles with no picture. Ripple is bands of violet and blue; Quiet is soft grey-blue and calmer."),
+                 options: function() { return [qsTr("Ripple"), qsTr("Quiet")] },
+                 choose: function(i) { settings.emptyStyle = ["ripple", "quiet"][i] },
+                 adjust: function(dir) {
+                     const n = page.stepKey(["ripple", "quiet"], settings.emptyStyle, dir)
+                     if (n === null) return false
+                     settings.emptyStyle = n
+                     return true
+                 } })
         return r
     }
     function aboutRows() {
         let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
-        r.push({ label: appName, value: function() { return appVersion } })
+        r.push({ label: appName, value: function() { return appVersion }, chevron: false, action: function() { page.tapVersion() } })
         r.push({ label: "mpv", value: function() { return about.mpvVersion() } })
         r.push({ label: "FFmpeg", value: function() { return about.ffmpegVersion() } })
-        r.push({ label: "Qt", value: function() { return about.qtVersion() } })
         r.push({ label: qsTr("Run setup again"), value: function() { return "" }, detail: qsTr("The first-run questions: how you watch, folders and keys. Nothing is removed."),
                  action: function() { app.openSetup() } })
         r.push({ label: qsTr("Licenses and credits"), value: function() { return "" }, action: function() { creditsDialog.open() } })
+        return r
+    }
+
+    function developerRows() {
+        let r = []
+        if (!settings.developerMode) return r
+        r.push({ header: true, label: qsTr("Developer"), icon: "flask", note: qsTr("For finding out why something fails") })
+        r.push({ label: qsTr("Logs"), value: function() { return about.lastRunEndedBadly() ? qsTr("Last run crashed") : "" },
+                 detail: qsTr("What the app did, to find out why something failed."), action: function() { logDialog.open() } })
         // What the app saw of the screen, for working out why a TV looks wrong.
         r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + Theme.textScale.toFixed(1) },
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
@@ -351,7 +371,23 @@ LibraryPage {
         for (const o of displayInfo.outputs)
             r.push({ label: qsTr("Output"), value: function() { return o } })
         r.push({ label: qsTr("Device"), value: function() { return displayInfo.device || qsTr("Unknown") } })
+        r.push({ label: qsTr("Component gallery"), detail: qsTr("Every control in every state, for design review."),
+                 action: function() { app.openGallery() } })
+        r.push({ label: qsTr("Turn off developer mode"), detail: qsTr("Hides this section. Tap the version in About seven times to bring it back."),
+                 action: function() { settings.developerMode = false; page.section = Math.min(page.section, page.sections.length - 1); app.toast(qsTr("Developer mode is off")) } })
         return r
+    }
+    // Android's way in: tap the version a few times; a pause starts the count again.
+    property int versionTaps: 0
+    Timer { id: tapReset; interval: 2000; onTriggered: page.versionTaps = 0 }
+    function tapVersion() {
+        if (settings.developerMode) { app.toast(qsTr("Developer mode is already on")); return }
+        tapReset.restart()
+        if (++page.versionTaps >= 7) {
+            page.versionTaps = 0
+            settings.developerMode = true
+            app.toast(qsTr("Developer mode is on"))
+        } else if (page.versionTaps >= 4) app.toast(qsTr("%n more tap(s) to turn on developer mode", "", 7 - page.versionTaps))
     }
 
     // Sections, as in Plasma's System Settings: categories on the left, the chosen one's settings on the right as a list.
@@ -407,16 +443,12 @@ LibraryPage {
         Connections { target: Theme; function onFontBodyChanged() { sidebar.measureNames() } }
         anchors { top: parent.top; bottom: hints.top; left: parent.left }
 
-        Text {
+        Label {
             id: heading
+            role: "page"
             x: Theme.gutter
             y: Theme.edgeTop
             text: qsTr("Settings")
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontPage
-            font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-            font.weight: Font.Bold
         }
         ListView {
             id: nav
@@ -459,12 +491,11 @@ LibraryPage {
                         size: Theme.px(20)
                         color: navRow.lit || navRow.sel ? Theme.text : Theme.textDim
                     }
-                    Text {
+                    Label {
+                        role: "body"
                         anchors.verticalCenter: parent.verticalCenter
                         text: modelData.title
                         color: navRow.lit || navRow.sel ? Theme.text : Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
                     }
                 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -505,20 +536,15 @@ LibraryPage {
             x: pane.listX + Theme.px(14)   // level with the rows' text
             y: Theme.edgeTop + Theme.px(8)
             spacing: Theme.pad(2)
-            Text {
+            Label {
+                role: "title"
                 text: page.current.title
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.DemiBold
             }
-            Text {
+            Label {
+                role: "caption"
                 visible: text !== ""
                 text: page.current.note || ""
                 color: Theme.textFaint
-                font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
             }
         }
 
@@ -543,7 +569,7 @@ LibraryPage {
             anchors { top: parent.top; topMargin: Math.max(nav.y, paneHead.y + Math.max(paneHead.height, defaultsBtn.height) + Theme.px(8)); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
             clip: true
             model: page.current.rows
-            highlightMoveDuration: 120
+            highlightMoveDuration: Theme.move(Theme.dur.cursor)
             preferredHighlightBegin: height * 0.3
             preferredHighlightEnd: height * 0.7
             highlightRangeMode: ListView.ApplyRange
@@ -570,6 +596,7 @@ LibraryPage {
     }
 
     CreditsDialog { id: creditsDialog; z: 10 }
+    LogDialog { id: logDialog; z: 10 }
 
     // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.
     Modal {
@@ -634,21 +661,19 @@ LibraryPage {
             id: editCol
             anchors.centerIn: parent
             spacing: Theme.gap(18)
-            Text {
+            Label {
+                role: "title"
+                width: ekb.width
+                horizontalAlignment: Text.AlignHCenter
                 text: editor.title
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.DemiBold
             }
             EntryField {
                 id: efield
                 visible: editor.mode === "type"
                 width: ekb.width
                 board: ekb
-                fill: Theme.surfaceHi
                 secret: editor.secret
+                accessibleName: editor.title
                 onButtonDown: if (ekb.shown) ekb.forceActiveFocus(); else (phoneBtn.visible ? phoneBtn : saveBtn).forceActiveFocus()
             }
             OnScreenKeyboard {
@@ -687,22 +712,21 @@ LibraryPage {
                 below: doneBtn
                 onChange: editor.usePhone()
             }
-            Text {
+            Label {
+                role: "body"
                 visible: editor.mode === "got" && editor.keyStatus !== "valid"
                 width: ekb.width
                 wrapMode: Text.Wrap
                 text: page.statusText(editor.keyStatus, "", editor.phoneKind === "tmdb" ? qsTr("TMDB didn't accept this key. Check it and try again.")
                                                                                      : qsTr("OpenSubtitles didn't accept this key. Check it and try again."), qsTr("Key saved"))
                 color: editor.keyStatus === "invalid" ? Theme.danger : Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
             }
             Button {
                 id: doneBtn
                 visible: editor.mode === "got"
                 width: ekb.width
                 text: editor.keyStatus === "invalid" ? qsTr("Try again") : qsTr("Done")
-                primary: activeFocus
+                tone: activeFocus ? "accent" : "neutral"
                 onActivated: editor.keyStatus === "invalid" ? editor.usePhone() : editor.finish(false)
                 Keys.onUpPressed: if (gotPanel.visible) gotPanel.changeButton.forceActiveFocus()
             }
@@ -725,7 +749,7 @@ LibraryPage {
                     width: cancelBtn.width
                     text: qsTr("Save")
                     // The main action is lit amber while it has focus only, as in the dialogs.
-                    primary: activeFocus
+                    tone: activeFocus ? "accent" : "neutral"
                     onActivated: editor.finish(true)
                     KeyNavigation.left: cancelBtn
                     Keys.onUpPressed: (phoneBtn.visible ? phoneBtn : ekb).forceActiveFocus()

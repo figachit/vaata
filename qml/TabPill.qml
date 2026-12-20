@@ -1,74 +1,54 @@
 import QtQuick
 
-// A tab in a row of pills (Home's categories, a show's seasons): the
-// selected tab fills in, and lights up while its row has focus. `count`
-// follows the name: as dim text, or (chip) in a small chip of its own, so
-// "Season 1" and "22" don't read as one name.
-Rectangle {
+// A tab in a row of pills (Home's categories, a show's seasons, Search's filters): a quiet neutral Button, so it has
+// every Button state. The selected tab is checked (the white wash) and the others have dim labels; while its row has the
+// focus the selected tab is the white pill (`lit`). The row keeps the focus and moves the selection with ◀ ▶, so a tab
+// never takes the focus itself. `count` follows the name in a small chip of its own, so "Season 1" and "22" don't read
+// as one name.
+Button {
     id: pill
-    property string label
+    property alias label: pill.text
     property string count: ""
     property int news: 0              // new episodes in this tab: the count chip turns the accent colour
     property bool sel: false
     property bool lit: false
     property bool selFill: true       // the selected tab fills in (Home's: only while browsing)
-    property bool hovered: false
+    // Pressed by a hold area laid over the tab (HoldMouseArea takes the press from the button).
     property bool pressedLook: false
-    property bool caps: false
-    property bool chip: false
-    property int fontSize: Theme.fontBody
-    property int padding: Theme.pad(28)
+    readonly property real radius: height / 2
 
-    height: Theme.lineBody + 2 * Theme.pad(10)
-    width: row.implicitWidth + padding
-    radius: height / 2
-    color: lit ? Theme.text : sel && selFill ? Theme.fillSelected : hovered ? Theme.fillControl : "transparent"
-    Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-    scale: pressedLook ? 0.96 : 1
-    Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
+    quiet: true
+    checkable: false
+    checked: sel && selFill
+    selected: lit
+    dimRest: !sel
+    down: pressed || pressedLook
+    focusPolicy: Qt.NoFocus
+    // A ListView gives its current delegate the focus. The row keeps it instead, so every key reaches the row as on Home's
+    // tabs: A and a held Space (which the app turns into A) open the season menu, and the button never takes Space itself.
+    onFocusChanged: if (focus) focus = false
+    sidePadding: Theme.pad(14)
+    implicitHeight: Theme.lineBody + 2 * Theme.pad(10)
+    Accessible.role: Accessible.PageTab
+    Accessible.name: count !== "" ? text + ", " + count : text
+    Accessible.selected: sel
 
-    Row {
-        id: row
-        anchors.centerIn: parent
-        spacing: Theme.pad(8)
-        CapText {
-            id: name
-            anchors.verticalCenter: parent.verticalCenter
-            text: pill.label
-            color: pill.lit ? Theme.bg : pill.sel || pill.hovered ? Theme.text : Theme.textDim
-            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-            font.family: Theme.font
-            font.pixelSize: pill.fontSize
-            font.weight: pill.caps ? Font.Bold : Font.DemiBold
-            font.capitalization: pill.caps ? Font.AllUppercase : Font.MixedCase
-            font.letterSpacing: pill.caps ? Theme.capsSpacing : 0
-        }
-        CapText {
-            visible: !pill.chip && pill.count !== ""
-            anchors.verticalCenter: parent.verticalCenter
-            text: pill.count
-            color: pill.lit ? Theme.inkOnLight : Theme.textFaint   // 5.5:1 on the lit pill
-            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-            font.family: Theme.font
-            font.pixelSize: pill.fontSize
-            font.weight: Font.DemiBold
-            font.features: { "tnum": 1 }
-        }
+    trailing: Component {
         Rectangle {
-            visible: pill.chip && pill.count !== ""
-            anchors.verticalCenter: parent.verticalCenter
+            visible: pill.count !== ""
             height: Theme.chipH
-            width: Math.max(height, chipText.implicitWidth + 2 * Theme.pad(8))
+            width: pill.count === "" ? 0 : Math.max(height, chipText.implicitWidth + 2 * Theme.pad(8))
             radius: height / 2
+            opacity: pill.look === "disabled" ? 0.38 : 1
             // Solid and the opposite of its surroundings, so the number reads over any backdrop: grey at rest, white on
             // the selected tab, dark on the lit (white) one. With new episodes: the accent, whatever the tab's state.
-            color: pill.news > 0 ? Theme.accent : pill.lit ? Theme.bg : pill.sel ? Theme.text : Theme.textDim
+            color: pill.news > 0 ? Theme.accent : pill.solid ? Theme.bg : pill.sel ? Theme.text : Theme.textDim
             Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             CapText {
                 id: chipText
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 text: pill.count
-                color: pill.news > 0 ? Theme.accentText : pill.lit ? Theme.text : Theme.bg   // 8.5:1 or better on each chip
+                color: pill.news > 0 ? Theme.accentText : pill.solid ? Theme.text : Theme.bg   // 8.5:1 or better on each chip
                 Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 font.family: Theme.font
                 font.pixelSize: Theme.fontCaption

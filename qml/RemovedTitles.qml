@@ -8,26 +8,21 @@ LibraryPage {
 
     Component.onCompleted: list.forceActiveFocus()
 
-    Text {
+    Label {
         id: heading
+        role: "page"
         x: Theme.gutter
         y: Theme.edgeTop
         text: qsTr("Removed titles")
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontPage
-        font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-        font.weight: Font.Bold
     }
-    Text {
+    Label {
         id: sub
+        role: "body"
         anchors { left: heading.left; top: heading.bottom; topMargin: Theme.pad(6) }
         width: parent.width - Theme.gutter * 2
         wrapMode: Text.Wrap
         text: qsTr("These titles are hidden from your library. Put one back to see it again.")
         color: Theme.textDim
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
     }
 
     ListView {

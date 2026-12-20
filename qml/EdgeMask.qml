@@ -10,11 +10,13 @@ Item {
     property Flickable view
     property bool vertical: false
     property real fade: Theme.px(48)
+    // Less than this hidden at an end is not worth a fade: a card that is a few pixels too short must not dim its only row.
+    property real slack: 1
     readonly property real pos: !view ? 0 : vertical ? view.contentY - view.originY : view.contentX - view.originX
     readonly property real span: !view ? 0 : vertical ? view.height : view.width
     readonly property real total: !view ? 0 : vertical ? view.contentHeight : view.contentWidth
-    readonly property bool hiddenStart: pos > 1
-    readonly property bool hiddenEnd: pos + span < total - 1
+    readonly property bool hiddenStart: pos > slack
+    readonly property bool hiddenEnd: pos + span < total - slack
     readonly property bool active: hiddenStart || hiddenEnd || startAlpha < 1 || endAlpha < 1
     readonly property Item mask: maskItem
     // Maps the mask's alpha through a smoothstep: centred at 0.5 and 1 wide, it passes the mask's 0..1 alpha as a smooth fade. The defaults pass everything.

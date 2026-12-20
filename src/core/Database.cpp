@@ -182,6 +182,9 @@ bool Database::migrate()
     // v11: Fit or Fill in the player.
     if (version < 11 && !step(11, both("fill INT DEFAULT 0")))
         return false;
+    // v12: when the title was removed from Home's featured row (seconds); a later play or arrival brings it back.
+    if (version < 12 && !step(12, both("featured_off INT DEFAULT 0")))
+        return false;
     return true;
 }
 

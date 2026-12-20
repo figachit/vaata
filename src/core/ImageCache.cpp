@@ -33,7 +33,7 @@ QString ImageCache::localPathFor(const QString &url) const
     return QDir(m_dir).filePath(name);
 }
 
-void ImageCache::fetch(const QString &url, Callback cb)
+void ImageCache::fetch(const QString &url, Callback cb, bool urgent)
 {
     if (url.isEmpty()) {
         cb({});
@@ -47,8 +47,13 @@ void ImageCache::fetch(const QString &url, Callback cb)
     auto &waiters = m_waiting[url];
     waiters.append(std::move(cb));
     if (waiters.size() == 1) {
-        m_queue.enqueue(url);
+        if (urgent)
+            m_queue.prepend(url);
+        else
+            m_queue.enqueue(url);
         pump();
+    } else if (urgent && m_queue.removeOne(url)) { // still waiting, not running
+        m_queue.prepend(url);
     }
 }
 

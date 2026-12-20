@@ -36,11 +36,27 @@ T.Popup {
     background: null
     // Takes no input while it fades out.
     enabled: shown
-    visible: shown
-    onShownChanged: sounds.play(shown ? "menu-open" : "menu-close")
+    // `shown` is followed one turn later: closed and opened again in the same breath (a dialog whose choice shows
+    // another set of choices) it never closes, and the card just settles with the new content.
+    property bool live: false
+    // Another modal is taking this one's place (or this one is taking another's): no fade, so the backdrop stays up.
+    property bool handoff: false
+    visible: live
+    onShownChanged: {
+        Theme.modalsOpen += shown ? 1 : -1
+        if (!shown) Theme.modalClosedAt = Date.now()
+        Qt.callLater(sync)
+    }
+    Component.onDestruction: if (shown) Theme.modalsOpen -= 1
+    function sync() {
+        if (shown === live) return
+        handoff = shown ? Date.now() - Theme.modalClosedAt < 100 : Theme.modalsOpen > 0
+        sounds.play(shown ? "menu-open" : "menu-close")
+        live = shown
+    }
 
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 } }
-    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 } }
+    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: modal.handoff ? 0 : Theme.dur.enter } }
+    exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: modal.handoff ? 0 : Theme.dur.exit } }
 
     contentItem: FocusScope {
         // Focus given to the popup itself (Go to time) lands here, so the dialog's keys arrive.
@@ -75,10 +91,10 @@ T.Popup {
             y: Math.round((parent.height - height) / 2)
             width: Theme.even(modal.cardWidth)
             height: Theme.even(modal.cardHeight)
-            radius: Theme.radius * 2
+            radius: Theme.shape.lg
             color: Theme.surface
-            scale: modal.shown || Theme.reduceMotion ? 1 : 0.96
-            Behavior on scale { NumberAnimation { duration: modal.shown ? 200 : 120; easing.type: Theme.enterEasing } }
+            scale: cardSpring.value
+            Spring { id: cardSpring; target: modal.shown ? 1 : 0.96; stiffness: Theme.spatial.stiffness; damping: Theme.spatial.damping }
             // Clicks on the card do not dismiss.
             MouseArea { anchors.fill: parent; onWheel: (w) => w.accepted = true }
         }

@@ -1,8 +1,17 @@
 #include "About.h"
 
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QVariantMap>
+
+#include <csignal>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 #include <mpv/client.h>
 #ifdef KINAZALA_HAVE_SDL3
@@ -14,6 +23,52 @@ extern "C" {
 }
 
 namespace {
+
+int g_logFd = -1;
+// Plain globals on purpose: set once at start-up and read by the log handler until the process ends. A Q_GLOBAL_STATIC
+// can already be gone by then, and these are never used from a static constructor.
+QString g_logPath; // clazy:exclude=non-pod-global-static
+QString g_previousPath; // clazy:exclude=non-pod-global-static
+QString g_markerPath; // clazy:exclude=non-pod-global-static
+bool g_badEnd = false;
+
+void writeLog(const QByteArray &line)
+{
+    if (g_logFd >= 0)
+        (void)!::write(g_logFd, line.constData(), static_cast<size_t>(line.size()));
+    (void)!::write(STDERR_FILENO, line.constData(), static_cast<size_t>(line.size()));
+}
+
+void messageToLog(QtMsgType type, const QMessageLogContext &, const QString &msg)
+{
+    const char *level = type == QtDebugMsg ? "D" : type == QtInfoMsg ? "I" : type == QtWarningMsg ? "W" : "E";
+    writeLog(QDateTime::currentDateTime().toString(u"hh:mm:ss.zzz ").toUtf8() + level + ' ' + msg.toUtf8() + '\n');
+}
+
+// A crash leaves no Qt message, so the signal and where it happened go in the file before the process dies.
+extern "C" void onCrashSignal(int sig)
+{
+    static const char head[] = "\n*** crashed, signal ";
+    char num[4] = {static_cast<char>('0' + sig / 10), static_cast<char>('0' + sig % 10), '\n', 0};
+    if (g_logFd >= 0) {
+        (void)!::write(g_logFd, head, sizeof head - 1);
+        (void)!::write(g_logFd, num, 3);
+        void *frames[48];
+        backtrace_symbols_fd(frames, backtrace(frames, 48), g_logFd);
+    }
+    std::signal(sig, SIG_DFL);
+    std::raise(sig);
+}
+
+QByteArray tailOf(const QString &path, int maxBytes)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    if (f.size() > maxBytes)
+        f.seek(f.size() - maxBytes);
+    return f.readAll();
+}
 
 QString askMpv()
 {
@@ -114,4 +169,43 @@ QVariantList About::credits() const
         credit("UI SFX", {}, "CC0-1.0"),
         credit("QR Code generator", {}, "MIT"),
     };
+}
+
+void About::installLog(const QString &dir)
+{
+    QDir().mkpath(dir);
+    g_logPath = dir + "/kinazala.log";
+    g_previousPath = dir + "/kinazala.previous.log";
+    g_markerPath = dir + "/running";
+    // The marker is removed on a clean exit, so finding it means the last run did not end cleanly.
+    g_badEnd = QFile::exists(g_markerPath);
+    (void)QFile(g_markerPath).open(QIODevice::WriteOnly);
+    QFile::remove(g_previousPath);
+    QFile::rename(g_logPath, g_previousPath);
+    g_logFd = ::open(QFile::encodeName(g_logPath).constData(), O_WRONLY | O_APPEND | O_CREAT, 0644);
+    qInstallMessageHandler(messageToLog);
+    for (int sig : {SIGSEGV, SIGABRT, SIGBUS, SIGFPE, SIGILL})
+        std::signal(sig, onCrashSignal);
+    QObject::connect(qApp, &QCoreApplication::aboutToQuit, qApp, []() { QFile::remove(g_markerPath); });
+    qInfo() << "started" << QCoreApplication::applicationVersion();
+}
+
+QString About::logPath() const
+{
+    return g_logPath;
+}
+
+QString About::logTail(bool previous, int maxBytes) const
+{
+    QString t = QString::fromUtf8(tailOf(previous ? g_previousPath : g_logPath, maxBytes));
+    // The cut may start mid-line.
+    if (t.size() > 0 && !t.startsWith(u'\n'))
+        if (const int nl = t.indexOf(u'\n'); nl >= 0 && nl < 200 && t.size() >= maxBytes)
+            t.remove(0, nl + 1);
+    return t.trimmed();
+}
+
+bool About::lastRunEndedBadly() const
+{
+    return g_badEnd;
 }

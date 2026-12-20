@@ -1,0 +1,20 @@
+name: ccache
+description: >-
+  Compiled objects, kept between runs: CMakeLists.txt uses ccache when it is installed (and CCACHE_DIR is not set), so an
+  unchanged file is a lookup. The newest cache of the job's own kind is restored, and this run's saved when the job
+  succeeds. Each job type has its own, so the sanitizer build doesn't push the plain one out. The toolchain itself is the
+  CI image (ci/Dockerfile), not this action.
+runs:
+  using: composite
+  steps:
+    - name: ccache
+      id: ccache
+      shell: bash
+      run: |
+        ccache --set-config=max_size=1G --set-config=compiler_check=content
+        echo "dir=$(ccache --get-config cache_dir)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      with:
+        path: ${{ steps.ccache.outputs.dir }}
+        key: ccache-${{ github.workflow }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: ccache-${{ github.workflow }}-${{ github.job }}-

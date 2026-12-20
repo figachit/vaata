@@ -15,6 +15,22 @@ class TstPlayer : public QObject {
     }
 
 private slots:
+    // A track's name in the Audio and Subtitles panels: the language, then the title when it says more.
+    void trackNames()
+    {
+        QCOMPARE(MpvNode::languageName("eng"), QStringLiteral("English"));
+        QCOMPARE(MpvNode::languageName("zh-Hans"), QStringLiteral("Chinese")); // a tag with a script or region
+        QCOMPARE(MpvNode::languageName("pt_BR"), QStringLiteral("Portuguese"));
+        QCOMPARE(MpvNode::languageName("qqq"), QStringLiteral("qqq"));
+        QCOMPARE(MpvNode::trackName("eng", "Commentary"), QStringLiteral("English \u2013 Commentary"));
+        QCOMPARE(MpvNode::trackName("eng", "English"), QStringLiteral("English")); // said once
+        QCOMPARE(MpvNode::trackName("eng", " english "), QStringLiteral("English"));
+        QCOMPARE(MpvNode::trackName("eng", "eng"), QStringLiteral("English"));
+        QCOMPARE(MpvNode::trackName("jpn", "日本語字幕"), QStringLiteral("Japanese \u2013 日本語字幕"));
+        QCOMPARE(MpvNode::trackName("", ""), QStringLiteral("Unknown"));
+        QCOMPARE(MpvNode::trackName("", "Director"), QStringLiteral("Unknown \u2013 Director"));
+    }
+
     void scalars()
     {
         QCOMPARE(roundTrip(QStringLiteral("hevc")), QVariant(QStringLiteral("hevc")));
@@ -53,6 +69,80 @@ private slots:
         QCOMPARE(s.video, QStringLiteral("https://both"));
         QVERIFY(s.audio.isEmpty());
         QVERIFY(TrailerResolver::streamsFrom({}).video.isEmpty());
+    }
+
+    void trailerHeightPicked()
+    {
+        const auto info = QJsonDocument::fromJson("{\"requested_formats\": ["
+                                                  "{\"vcodec\": \"vp9\", \"height\": 1080, \"url\": \"https://v\"},"
+                                                  "{\"vcodec\": \"none\", \"url\": \"https://a\"}]}")
+                              .object();
+        QCOMPARE(TrailerResolver::streamsFrom(info).height, 1080);
+    }
+
+    void trailerCaptions()
+    {
+        const auto info
+            = QJsonDocument::fromJson("{\"language\": \"en-US\","
+                                      "\"subtitles\": {\"fr\": [{\"ext\": \"srv3\", \"url\": \"https://fr3\"}, {\"ext\": "
+                                      "\"vtt\", \"url\": \"https://fr\"}]},"
+                                      "\"automatic_captions\": {\"en\": [{\"ext\": \"vtt\", \"url\": \"https://en\"}],"
+                                      "\"de\": [{\"ext\": \"vtt\", \"url\": \"https://de\"}]}}")
+                  .object();
+        const auto c = TrailerResolver::captionsFrom(info);
+        // The manual track, then the video's own automatic one; the machine translation (de) is left out.
+        QCOMPARE(c.size(), 2);
+        QCOMPARE(c[0].toMap().value("url").toString(), QStringLiteral("https://fr"));
+        QVERIFY(!c[0].toMap().value("auto").toBool());
+        QCOMPARE(c[1].toMap().value("code").toString(), QStringLiteral("en"));
+        QVERIFY(c[1].toMap().value("auto").toBool());
+        QVERIFY(TrailerResolver::captionsFrom({}).isEmpty());
+    }
+
+    void trailerCaptionsSkipsAutoWhenManualExists()
+    {
+        const auto info
+            = QJsonDocument::fromJson("{\"subtitles\": {\"en\": [{\"ext\": \"vtt\", \"url\": \"https://m\"}]},"
+                                      "\"automatic_captions\": {\"en-orig\": [{\"ext\": \"vtt\", \"url\": \"https://a\"}]}}")
+                  .object();
+        QCOMPARE(TrailerResolver::captionsFrom(info).size(), 1);
+        // A regional manual track ("en-US") counts as the same language.
+        const auto regional
+            = QJsonDocument::fromJson("{\"subtitles\": {\"en-US-x1\": [{\"ext\": \"vtt\", \"url\": \"https://m\"}]},"
+                                      "\"automatic_captions\": {\"en-orig\": [{\"ext\": \"vtt\", \"url\": \"https://a\"}]}}")
+                  .object();
+        const auto c = TrailerResolver::captionsFrom(regional);
+        QCOMPARE(c.size(), 1);
+        QCOMPARE(c[0].toMap().value("code").toString(), QStringLiteral("en"));
+    }
+
+    void trailerQualities()
+    {
+        const auto info = QJsonDocument::fromJson("{\"requested_formats\": [{}, {}],"
+                                                  "\"formats\": ["
+                                                  "{\"height\": 1080, \"vcodec\": \"avc1\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"https\", \"tbr\": 2000, \"url\": \"https://1080a\"},"
+                                                  "{\"height\": 1080, \"vcodec\": \"vp9\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"https\", \"tbr\": 2600, \"url\": \"https://1080v\"},"
+                                                  "{\"height\": 1080, \"vcodec\": \"av01.0\", \"acodec\": \"none\", "
+                                                  "\"protocol\": \"https\", \"tbr\": 9000, \"url\": \"https://av1\"},"
+                                                  "{\"height\": 720, \"vcodec\": \"avc1\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"https\", \"tbr\": 1000, \"url\": \"https://720\"},"
+                                                  "{\"height\": 1440, \"vcodec\": \"vp9\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"https\", \"tbr\": 9000, \"url\": \"https://1440\"},"
+                                                  "{\"height\": 360, \"vcodec\": \"avc1\", \"acodec\": \"mp4a\", \"protocol\": "
+                                                  "\"https\", \"tbr\": 500, \"url\": \"https://both\"},"
+                                                  "{\"height\": 480, \"vcodec\": \"avc1\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"m3u8_native\", \"tbr\": 700, \"url\": \"https://hls\"}]}")
+                              .object();
+        const auto q = TrailerResolver::qualitiesFrom(info);
+        // Largest first; the best bitrate per height; no AV1, no file with its own sound, no stream list, nothing over 1080.
+        QCOMPARE(q.size(), 2);
+        QCOMPARE(q[0].toMap().value("height").toInt(), 1080);
+        QCOMPARE(q[0].toMap().value("url").toString(), QStringLiteral("https://1080v"));
+        QCOMPARE(q[1].toMap().value("height").toInt(), 720);
+        // One file with its sound: nothing to swap.
+        QVERIFY(TrailerResolver::qualitiesFrom(QJsonDocument::fromJson("{\"url\": \"https://both\"}").object()).isEmpty());
     }
 };
 

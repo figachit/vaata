@@ -30,14 +30,13 @@ LibraryPage {
     property int shimmering: 0   // tiles waiting
     NumberAnimation on shimmerPhase {
         running: page.visible && !Theme.reduceMotion && page.shimmering > 0
-        from: 0.001; to: 1; duration: 1400; loops: Animation.Infinite
+        from: 0.001; to: 1; duration: Theme.dur.pulse; loops: Animation.Infinite
     }
 
-    // A row's tiles: a "None" tile first, then TMDB's images.
+    // A row's tiles: a "None" tile first, then TMDB's images. None needs nothing from TMDB, so it is there from the
+    // start, also when the list fails or is empty.
     function itemsFor(kind) {
-        if (!loaded) return []
-        const list = kind === 0 ? posters : backdrops
-        return list.length > 0 ? [{ path: "", none: true }].concat(list) : []
+        return [{ path: "", none: true }].concat(loaded ? (kind === 0 ? posters : backdrops) : [])
     }
     function currentFor(kind) { return kind === 0 ? currentPoster : currentBackdrop }
     function inUse(kind, it) {
@@ -59,7 +58,8 @@ LibraryPage {
     Connections {
         target: library
         function onArtworkOptionsReady(o) {
-            if (o.error) { page.status = o.error; page.failed = true; return }
+            // Said once, as the event it is; the rows keep None, which needs nothing from TMDB.
+            if (o.error) { page.status = o.error; page.failed = true; app.toast(qsTr("Couldn't load artwork. %1").arg(o.error)); return }
             page.posters = o.posters || []
             page.backdrops = o.backdrops || []
             page.currentPoster = o.currentPoster || ""
@@ -116,30 +116,24 @@ LibraryPage {
             id: label
             x: Theme.gutter
             spacing: Theme.pad(10)
-            Text {
+            Label {
                 id: headingText
+                role: "title"
                 text: rowRoot.heading
                 color: rowRoot.activeFocus ? Theme.text : Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.DemiBold
                 Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
             }
-            Text {
+            Label {
+                role: "title"
                 anchors.baseline: headingText.baseline
                 visible: page.loaded
                 text: rowRoot.imageCount
                 color: Theme.textFaint
-                font.family: Theme.font
-                font.pixelSize: Theme.fontTitle
-                font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }
             }
         }
 
-        ListView {
+        FocusList {
             id: list
             anchors { top: label.bottom; topMargin: Theme.pad(14) }
             width: parent.width
@@ -158,11 +152,13 @@ LibraryPage {
             highlightFollowsCurrentItem: !keyInjector.mouseActive
             preferredHighlightBegin: Theme.gutter
             preferredHighlightEnd: width - Theme.gutter
-            highlightMoveDuration: 200
+            travel: Theme.dur.cursorWide
                         flickableDirection: Flickable.HorizontalFlick
             cacheBuffer: Theme.px(800)
-            // Placeholders fill the row until TMDB's list arrives.
-            model: page.waiting ? Math.ceil(width / (rowRoot.thumbW + spacing)) : rowRoot.items.length
+            // Placeholders fill the row after None until TMDB's list arrives.
+            model: page.waiting ? 1 + Math.ceil(width / (rowRoot.thumbW + spacing)) : rowRoot.items.length
+            // The placeholders are not tiles to pick: the keys stay on None until the list is in.
+            Keys.onRightPressed: (e) => { e.accepted = page.waiting }
 
             delegate: Item {
                 id: cell
@@ -175,7 +171,8 @@ LibraryPage {
                     target: library
                     function onArtworkPreviewReady(thumb, source) { if (cell.item && cell.item.thumb === thumb) cell.local = source }
                 }
-                readonly property bool focused: ListView.isCurrentItem && list.activeFocus && page.loaded
+                readonly property bool isNone: !!cell.item && cell.item.none === true
+                readonly property bool focused: ListView.isCurrentItem && list.activeFocus && !!cell.item
                 width: rowRoot.thumbW
                 height: list.height
 
@@ -187,15 +184,16 @@ LibraryPage {
                     radius: Theme.coverRadius
                     color: Theme.surface
                     // Grow by the same number of pixels whatever the width.
-                    transform: PixelScale { item: thumbFrame; lift: thumbMouse.pressed ? -Theme.px(4) : cell.focused ? Theme.px(8) : (thumbMouse.containsMouse && app.hoverAt(thumbMouse)) ? Theme.px(4) : 0 }
+                    transform: PixelScale { item: thumbFrame; lift: thumbMouse.pressed ? -Theme.px(4) : cell.focused ? Theme.px(8) : (thumbMouse.hovering) ? Theme.px(4) : 0 }
                     z: cell.focused ? 2 : 0
 
                     RoundedImage {
+                        failedLook: false   // its own icon (below)
                         id: thumbImage
                         anchors.fill: parent
                         visible: !!cell.item && !cell.item.none
                         source: cell.local
-                        sourceWidth: rowRoot.thumbW * 1.15
+                        sourceWidth: Theme.coverDecodeWidth(rowRoot.thumbW, 1)
                         asynchronous: true
                     }
                     // Until the list, then the picture, has arrived. It fades out
@@ -203,8 +201,8 @@ LibraryPage {
                     Shimmer {
                         anchors.fill: parent
                         phase: page.shimmerPhase
-                        readonly property bool pending: page.waiting
-                            || (thumbImage.visible && (cell.local === "" || (thumbImage.status !== Image.Ready && thumbImage.status !== Image.Error)))
+                        readonly property bool pending: !cell.isNone && (page.waiting
+                            || (thumbImage.visible && (cell.local === "" || (thumbImage.status !== Image.Ready && thumbImage.status !== Image.Error))))
                         opacity: pending ? 1 : 0
                         visible: opacity > 0
                         property bool counted: false
@@ -216,7 +214,7 @@ LibraryPage {
                         onPendingChanged: count()
                         Component.onCompleted: count()
                         Component.onDestruction: if (counted) page.shimmering -= 1
-                        Behavior on opacity { NumberAnimation { duration: Theme.move(Theme.anim) } }
+                        Fade on opacity { duration: Theme.anim }
                     }
                     // Couldn't load (offline, removed on TMDB): say so instead of a blank tile.
                     Icon {
@@ -226,18 +224,17 @@ LibraryPage {
                         size: Theme.px(32)
                         color: Theme.textDim
                     }
-                    // "None": no cover/backdrop (the title card / aurora shows).
+                    // "None": no cover/backdrop (the title card / dot screen shows).
                     Column {
                         visible: !!cell.item && cell.item.none === true
                         anchors.centerIn: parent
                         spacing: Theme.pad(8)
                         Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "close"; size: Theme.px(32); color: Theme.textDim }
-                        Text {
+                        Label {
+                            role: "body"
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("None")
                             color: Theme.textDim
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontBody
                             font.weight: Font.DemiBold
                         }
                     }
@@ -265,21 +262,14 @@ LibraryPage {
                         anchors { right: parent.right; bottom: parent.bottom; margins: Theme.pad(6) }
                     }
                     // Focus ring.
-                    Rectangle {
-                        anchors { fill: parent; margins: -Theme.px(3) }
-                        radius: Theme.coverRadius + Theme.px(3)
-                        color: "transparent"
-                        border.width: Theme.px(3)
-                        border.color: Theme.text
+                    FocusRing {
                         opacity: cell.focused ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+                        Fade on opacity { duration: Theme.anim; easing: Easing.OutCubic }
                     }
-                    MouseArea {
+                    TapArea {
                         id: thumbMouse
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: { list.currentIndex = cell.index; rowRoot.forceActiveFocus(); page.choose(rowRoot.kind, cell.item) }
+                        onClicked: { if (!cell.item) return; list.currentIndex = cell.index; rowRoot.forceActiveFocus(); page.choose(rowRoot.kind, cell.item) }
                     }
                 }
             }
@@ -287,30 +277,16 @@ LibraryPage {
             Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) page.choose(rowRoot.kind, rowRoot.items[currentIndex]) }
         }
 
-        // Nothing to choose in this row.
-        Text {
-            x: Theme.gutter
-            anchors.verticalCenter: list.verticalCenter
-            visible: page.loaded && rowRoot.items.length === 0
-            text: rowRoot.kind === 0 ? qsTr("No covers found.") : qsTr("No backdrops found.")
-            color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
-        }
     }
 
     // --- Page ---------------------------------------------------------------
-    Text {
+    Label {
         id: heading
+        role: "page"
         x: Theme.gutter
         y: Theme.edgeTop
         width: parent.width - Theme.gutter * 2 - (defaultBtn.visible ? defaultBtn.width + Theme.gap(24) : 0)
         text: qsTr("Artwork for %1").arg(page.title)
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontPage
-        font.letterSpacing: Theme.displaySpacing(Theme.fontPage)
-        font.weight: Font.Bold
         elide: Text.ElideRight
     }
 
@@ -346,15 +322,7 @@ LibraryPage {
         }
     }
 
-    // Loading: the rows show placeholder tiles. Errors: below.
-    EmptyState {
-        anchors.centerIn: rows
-        visible: !page.loaded && page.failed
-        art: "image"
-        error: true
-        title: qsTr("Couldn't load artwork")
-        message: page.status
-    }
+    // Loading: the rows show placeholder tiles after None. An error is a toast; nothing found, the heading's count (0).
 
     HintBar {
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }

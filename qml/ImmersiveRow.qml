@@ -4,7 +4,7 @@ import QtQuick
 // Home's featured row: what you're watching and what just arrived (wide
 // tiles), then the Browse all tile. A (or a click) opens a tile, holding it
 // (or ☰) shows its menu; ▲ goes to a drive notice when there is one.
-ListView {
+FocusList {
     id: row
     property var page       // Home
     property var backdrop   // Home's ImmersiveBackdrop: which way the next picture slides in
@@ -28,8 +28,7 @@ ListView {
     cacheBuffer: Theme.px(1200)
     preferredHighlightBegin: Theme.gutter
     preferredHighlightEnd: width - Theme.gutter - Theme.px(200)
-    highlightRangeMode: ListView.ApplyRange
-    highlightMoveDuration: 220
+    travel: Theme.dur.cursorWide
                     onCountChanged: Qt.callLater(row.page.focusContent)
 
     delegate: Item {
@@ -38,6 +37,9 @@ ListView {
         readonly property var card: row.page.featured[index] || ({})
         readonly property bool wide: index === 0 && card.type !== "more"
         readonly property bool isFocused: ListView.isCurrentItem && row.activeFocus
+        // Focused or under the pointer: a new title has been looked at.
+        readonly property bool looked: isFocused || (tileMouse.hovering)
+        onLookedChanged: if (looked && card.isNew === true) row.page.discover(card)
         width: wide ? row.tileH * 16 / 9 : row.tileH * 2 / 3
         height: row.height
 
@@ -61,7 +63,7 @@ ListView {
             width: tile.width
             height: row.tileH
             radius: Theme.coverRadius
-            color: tile.isFocused ? Theme.fillStrong : (tileMouse.containsMouse && app.hoverAt(tileMouse)) ? Theme.fillSelected : Theme.fillSubtle
+            color: tile.isFocused ? Theme.fillStrong : (tileMouse.hovering) ? Theme.fillSelected : Theme.fillSubtle
             border.width: tile.isFocused ? Theme.px(3) : 0
             border.color: Theme.text
             transform: PixelScale { item: moreTile; lift: tileMouse.pressed ? -Theme.px(2) : tile.isFocused ? Theme.px(5) : 0 }
@@ -69,12 +71,10 @@ ListView {
                 anchors.centerIn: parent
                 spacing: Theme.pad(12)
                 Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "grid"; size: Theme.px(40) }
-                Text {
+                Label {
+                    role: "body"
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("Browse all titles")
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                 }
             }
@@ -86,7 +86,7 @@ ListView {
             clickText: qsTr("Open")
             holdText: tile.card.type === "more" ? "" : qsTr("More options")
             onClicked: { row.currentIndex = tile.index; row.forceActiveFocus(); row.page.openFeatured(tile.card) }
-            onHeld: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card) }
+            onHeld: { row.currentIndex = tile.index; row.forceActiveFocus(); app.titleMenu(tile.card, false, true) }
         }
     }
 
@@ -99,7 +99,7 @@ ListView {
         onHeld: {
             let c = row.page.featured[row.currentIndex]
             if (c && c.type === "more") row.page.openFeatured(c)
-            else app.titleMenu(c)
+            else app.titleMenu(c, false, true)
         }
     }
     Keys.onReturnPressed: (e) => rowHold.pressed(e)
@@ -112,7 +112,7 @@ ListView {
         // ☰ on Browse all does nothing (it has no menu) rather
         // than falling through to Settings.
         if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
-            if (c.type !== "more") app.titleMenu(c)
+            if (c.type !== "more") app.titleMenu(c, false, true)
             e.accepted = true
         }
     }

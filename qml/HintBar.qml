@@ -34,7 +34,7 @@ Row {
     Timer { id: mouseGrace; interval: Theme.mouseHintGrace; onTriggered: root.mouseReady = false }
     readonly property bool shown: mouseMode ? app.mouseHints.length > 0 && mouseReady : (always || app.hintsShown)
     opacity: shown ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 250 } }
+    Fade on opacity { duration: Theme.dur.fade }
     // While hidden (and faded out) there are no hint items to rebuild: the
     // hints of a page change on every step of a list.
     readonly property bool built: shown || opacity > 0
@@ -59,24 +59,22 @@ Row {
                              ({ "click": qsTr("Click"), "hold": qsTr("Hold click"), "right": qsTr("Right-click") })[modelData.btn] + " " + hintText
                              : isHold ? qsTr("Hold") + " " + hintText : hintText
             // A hold entry: "Hold" before its button.
-            Text {
+            Label {
                 id: holdWord
+                role: "caption"
                 visible: hint.isHold
                 text: qsTr("Hold")
-                color: Theme.textFaint
-                font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
+                color: Theme.textSoft   // a notch below its label
                 anchors.verticalCenter: parent.verticalCenter
             }
             ButtonGlyph {
                 btn: hint.modelData.btn
                 anchors.verticalCenter: parent.verticalCenter
             }
-            Text {
+            Label {
+                role: "caption"
                 text: hint.hintText
-                color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
+                color: Theme.text   // white: read over frost, artwork and video
                 anchors.verticalCenter: parent.verticalCenter
             }
         }

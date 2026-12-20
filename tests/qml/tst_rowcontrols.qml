@@ -47,6 +47,29 @@ TestCase {
         verify(sw.Accessible.checked)
     }
 
+    // Every state looks different, on and off; disabled fades the whole switch.
+    function test_switchStates() {
+        for (const on of [false, true]) {
+            const seen = []
+            for (const st of ["rest", "hover", "pressed"]) {
+                const sw = createTemporaryObject(switchComp, tc, { checked: on, previewState: st })
+                compare(sw.look, st)
+                for (const c of seen) verify(!Qt.colorEqual(c, sw.trackColor), (on ? "on " : "off ") + st + " has its own track")
+                seen.push(sw.trackColor)
+            }
+            const off = createTemporaryObject(switchComp, tc, { checked: on, enabled: false })
+            compare(off.look, "disabled")
+            verify(off.indicator.opacity < 0.5)
+        }
+    }
+    function test_switchLookFollowsInput() {
+        const sw = createTemporaryObject(switchComp, tc)
+        compare(sw.look, "rest")
+        mousePress(sw)
+        compare(sw.look, "pressed")
+        mouseRelease(sw)
+    }
+
     function test_stepperSegments() {
         var st = createTemporaryObject(stepperComp, tc)
         var steps = spy(st, "step")
@@ -80,4 +103,21 @@ TestCase {
         mouseMove(st.next, 5, 5)
         verify(st.next.hoverLook)
     }
+
+    // At the end of a range that does not wrap, that segment is dimmed and does nothing.
+    function test_stepperLimits() {
+        const st = createTemporaryObject(stepComp, tc, { canPrevious: false })
+        const seen = []
+        st.step.connect(function(d) { seen.push(d) })
+        verify(!st.previous.enabled)
+        compare(st.previous.opacity, 0.38)
+        mouseClick(st.previous)
+        compare(seen, [])
+        mouseClick(st.next)
+        compare(seen, [1])
+        st.canPrevious = true
+        verify(st.previous.enabled)
+        compare(st.previous.opacity, 1)
+    }
+    Component { id: stepComp; Stepper { value: "10 s" } }
 }

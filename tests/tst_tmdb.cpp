@@ -1,3 +1,4 @@
+#include <QElapsedTimer>
 #include <QJsonDocument>
 #include <QTest>
 #include <QUrlQuery>
@@ -69,6 +70,21 @@ private slots:
         QCOMPARE(q.queryItemValue("year"), QStringLiteral("1995"));
         QCOMPARE(q.queryItemValue("language"), QStringLiteral("en-US"));
         QVERIFY(!r.hasRawHeader("Authorization"));
+    }
+
+    // A server reads "+" in a query as a space: "Romeo + Juliet" must arrive as typed, "&" and "#" too.
+    void searchTitleArrivesAsTyped()
+    {
+        const QString title = QStringLiteral("Romeo + Juliet & Co #1 100%");
+        Answer a;
+        m_tmdb.searchMovie(title, 0, into(a));
+        QTRY_VERIFY(a.done);
+        QString raw;
+        for (const QString &pair : m_nam.requests.constFirst().url().query(QUrl::FullyEncoded).split(u'&'))
+            if (pair.startsWith(QLatin1String("query=")))
+                raw = pair.mid(6);
+        // As a server decodes a form value.
+        QCOMPARE(QUrl::fromPercentEncoding(raw.replace(u'+', u' ').toUtf8()), title);
     }
 
     void v4TokenGoesInTheHeader()
@@ -155,6 +171,24 @@ private slots:
         QCOMPARE(calls, 2);
     }
 
+    // Rate limited with a wait: the retry goes after it, not before.
+    void rateLimitWaitsAsTold()
+    {
+        int calls = 0;
+        m_nam.handler = [&calls](const QNetworkRequest &) {
+            return ++calls == 1 ? FakeResponse{429, {}, QNetworkReply::UnknownContentError} : FakeResponse{200, R"({"id": 9})"};
+        };
+        m_nam.retryAfter = "2";
+        QElapsedTimer t;
+        t.start();
+        Answer a;
+        m_tmdb.movie(9, into(a));
+        QTRY_VERIFY_WITH_TIMEOUT(a.done, 6000);
+        QVERIFY(a.ok);
+        m_nam.retryAfter.clear();
+        QVERIFY2(t.elapsed() >= 2000, QByteArray::number(t.elapsed()));
+    }
+
     void fourRequestsAtATime()
     {
         m_nam.hold = true;
@@ -168,6 +202,24 @@ private slots:
         QTRY_VERIFY(a[5].done);
         for (const Answer &x : a)
             QVERIFY(x.ok);
+    }
+
+    // A search the user waits for goes out at once, past the background queue (hundreds of titles on a first run) and
+    // past the four in flight, which may each wait 15 s on a dead server.
+    void urgentRequestsGoOutAtOnce()
+    {
+        m_nam.hold = true;
+        Answer a[6], search;
+        for (int i = 0; i < 6; ++i)
+            m_tmdb.movie(i, into(a[i]));
+        m_tmdb.searchMovie(QStringLiteral("Heat"), 0, into(search), true);
+        QCOMPARE(m_nam.pending(), 5);
+        QCOMPARE(m_nam.requests.at(4).url().path(), QStringLiteral("/3/search/movie"));
+        m_nam.release();
+        QTRY_VERIFY(search.done);
+        QTRY_COMPARE(m_nam.pending(), 2); // the other two background ones
+        m_nam.release();
+        QTRY_VERIFY(a[5].done);
     }
 
     void verifyReportsTheStatus()

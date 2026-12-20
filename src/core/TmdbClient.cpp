@@ -1,11 +1,15 @@
 #include "TmdbClient.h"
+#include "UrlQuery.h"
 
 #include <QJsonDocument>
 #include <QNetworkReply>
 #include <QTimer>
+#include <algorithm>
 
 namespace {
 constexpr int kMaxInFlight = 4;
+constexpr int kRetryMargin = 250; // ms after the wait TMDB asks for
+constexpr int kRetryDefault = 1500; // ms, when it gives none
 } // namespace
 
 TmdbClient::TmdbClient(QNetworkAccessManager *nam, QObject *parent)
@@ -21,30 +25,35 @@ QString TmdbClient::imageUrl(const QString &path, const QString &size)
 {
     if (path.isEmpty())
         return {};
-    return QStringLiteral("https://image.tmdb.org/t/p/%1%2").arg(size, path);
+    // $KINAZALA_TMDB_IMAGE_BASE: the fake server's images (scripts/fake-tmdb.py), for timing tests. Read once.
+    static const QString base = qEnvironmentVariable("KINAZALA_TMDB_IMAGE_BASE", QStringLiteral("https://image.tmdb.org/t/p"));
+    return QStringLiteral("%1/%2%3").arg(base, size, path);
 }
 
-void TmdbClient::get(const QString &path, const QUrlQuery &query, Callback cb)
+void TmdbClient::get(const QString &path, const QUrlQuery &query, Callback cb, bool urgent)
 {
     if (!isConfigured()) {
         cb(false, {});
         return;
     }
-    m_queue.enqueue({path, query, std::move(cb)});
+    if (urgent)
+        m_queue.prepend({path, query, std::move(cb), true});
+    else
+        m_queue.enqueue({path, query, std::move(cb)});
     pump();
 }
 
-void TmdbClient::images(bool tv, int id, Callback cb)
+void TmdbClient::images(bool tv, int id, Callback cb, bool urgent)
 {
     const QString lang = m_lang.section('-', 0, 0);
     QUrlQuery q;
     q.addQueryItem("include_image_language", lang == "en" ? "en,null" : lang + ",en,null");
-    get(QStringLiteral("/%1/%2/images").arg(tv ? "tv" : "movie").arg(id), q, std::move(cb));
+    get(QStringLiteral("/%1/%2/images").arg(tv ? "tv" : "movie").arg(id), q, std::move(cb), urgent);
 }
 
-void TmdbClient::genres(bool tv, Callback cb)
+void TmdbClient::genres(bool tv, Callback cb, bool urgent)
 {
-    get(QStringLiteral("/genre/%1/list").arg(tv ? "tv" : "movie"), {}, std::move(cb));
+    get(QStringLiteral("/genre/%1/list").arg(tv ? "tv" : "movie"), {}, std::move(cb), urgent);
 }
 
 void TmdbClient::verify(const QString &rawKey, const std::function<void(int)> &cb)
@@ -68,7 +77,7 @@ void TmdbClient::verify(const QString &rawKey, const std::function<void(int)> &c
 
 void TmdbClient::pump()
 {
-    while (m_inFlight < kMaxInFlight && !m_queue.isEmpty()) {
+    while (!m_queue.isEmpty() && (m_inFlight < kMaxInFlight || m_queue.head().urgent)) {
         Pending p = m_queue.dequeue();
         QUrlQuery q = p.query;
         const bool bearer = m_key.size() > 40; // v4 tokens are long JWTs
@@ -77,7 +86,7 @@ void TmdbClient::pump()
         if (!q.hasQueryItem("language"))
             q.addQueryItem("language", m_lang);
         QUrl url(m_base + p.path);
-        url.setQuery(q);
+        setExactQuery(url, q);
 
         QNetworkRequest req(url);
         req.setRawHeader("Accept", "application/json");
@@ -92,13 +101,20 @@ void TmdbClient::pump()
             --m_inFlight;
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (status == 429) {
-                // Rate limited: retry shortly.
-                QTimer::singleShot(1500, this, [this, p]() {
+                // Rate limited: retry after the wait TMDB gives (in seconds) and a little more, at most a minute; without
+                // one, shortly.
+                bool told = false;
+                const int wait = reply->rawHeader("Retry-After").trimmed().toInt(&told);
+                const int delay = told ? std::clamp(wait, 0, 60) * 1000 + kRetryMargin : kRetryDefault;
+                QTimer::singleShot(delay, this, [this, p]() {
                     m_queue.prepend(p);
                     pump();
                 });
             } else {
-                const QJsonObject json = QJsonDocument::fromJson(reply->readAll()).object();
+                // A request cut off (the time limit) has no body, and reading its closed reply only logs a warning.
+                const bool cut
+                    = reply->error() == QNetworkReply::OperationCanceledError || reply->error() == QNetworkReply::TimeoutError;
+                const QJsonObject json = cut ? QJsonObject() : QJsonDocument::fromJson(reply->readAll()).object();
                 const bool ok = reply->error() == QNetworkReply::NoError && !json.isEmpty();
                 p.cb(ok, json);
             }
@@ -107,22 +123,22 @@ void TmdbClient::pump()
     }
 }
 
-void TmdbClient::searchMovie(const QString &title, int year, Callback cb)
+void TmdbClient::searchMovie(const QString &title, int year, Callback cb, bool urgent)
 {
     QUrlQuery q;
     q.addQueryItem("query", title);
     if (year > 0)
         q.addQueryItem("year", QString::number(year));
-    get("/search/movie", q, std::move(cb));
+    get("/search/movie", q, std::move(cb), urgent);
 }
 
-void TmdbClient::searchTv(const QString &title, int year, Callback cb)
+void TmdbClient::searchTv(const QString &title, int year, Callback cb, bool urgent)
 {
     QUrlQuery q;
     q.addQueryItem("query", title);
     if (year > 0)
         q.addQueryItem("first_air_date_year", QString::number(year));
-    get("/search/tv", q, std::move(cb));
+    get("/search/tv", q, std::move(cb), urgent);
 }
 
 QUrlQuery TmdbClient::withExtras() const
@@ -138,21 +154,21 @@ QUrlQuery TmdbClient::withExtras() const
     return q;
 }
 
-void TmdbClient::movie(int id, Callback cb)
+void TmdbClient::movie(int id, Callback cb, bool urgent)
 {
     // Credits too, for the director (watching stats).
     QUrlQuery q = withExtras();
     q.removeAllQueryItems("append_to_response");
     q.addQueryItem("append_to_response", "images,videos,credits");
-    get(QStringLiteral("/movie/%1").arg(id), q, std::move(cb));
+    get(QStringLiteral("/movie/%1").arg(id), q, std::move(cb), urgent);
 }
 
-void TmdbClient::tv(int id, Callback cb)
+void TmdbClient::tv(int id, Callback cb, bool urgent)
 {
-    get(QStringLiteral("/tv/%1").arg(id), withExtras(), std::move(cb));
+    get(QStringLiteral("/tv/%1").arg(id), withExtras(), std::move(cb), urgent);
 }
 
-void TmdbClient::season(int tvId, int season, Callback cb)
+void TmdbClient::season(int tvId, int season, Callback cb, bool urgent)
 {
-    get(QStringLiteral("/tv/%1/season/%2").arg(tvId).arg(season), {}, std::move(cb));
+    get(QStringLiteral("/tv/%1/season/%2").arg(tvId).arg(season), {}, std::move(cb), urgent);
 }

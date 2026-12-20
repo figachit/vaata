@@ -1,13 +1,16 @@
 #pragma once
 
+#include "CardList.h"
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
 #include <QNetworkAccessManager>
 #include <QObject>
+#include <QPointer>
 #include <QSet>
 #include <QThreadPool>
 #include <QTimer>
 #include <QVariantList>
+#include <functional>
 
 #include "Database.h"
 #include "ImageCache.h"
@@ -55,9 +58,13 @@ public:
     // what: all, movies, shows or other (folders set to Other).
     Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort);
     Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
+    // The same, as a CardList for Search's grid. It has no parent: QML owns it and frees it once no page holds it.
+    Q_INVOKABLE CardList *searchList(const QString &text, const QString &what) { return new CardList(search(text, what)); }
     Q_INVOKABLE QVariantList hiddenTitles();
     // Options: {sort: title|year|added|unwatched|runtime, reverse, genre, decade, show: ""|unwatched|watched|favorites}.
     Q_INVOKABLE QVariantList browseGrid(const QString &what, const QVariantMap &options);
+    // The same, kept in C++ for the Home grid (see CardList).
+    Q_INVOKABLE CardList *gridList(const QString &what, const QVariantMap &options);
     // {category: options} to {category: count}.
     Q_INVOKABLE QVariantMap gridCounts(const QVariantMap &optionsByCategory);
     // Filter choices for a category: {genres: [{name, count}], decades: [{decade, count}]}.
@@ -87,6 +94,8 @@ public:
     Q_INVOKABLE void toggleEpisodeFavorite(int itemId);
     // An episode acts on its show.
     Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden);
+    // Out of Home's featured row until the title is played again (a show: any of its episodes).
+    Q_INVOKABLE void removeFromFeatured(const QString &type, int id);
     Q_INVOKABLE void markSeen(const QString &type, int id);
     // {state: ok|drive|missing}; drive is the drive's name.
     Q_INVOKABLE QVariantMap fileState(int itemId);
@@ -119,12 +128,16 @@ public:
     Q_INVOKABLE QStringList sourceNames(const QString &type, int id);
     // Chapter thumbnail; "" until chapterThumbReady() follows.
     Q_INVOKABLE QString chapterThumb(const QString &videoPath, double seconds);
+    // A title on screen has no picture that works: take a frame from this item's video now, ahead of the queue.
+    Q_INVOKABLE void requestFrame(int itemId);
     // Only the newest search is answered; an older one is dropped.
     Q_INVOKABLE void identifySearch(const QString &type, const QString &query, int year);
     Q_INVOKABLE void cancelIdentifySearch();
     // The director (a series: its creators) of a result, answered by identifyDirector(). Asked for the first results by the search itself, for the others when the page needs them; each only once per search.
     Q_INVOKABLE void loadIdentifyDirector(int tmdbId);
     Q_INVOKABLE void applyMatch(const QString &type, int id, int tmdbId);
+    // Back to a plain video: the file's own name, in Other, nothing from TMDB, and not looked up again.
+    Q_INVOKABLE void unmatchMovie(int id);
     Q_INVOKABLE void setManualTitle(const QString &type, int id, const QString &title, int year);
     Q_INVOKABLE void refreshMetadata(const QString &type, int id);
     // Retries unmatched titles, e.g. after the key changed.
@@ -139,6 +152,20 @@ public:
     static QString posterSizeFor(int pixels);
     // Thumbnails stay on disk a couple of days. previewFor() gives the file URL once kept, else "".
     Q_INVOKABLE QString previewFor(const QString &thumbUrl) const;
+    // TMDB artwork is fetched when shown. A card names a picture as image://art/<table>/<id>/<column>/<size><tmdbPath>
+    // (seasons: id is "<showId>-<season>"); the "art" image provider calls fetchArt with the part after image://art/.
+    static QString artUrl(const QString &table, const QString &id, const QString &column, const QString &tmdbPath,
+                          const QString &size);
+    static QString artUrl(const QString &table, int id, const QString &column, const QString &tmdbPath, const QString &size)
+    {
+        return artUrl(table, QString::number(id), column, tmdbPath, size);
+    }
+    // Downloads the picture (urgent: ahead of the queue), writes its file into the row without rebuilding the lists, and
+    // calls back with the file (empty when it can't be had, or the spec is not one).
+    void fetchArt(const QString &spec, bool urgent, const std::function<void(const QString &)> &done);
+    // Downloads image://art pictures ahead of being shown: the featured row's behind what the screen waits for, a focused
+    // title's (urgent) ahead of it, so its page opens with them.
+    Q_INVOKABLE void prefetchArt(const QStringList &urls, bool urgent = false);
     // kind "poster" or "fanart"; path is TMDB's image path.
     Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path);
     Q_INVOKABLE void resetArtwork(const QString &type, int id);
@@ -160,7 +187,10 @@ public:
     // Missing artwork is fetched again from its saved TMDB path. A missing video is taken again too.
     void repairImages();
     void cleanCache();
-    void refreshStale();
+    // A title page opened: its details are fetched again when older than 30 days (7 for a show still airing).
+    Q_INVOKABLE void refreshIfOld(const QString &type, int id) { refreshDetails(type, id, false); }
+    // Refresh info, from the title menu: its details are fetched again now.
+    Q_INVOKABLE void refreshTitle(const QString &type, int id) { refreshDetails(type, id, true); }
 
     // --- Library management ---
     Q_INVOKABLE void rescan();
@@ -178,8 +208,10 @@ signals:
     void artworkOptionsReady(const QVariantMap &options);
     // `source` is the kept file's URL, or the original one when saving failed.
     void artworkPreviewReady(const QString &thumbUrl, const QString &source);
-    void identifyResults(const QVariantList &results);
+    // failed: TMDB gave no answer (offline, a server error), so the empty list is not "no matches".
+    void identifyResults(const QVariantList &results, bool failed);
     void identifyDirector(int tmdbId, const QString &director);
+    void identifyGenres(const QVariantMap &genres); // tmdb id (as text) -> genre names, for results shown before the names came
     // drive: name of the drive that came back, or empty.
     void titlesReturned(int titles, const QString &drive);
     // Its titles stay hidden until it is back.
@@ -202,6 +234,10 @@ private:
     QString metadataStatus();
     static QString driveName(const QString &path);
     void scheduleChanged();
+    void refreshDetails(const QString &type, int id, bool always);
+    void scheduleBackgroundChanged();
+    static constexpr int kChangeDelayMs = 400;
+    static constexpr int kBackgroundChangeDelayMs = 3000;
     void updateWatcher();
 
     void startMetadata();
@@ -223,7 +259,7 @@ private:
     void fetchSeasons(int showId, int tmdbId, bool refresh = false);
     void applySeason(int showId, int season, const QJsonObject &json, bool refresh);
     bool wantsTmdbImage(const QString &file, const QString &storedPath, const QString &tmdbPath) const;
-    void setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath, const QString &size);
+    void setTmdbImage(const QString &table, int id, const QString &column, const QString &tmdbPath);
     void localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *episodes);
     void setImage(const QString &table, int id, const QString &column, const QString &url);
     QString backdropSize() const;
@@ -232,6 +268,11 @@ private:
     void setSeasonPoster(int showId, int season, const QString &tmdbPath);
     // Cache file, not a poster.jpg beside the video.
     bool isCached(const QString &file) const;
+    // What a card shows for a picture column of a row: the user's own file as is, else TMDB's as an image://art URL
+    // (fetched when shown), else an older cached file. Empty when there is none.
+    QString artOf(const QString &table, const QVariantMap &r, const QString &column) const;
+    // fileUrl() with the file's time, read once per file: a card rebuild must not stat every title's picture again.
+    QString localUrl(const QString &path) const;
     static bool isOngoing(const QJsonObject &tv);
     void fetchExtras();
     void resizeBackdrops();
@@ -244,7 +285,9 @@ private:
     static bool isNewSince(qint64 since);
     // brief: no long text (for lists). counts: the show's episode totals, if known.
     QVariantMap movieCard(const QVariantMap &r, bool brief = false);
-    QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr);
+    // counts and first (its first episode) when the caller has them for every show already.
+    QVariantMap showCard(const QVariantMap &r, bool brief = false, const QVariantMap *counts = nullptr,
+                         const QVariantMap *first = nullptr);
     QVariantMap episodeCard(const QVariantMap &r, const QVariantMap &show);
     QVariantMap showRow(int id);
     int showIdOf(const QString &type, int id);
@@ -280,6 +323,7 @@ private:
     QFileSystemWatcher m_fsWatcher;
     QTimer m_rescanTimer;
     QTimer m_changeTimer;
+    QPointer<CardList> m_gridList; // the Home grid's current list
     QTimer m_metaStatusTimer;
     bool m_scanning = false;
     bool m_rescanPending = false;
@@ -292,6 +336,13 @@ private:
         QStringList otherRoots;
     };
     CardCache m_cards[2]; // [0] shown, [1] hidden.
+    // The cards name pictures at a size (image://art): after a size change they are built again.
+    void forgetCards()
+    {
+        for (CardCache &c : m_cards)
+            c.writes = ~quint64(0);
+        scheduleChanged();
+    }
     // Cached by path and guessed year: each card rebuild asks again for every unidentified file.
     QHash<QString, bool> m_homeVideo;
     // Parts of one film share a TMDB id, or the title and year when unidentified. Different films stay separate.
@@ -326,12 +377,12 @@ private:
     QString m_framesDir;
     QString m_imagesDir;
     QString m_previewsDir;
-    QTimer m_upkeepTimer;
     QThreadPool m_framePool;
     QFutureWatcher<bool> m_frameWatcher;
     int m_frameId = 0;
+    QList<int> m_frameWanted; // asked for by the screen, taken before the rest
     QString m_frameFile;
-    int m_framesDone = 0;
+    mutable QHash<QString, QString> m_localUrls; // cleared when a frame is taken or a scan applied (files may have changed)
     bool m_playing = false;
     QThreadPool m_chapterPool;
     QSet<QString> m_chapterPending;

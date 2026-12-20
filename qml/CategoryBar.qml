@@ -21,7 +21,7 @@ FocusScope {
         width: parent.width
         height: Theme.px(68)
         y: catBar.page.browsing ? catBar.edgeRoom : 0
-        Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.travelSlow); easing.type: Easing.OutCubic } }
     }
 
     // Frosted while browsing: the grid shows through, blurred. The grid starts at the bar's top, so the bar's area in it is its own size.
@@ -30,7 +30,7 @@ FocusScope {
         sourceItem: catBar.blurSource
         sourceRect: Qt.rect(0, 0, catBar.width, catBar.height)
         opacity: catBar.page.browsing ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 300 } }
+        Fade on opacity { duration: Theme.dur.fadeSlow }
     }
     MouseArea {
         anchors.fill: parent
@@ -95,13 +95,10 @@ FocusScope {
                 sel: catBar.page.category === modelData.k
                 lit: sel && tabsFocus.activeFocus
                 selFill: catBar.page.browsing
-                hovered: tabMouse.containsMouse && app.hoverAt(tabMouse)
                 pressedLook: tabMouse.pressedLook
                 caps: true
-                chip: true   // the number in its own solid chip, as on season tabs: readable over any backdrop
-                fontSize: Theme.fontBody
-                height: Theme.controlH
-                padding: Theme.space(44)
+                implicitHeight: Theme.controlH
+                sidePadding: Theme.space(22)
                 // Hold A on the lit tab, or press and hold it: the accent
                 // draws round the pill and Sort & filter opens.
                 HoldRing {

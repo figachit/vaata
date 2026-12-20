@@ -72,6 +72,11 @@ ScriptRunner::ScriptRunner(const QStringList &steps, KeyInjector *keys, QQmlAppl
                  qInfo().noquote() << "focus:" << chain.join(" < ");
              }
          }},
+        {"resize",
+         [this](const QString &arg) {
+             if (QQuickWindow *w = window())
+                 w->resize(arg.section(' ', 0, 0).toInt(), arg.section(' ', 1, 1).toInt());
+         }},
         {"shot",
          [this](const QString &arg) {
              if (QQuickWindow *w = window())

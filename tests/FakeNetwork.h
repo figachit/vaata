@@ -17,7 +17,7 @@ struct FakeResponse {
 
 class FakeReply : public QNetworkReply {
 public:
-    FakeReply(const QNetworkRequest &req, const FakeResponse &r, QObject *parent)
+    FakeReply(const QNetworkRequest &req, const FakeResponse &r, const QByteArray &retryAfter, QObject *parent)
         : QNetworkReply(parent)
         , m_body(r.body)
     {
@@ -26,6 +26,8 @@ public:
         setOperation(QNetworkAccessManager::GetOperation);
         open(ReadOnly | Unbuffered);
         setAttribute(QNetworkRequest::HttpStatusCodeAttribute, r.status);
+        if (r.status == 429 && !retryAfter.isEmpty())
+            setRawHeader("Retry-After", retryAfter);
         if (r.error != NoError)
             setError(r.error, QStringLiteral("fake error"));
     }
@@ -57,6 +59,7 @@ class FakeNam : public QNetworkAccessManager {
 public:
     std::function<FakeResponse(const QNetworkRequest &)> handler = [](const QNetworkRequest &) { return FakeResponse{}; };
     bool hold = false;
+    QByteArray retryAfter; // the Retry-After header of a 429 answer, in seconds; none when empty
     QList<QNetworkRequest> requests; // in the order they were made
     // Replies that haven't been answered yet (hold = true).
     int pending() const { return int(m_held.size()); }
@@ -72,7 +75,7 @@ protected:
     QNetworkReply *createRequest(Operation, const QNetworkRequest &req, QIODevice *) override
     {
         requests.append(req);
-        auto *reply = new FakeReply(req, handler(req), this);
+        auto *reply = new FakeReply(req, handler(req), retryAfter, this);
         if (hold)
             m_held.append(reply);
         else

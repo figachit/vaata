@@ -6,13 +6,40 @@ QtObject {
     property real scale: 1.0
     function px(v) { return Math.round(v * scale) }
 
-    readonly property color bg: "#0B0D11"
-    readonly property color surface: "#161A21"
-    readonly property color surfaceHi: "#222833"
-    readonly property color text: "#F2F4F7"
+    // Colour roles, as Material 3 (the source of truth); the shorter names below are what the screens use. QML reads a
+    // name starting "on" and a capital as a signal handler, so Material's onSurface and onPrimary are surfaceInk and primaryInk.
+    readonly property color surfaceContainerLowest: "#0B0D11"   // the page
+    readonly property color surfaceContainerLow: "#161A21"      // panels and dialogs
+    readonly property color surfaceContainerHigh: "#222833"     // raised cards, menus
+    readonly property color surfaceContainerHighest: Qt.tint(surfaceContainerHigh, Qt.rgba(1, 1, 1, 0.08))
+    readonly property color surfaceInk: "#F2F4F7"
+    readonly property color surfaceInkVariant: highContrast ? surfaceInk : "#A3ACB9"
+    readonly property color outline: Qt.rgba(1, 1, 1, highContrast ? 0.28 : 0.12)
+    readonly property color primary: accentEntry(accentName).c
+    readonly property color primaryInk: contrast(accentInk, primary) >= contrast("white", primary) ? accentInk : "white"
+    readonly property color error: "#E5484D"
+    // State layers (Material): the content colour laid over a container at an opacity by state. Focus is not a layer
+    // here: it is the white pill (or the row fill), which a controller needs to see from the couch.
+    function stateOpacity(look) {
+        return look === "hover" ? 0.08 : look === "clickFocus" || look === "pressed" || look === "pointerPressed" ? 0.10
+             : look === "dragged" ? 0.16 : 0
+    }
+    // The layer drawn over the base (source-over). Qt.tint would mix in the RGB of a transparent base, black, and darken.
+    function layered(base, on, look) {
+        const a = stateOpacity(look), b = Qt.color(base), c = Qt.color(on)
+        if (a === 0) return b
+        const outA = a + b.a * (1 - a)
+        const mix = (x, y) => (x * a + y * b.a * (1 - a)) / outA
+        return Qt.rgba(mix(c.r, b.r), mix(c.g, b.g), mix(c.b, b.b), outA)
+    }
+
+    readonly property color bg: surfaceContainerLowest
+    readonly property color surface: surfaceContainerLow
+    readonly property color surfaceHi: surfaceContainerHigh
+    readonly property color text: surfaceInk
     // High contrast (Settings, Appearance): each text level steps up one, lines and the focus ring get stronger, shading over art darker.
     property bool highContrast: false
-    readonly property color textDim: highContrast ? text : "#A3ACB9"
+    readonly property color textDim: surfaceInkVariant
     // A notch brighter than textDim, for body text read over artwork (descriptions).
     readonly property color textSoft: highContrast ? text : "#BEC5CF"
     // 5.4:1 on bg, 4.8:1 on surface: small metadata and captions use it.
@@ -31,11 +58,11 @@ QtObject {
         for (let i = 0; i < accents.length; ++i) if (accents[i].k === k) return accents[i]
         return accents[0]
     }
-    readonly property color accent: accentEntry(accentName).c
+    readonly property color accent: primary
     // Text on accent-coloured surfaces: whichever of dark or white has the
     // higher contrast with the accent (dark for all the current accents).
     readonly property color accentInk: "#1A1205"
-    readonly property color accentText: contrast(accentInk, accent) >= contrast("white", accent) ? accentInk : "white"
+    readonly property color accentText: primaryInk
 
     // WCAG relative luminance and contrast ratio.
     function luminance(c) {
@@ -47,8 +74,37 @@ QtObject {
         let la = luminance(a), lb = luminance(b)
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
     }
-    readonly property color danger: "#E5484D"        // red text and icons
+    readonly property color danger: error            // red text and icons
     readonly property color dangerFill: "#D13438"    // filled buttons: white label at 4.9:1
+    // A button's colours by tone, derived from one base colour each (as Android derives its roles from a seed): the
+    // focused pill (container), its label (on), and pressed, the pill a step darker, or lighter where darker would leave
+    // the label under 4.5:1 (a dark label on a mid accent). tst_theme checks every accent.
+    function toneRoles(tone) {
+        const c = tone === "accent" ? accent : tone === "danger" ? dangerFill : text
+        const on = tone === "accent" ? accentText : tone === "danger" ? "white" : bg
+        const darker = Qt.tint(c, Qt.rgba(0, 0, 0, 0.15))
+        return { container: c, on: on, rest: tone === "danger" ? danger : text,
+                 pressed: contrast(on, darker) >= 4.5 ? darker : Qt.tint(c, Qt.rgba(1, 1, 1, 0.2)) }
+    }
+    // A checked (on) button: its tone's own tint behind a label in that colour, as Android marks a selected chip; focused
+    // or pressed it is the tone's pill. Neutral's colour is white: its wash is stronger, past the white hover (0.24) and
+    // clicked (0.16) fills. Alpha by state: rest, hover or clicked, disabled.
+    function checkedTone(tone) { return tone === "danger" || tone === "accent" ? tone : "neutral" }
+    function toneBase(tone) { return tone === "danger" ? danger : tone === "accent" ? accent : text }
+    function checkedFill(look, tone) {
+        const a = Qt.color(toneBase(tone))
+        const n = checkedTone(tone) === "neutral"
+        return Qt.rgba(a.r, a.g, a.b, look === "disabled" ? (n ? 0.12 : 0.08)
+                                    : look === "hover" || look === "pointerPressed" || look === "clickFocus" ? (n ? 0.42 : 0.26)
+                                    : (n ? 0.34 : 0.16))
+    }
+    // Its label: the tone's colour, lightened until it reads (4.5:1) on the strongest tint.
+    function checkedText(tone) {
+        const on = Qt.tint(bg, checkedFill("hover", tone))
+        let c = Qt.color(toneBase(tone))
+        for (let i = 0; i < 8 && contrast(c, on) < 4.5; ++i) c = Qt.tint(c, Qt.rgba(1, 1, 1, 0.25))
+        return c
+    }
     readonly property color good: "#46A758"
     readonly property color scrim: highContrast ? "#EB0B0D11" : "#CC0B0D11"
 
@@ -63,7 +119,7 @@ QtObject {
     // Notices floating over artwork (top left of Home): dark glass that
     // still shows on a dark backdrop.
     readonly property color glass: Qt.rgba(surfaceHi.r, surfaceHi.g, surfaceHi.b, 0.78)
-    readonly property color hairline: Qt.rgba(1, 1, 1, highContrast ? 0.28 : 0.12)      // thin borders on dark panels
+    readonly property color hairline: outline        // thin borders on dark panels
     readonly property color inkOnLight: Qt.rgba(0, 0, 0, 0.6)     // secondary text on a lit (light) pill
     readonly property color dimVideo: "#99000000"                  // over the video, under a dialog
     readonly property color textShadow: "#60000000"                // raised text over artwork
@@ -124,6 +180,16 @@ QtObject {
     readonly property int fontDisplay: fs(46, 0.5)        // names without a logo, big digits
     // Letter spacing for all-caps labels, which read cramped without it.
     readonly property real capsSpacing: px(1)
+    // Text roles (Label's `role`): size, weight, tracking and default colour, as Material's type scale. A screen picks a
+    // role instead of setting the font by hand; colour and weight may still be set where a state needs it.
+    readonly property var type: ({
+        display: { size: fontDisplay, weight: Font.Bold, spacing: displaySpacing(fontDisplay), color: text },
+        page: { size: fontPage, weight: Font.Bold, spacing: displaySpacing(fontPage), color: text },
+        title: { size: fontTitle, weight: Font.DemiBold, spacing: displaySpacing(fontTitle), color: text },
+        body: { size: fontBody, weight: Font.Normal, spacing: 0, color: text },
+        caption: { size: fontCaption, weight: Font.Normal, spacing: 0, color: textDim },
+        caps: { size: fontCaption, weight: Font.DemiBold, spacing: capsSpacing, color: textDim }
+    })
     // Large text reads too loose at Inter's default spacing: tighten it by
     // 2% of the size (Inter's own size-specific tracking is about -0.02 em
     // from 22 px up). Body and smaller text stay at 0.
@@ -157,13 +223,17 @@ QtObject {
     readonly property int gutter: even(Math.max(space(48), safeX))
     // Where content starts below the top edge. Button hints stay at the edge: on-demand help, not content.
     readonly property int edgeTop: even(Math.max(space(32), safeY))
-    readonly property int radius: px(8)
+    // Corner radii (Material 3's shape scale, from the sizes the app already used). A pill is height / 2.
+    readonly property var shape: ({ xs: px(4), sm: px(8), md: px(12), lg: px(16) })
+    readonly property int radius: shape.sm
     // Covers and artwork: a hint of rounding. Their rings and hold outlines sit 3 px outside, at this + 3.
-    readonly property int coverRadius: px(4)
+    readonly property int coverRadius: shape.xs
     // The focused row of a list (Settings, panels, pickers): a fill, with the text left as it is. High contrast adds a light 2 px ring inside its edge, since the fill alone is faint. A row selected while focus is elsewhere, and a hovered one, stay dimmer than the focused row.
     readonly property color fillRow: Qt.rgba(1, 1, 1, 0.14)
-    readonly property color fillRowSelected: fillSubtle
-    readonly property color fillRowHover: Qt.rgba(1, 1, 1, 0.05)
+    // Hover, a click's focus and a press are state layers of the text colour (focus by keys is fillRow).
+    readonly property color fillRowSelected: layered("transparent", surfaceInk, "clickFocus")
+    readonly property color fillRowHover: layered("transparent", surfaceInk, "hover")
+    readonly property color fillRowPressed: layered(fillRow, surfaceInk, "pressed")
     readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)
     readonly property int ringRowWidth: highContrast ? even(px(2)) : 0
     // Settings rows get more room on bigger screens: 0 compact (a handheld), 1 comfortable (a TV up to about 1080p), 2 roomy (above). Main sets it.
@@ -174,6 +244,29 @@ QtObject {
     readonly property int formRowSpacing: pad([2, 4, 4][density])            // between label and help
     readonly property int navRowH: controlH + pad([2, 10, 16][density])      // a Settings category
     readonly property int anim: 90   // focus and state changes: quick enough to keep up with the D-pad
+    // Durations in ms, named by what the motion is for (as Material 3 names its springs); two intents may share a value.
+    // Leaving is quicker than arriving; small things are quicker than surfaces. `feedback` is `anim`. The Home backdrop
+    // and title timeline has its own beats (below).
+    readonly property var dur: ({
+        feedback: 90,      // colour or opacity on focus, hover, press
+        exitQuick: 100,    // small things leaving (a badge, a popup)
+        exit: 120,         // surfaces leaving (a dialog, a panel, a page's content)
+        enterQuick: 150,   // small things arriving or shifting
+        enter: 180,        // surfaces arriving (a page, a dialog, the player's controls)
+        change: 200,       // part of a screen changing in place (a size, a margin, a small fade)
+        cursor: 120,       // the highlight moving in a list of rows
+        cursorWide: 200,   // the highlight moving over covers or chapters
+        scroll: 150,       // a view scrolling to the focus
+        slide: 220,        // content swapped sideways (a tab, a season)
+        travel: 250,       // a bar or card sliding into place
+        fade: 250,         // a whole layer fading
+        fadeSlow: 300,     // a big layer fading (the backdrop)
+        travelSlow: 300,   // layout moving (the grid, Home's hero)
+        entrance: 450,     // a page's hero arriving (the title page)
+        stagger: 60,       // the step between parts that arrive one after another
+        spin: 900,         // one turn of a spinner, one sweep of a shine
+        pulse: 1400        // one breath of a placeholder
+    })
     // How long A (or a press) is held to open a title's menu instead of the title.
     readonly property int holdTime: 550
     // The hold ring starts after this, so a tap does not flash it; a mouse click lasts longer than a key tap, so it waits longer.
@@ -190,6 +283,18 @@ QtObject {
     // Settings → Reduce motion: things that travel change in place. move(ms) is the duration for motion that travels, 0 when reduced.
     property bool reduceMotion: false
     function move(ms) { return reduceMotion ? 0 : ms }
+    // Material 3 spring tokens (stiffness, damping ratio) for `Spring`. Spatial motion (size, position, scale) may overshoot a
+    // little; effects (opacity, color) never do. Damping 0.9 is the calm default: a list must not wobble. `spatialFast` is
+    // the playful one, for small things that answer a press.
+    readonly property var spatial: ({ stiffness: 380, damping: 0.9 })
+    readonly property var spatialFast: ({ stiffness: 800, damping: 0.6 })
+    readonly property var spatialSlow: ({ stiffness: 200, damping: 0.9 })
+    readonly property var effects: ({ stiffness: 1600, damping: 1 })
+    readonly property var effectsFast: ({ stiffness: 3800, damping: 1 })
+    // Modals, counted as they are asked for (Modal keeps them): one that opens as another closes takes its place
+    // without a fade, so the backdrop stays up.
+    property int modalsOpen: 0
+    property double modalClosedAt: 0
     // Confident arrival for entrances (close to cubic-bezier(0.16, 1, 0.3, 1)).
     readonly property int enterEasing: Easing.OutQuint
     // One timeline for content that changes together (Home's backdrop and its title text). Focus feedback stays separate and immediate (anim).
@@ -205,38 +310,82 @@ QtObject {
         return Qt.hsla(h / 360, 0.45, 0.28, 1)
     }
 
-    // Keeps a ListModel of {uid} in step with a JS array. Delegates read their data by index, so when only values change the view keeps its delegates, focus and scroll. Returns true when the model was rebuilt.
+    // The width a cover's picture is decoded at: a little over its size on screen, in whole pixels. Every Image of one
+    // picture must ask the very same size to share it (ArtKeeper), and compiled and plain QML turn 172.5 into a pixel
+    // differently, so it is never fractional.
+    function coverDecodeWidth(shown, devicePixelRatio) { return Math.ceil(shown * 1.15 * devicePixelRatio) }
+
+    // Keeps a ListModel of {uid} in step with a JS array. Delegates read their data by index, so when only values change the view keeps its delegates, focus and scroll. Titles that come or go (a filter) are inserted or removed alone, so the covers that stay are not rebuilt (they would blink); another order rewrites the keys in place. Returns true when the model changed.
     function syncKeys(model, arr, keyFn) {
-        let same = model.count === arr.length
-        for (let i = 0; same && i < arr.length; ++i)
-            if (model.get(i).uid !== keyFn(arr[i])) same = false
-        if (same)
-            return false
+        return syncKeyList(model, arr.map(keyFn))
+    }
+    // The same from the keys alone (a CardList has them without converting its cards).
+    // A whole new list (another tab): one reset is cheaper than matching a thousand keys, and the view starts at the top anyway.
+    function resetKeyList(model, want) {
         model.clear()
-        // One append for all rows: views then rebuild once, not per row.
-        model.append(arr.map(function(c) { return { uid: keyFn(c) } }))
+        model.append(want.map(function(u) { return { uid: u } }))
+    }
+    function syncKeyList(model, want) {
+        const have = []
+        for (let i = 0; i < model.count; ++i) have.push(model.get(i).uid)
+        if (have.length === want.length && have.every(function(u, i) { return u === want[i] }))
+            return false
+        const inHave = new Set(have), inWant = new Set(want)
+        const kept = have.filter(function(u) { return inWant.has(u) })
+        const stays = want.filter(function(u) { return inHave.has(u) })
+        if (kept.length === stays.length && kept.every(function(u, i) { return u === stays[i] })) {
+            // Same order: take out what went, then put each new title in its place.
+            for (let i = have.length - 1; i >= 0; --i)
+                if (!inWant.has(have[i])) model.remove(i)
+            for (let i = 0; i < want.length; ++i)
+                if (i >= model.count || model.get(i).uid !== want[i]) model.insert(i, { uid: want[i] })
+            return true
+        }
+        for (let i = 0; i < want.length; ++i) {
+            if (i >= model.count) model.append({ uid: want[i] })
+            else if (model.get(i).uid !== want[i]) model.setProperty(i, "uid", want[i])
+        }
+        if (model.count > want.length) model.remove(want.length, model.count - want.length)
         return true
     }
     // syncKeys for a view: after a rebuild the view keeps its place, by key, or by position when that key is gone.
-    function syncView(view, model, arr, keyFn) {
+    function syncView(view, model, arr, keyFn) { return syncViewKeys(view, model, arr.map(keyFn)) }
+    function syncViewKeys(view, model, want) {
         const was = view.currentIndex
         const keep = was >= 0 && was < model.count ? model.get(was).uid : ""
-        if (!syncKeys(model, arr, keyFn)) return false
-        let at = -1
-        for (let j = 0; keep !== "" && at < 0 && j < arr.length; ++j)
-            if (keyFn(arr[j]) === keep) at = j
-        view.currentIndex = arr.length === 0 ? -1 : at >= 0 ? at : Math.max(0, Math.min(was, arr.length - 1))
+        if (!syncKeyList(model, want)) return false
+        const at = keep === "" ? -1 : want.indexOf(keep)
+        view.currentIndex = want.length === 0 ? -1 : at >= 0 ? at : Math.max(0, Math.min(was, want.length - 1))
         return true
+    }
+    // A grid or list starts again from its first title, at once (not scrolled there): after a filter or a sort, where the old place means nothing.
+    function toStart(view) {
+        atOnce(view, function() {
+            view.currentIndex = view.count > 0 ? 0 : -1
+            view.contentY = view.originY - view.topMargin
+        })
+    }
+    // Runs f with the view's glide off. A FocusList says so with `jumping`, which keeps its duration bound to Reduce motion.
+    function atOnce(view, f) {
+        if (view.jumping !== undefined) {
+            view.jumping = true
+            f()
+            view.jumping = false
+            return
+        }
+        const duration = view.highlightMoveDuration
+        view.highlightMoveDuration = 0
+        f()
+        view.highlightMoveDuration = duration
     }
     // Shows tile `index` `at` pixels from the list's left, clamped to its ends, at once. positionViewAtIndex ignores the list's margins, so it cannot be used.
     function placeAt(list, index, tileW, count, at) {
-        const duration = list.highlightMoveDuration
-        list.highlightMoveDuration = 0
-        list.currentIndex = index
-        const step = tileW + list.spacing
-        const span = count * step - list.spacing
-        list.contentX = Math.max(-list.leftMargin, Math.min(index * step - at, span + list.rightMargin - list.width))
-        list.highlightMoveDuration = duration
+        atOnce(list, function() {
+            list.currentIndex = index
+            const step = tileW + list.spacing
+            const span = count * step - list.spacing
+            list.contentX = Math.max(-list.leftMargin, Math.min(index * step - at, span + list.rightMargin - list.width))
+        })
     }
     function cardKey(c) { return c.type + ":" + c.id }
     // The value after (dir 1) or before (dir -1) `value` in `list`, wrapping:
@@ -244,6 +393,23 @@ QtObject {
     function cycle(list, value, dir) {
         let i = list.indexOf(value)
         return list[(i + dir + list.length) % list.length]
+    }
+
+    // One typed character that starts a search: a letter or a digit. Cased scripts by their case; scripts without case
+    // (Chinese, Japanese, Korean) by their blocks, as this JavaScript has no Unicode letter class.
+    function startsSearch(t) {
+        if (t.length !== 1) return false
+        const c = t.charCodeAt(0)
+        return t.toLowerCase() !== t.toUpperCase() || (t >= "0" && t <= "9") || (c >= 0x3041 && c <= 0x9fff && c !== 0x30fb)
+            || (c >= 0xac00 && c <= 0xd7a3) || (c >= 0xf900 && c <= 0xfaff)
+    }
+
+    // A count in a narrow column: 999, 57k, 1.2M, 99M (one decimal below 10M).
+    function shortCount(n) {
+        if (n < 1000) return String(n)
+        if (Math.round(n / 1000) < 1000) return Math.round(n / 1000) + "k"
+        const m = n / 1000000
+        return (m < 9.95 ? String(Math.round(m * 10) / 10) : String(Math.round(m))) + "M"
     }
 
     function formatSize(bytes) {

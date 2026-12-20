@@ -3,12 +3,27 @@ import QtQuick.Controls as QQC
 
 Window {
     id: app
-    width: 1280
-    height: 800
-    visible: true
+    // Fullscreen starts at the screen's size: laid out at another size while hidden, the first screen would lay out (and
+    // decode its pictures) again once shown.
+    readonly property bool startsFull: startFullScreen && settings.fullscreen
+    width: startsFull ? Screen.width : 1280
+    height: startsFull ? Screen.height : 800
     color: Theme.bg
     title: appName
-    visibility: startFullScreen && settings.fullscreen ? Window.FullScreen : Window.Windowed
+    // Hidden until the first screen's pictures are decoded (see `opened`), so it opens complete, not on placeholders.
+    visibility: !opened ? Window.Hidden : startsFull ? Window.FullScreen : Window.Windowed
+    property bool opened: false
+    // Opens once no picture on screen has been loading for two ticks in a row, or after 400 ms whatever is left: the
+    // pictures are on disk, so this is the time to decode them, a moment Steam's own loading screen covers on the Deck.
+    property int quietTicks: 0
+    Timer {
+        interval: 30; repeat: true; running: !app.opened
+        onTriggered: {
+            app.quietTicks = ArtKeeper.pending === 0 ? app.quietTicks + 1 : 0
+            if (app.quietTicks >= 2) app.opened = true
+        }
+    }
+    Timer { interval: 400; running: !app.opened; onTriggered: app.opened = true }
 
     // Player volume, kept between videos for this session.
     property real volume: 100
@@ -26,7 +41,7 @@ Window {
     Timer {
         id: coverSizeTimer
         interval: 1500; running: true
-        onTriggered: library.setCoverWidth(Math.ceil(coverSizer.coverWidth * 1.15 * Screen.devicePixelRatio))
+        onTriggered: library.setCoverWidth(Theme.coverDecodeWidth(coverSizer.coverWidth, Screen.devicePixelRatio))
     }
     Connections { target: coverSizer; function onCoverWidthChanged() { coverSizeTimer.restart() } }
     Binding { target: Theme; property: "scale"; value: Math.max(0.6, Math.min(app.width / 1280, app.height / 800)) }
@@ -42,8 +57,19 @@ Window {
     Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close", Theme.scale) }
     Binding { target: Theme; property: "textScale"; value: displayInfo.textScaleFor(app.distance, settings.textSize) }
 
-    // Always the title page; an episode opens its show's, on that episode.
-    function openCard(card) { stack.push(detailsComp, { type: card.type, itemId: card.id }) }
+    // The title page; an episode opens its show's, on that episode. A file nothing identified (a phone video in Other) has no
+    // page worth opening: it plays, from where it stopped (its menu, hold A, has Identify and File info).
+    function openCard(card) {
+        if (card.playsDirectly === true) {
+            const d = library.details("movie", card.id)
+            if (d.playId > 0) {
+                const at = library.playInfo(d.playId).position || 0
+                startPlayer(d.playId, at > 30 ? at : 0)
+                return
+            }
+        }
+        stack.push(detailsComp, { type: card.type, itemId: card.id })
+    }
     function openDetails(type, id) { stack.push(detailsComp, { type: type, itemId: id }) }
     function openSearch(text) { stack.push(searchComp, { initialText: text || "" }) }
     // rowId: a Settings row to open on, such as "tmdbKey".
@@ -127,13 +153,16 @@ Window {
     function openTrailer(key, title, logo) { stack.push(trailerComp, { youtubeKey: key, title: title, logo: logo || "" }) }
     function openHidden() { stack.push(hiddenComp) }
     function openRemoved() { stack.push(removedComp) }
+    function openGallery() { stack.push(galleryComp) }
     function openArtwork(type, id, title) { stack.push(artworkComp, { type: type, itemId: id, title: title }) }
 
     // Title, episode and file menus: TitleActions.
     TitleActions { id: actions }
     // Confirmation, file info and the page stack, for the files that need them. Reached through `app`.
     function confirm(title, message, choices, onCancel, opts) { dialog.open(title, message, choices, onCancel, opts) }
-    function openFileInfo(title, info) { fileInfoDialog.open(title, info) }
+    function openFileInfoLoading(title) { fileInfoDialog.openLoading(title) }
+    // Fills the dialog that is waiting for the probe; one the user already closed stays closed.
+    function openFileInfo(title, info) { if (fileInfoDialog.loading) fileInfoDialog.open(title, info) }
     // Back when the page on top is a title's own page and the title was just removed. Focus goes to the page on top when a dialog's target is gone.
     function focusPage() { if (stack.currentItem) stack.currentItem.forceActiveFocus() }
     function leaveTitlePage() {
@@ -141,7 +170,7 @@ Window {
         // Any page can be on top, so this is a dynamic lookup.
         if (cur && cur.itemId !== undefined && stack.depth > 1) back() // qmllint disable missing-property
     }
-    function titleMenu(card, fromDetails) { actions.titleMenu(card, fromDetails) }
+    function titleMenu(card, fromDetails, fromFeatured) { actions.titleMenu(card, fromDetails, fromFeatured) }
     function seasonMenu(showId, showTitle, season) { actions.seasonMenu(showId, showTitle, season) }
     function episodeMenu(ep) { actions.episodeMenu(ep) }
 
@@ -273,16 +302,16 @@ Window {
         pushEnter: Transition {
             SequentialAnimation {
                 PropertyAction { property: "layer.enabled"; value: true }
-                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dur.enter }
                 PropertyAction { property: "layer.enabled"; value: false }
             }
         }
-        pushExit: Transition { PauseAnimation { duration: 180 } }
+        pushExit: Transition { PauseAnimation { duration: Theme.dur.enter } }
         popEnter: Transition { PropertyAction { property: "opacity"; value: 1 } }
         popExit: Transition {
             SequentialAnimation {
                 PropertyAction { property: "layer.enabled"; value: true }
-                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 180 }
+                NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.dur.enter }
                 PropertyAction { property: "layer.enabled"; value: false }
             }
         }
@@ -290,6 +319,8 @@ Window {
 
     // Where RoundedImage's shared corner masks live (MaskPool).
     Item { id: maskHolder; width: 0; height: 0; Component.onCompleted: MaskPool.holder = maskHolder }
+    // Where the pictures already shown are held decoded (ArtKeeper).
+    Item { id: artHolder; width: 0; height: 0; Component.onCompleted: ArtKeeper.holder = artHolder }
     Component { id: homeComp; Home {} }
     Component { id: detailsComp; Details {} }
     Component { id: searchComp; Search {} }
@@ -301,6 +332,7 @@ Window {
     Component { id: hiddenComp; HiddenTitles {} }
     Component { id: removedComp; RemovedTitles {} }
     Component { id: artworkComp; ArtworkPicker {} }
+    Component { id: galleryComp; Gallery {} }
 
     ConfirmDialog { id: dialog }
     SetupWizard { id: setupWizard }
@@ -321,7 +353,8 @@ Window {
     Component.onCompleted: {
         keyInjector.hideCursor(true)
         // A fresh install starts with the setup; one that has folders or a key is marked done instead (AppSettings).
-        if (settings.shouldRunSetup()) Qt.callLater(openSetup)
+        if (startGallery) Qt.callLater(openGallery)   // kinazala --gallery
+        else if (settings.shouldRunSetup()) Qt.callLater(openSetup)
     }
 
     // Desktop Mode: KDE keeps an active fullscreen window above everything, including Steam's on-screen keyboard, which would then open hidden behind us. While it is open, drop to a maximised window.

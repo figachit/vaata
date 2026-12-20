@@ -1,3 +1,5 @@
+#include <utility>
+
 #include <QTest>
 
 #include "core/QrCode.h"
@@ -33,7 +35,7 @@ private slots:
     {
         const QString d = qr.pathData("http://10.0.0.2:5000/x");
         const int n = qr.modules("http://10.0.0.2:5000/x");
-        for (const auto &xy : {QPair{0, 0}, QPair{6, 0}, QPair{0, 6}, QPair{n - 1, 0}, QPair{0, n - 1}})
+        for (const auto &xy : {std::pair{0, 0}, std::pair{6, 0}, std::pair{0, 6}, std::pair{n - 1, 0}, std::pair{0, n - 1}})
             QVERIFY2(d.contains(QStringLiteral("M%1 %2h1v1h-1z").arg(xy.first).arg(xy.second)),
                      qPrintable(QStringLiteral("%1,%2").arg(xy.first).arg(xy.second)));
     }

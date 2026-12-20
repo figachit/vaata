@@ -4,7 +4,7 @@ import QtQuick
 // A grid of covers between the gutters, as Home, Search and Hidden titles show them. A or a click opens a title (opened(card)); holding it, ☰ or a long press shows its menu. With menuOnTap (Hidden titles) A shows the menu too. ▲ on the first row: upFromTop().
 GridView {
     id: grid
-    property var items: []          // the cards; the model only keys them (Theme.syncKeys)
+    property var items: []          // the cards, an array or a CardList; the model only keys them (Theme.syncKeys)
     property real span: 0           // the width between the gutters
     property bool menuOnTap: false
     property real cardOpacity: 1
@@ -33,8 +33,11 @@ GridView {
     preferredHighlightBegin: Theme.px(10)
     preferredHighlightEnd: height - Theme.px(10)
 
+    // The card at i: an array holds them, a CardList makes one when asked.
+    // A CardList has a count; an array (or a C++ list, which isn't a JS Array) is indexed.
+    function cardAt(i) { return !items ? undefined : items.count !== undefined ? items.at(i) : items[i] }
     function activate(i) {
-        let c = items[i]
+        let c = cardAt(i)
         if (!c) return
         if (menuOnTap) app.titleMenu(c)
         else opened(c)
@@ -53,13 +56,13 @@ GridView {
         id: hold
         scope: grid
         onTap: grid.activate(grid.currentIndex)
-        onHeld: if (grid.items[grid.currentIndex]) app.titleMenu(grid.items[grid.currentIndex])
+        onHeld: { const c = grid.cardAt(grid.currentIndex); if (c) app.titleMenu(c) }
     }
     Keys.onReturnPressed: (e) => hold.pressed(e)
     Keys.onEnterPressed: (e) => hold.pressed(e)
     Keys.onReleased: (e) => hold.keyReleased(e)
     Keys.onPressed: (e) => {
-        let c = grid.items[grid.currentIndex]
+        let c = grid.cardAt(grid.currentIndex)
         if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) { app.titleMenu(c); e.accepted = true }
     }
 
@@ -76,7 +79,7 @@ GridView {
             artWidth: grid.layout.coverWidth
             artHeight: grid.layout.coverHeight
             showLabel: grid.layout.labels
-            card: grid.items[cell.index] || ({})
+            card: grid.cardAt(cell.index) || ({})
             showNew: grid.showNew
             showFavorite: grid.showFavorite
             newWord: false
@@ -94,7 +97,7 @@ GridView {
             clickText: qsTr("Open")
             holdText: qsTr("More options")
             onClicked: { grid.currentIndex = cell.index; grid.forceActiveFocus(); grid.activate(cell.index) }
-            onHeld: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(grid.items[cell.index]) }
+            onHeld: { grid.currentIndex = cell.index; grid.forceActiveFocus(); app.titleMenu(grid.cardAt(cell.index)) }
         }
     }
 }

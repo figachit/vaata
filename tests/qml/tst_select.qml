@@ -35,6 +35,18 @@ TestCase {
         other.forceActiveFocus()
     }
 
+    // One row past the limit can't be hinted (no edge fade for a small overflow), so it is shown, not scrolled away.
+    function test_oneRowOverShowsAll() {
+        make({ model: ["A", "B", "C", "D", "E", "F", "G"], currentIndex: 6 })
+        open()
+        compare(list().contentY + list().originY >= -1 && list().height >= list().contentHeight - 1, true)
+    }
+    function test_longerListScrolls() {
+        make({ model: ["A", "B", "C", "D", "E", "F", "G", "H"], currentIndex: 0 })
+        open()
+        verify(list().height < list().contentHeight)
+    }
+
     function test_pillShowsValue() {
         make()
         compare(select.displayText, "Large")

@@ -23,17 +23,15 @@ Rectangle {
     color: Theme.surfaceHi
     opacity: 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 200 } }
+    Fade on opacity { duration: Theme.dur.change }
     // Arrives from the top edge it sits under; leaves with a plain fade.
     transform: Translate { id: drop }
-    NumberAnimation { id: dropAnim; target: drop; property: "y"; from: -Theme.px(10); to: 0; duration: 260; easing.type: Theme.enterEasing }
+    NumberAnimation { id: dropAnim; target: drop; property: "y"; from: -Theme.px(10); to: 0; duration: Theme.dur.travel; easing.type: Theme.enterEasing }
 
-    Text {
+    Label {
         id: label
+        role: "body"
         anchors.centerIn: parent
-        color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontBody
     }
     Timer { id: hideTimer; interval: 2600; onTriggered: root.opacity = 0 }
 }

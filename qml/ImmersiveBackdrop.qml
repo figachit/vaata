@@ -1,6 +1,6 @@
 import QtQuick
 
-// Full-screen backdrop of the immersive list (Home) and the title page, for the focused title. Titles without fanart get an aurora in their card colour. Two layers cross-fade so focus moves do not flash.
+// Full-screen backdrop of the immersive list (Home) and the title page, for the focused title. Titles with nothing to show get the dot screen. Two layers cross-fade so focus moves do not flash.
 Item {
     id: root
     property var card: null
@@ -28,6 +28,25 @@ Item {
     }
     Timer { id: arriveTimer; interval: 300; onTriggered: root.announce() }
 
+    readonly property int decodeWidth: Math.max(1280, root.width * Screen.devicePixelRatio)
+    // Backdrops of the titles next to the focused one, decoded now (and fetched, if not yet), so moving to them never waits.
+    // The same source, width and fill as a layer's picture: the pixmap cache then hands it over as is.
+    property var ahead: []
+    Item {
+        visible: false
+        Repeater {
+            model: root.ahead
+            Image {   // never on screen
+                required property string modelData
+                source: modelData
+                asynchronous: true
+                fillMode: Image.PreserveAspectCrop
+                sourceSize.width: root.decodeWidth
+                onStatusChanged: if (status === Image.Ready) ArtKeeper.keep(source, root.decodeWidth, -1, fillMode)
+            }
+        }
+    }
+
     property bool flip: false
     // The first backdrop of a page appears at once (it's usually the image
     // the previous page already showed); later changes cross-fade.
@@ -46,12 +65,20 @@ Item {
         let c = root.card
         root.pending = c
         const src = c ? (c.fanart || c.still || "") : ""
-        // Also when there is a picture: the aurora stands in if it fails to load.
+        // Also when there is a picture: the dot screen stands in if it fails to load.
         const tint = c ? Theme.tint(c.title || "") : "transparent"
+        const alts = c ? [c.poster || "", c.frame || ""] : []
+        const waiting = !!c && c.framePending === true
         const front = root.flip ? b : a
-        if (front.src === src && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
+        // The cover and frame are stand-ins, drawn only while there is no backdrop: another address of the same cover (a
+        // new poster size after a window resize) is no change when the backdrop itself is on screen.
+        const sameAlts = !front.noBackdrop || front.alts.join("|") === alts.join("|")
+        if (front.src === src && sameAlts && front.waiting === waiting && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
         const back = root.flip ? a : b
         back.tint = tint
+        back.alts = alts
+        back.waiting = waiting
+        back.frameItem = c && c.frameItem ? c.frameItem : 0
         back.src = src
         root.flip = !root.flip
         arriveTimer.restart()
@@ -77,12 +104,20 @@ Item {
         id: heroLayer
         property string src
         property color tint: "transparent"
+        property var alts: []      // the cover, then a frame of the video: blurred, when there is no backdrop (or it won't load)
+        property bool waiting: false   // none of them yet, but a frame can still be taken
+        property int frameItem: 0
         property bool front: false
-        readonly property bool aurora: tint.a > 0 && (src === "" || img.status === Image.Error)
-        readonly property bool shown: front && (aurora || img.status === Image.Ready)
+        readonly property bool noBackdrop: src === "" || img.status === Image.Error
+        // Waiting for a frame of the video: a plain dark layer, and the frame is asked for now. The dot screen only when the title has no picture at all and none can come.
+        readonly property bool loading: noBackdrop && soft.exhausted && waiting
+        readonly property bool dotScreen: tint.a > 0 && noBackdrop && soft.exhausted && !waiting
+        readonly property bool shown: front && (dotScreen || loading || img.shown || (noBackdrop && soft.ready))
+        onLoadingChanged: if (loading && front && frameItem > 0) library.requestFrame(frameItem)
+        onFrontChanged: if (loading && front && frameItem > 0) library.requestFrame(frameItem)
         anchors.fill: parent
         opacity: shown ? 1 : 0
-        Behavior on opacity { enabled: root.animated; NumberAnimation { duration: Theme.beatIn; easing.type: Easing.InOutSine } }
+        Fade on opacity { enabled: root.animated; duration: Theme.beatIn; easing: Easing.InOutSine }
 
         // Settle: the new picture arrives at 103% and eases to rest 1.5% toward the side focus moved to, like a camera stopping. The old one eases 1% the other way. Reduce motion: a plain cross-fade.
         property real zoom: 1
@@ -116,23 +151,30 @@ Item {
                 leave.restart()
             }
         }
-        Image {
+        Picture {
             id: img
+            failedLook: false   // the cover blurred, a frame, then the dot screen
             anchors.fill: parent
             source: heroLayer.src
             fillMode: Image.PreserveAspectCrop
             // Cropped from the top right, so the subject stays clear of the text on the left (Android TV's immersive list).
             horizontalAlignment: Image.AlignRight
             verticalAlignment: Image.AlignTop
-            asynchronous: true
             // Decode at screen size: sharp on a 4K TV, light on the Deck.
-            sourceSize.width: Math.max(1280, root.width * Screen.devicePixelRatio)
+            decodeWidth: root.decodeWidth
         }
+        SoftArt {
+            id: soft
+            anchors.fill: parent
+            sources: heroLayer.noBackdrop ? heroLayer.alts : []
+            visible: heroLayer.noBackdrop
+        }
+        Rectangle { anchors.fill: parent; color: Theme.surface; visible: heroLayer.loading }
         // Made only when shown: about 50 items, and most titles have art.
         Loader {
             anchors.fill: parent
-            active: heroLayer.aurora && heroLayer.opacity > 0
-            sourceComponent: Aurora { base: heroLayer.tint }
+            active: heroLayer.dotScreen && heroLayer.opacity > 0
+            sourceComponent: DotScreen { style: settings.emptyStyle }
         }
     }
     Layer { id: a; front: !root.flip }
@@ -156,6 +198,6 @@ Item {
         anchors.fill: parent
         color: Theme.bg
         opacity: root.dimmed ? root.dimLevel : 0
-        Behavior on opacity { NumberAnimation { duration: 300 } }
+        Fade on opacity { duration: Theme.dur.fadeSlow }
     }
 }

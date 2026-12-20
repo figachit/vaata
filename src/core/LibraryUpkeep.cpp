@@ -23,7 +23,6 @@ namespace {
 constexpr qint64 kDay = 24 * 3600;
 constexpr qint64 kRefreshAfter = 30 * kDay; // details and artwork of a title
 constexpr qint64 kRefreshOngoing = 7 * kDay; // a show still airing: new episodes, stills
-constexpr int kRefreshBatch = 5; // titles per round (every 10 minutes while idle)
 constexpr qint64 kKeepYoungFiles = 10 * 60; // an image may be on disk before its row points to it
 constexpr qint64 kPreviewDays = 2; // artwork picker thumbnails: only to open the picker again soon
 constexpr qint64 kChapterThumbDays = 30; // chapter thumbnails are made again when needed
@@ -49,16 +48,8 @@ bool Library::isOngoing(const QJsonObject &tv)
 
 void Library::setSeasonPoster(int showId, int season, const QString &tmdbPath)
 {
-    const QString url = TmdbClient::imageUrl(tmdbPath, posterSize());
-    if (url.isEmpty())
-        return;
-    ++m_metaPending;
-    m_images.fetch(url, [this, showId, season, tmdbPath](const QString &local) {
-        if (!local.isEmpty())
-            m_db.write("UPDATE seasons SET poster=?, poster_path=? WHERE show_id=? AND season=?",
-                       {local, tmdbPath, showId, season});
-        metaTaskDone();
-    });
+    // Fetched when shown (image://art), as the other TMDB pictures.
+    m_db.write("UPDATE seasons SET poster=NULL, poster_path=? WHERE show_id=? AND season=?", {tmdbPath, showId, season});
 }
 
 // --- Repair ---
@@ -91,12 +82,10 @@ void Library::repairImages()
             const QString path = r.value("path").toString();
             ++repaired;
             if (!path.isEmpty()) {
-                setImage(a.table, id, a.column,
-                         TmdbClient::imageUrl(path,
-                                              !a.size ? backdropSize()
-                                                  : QLatin1String(a.size) == QLatin1String("poster")
-                                                  ? posterSize()
-                                                  : QString::fromLatin1(a.size)));
+                // The card names it by its TMDB path, so it comes back when shown; the row just stops claiming the file.
+                m_db.writeQuiet(
+                    QStringLiteral("UPDATE %1 SET %2=NULL WHERE id=?").arg(QLatin1String(a.table), QLatin1String(a.column)),
+                    {id});
             } else {
                 // Saved before paths were kept: forget the file, and the next refresh fetches it (soon: refreshed_at goes back to 0).
                 m_db.write(
@@ -116,7 +105,8 @@ void Library::repairImages()
             continue;
         ++repaired;
         if (!r.value("poster_path").toString().isEmpty()) {
-            setSeasonPoster(r.value("show_id").toInt(), r.value("season").toInt(), r.value("poster_path").toString());
+            m_db.writeQuiet("UPDATE seasons SET poster=NULL WHERE show_id=? AND season=?",
+                            {r.value("show_id"), r.value("season")});
         } else {
             m_db.write("UPDATE seasons SET poster=NULL WHERE show_id=? AND season=?", {r.value("show_id"), r.value("season")});
             m_db.writeQuiet("UPDATE shows SET refreshed_at=0 WHERE id=?", {r.value("show_id")});
@@ -214,27 +204,26 @@ void Library::clearCache()
 
 // --- Refresh ---
 
-void Library::refreshStale()
+void Library::refreshDetails(const QString &type, int id, bool always)
 {
-    // Only when nothing else runs: no film playing, no scan or lookups, and TMDB reachable with a working key.
-    if (m_playing || m_scanning || m_metaPending > 0 || m_tmdbKeyStatus != QLatin1String("valid") || !m_tmdb.isConfigured())
+    // Only titles someone looks at are asked for, never the whole library in the background.
+    if (m_tmdbKeyStatus != QLatin1String("valid") || !m_tmdb.isConfigured())
         return;
+    const bool movie = type == QLatin1String("movie");
+    const int rowId = movie ? id : showIdOf(type, id);
+    const QVariantMap r = m_db.row(movie ? "SELECT tmdb_id, refreshed_at, 0 AS ongoing FROM items WHERE id=? AND kind='movie' "
+                                           "AND meta_state=?"
+                                         : "SELECT tmdb_id, refreshed_at, ongoing FROM shows WHERE id=? AND meta_state=?",
+                                   {rowId, MetaDone});
     const qint64 t = now();
-    int left = kRefreshBatch;
-    const QVariantList shows
-        = m_db.rows("SELECT id, tmdb_id FROM shows WHERE tmdb_id>0 AND meta_state=? AND refreshed_at < "
-                    "(CASE WHEN ongoing=1 THEN ? ELSE ? END) AND id IN (SELECT show_id FROM items WHERE missing=0) "
-                    "ORDER BY refreshed_at LIMIT ?",
-                    {MetaDone, t - kRefreshOngoing, t - kRefreshAfter, left});
-    for (const QVariant &v : shows) {
-        fetchShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
-        --left;
-    }
-    if (left <= 0)
+    if (r.value("tmdb_id").toInt() <= 0
+        || (!always
+            && r.value("refreshed_at").toLongLong() >= t - (r.value("ongoing").toBool() ? kRefreshOngoing : kRefreshAfter)))
         return;
-    const QVariantList movies = m_db.rows("SELECT id, tmdb_id FROM items WHERE kind='movie' AND missing=0 AND tmdb_id>0 "
-                                          "AND meta_state=? AND refreshed_at < ? ORDER BY refreshed_at LIMIT ?",
-                                          {MetaDone, t - kRefreshAfter, left});
-    for (const QVariant &v : movies)
-        fetchMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
+    // Dated before asking: a page opened again before the answer, or a title TMDB can't answer, isn't asked for again.
+    m_db.writeQuiet(QStringLiteral("UPDATE %1 SET refreshed_at=? WHERE id=?").arg(movie ? "items" : "shows"), {t, rowId});
+    if (movie)
+        fetchMovie(rowId, r.value("tmdb_id").toInt(), true);
+    else
+        fetchShow(rowId, r.value("tmdb_id").toInt(), true);
 }

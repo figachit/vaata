@@ -1,23 +1,22 @@
 import QtQuick
-import QtQuick.Templates as T
 
-// A row of the Settings list (see Settings.rows), on Qt Quick Controls' list row: the label, and under it what it does,
+// A row of the Settings list (see Settings.rows), on ListRow: the label, and under it what it does,
 // on the left; the control on the right edge: a switch, ‹ value › (or a few short options side by side), a value that
 // opens something, or nothing for a plain action. With a mouse, a click on a switch, value or options row only selects
 // it and its own control acts; a row that runs an action or opens something acts on a click. A library folder has a
 // Remove button. The row takes no focus itself: the list keeps it, for the controller.
-T.ItemDelegate {
+ListRow {
     id: formRow
     readonly property ListView list: ListView.view   // the list it's in
-    signal selected()    // a click on it: it becomes the current row
+    signal picked()      // a click on it: it becomes the current row
     signal activated()   // a click on its button or the row itself
     required property var modelData
     required property int index
     readonly property var r: modelData
     readonly property bool cur: ListView.isCurrentItem && formRow.list.activeFocus
-    // The full focus look: the current row while keys or the controller are in use. After a click or tap it is faint.
-    readonly property bool keyFocus: cur && !keyInjector.mouseActive
-    readonly property bool hoverLook: hovered && app.hoverAt(formRow)
+    current: cur
+    enabled: r.enabled !== false
+    divider: index < list.count - 1
     readonly property bool isToggle: r.toggle !== undefined
     readonly property bool on: isToggle && r.toggle()
     // Only the row being changed: rows refreshing or the list
@@ -36,63 +35,42 @@ T.ItemDelegate {
     readonly property bool isButton: r.button === true || (!isToggle && !r.adjustable && !r.value && !!r.action)
     // A click on the row itself acts: a plain action, or a value that opens an editor or a page (›).
     readonly property bool opens: isButton || (!!r.action && !isToggle && !r.adjustable)
-    focusPolicy: Qt.NoFocus
-    hoverEnabled: true
-    padding: 0
-    onClicked: opens ? formRow.activated() : formRow.selected()
-    Accessible.role: Accessible.ListItem
+    pressFeedback: opens
+    pointer: opens
+    onClicked: opens ? formRow.activated() : formRow.picked()
     Accessible.name: r.label
     Accessible.description: detail
     readonly property color ink: Theme.text
-    readonly property color soft: cur ? Theme.textSoft : Theme.textDim
 
     // A choice among named options is a pop-out select (r.options() and r.choose(i); the text of each is what r.value()
     // returns when it is picked). Other adjustable rows (numbers) keep ‹ value ›.
     readonly property var options: r.options ? r.options() : []
     readonly property int optionIndex: options.indexOf(value)
     readonly property bool hasSelect: r.adjustable === true && !!r.choose && options.length >= 2
-    readonly property bool selectOpen: choice.listOpen
-    function openSelect() { choice.openList() }
+    readonly property bool selectOpen: rowControl.listOpen
+    function openSelect() { rowControl.openList() }
 
     width: formRow.list.width
     height: Theme.even(Math.max(Theme.formRowMin, texts.height + 2 * Theme.formRowPad, control.height + 2 * Theme.pad(10)))
-    background: Rectangle {
-        radius: Theme.radius
-        color: formRow.keyFocus ? Theme.fillRow : formRow.cur ? Theme.fillRowSelected
-             : formRow.pressed && formRow.opens ? Theme.fillSelected : formRow.hoverLook ? Theme.fillRowHover : "transparent"
-        border.width: formRow.keyFocus ? Theme.ringRowWidth : 0
-        border.color: Theme.ringRow
-
-        // Divider under each row (not under the highlighted one).
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.pad(12); rightMargin: Theme.pad(12) }
-            height: 1
-            color: Theme.hairline
-            visible: !formRow.cur && formRow.index < formRow.list.count - 1
-        }
-    }
-
     // The label, and what it does under it.
     Column {
         id: texts
         anchors { left: parent.left; leftMargin: Theme.pad(14); right: control.left; rightMargin: Theme.pad(24); verticalCenter: parent.verticalCenter }
         spacing: Theme.formRowSpacing
-        Text {
+        Label {
+            role: "body"
             width: parent.width
             text: formRow.isButton ? (formRow.value || formRow.r.label) : formRow.r.label
             color: formRow.ink
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
             elide: Text.ElideRight
         }
-        Text {
+        Label {
+            role: "caption"
             width: parent.width
             visible: formRow.detail !== "" || formRow.changed
             text: formRow.detailStyled
             textFormat: Text.StyledText
             color: formRow.cur ? Theme.textDim : Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             maximumLineCount: formRow.changed ? 3 : 2
             elide: Text.ElideRight
@@ -106,73 +84,42 @@ T.ItemDelegate {
         spacing: Theme.pad(12)
 
         // A library folder: removed with this, or with X / F2 on the row.
-        Button {
+        IconButton {
             visible: !!formRow.r.remove
             anchors.verticalCenter: parent.verticalCenter
             icon.name: "trash"
             iconSize: Theme.px(20)
             implicitHeight: Theme.controlH - Theme.pad(10)
-            tip: qsTr("Remove")
-            tipDelay: 0
-            flat: true
-            quietDanger: true
+            accessibleName: qsTr("Remove")   // no tooltip: the red trash on a folder row is clear enough
+            tone: "danger"
+            quiet: true
             focusPolicy: Qt.NoFocus
             // ◀ past the folder's first type moves here (see FormList).
             selected: formRow.cur && formRow.list.onRemove === true && !keyInjector.mouseActive   // qmllint disable missing-property
-            danger: selected   // red while the keys have it, as on hover
-            onActivated: { formRow.selected(); formRow.r.remove() }
+            onActivated: { formRow.picked(); formRow.r.remove() }
         }
 
-        // On/off: a switch.
-        Switch {
-            visible: formRow.isToggle
+        RowControl {
+            id: rowControl
             anchors.verticalCenter: parent.verticalCenter
-            checked: formRow.on
-            accessibleName: formRow.r.label
-            onClicked: { formRow.selected(); formRow.r.action() }
-        }
-
-        // A choice among named options: a pill that pops a list out.
-        Select {
-            id: choice
-            visible: formRow.hasSelect
-            anchors.verticalCenter: parent.verticalCenter
-            model: formRow.options
-            currentIndex: formRow.optionIndex
-            displayText: formRow.value
-            colors: formRow.r.optionColors ? formRow.r.optionColors() : []
-            accessibleName: formRow.r.label
-            onChosen: (i) => { formRow.selected(); formRow.r.choose(i) }
-        }
-
-        // A number stepped up or down: ‹ value ›.
-        Stepper {
-            visible: formRow.r.adjustable === true && !formRow.hasSelect
-            anchors.verticalCenter: parent.verticalCenter
+            kind: formRow.isToggle ? "switch" : formRow.hasSelect ? "select" : formRow.r.adjustable === true ? "stepper"
+                : formRow.isButton ? "none" : "value"
+            label: formRow.r.label
             value: formRow.value
-            accessibleName: formRow.r.label
-            onStep: (dir) => { formRow.selected(); formRow.r.adjust(dir) }
-        }
-
-        // A value that opens an editor or a page: value ›.
-        Row {
-            visible: !formRow.isToggle && !formRow.r.adjustable && !formRow.isButton
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.pad(8)
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: ["valid", "invalid", "offline", "error"].indexOf(formRow.status) >= 0
-                text: formRow.status === "valid" ? "✓" : "✕"
-                color: formRow.status === "valid" ? Theme.good : Theme.danger
-                font.pixelSize: Theme.fontBody
-                font.weight: Font.DemiBold
-            }
-            Text { text: formRow.value; color: formRow.ink; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold
-                   anchors.verticalCenter: parent.verticalCenter }
-            Text { visible: !!formRow.r.action; text: "›"; color: formRow.soft; font.pixelSize: Theme.fontTitle; anchors.verticalCenter: parent.verticalCenter
-                   anchors.verticalCenterOffset: -Theme.px(2) }
+            on: formRow.on
+            current: formRow.cur
+            status: formRow.status
+            chevron: !!formRow.r.action && formRow.r.chevron !== false   // a row can opt out: the secret tap on the version opens nothing
+            options: formRow.options
+            optionIndex: formRow.optionIndex
+            colors: formRow.r.optionColors ? formRow.r.optionColors() : []
+            canPrevious: !formRow.r.canStep || formRow.r.canStep(-1)
+            canNext: !formRow.r.canStep || formRow.r.canStep(1)
+            maxWidth: formRow.width / 2
+            onToggled: { formRow.picked(); formRow.r.action() }
+            onChosen: (i) => { formRow.picked(); formRow.r.choose(i) }
+            onStep: (dir) => { formRow.picked(); formRow.r.adjust(dir) }
         }
     }
 
-    HoverHandler { cursorShape: formRow.opens ? Qt.PointingHandCursor : Qt.ArrowCursor }
 }

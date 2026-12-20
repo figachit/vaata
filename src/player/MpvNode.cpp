@@ -1,5 +1,8 @@
 #include "MpvNode.h"
 
+#include <QCoreApplication>
+#include <QLocale>
+
 #include <QJSValue>
 #include <QVariantList>
 #include <QVariantMap>
@@ -146,6 +149,27 @@ void Builder::free(mpv_node *dst)
     default: break;
     }
     dst->format = MPV_FORMAT_NONE;
+}
+
+QString languageName(const QString &code)
+{
+    if (code.isEmpty())
+        return {};
+    // Tags with a script or a region ("zh-Hans", "pt_BR") name the language by their first part.
+    const QString base = code.section(u'-', 0, 0).section(u'_', 0, 0);
+    const QLocale::Language lang = QLocale::codeToLanguage(base, QLocale::AnyLanguageCode);
+    if (lang == QLocale::AnyLanguage || lang == QLocale::C)
+        return code;
+    return QLocale::languageToString(lang);
+}
+
+QString trackName(const QString &lang, const QString &title)
+{
+    QString name = lang.isEmpty() ? QCoreApplication::translate("MpvItem", "Unknown") : languageName(lang);
+    const QString t = title.trimmed();
+    if (t.isEmpty() || t.compare(name, Qt::CaseInsensitive) == 0 || t.compare(lang, Qt::CaseInsensitive) == 0)
+        return name;
+    return name + QStringLiteral(" \u2013 ") + t;
 }
 
 } // namespace MpvNode

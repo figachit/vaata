@@ -34,16 +34,17 @@ SidePanel {
         open = false
         closed()
     }
-    function focusPage() {
+    // keep: coming back down from the title keeps the row you left, not the selected one
+    function focusPage(keep) {
         if (!open) return
         if (page === "root") rootList.forceActiveFocus()
-        else if (page === "tracks") trackList.focusStart()
+        else if (page === "tracks") keep ? trackList.forceActiveFocus() : trackList.focusStart()
         else if (page === "look") lookList.forceActiveFocus()
         else if (onlineKind === "" && onlineRows.length > 0) onlineList.forceActiveFocus()
         else panel.forceActiveFocus()   // nothing to pick: keys still reach the panel (B goes back)
     }
     onPageChanged: Qt.callLater(focusPage)
-    onFocusPageRequested: focusPage()
+    onFocusPageRequested: focusPage(true)
     // A new video (Play next): the old search results are for the old one.
     onInfoChanged: {
         searchedOnline = false
@@ -59,14 +60,13 @@ SidePanel {
         for (let i = 0; i < list.length; ++i) {
             const t = list[i]
             if (t.type !== "sub") continue
-            const lang = t.lang ? mpv.languageName(t.lang) : qsTr("Unknown")
             const tags = []
             if (t.codec) tags.push(String(t.codec).toUpperCase().replace("SUBRIP", "SRT").replace("HDMV_PGS_SUBTITLE", "PGS"))
             if (t.external) tags.push(qsTr("External"))
             if (t.forced) tags.push(qsTr("Forced"))
             if (t["hearing-impaired"]) tags.push("SDH")
             if (t["default"]) tags.push(qsTr("Default"))
-            out.push({ id: t.id, label: lang + (t.title ? " \u2013 " + t.title : ""), detail: tags.join(" · ") })
+            out.push({ id: t.id, label: mpv.trackName(t.lang || "", t.title || ""), detail: tags.join(" · ") })
         }
         return out
     }
@@ -82,17 +82,7 @@ SidePanel {
     function cycleTrack(dir) { pickTrack(tracks[(trackIndex() + dir + tracks.length) % tracks.length]) }
 
     // --- Root ----------------------------------------------------------------
-    readonly property var colors: [
-        { name: qsTr("White"), value: "#FFFFFFFF" }, { name: qsTr("Yellow"), value: "#FFFFE14D" },
-        { name: qsTr("Cyan"), value: "#FF7FE6FF" }, { name: qsTr("Green"), value: "#FF9BF29B" },
-        { name: qsTr("Gray"), value: "#FFC8C8C8" },
-    ]
-    readonly property list<string> backgrounds: [qsTr("Outline"), qsTr("Box"), qsTr("None")]
-    function colorIndex() {
-        for (let i = 0; i < colors.length; ++i) if (colors[i].value === settings.subColor) return i
-        return 0
-    }
-    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
+    SubtitleLook { id: look }
     function delayText() { const d = mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s" }
 
     readonly property var rootRows: {
@@ -107,7 +97,7 @@ SidePanel {
             r.push({ id: "sep", kind: "separator" })
             r.push({ id: "delay", label: qsTr("Delay"), adjustable: true, value: function() { return panel.delayText() } })
             r.push({ id: "look", label: qsTr("Appearance"), chevron: true,
-                     value: function() { return Math.round(settings.subScale * 100) + "% · " + panel.colors[panel.colorIndex()].name } })
+                     value: function() { return Math.round(settings.subScale * 100) + "% · " + look.colors[look.colorIndex()].name } })
         }
         return r
     }
@@ -155,36 +145,6 @@ SidePanel {
     }
 
     // --- Appearance ----------------------------------------------------------
-    function styleValue(key) {
-        switch (key) {
-        case "size": return Math.round(settings.subScale * 100) + "%"
-        case "leading": return settings.subLeading.toFixed(2)
-        case "pos": return settings.subLift + "%"
-        case "color": return colors[colorIndex()].name
-        case "bg": return backgrounds[settings.subBackground] || backgrounds[0]
-        }
-        return ""
-    }
-    function adjust(key, dir) {
-        switch (key) {
-        case "size": settings.subScale = Math.round(clamp(settings.subScale + dir * 0.1, 0.5, 2.5) * 10) / 10; break
-        case "leading": settings.subLeading = Math.round(clamp(settings.subLeading + dir * 0.05, 1.0, 2.0) * 100) / 100; break
-        case "pos": settings.subLift = clamp(settings.subLift + dir, 0, 50); break
-        case "color": settings.subColor = colors[(colorIndex() + dir + colors.length) % colors.length].value; break
-        case "bg": settings.subBackground = (settings.subBackground + dir + 3) % 3; break
-        case "place": settings.subStandardPlacement = !settings.subStandardPlacement; break
-        }
-    }
-    readonly property var lookRows: {
-        const keys = [["size", qsTr("Size")], ["leading", qsTr("Line spacing")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
-                    ["bg", qsTr("Background")], ["place", qsTr("Use my style")]]
-        let r = keys.map(function(k) {
-            if (k[0] === "place") return { id: "place", label: k[1], toggle: function() { return settings.subStandardPlacement } }   // a switch
-            return { id: k[0], label: k[1], adjustable: true, value: function() { return panel.styleValue(k[0]) } }
-        })
-        r.push({ id: "reset", label: qsTr("Reset to defaults") })
-        return r
-    }
     PanelPage {
         host: panel
         name: "look"
@@ -193,17 +153,13 @@ SidePanel {
             id: lookList
             anchors.fill: parent
             onUpAtTop: panel.focusCrumb()
-            rows: panel.lookRows
-            onAdjusted: (row, dir) => { if (row.id !== "reset" && row.id !== "place") panel.adjust(row.id, dir) }
+            rows: look.rows
+            onAdjusted: (row, dir) => { if (row.id !== "reset" && row.id !== "place") look.adjust(row.id, dir) }
             onActivated: (row) => {
                 if (row.id === "reset") {
-                    panel.mpv.setProp("sub-delay", 0)
-                    settings.subScale = 1.0; settings.subLift = 7
-                    settings.subLeading = 1.4   // (the font is chosen in Settings only)
-                    settings.subColor = "#FFFFFFFF"; settings.subBackground = 0
-                    settings.subStandardPlacement = false
+                    look.reset(panel.mpv)
                 } else {
-                    panel.adjust(row.id, 1)
+                    look.adjust(row.id, 1)
                 }
             }
         }
@@ -257,7 +213,7 @@ SidePanel {
     }
     readonly property var onlineRows: onlineResults.map(function(res, i) {
         return { id: "r" + i, label: mpv.languageName(res.language) + (res.hashMatch ? "  ★" : ""), detail: res.name,
-                 value: res.downloads > 1000 ? Math.round(res.downloads / 1000) + "k" : String(res.downloads) }
+                 value: Theme.shortCount(res.downloads) }
     })
 
     PanelPage {
@@ -272,23 +228,21 @@ SidePanel {
         Column {
             id: keyCard
             visible: panel.onlineKind === "nokey"
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
+            // The text lines up with the title above it (the page starts 8 in from the title's edge).
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8); rightMargin: Theme.gap(8) }
             spacing: Theme.gap(14)
-            Text {
+            Label {
+                role: "body"
                 width: parent.width
                 text: qsTr("Online subtitles aren't set up")
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
-            Text {
+            Label {
+                role: "body"
                 width: parent.width
                 text: qsTr("To find subtitles, the app needs a free OpenSubtitles API key. You only add it once.")
                 color: Theme.textDim
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 lineHeight: 1.15
                 wrapMode: Text.Wrap
             }
@@ -304,22 +258,20 @@ SidePanel {
                         height: width
                         radius: width / 2
                         color: Theme.fillControl
-                        Text {
+                        Label {
+                            role: "caption"
                             anchors.centerIn: parent
                             text: index + 1
                             color: Theme.text
-                            font.family: Theme.font
-                            font.pixelSize: Theme.fontCaption
                             font.weight: Font.DemiBold
                         }
                     }
-                    Text {
+                    Label {
                         id: stepText
+                        role: "body"
                         anchors { left: parent.left; leftMargin: Theme.chipH + Theme.pad(10); right: parent.right }
                         text: modelData
                         color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
                         lineHeight: 1.15
                         wrapMode: Text.Wrap
                     }
@@ -338,15 +290,14 @@ SidePanel {
             title: panel.onlineKind === "none" ? qsTr("No subtitles found") : qsTr("Couldn't reach OpenSubtitles")
             message: panel.onlineKind === "none" ? qsTr("Try again later.") : (panel.onlineStatus || qsTr("Check your connection and API key, then try again."))
         }
-        Text {
+        Label {
             id: statusText
+            role: "body"
             visible: panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14) }
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8) }
             text: opensubs.busy ? qsTr("Searching…") : panel.onlineStatus
             color: Theme.textDim
             wrapMode: Text.Wrap
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
         }
         PanelList {
             id: onlineList

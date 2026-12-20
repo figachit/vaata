@@ -1,7 +1,9 @@
 import QtQuick
 
 // Home's notices, top centre between the Search and Settings buttons, each a pill of its own: nothing up there is dark enough to read them on. Background work (scanning, artwork; offline says why), and an unplugged drive while other titles still show. The drive notice stays until dismissed (▲ from the row reaches it, A or a click dismisses it) and the drive has come back and gone again.
-Column {
+// Several at once fold into a stack: the first shows whole and the others peek out below it. Focus on one (▲ from the row, ▼ from
+// Search) opens them into a list; leaving folds it. In front, what asks for an action: the drive, then the key, then the status.
+Item {
     id: notices
     property var page           // Home
     property ListView featuredRow   // where focus goes back to
@@ -12,8 +14,35 @@ Column {
     readonly property real maxWidth: Math.max(0, notices.page.width - 2 * side)
     x: side
     width: maxWidth
-    y: notices.page.cornerY + Math.round((Theme.controlH - Theme.pillH) / 2)
-    spacing: Theme.pad(8)
+    // Rows to leave free above the notices: the hints take the first while the stack is open.
+    property int rowsAbove: 0
+    y: notices.page.cornerY + Math.round((Theme.controlH - Theme.pillH) / 2) + rowsAbove * (Theme.pillH + gap)
+    Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.slide); easing.type: Theme.enterEasing } }
+    readonly property int gap: Theme.pad(8)
+    readonly property bool open: drivePill.activeFocus || keyPill.activeFocus
+    readonly property Item front: drivePill.visible ? drivePill : keyPill.visible ? keyPill : statusPill.visible ? statusPill : null
+    readonly property int count: (drivePill.visible ? 1 : 0) + (keyPill.visible ? 1 : 0) + (statusPill.visible ? 1 : 0)
+    // Where a pill sits: in the list when open, behind the front one when folded.
+    function slot(above) { return open ? above * (Theme.pillH + gap) : 0 }
+    function shows(pill) { return open || pill === front }
+    height: count === 0 ? 0 : open ? count * (Theme.pillH + gap) - gap : Theme.pillH
+    // The folded stack's edges: one per notice behind the front one, each a little narrower and fainter.
+    Repeater {
+        model: 2
+        Rectangle {
+            required property int index
+            readonly property Item over: notices.front
+            z: -1 - index
+            width: over ? over.width - Theme.px(24) * (index + 1) : 0
+            x: Math.round((notices.maxWidth - width) / 2)
+            y: Theme.px(6) * (index + 1)
+            height: Theme.pillH
+            radius: height / 2
+            color: Theme.glass
+            opacity: !notices.open && notices.count > index + 1 ? (index === 0 ? 0.75 : 0.45) : 0
+            Fade on opacity { duration: Theme.dur.change }
+        }
+    }
     Rectangle {
         id: statusPill
         readonly property bool offline: library.tmdbKeyStatus === "offline"
@@ -21,11 +50,17 @@ Column {
         visible: library.status !== "" || offline
         width: Math.min(statusText.implicitWidth + Theme.px(24), notices.maxWidth)
         x: Math.round((notices.maxWidth - width) / 2)
+        y: notices.slot((drivePill.visible ? 1 : 0) + (keyPill.visible ? 1 : 0))
+        z: statusPill === notices.front ? 1 : 0
+        opacity: notices.shows(statusPill) ? 1 : 0
+        Fade on opacity { duration: Theme.dur.change }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.slide); easing.type: Theme.enterEasing } }
         height: Theme.pillH
         radius: height / 2
         color: Theme.glass
-        Text {
+        Label {
             id: statusText
+            role: "caption"
             anchors.centerIn: parent
             width: parent.width - Theme.px(24)
             elide: Text.ElideRight
@@ -33,8 +68,6 @@ Column {
             text: library.status !== "" ? library.status
                 : qsTr("You're offline. Artwork and info will load when you reconnect.")
             color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
         }
     }
     // No TMDB key, or one TMDB did not accept: without it there are no covers or info. A or a click opens Settings on that row.
@@ -44,35 +77,38 @@ Column {
         visible: missing || library.tmdbKeyStatus === "invalid"
         width: Math.min(Math.ceil(keyText.implicitWidth) + Theme.px(28), notices.maxWidth)
         x: Math.round((notices.maxWidth - width) / 2)
+        y: notices.slot(drivePill.visible ? 1 : 0)
+        z: keyPill === notices.front ? 1 : 0
+        opacity: notices.shows(keyPill) ? 1 : 0
+        Fade on opacity { duration: Theme.dur.change }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.slide); easing.type: Theme.enterEasing } }
         height: Theme.pillH
         onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: keyPill.activeFocus ? Theme.text : keyMouse.containsMouse && app.hoverAt(keyMouse) ? Theme.surfaceHi : Theme.glass
+            color: keyPill.activeFocus ? Theme.text : keyMouse.hovering ? Theme.surfaceHi : Theme.glass
             Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-            Text {
+            Label {
                 id: keyText
+                role: "caption"
                 anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                 width: parent.width - Theme.px(28)
                 elide: Text.ElideRight
                 text: keyPill.missing ? qsTr("Add a TMDB key to get covers and info") : qsTr("Your TMDB key wasn't accepted")
                 color: keyPill.activeFocus ? Theme.bg : Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
             }
-            MouseArea {
+            TapArea {
                 id: keyMouse
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+                enabled: notices.shows(keyPill)   // folded behind the drive notice it is invisible: a click there must not reach it
                 onClicked: app.openSettings("tmdbKey")
             }
         }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
-        Keys.onDownPressed: (drivePill.visible ? drivePill : notices.featuredRow).forceActiveFocus()
-        Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
+        Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
+        Keys.onUpPressed: (drivePill.visible ? drivePill : notices.page.searchBtn).forceActiveFocus()
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
     // One pill in two parts, a hairline of clear space between: the notice, and its ✕. ▲ from the row focuses the ✕ only; A (or a click on it) dismisses.
@@ -91,6 +127,10 @@ Column {
         onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
         width: driveRow.width
         x: Math.round((notices.maxWidth - width) / 2)
+        y: notices.slot(0)
+        z: drivePill === notices.front ? 1 : 0
+        opacity: notices.shows(drivePill) ? 1 : 0
+        Fade on opacity { duration: Theme.dur.change }
         height: Theme.pillH
         function dismiss() {
             settings.dismissedDrives = settings.dismissedDrives.concat(shown)
@@ -113,15 +153,14 @@ Column {
                     border.width: drivePill.activeFocus ? Math.max(1, Theme.px(1)) : 0
                     border.color: Theme.fillStrong
                 }
-                Text {
+                Label {
                     id: driveText
+                    role: "caption"
                     anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
                     width: parent.width - Theme.px(28)
                     elide: Text.ElideRight
                     text: qsTr("%1 isn't plugged in. Its titles will show again when you plug it in.").arg(drivePill.shown.join(", "))
                     color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
                 }
             }
             // The ✕: rounded on the right only; the focus is here.
@@ -135,7 +174,7 @@ Column {
                     height: parent.height
                     radius: height / 2
                     color: drivePill.activeFocus ? Theme.text
-                         : closeMouse.containsMouse && app.hoverAt(closeMouse) ? Theme.surfaceHi
+                         : closeMouse.hovering ? Theme.surfaceHi
                          : Theme.glass
                     Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
@@ -146,19 +185,17 @@ Column {
                     size: Theme.px(14)
                     color: drivePill.activeFocus ? Theme.bg : Theme.text
                 }
-                MouseArea {
+                TapArea {
                     id: closeMouse
                     anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onClicked: drivePill.dismiss()
                 }
             }
         }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
-        Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
-        Keys.onUpPressed: (keyPill.visible ? keyPill : notices.page.searchBtn).forceActiveFocus()
+        Keys.onDownPressed: (keyPill.visible ? keyPill : notices.featuredRow).forceActiveFocus()
+        Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
 }

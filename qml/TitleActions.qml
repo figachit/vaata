@@ -6,8 +6,8 @@ Item {   // (an Item only to hold the Connections below)
     id: actions
 
     // Everything you can do with a title, from anywhere a poster is shown
-    // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page).
-    function titleMenu(card, fromDetails) {
+    // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page). From Home's featured row it can also leave the row.
+    function titleMenu(card, fromDetails, fromFeatured) {
         // Often after a long press: its menu still answers it.
         sounds.input()
         if (!card || card.type === "more") return
@@ -38,11 +38,15 @@ Item {   // (an Item only to hold the Connections below)
                 list.push({ text: label ? qsTr("Play %1").arg(label) : qsTr("Play"), action: function() { app.startPlayer(playId, 0) } })
             }
         }
-        list.push({ text: qsTr("Open details"), action: function() { app.openDetails(type, id) } })
         list.push({ text: d.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
                     action: function() { library.setWatched(type, id, !d.watched) } })
         list.push({ text: d.favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
                     action: function() { library.toggleFavorite(type, id) } })
+        if (fromFeatured)
+            list.push({ text: qsTr("Remove from featured"), action: function() {
+                library.removeFromFeatured(type, id)
+                app.toast(qsTr("“%1” removed from featured. Playing it brings it back.").arg(d.title))
+            } })
         if (d.matched)
             list.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
         else
@@ -88,11 +92,16 @@ Item {   // (an Item only to hold the Connections below)
             { text: qsTr("Cancel"), action: null } ])
     }
 
-    // File info: the probe reads the file in the background; the dialog
-    // opens when it answers (only for the file asked for last).
+    // File info: the dialog opens at once with a spinner; the probe reads the file in the background and fills it in
+    // when it answers (only for the file asked for last, and only if the dialog is still waiting).
     property int fileInfoId: 0
+    function fileTitle(itemId) {
+        const p = library.playInfo(itemId)
+        return p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
+    }
     function showFileInfo(itemId) {
         fileInfoId = itemId
+        app.openFileInfoLoading(actions.fileTitle(itemId))
         library.requestFileInfo(itemId)
     }
     Connections {
@@ -100,9 +109,7 @@ Item {   // (an Item only to hold the Connections below)
         function onFileInfoReady(itemId, info) {
             if (itemId !== actions.fileInfoId) return
             actions.fileInfoId = 0
-            const p = library.playInfo(itemId)
-            const title = p.kind === "episode" ? (p.code + " · " + p.episodeTitle) : (p.title || "")
-            app.openFileInfo(title, info)
+            app.openFileInfo(actions.fileTitle(itemId), info)
         }
     }
 
@@ -113,6 +120,11 @@ Item {   // (an Item only to hold the Connections below)
         let list = []
         if (d.matched)
             list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
+        if (d.matched && library.tmdbKeyStatus === "valid")
+            list.push({ text: qsTr("Refresh info"), action: function() {
+                library.refreshTitle(type, id)
+                app.toast(qsTr("Updating “%1”…").arg(d.title))
+            } })
         // A show's file: the episode Play would start.
         const fileId = type === "movie" ? id : (d.playId || 0)
         if (fileId > 0)
@@ -142,8 +154,9 @@ Item {   // (an Item only to hold the Connections below)
             } },
             { text: info.files === 1 ? qsTr("Delete the file…") : qsTr("Delete the files…"), danger: true, action: function() {
                 app.confirm(qsTr("Delete “%1” for good?").arg(title),
-                            (info.files === 1 ? qsTr("Deletes 1 file (%1) for good. You can't undo this.").arg(Theme.formatSize(info.bytes))
-                                               : qsTr("Deletes %1 files (%2) for good. You can't undo this.").arg(info.files).arg(Theme.formatSize(info.bytes))), [
+                            (info.files === 1 ? qsTr("Deletes 1 file (%1) for good.").arg(Theme.formatSize(info.bytes))
+                                               : qsTr("Deletes %1 files (%2) for good.").arg(info.files).arg(Theme.formatSize(info.bytes)))
+                            + "\n" + qsTr("You can't undo this."), [
                     { text: qsTr("Cancel"), action: null },
                     { text: qsTr("Hold to delete"), danger: true, hold: true, holdTime: 1500, action: function() {
                         if (library.removeTitle(type, id, true)) {
@@ -154,7 +167,7 @@ Item {   // (an Item only to hold the Connections below)
                             app.toast(qsTr("Couldn't delete some files of “%1”. The drive may be locked. Check it and try again.").arg(title))
                         }
                     } },
-                ], null, { plain: true, detail: info.paths.join("\n") })
+                ], null, { plain: true, detailFirst: true, detail: info.paths.join("\n") })
             } },
             { text: qsTr("Cancel"), action: null },
         ])

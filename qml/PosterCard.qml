@@ -45,19 +45,41 @@ Item {
     signal shineNow()
     function shine() { if (isNew && !Theme.reduceMotion) shineNow() }
     onShineActiveChanged: if (shineActive) shine()
-    Component.onCompleted: if (shineActive) shine()
+    Component.onCompleted: {
+        if (shineActive) shine()
+        askFrame()
+    }
+    // No picture of its own (an episode or a film's part without a still in a row, a cover with no poster and no backdrop):
+    // a frame of the video is asked for. Frames are taken only for what is shown.
+    readonly property bool wantsFrame: card.framePending === true && card.frameItem > 0
+                                       && (landscape ? (card.type === "episode" || card.part > 0) && !card.still
+                                                     : !card.poster && !card.fanart)
+    onWantsFrameChanged: askFrame()
+    property int frameAsked: 0
+    function askFrame() {
+        if (!wantsFrame || frameAsked === card.frameItem) return
+        frameAsked = card.frameItem
+        library.requestFrame(frameAsked)
+    }
     // Watched titles and episodes are dimmed until focused or hovered: a dark layer over the art, not transparency (which would show the backdrop through the cover).
     property bool showProgress: true      // off on the title page's cover: its buttons already say where you are
     property bool fadeWhenWatched: true   // off on the title page's big cover
-    readonly property bool dimmed: fadeWhenWatched && card.watched === true && !(card.progress > 0) && !focused && !hoverShown
+    readonly property bool dimmed: watchedDim && !focused && !hoverShown
+    // The two parts change apart: a cover given another title (a tab switch reuses covers) is dimmed or not at once, and
+    // only focus and hover, what the user just did, fade the dim (lift: 1 = lifted).
+    readonly property bool watchedDim: fadeWhenWatched && card.watched === true && !(card.progress > 0)
+    property real lift: focused || hoverShown ? 1 : 0
+    Behavior on lift { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
 
     property real artWidth: landscape ? Theme.px(240) : Theme.px(150)
     // Decode size, and background loading (grids scroll smoothly). A cover whose size settles over the first frames fixes the first and turns the second off, so it is not reloaded at each size.
     // In device pixels: on a screen scaled above 1 the cover is drawn wider than its logical size, and a decode at the logical size would be stretched soft.
-    property real artSourceWidth: artWidth * 1.15 * Screen.devicePixelRatio
+    property real artSourceWidth: Theme.coverDecodeWidth(artWidth, Screen.devicePixelRatio)
     property bool loadAsync: true
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
     readonly property string art: landscape ? (card.still || card.fanart || "") : (card.poster || "")
+    // No picture, or it won't load: the title's other ones, blurred, stand in (a cover from the backdrop; a landscape card from the cover), then a frame of the video. The title stays on it.
+    readonly property var softArt: art === "" || img.status === Image.Error ? [landscape ? card.poster : card.fanart, card.frame] : []
 
     width: artWidth
     height: artHeight + (showLabel ? Theme.px(48) : 0)
@@ -84,6 +106,28 @@ Item {
                 GradientStop { position: 0; color: Qt.lighter(placeholder.color, 1.35) }
                 GradientStop { position: 1; color: placeholder.color }
             }
+        }
+        // Made only for a cover with no picture of its own: with one, this is two offscreen layers a card for nothing.
+        Loader {
+            id: soft
+            anchors.fill: parent
+            active: root.art === "" || img.status === Image.Error
+            readonly property bool ready: !!item && item.ready // qmllint disable missing-property
+            sourceComponent: SoftArt {
+                sources: root.softArt
+                visible: img.status !== Image.Ready
+                radius: Theme.coverRadius
+            }
+        }
+        Item {
+            anchors.fill: parent
+            visible: img.status !== Image.Ready
+            Rectangle {   // keeps the title readable over a picture
+                anchors.fill: parent
+                radius: Theme.coverRadius
+                visible: soft.ready
+                color: Theme.highContrast ? "#a6000000" : "#59000000"
+            }
             Text {
                 anchors.fill: parent
                 anchors.margins: Theme.pad(12)
@@ -100,6 +144,7 @@ Item {
         }
 
         RoundedImage {
+            failedLook: false   // the title's colour, its other picture blurred, and its name
             id: img
             anchors.fill: parent
             source: root.art
@@ -111,9 +156,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: Theme.coverRadius   // the same corners as the art under it
+            objectName: "dim"
             color: Theme.bg
-            opacity: root.dimmed ? 0.65 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+            opacity: root.watchedDim ? 0.65 * (1 - root.lift) : 0
         }
 
         // A hairline inside the edge, so dark covers do not melt into a dark background.
@@ -150,18 +195,12 @@ Item {
             text: frame.isShow ? "+" + frame.fresh : qsTr("New")
             anchors { top: parent.top; right: parent.right; topMargin: Theme.pad(6)
                       rightMargin: Theme.pad(6) + (favBadge.shown ? favBadge.width + Theme.pad(4) : 0) }
-            Behavior on anchors.rightMargin { NumberAnimation { duration: Theme.move(150); easing.type: Easing.OutCubic } }
+            Behavior on anchors.rightMargin { NumberAnimation { duration: Theme.move(Theme.dur.enterQuick); easing.type: Easing.OutCubic } }
         }
 
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -Theme.px(3)
-            radius: Theme.coverRadius + Theme.px(3)
-            color: "transparent"
-            border.width: Theme.px(3)
-            border.color: Theme.text
+        FocusRing {
             opacity: root.focused ? 1 : root.hoverShown ? 0.5 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+            Fade on opacity { duration: Theme.anim; easing: Easing.OutCubic }
         }
 
         // New: a light outline on the focus ring's line until focused. Not the accent: a hint, quieter than a favourite's heart.
@@ -174,7 +213,7 @@ Item {
             border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.4)
             opacity: root.isNew && !root.focused ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+            Fade on opacity { duration: Theme.anim; easing: Easing.OutCubic }
         }
         // A light band crosses the cover once. Made only for new titles.
         Loader {
@@ -202,11 +241,11 @@ Item {
                 }
                 SequentialAnimation {
                     id: shineAnim
-                    PauseAnimation { duration: 250 + root.shineDelay }
+                    PauseAnimation { duration: Theme.dur.fade + root.shineDelay }
                     NumberAnimation {
                         target: shineBand; property: "x"
                         from: -shineBand.width * 1.5; to: shineBand.parent.width + shineBand.width * 0.5
-                        duration: 900; easing.type: Easing.InOutSine
+                        duration: Theme.dur.spin; easing.type: Easing.InOutSine
                     }
                 }
             }
@@ -221,29 +260,26 @@ Item {
     }
 
     Column {
-        opacity: root.dimmed ? 0.45 : 1
-        Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+        opacity: root.watchedDim ? 0.45 + 0.55 * root.lift : 1
         visible: root.showLabel
         anchors { top: frame.bottom; topMargin: Theme.pad(12); left: parent.left; right: parent.right }
         spacing: Theme.px(1)
-        Text {
+        Label {
+            role: "caption"
             width: parent.width
             // An episode (or a film's part): its code and title, not the show's.
             text: root.landscape && (root.card.type === "episode" || root.card.type === "part")
                   ? ((root.card.code || "") + "  " + (root.card.episodeTitle || "")).trim() : (root.card.title || "")
             color: root.focused ? Theme.text : Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
             // Always bold; focus only changes the colour (no width jump).
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
-        Text {
+        Label {
+            role: "caption"
             width: parent.width
             text: root.landscape ? Theme.episodeFacts(root.card) : (root.card.type === "episode" ? (root.card.code || "") : (root.card.subtitle || ""))
             color: Theme.textFaint
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
             elide: Text.ElideRight
         }
     }

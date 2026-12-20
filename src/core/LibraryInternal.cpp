@@ -3,6 +3,7 @@
 #include "FilenameParser.h"
 #include "MatchScore.h"
 
+#include <QDateTime>
 #include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
@@ -27,7 +28,14 @@ int displayYear(const QVariantMap &r)
 
 QString fileUrl(const QString &path)
 {
-    return path.isEmpty() ? QString() : QUrl::fromLocalFile(path).toString();
+    if (path.isEmpty())
+        return {};
+    QString url = QUrl::fromLocalFile(path).toString();
+    // The file's time in the address: a picture replaced under the same name is a new address, so it is read again
+    // rather than the old one shown from memory (Qt's image cache, ArtKeeper). Qt Quick ignores the query when reading.
+    if (const QDateTime t = QFileInfo(path).lastModified(); t.isValid())
+        url += QStringLiteral("?v=") + QString::number(t.toMSecsSinceEpoch());
+    return url;
 }
 
 QString creditNames(const QJsonObject &json, bool show)
@@ -105,6 +113,12 @@ QString frameUrl(const QVariantMap &r)
     return fileUrl(frame == QLatin1String("-") ? QString() : frame);
 }
 
+// No frame taken yet, and none ruled out ("-"): one can still come.
+bool frameWanted(const QVariantMap &r)
+{
+    return !r.isEmpty() && r.value("frame").toString().isEmpty();
+}
+
 QString yearOf(const QString &date)
 {
     return date.left(4);
@@ -166,11 +180,20 @@ bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
     if ((show == QLatin1String("unwatched") && watched) || (show == QLatin1String("watched") && !watched)
         || (show == QLatin1String("favorites") && !c.value("favorite").toBool()))
         return false;
-    const QString genre = opts.value("genre").toString();
-    if (!genre.isEmpty() && !c.value("genres").toString().split(", ").contains(genre, Qt::CaseInsensitive))
-        return false;
-    const int decade = opts.value("decade").toInt();
-    return decade <= 0 || c.value("year").toInt() / 10 * 10 == decade;
+    // Several picks in a list: any of them passes; both lists must pass.
+    const QStringList genres = opts.value("genres").toStringList();
+    if (!genres.isEmpty()) {
+        const QStringList have = c.value("genres").toString().split(", ");
+        const auto hasPick = std::any_of(genres.cbegin(), genres.cend(),
+                                         [&](const QString &g) { return have.contains(g, Qt::CaseInsensitive); });
+        if (!hasPick)
+            return false;
+    }
+    const QVariantList decades = opts.value("decades").toList();
+    if (decades.isEmpty())
+        return true;
+    const int decade = c.value("year").toInt() / 10 * 10;
+    return std::any_of(decades.cbegin(), decades.cend(), [decade](const QVariant &d) { return d.toInt() == decade; });
 }
 
 void sortCards(QVariantList &cards, const QString &sort, bool reverse)

@@ -125,8 +125,8 @@ TestCase {
     }
 
     // The round Search and Settings buttons show their label under the pointer, as they do when focused.
-    function test_subtleButtonOpensUnderThePointer() {
-        make({ text: "Search", subtle: true })
+    function test_revealLabelOpensUnderThePointer() {
+        make({ text: "Search", revealLabel: true })
         other.forceActiveFocus()
         keyInjector.mouseActive = true
         mouseMove(other, 2, 2)
@@ -153,6 +153,56 @@ TestCase {
         mouseClick(btn)
         keyClick(Qt.Key_Space)
         compare(acts.count, 0)
+    }
+
+    // One look at a time: pressed by A or Return shows until the key is released, disabled wins over everything.
+    function test_lookFollowsInput() {
+        make()
+        compare(btn.look, "focus")
+        keyPress(Qt.Key_Return)
+        compare(btn.look, "pressed")
+        keyRelease(Qt.Key_Return)
+        compare(btn.look, "focus")
+        btn.enabled = false
+        compare(btn.look, "disabled")
+        make({ text: "Play", previewState: "hover" })
+        compare(btn.look, "hover", "the gallery pins a state")
+    }
+
+    function test_busyIgnoresPresses() {
+        make({ text: "Search", busy: true })
+        keyClick(Qt.Key_Return)
+        mouseClick(btn)
+        compare(acts.count, 0)
+    }
+
+    // A tone's focused pill is its container colour, pressed a step darker; checked keeps its ring while focused.
+    function test_toneColours() {
+        make({ text: "Remove", tone: "danger" })
+        tryCompare(btn.background, "color", Theme.dangerFill)
+        make({ text: "Favorite", checkable: true, checked: true })
+        tryCompare(btn.background, "color", Theme.text)   // checked and focused: the neutral white pill
+        keyInjector.mouseActive = true
+        compare(btn.fg, Theme.checkedText("neutral"), "checked, clicked: a white label on the white wash")
+        keyInjector.mouseActive = false
+        make({ text: "Remove", tone: "danger", checkable: true, checked: true })
+        tryCompare(btn.background, "color", Theme.dangerFill)   // a checked danger button stays red
+    }
+
+    // A toggle whose icon has its own colour (Favorite) shows "on" with the icon only; it is still checked for a screen reader.
+    function test_iconColourIsTheCheckedLook() {
+        make({ text: "Favorite", checkable: true, checked: true, iconColor: Theme.danger })
+        keyInjector.mouseActive = true
+        verify(!btn.checkedLook)
+        compare(btn.fg, Theme.text)
+        verify(btn.checked)
+        keyInjector.mouseActive = false
+    }
+
+    // An icon colour too faint on the light focused pill is darkened until it reads.
+    function test_iconColourReadsWhenFocused() {
+        make({ text: "Watched", iconColor: Theme.good })
+        verify(Theme.contrast(btn.iconTarget, Theme.text) >= 3)
     }
 
     Item { id: other; x: 300; width: 10; height: 10; focus: true }

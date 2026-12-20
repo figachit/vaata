@@ -1,4 +1,5 @@
 #include "BlackBorders.h"
+#include <QDebug>
 
 #include "FrameGrabber.h"
 
@@ -84,7 +85,10 @@ QString detect(const QString &videoPath)
     // A disc folder has no single stream to measure.
     if (!QFileInfo(videoPath).isFile())
         return {};
+    // Breadcrumbs for the log: a crash in FFmpeg leaves no message, so the last line says how far this got.
+    qInfo() << "crop: grabbing frames from" << videoPath;
     const QList<QImage> frames = FrameGrabber::samples(videoPath, kSamples);
+    qInfo() << "crop: got" << frames.size() << "frames";
     if (frames.isEmpty())
         return {};
     QList<QRect> found;

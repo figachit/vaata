@@ -61,25 +61,41 @@ fix() {
     fi
 }
 
-# The files to tidy: all of them, or with TIDY_BASE=<git ref> (a pull request's base, in CI) only the .cpp files changed
-# since it. A changed header, build file or .clang-tidy can affect any file, so those mean all of them.
+# The files to tidy: all of them, or with TIDY_BASE=<git ref> (a pull request's base, in CI) only what the change can
+# reach: the .cpp files changed since it, and the .cpp files that include a changed header (scripts/affected_cpp.py).
+# A changed build file or .clang-tidy can affect any file, so those mean all of them.
 tidy_files() {
     all=$(git ls-files 'src/*.cpp' 'tests/*.cpp' ':!src/third_party')
     [ -n "$TIDY_BASE" ] || { echo "$all"; return; }
     changed=$(git diff --name-only --diff-filter=d "$TIDY_BASE"...HEAD 2>/dev/null) || { echo "$all"; return; }
-    if echo "$changed" | grep -qE '\.(h|hpp)$|(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-tidy$'; then
+    if echo "$changed" | grep -qE '(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-tidy$'; then
         echo "$all"
     else
-        echo "$changed" | grep -E '^(src|tests)/.*\.cpp$' || true
+        headers=$(echo "$changed" | grep -E '^(src|tests)/.*\.(h|hpp)$' || true)
+        {
+            echo "$changed" | grep -E '^(src|tests)/.*\.cpp$' || true
+            # shellcheck disable=SC2086
+            [ -z "$headers" ] || python3 scripts/affected_cpp.py $headers
+        } | sort -u | grep . || true
     fi
+}
+
+# Of the files given (on stdin), those not found clean by an earlier run of the same tool (scripts/lint_cache.py).
+# LINT_CACHE=0 checks every file.
+lint_todo() {
+    if [ "${LINT_CACHE:-1}" = 0 ]; then cat; else xargs -r python3 scripts/lint_cache.py todo "$1" "$BUILD"; fi
+}
+# Remember these files (stdin) as clean.
+lint_clean() {
+    [ "${LINT_CACHE:-1}" = 0 ] || xargs -r python3 scripts/lint_cache.py record "$1" "$BUILD"
 }
 
 tidy() {
     need_build
     echo "== clang-tidy"
     [ -f "$BUILD/compile_commands.json" ] || { echo "Reconfigure $BUILD with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON" >&2; exit 2; }
-    files=$(tidy_files)
-    [ -n "$files" ] || { echo "no C++ file changed"; return 0; }
+    files=$(tidy_files | lint_todo tidy)
+    [ -n "$files" ] || { echo "no C++ file to check (none changed, or already found clean)"; return 0; }
     # One file per run, as many runs as cores; a file that doesn't compile
     # shows as error:.
     out=$(echo "$files" | xargs -n 1 -P "$(nproc)" clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
@@ -88,41 +104,47 @@ tidy() {
         echo "clang-tidy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
         return 1
     fi
+    echo "$files" | lint_clean tidy
 }
 
-# A module or library missing from CI's setup fails every job after the push. Checked here without a build: each Qt module must be in the setup action's `modules:`, each pkg-config library in its apt-get line.
-SETUP=.github/actions/setup/action.yml
-deps() {
-    echo "== dependencies (CMakeLists.txt vs $SETUP)"
-    status=0
+# A module or library missing from the CI image fails every job after the push. Checked here without a build: each Qt module must be in the image's `aqt install-qt ... -m`, each pkg-config library in its `apt-get install` line.
+IMAGE=ci/Dockerfile
+# deps_in <file> <modules line pattern>: what CMakeLists.txt needs, against the file that installs it.
+deps_in() {
+    local file=$1 modules apt c m p dev
     # Installed with every Qt (qtbase and qtdeclarative).
-    base=" Core Gui Widgets Sql Network Concurrent DBus OpenGL Test Xml PrintSupport Qml Quick QuickShapes QuickControls2 QuickLayouts QuickTest "
-    modules=$(grep -E "^[[:space:]]*modules:" "$SETUP")
+    local base=" Core Gui Widgets Sql Network Concurrent DBus OpenGL Test Xml PrintSupport Qml Quick QuickShapes QuickControls2 QuickLayouts QuickTest "
+    modules=$(grep -E "$2" "$file")
     for c in $(sed -n 's/.*find_package(Qt6[^)]*COMPONENTS \([^)]*\)).*/\1/p' CMakeLists.txt); do
         case "$base" in *" $c "*) continue ;; esac
         # aqt's module name: Multimedia -> qtmultimedia, Svg -> qtsvg, ...
         m="qt$(echo "$c" | tr '[:upper:]' '[:lower:]')"
         if ! echo "$modules" | grep -qE "\b$m\b"; then
-            echo "Qt$c: add '$m' to modules: in $SETUP" >&2
+            echo "Qt$c: add '$m' to the Qt modules in $file" >&2
             status=1
         fi
     done
     # The apt-get line with its continuation lines joined.
-    apt=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } { print }' "$SETUP" | grep "apt-get install")
+    apt=$(awk '/\\$/ { sub(/\\$/, ""); printf "%s", $0; next } { print }' "$file" | grep "apt-get install")
     for p in $(sed -n 's/.*pkg_check_modules([A-Za-z0-9_]* REQUIRED IMPORTED_TARGET \([^)]*\)).*/\1/p' CMakeLists.txt); do
         case "$p" in lib*) dev="$p-dev" ;; *) dev="lib$p-dev" ;; esac
         if ! echo "$apt" | grep -qE "[[:space:]]$dev([[:space:]]|$)"; then
-            echo "$p: add '$dev' to the apt-get install in $SETUP" >&2
+            echo "$p: add '$dev' to the apt-get install in $file" >&2
             status=1
         fi
     done
-    # Every job that builds sets up the same way, so none can miss one. A job that needs no toolchain (a title check,
+}
+deps() {
+    echo "== dependencies (CMakeLists.txt vs $IMAGE)"
+    status=0
+    deps_in "$IMAGE" "aqt install-qt"
+    # Every job that builds runs in the CI image, so none can miss a tool. A job that needs no toolchain (a title check,
     # the release tool) says so on its line: `name:   # no toolchain`.
     for wf in .github/workflows/*.yml; do
         jobs=$(sed -n '/^jobs:/,$p' "$wf" | grep -cE "^  [a-z_-]+:$" || true)
-        uses=$(grep -c "uses: ./.github/actions/setup" "$wf" || true)
+        uses=$(grep -cE "^    container: ghcr.io/" "$wf" || true)
         if [ "$uses" -lt "$jobs" ]; then
-            echo "Each job in $wf should use ./.github/actions/setup ($uses of $jobs do)" >&2
+            echo "Each job in $wf should run in the CI image: container: ghcr.io/... ($uses of $jobs do)" >&2
             status=1
         fi
     done
@@ -138,8 +160,8 @@ clazy_() {
     # clazy's clang is older than the system's.
     # level0+1: Qt mistakes with few false alarms. qstring-ref suggests
     # leftRef() and friends, which Qt 6 removed.
-    files=$(tidy_files | grep '^src/' || true)
-    [ -n "$files" ] || { echo "no C++ file changed"; return 0; }
+    files=$(tidy_files | grep '^src/' | lint_todo clazy || true)
+    [ -n "$files" ] || { echo "no C++ file to check (none changed, or already found clean)"; return 0; }
     out=$(echo "$files" | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
         -checks=level0,level1,no-qstring-ref --ignore-dirs='(/usr/|/Qt/|/build/)' 2>&1 || true)
     printf '%s\n' "$out" | grep -E "warning:|error:" | head -n 100 || true
@@ -147,6 +169,7 @@ clazy_() {
         echo "clazy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
         return 1
     fi
+    echo "$files" | lint_clean clazy
 }
 
 coverage() {
@@ -154,7 +177,7 @@ coverage() {
     need_build
     echo "== coverage"
     find "$BUILD" -name '*.gcda' -delete
-    QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure
+    QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure -j "$(nproc)"
     report
 }
 
@@ -188,7 +211,7 @@ qml() {
 test_() {
     need_build
     echo "== tests"
-    QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure
+    QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-offscreen} ctest --test-dir "$BUILD" --output-on-failure -j "$(nproc)"
     repo
 }
 

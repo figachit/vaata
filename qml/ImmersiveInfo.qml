@@ -16,13 +16,14 @@ Item {
         width: parent.width
         spacing: Theme.pad(8)
         opacity: info.featuredRow.activeFocus && info.page.onBrowseAll ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+        Fade on opacity { duration: Theme.anim; easing: Easing.OutCubic }
         TitleLogo {
             width: parent.width
             title: qsTr("Browse all titles")
             raised: true
         }
-        Text {
+        Label {
+            role: "body"
             width: parent.width
             text: {
                 let c = info.page.counts, p = []
@@ -31,9 +32,6 @@ Item {
                 if (c.other > 0) p.push(c.other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(c.other))
                 return p.join("   ·   ")
             }
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
             elide: Text.ElideRight
         }
     }
@@ -47,7 +45,7 @@ Item {
         width: parent.width
         spacing: Theme.pad(8)
         opacity: info.featuredRow.activeFocus && info.page.focusedCard && info.page.infoCard ? info.page.infoIn : 0
-        Behavior on opacity { enabled: !info.swapping; NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+        Fade on opacity { enabled: !info.swapping; duration: Theme.anim; easing: Easing.OutCubic }
         transform: Translate { y: (1 - info.page.infoIn) * (Theme.reduceMotion ? 0 : Theme.px(8)) }
         readonly property var c: info.page.infoCard
         TitleLogo {
@@ -57,7 +55,8 @@ Item {
             raised: true
             matchTextGap: true
         }
-        Text {
+        Label {
+            role: "body"
             width: parent.width
             text: {
                 let c = parent.c
@@ -68,9 +67,6 @@ Item {
             // Plain text colour; the accent is kept for the rating
             // (and for actions and progress elsewhere).
             textFormat: Text.StyledText
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
             elide: Text.ElideRight
         }
     }

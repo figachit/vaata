@@ -12,8 +12,8 @@ FocusScope {
     property real wanted: 0
 
     readonly property bool active: host.page === name
-    readonly property int outMs: Theme.move(100)
-    readonly property int inMs: Theme.move(200)
+    readonly property int outMs: Theme.move(Theme.dur.exitQuick)
+    readonly property int inMs: Theme.move(Theme.dur.change)
     readonly property real shift: Theme.reduceMotion ? 0 : Theme.px(40)
     // shown: 0 hidden, 1 on show (the fade); moved: how far it has slid in (it eases, the fade doesn't). side: which edge it leaves to or arrives from.
     property real shown: 0

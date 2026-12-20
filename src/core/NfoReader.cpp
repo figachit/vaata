@@ -61,7 +61,7 @@ NfoData read(const QString &nfoPath)
             if (name != u"ratings")
                 --depth; // readElementText consumed the end element
             if (name == u"title")
-                d.title = text;
+                d.title = text.simplified(); // a hand-edited line break would show as one
             else if (name == u"year")
                 d.year = text.left(4).toInt();
             else if (name == u"premiered" || name == u"aired") {

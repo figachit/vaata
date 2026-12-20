@@ -17,6 +17,13 @@ namespace LibraryInternal {
 
 inline constexpr double kWatchedThreshold = 0.90;
 
+// TMDB answered that the title or season doesn't exist (its status code 34), rather than not answering: a failed request
+// is tried again later, a missing title is settled.
+inline bool tmdbNotFound(const QJsonObject &json)
+{
+    return json.value(QLatin1String("status_code")).toInt() == 34;
+}
+
 // Bump to fetch logos/trailers/backdrop paths (and the credits) again for matched titles.
 inline constexpr int kExtrasVersion = 2;
 
@@ -36,6 +43,9 @@ inline constexpr char kResetEpisodesSql[]
     = "UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 ";
 
 // Episode totals for show cards; add " WHERE ..." or " WHERE ... GROUP BY show_id".
+// A show's episodes as its picture of last resort needs them (the first one stands in).
+inline constexpr char kFirstEpisodeSql[]
+    = "SELECT id, show_id, season, episode, still, still_path, frame FROM items WHERE kind='episode' AND missing=0";
 inline constexpr char kShowCountsSql[]
     = "SELECT show_id, COUNT(*) AS total, SUM(watched) AS seen, COUNT(DISTINCT season) AS seasons, "
       "SUM(CASE WHEN runtime>0 THEN runtime ELSE CAST(duration/60 AS INT) END) AS minutes, "
@@ -71,6 +81,7 @@ int minutesOf(const QVariantMap &r);
 
 // The still taken from the video, if any ("-": none could be taken).
 QString frameUrl(const QVariantMap &r);
+bool frameWanted(const QVariantMap &r);
 
 QString yearOf(const QString &date);
 

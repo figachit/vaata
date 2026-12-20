@@ -14,6 +14,7 @@
 #include <clocale>
 
 #include "About.h"
+#include "ArtImageProvider.h"
 #include "ScreenInhibitor.h"
 #include "ScriptRunner.h"
 #include "SteamArtwork.h"
@@ -47,6 +48,7 @@ int main(int argc, char *argv[])
     app.setOrganizationName("kinazala");
     app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
     app.setDesktopFileName("org.kinazala.Kinazala");
+    About::installLog(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/logs");
 
     for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/Inter-%1.ttf").arg(QLatin1String(f)));
@@ -60,7 +62,8 @@ int main(int argc, char *argv[])
     QCommandLineOption windowed("windowed", "Run in a window instead of fullscreen.");
     QCommandLineOption addRoot("add-folder", "Add a library folder.", "path");
     QCommandLineOption script("script", "Run a test script (developer use).", "steps");
-    cli.addOptions({windowed, addRoot, script});
+    QCommandLineOption gallery("gallery", "Open the component gallery (design review).");
+    cli.addOptions({windowed, addRoot, script, gallery});
     cli.process(app);
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -96,6 +99,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("about", &about);
     ctx->setContextProperty("displayInfo", &displayInfo);
     ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
+    ctx->setContextProperty("startGallery", cli.isSet(gallery));
 
     // Larger text (a scale of 1.1 or more) also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
     auto applyTextWeight = [&settings, &displayInfo]() {
@@ -109,6 +113,7 @@ int main(int argc, char *argv[])
     QObject::connect(&app, &QGuiApplication::primaryScreenChanged, &app, applyTextWeight);
     QObject::connect(&displayInfo, &DisplayInfo::changed, &app, applyTextWeight);
     ctx->setContextProperty("library", &library);
+    engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library)); // owned by the engine
     ctx->setContextProperty("phoneEntry", &phoneEntry);
     ctx->setContextProperty("qr", &qr);
     ctx->setContextProperty("gamepad", &gamepad);

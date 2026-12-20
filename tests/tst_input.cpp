@@ -39,6 +39,9 @@ public:
     QQuickItem *list = nullptr;
     quint64 clock = 1000;
 
+    // The list is made without an owner (the window only shows it), so it is deleted here, before the engine goes.
+    ~ScrollView() { delete list; }
+
     bool open()
     {
         QQmlComponent component(&m_engine);
@@ -389,6 +392,43 @@ private slots:
         const auto got = drain();
         QCOMPARE(got.count({Qt::Key_Escape, true}), 1);
         QCOMPARE(m_keys->inputMode(), QStringLiteral("keyboard"));
+    }
+
+    void keyboardRepeatWithoutFlagIsMarked()
+    {
+        // Some keyboards (Steam's) send a held key's repeats as plain presses: they must reach the items as repeats.
+        QKeyEvent first(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QKeyEvent again(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &first);
+        QCoreApplication::sendEvent(m_win, &again);
+        drain();
+        QCOMPARE(m_win->repeats, 1);
+        QKeyEvent up(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &up);
+        m_win->repeats = 0;
+    }
+
+    void consumedHoldIgnoresRepeatsUntilRelease()
+    {
+        QKeyEvent first(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &first);
+        drain();
+        m_win->repeats = 0;
+        m_keys->consumeHeld(); // the hold did its action
+        QKeyEvent rep(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), true);
+        QCoreApplication::sendEvent(m_win, &rep);
+        QKeyEvent rep2(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &rep2);
+        QCOMPARE(drain(), (QList<QPair<int, bool>>{})); // nothing reaches the items
+        QKeyEvent up(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &up);
+        // After the release the key is its own again.
+        QKeyEvent again(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &again);
+        QVERIFY(!drain().isEmpty());
+        QKeyEvent up2(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
+        QCoreApplication::sendEvent(m_win, &up2);
+        m_win->repeats = 0;
     }
 
     void scriptKeyNames()

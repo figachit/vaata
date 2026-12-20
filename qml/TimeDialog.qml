@@ -4,13 +4,17 @@ import QtQuick
 //   ◀▶ choose a field, ▲▼ change it, A jumps, B cancels.
 //   Digits typed on a keyboard fill the time from the right (1-3-0 → 1:30).
 //   Mouse: click ▲/▼ or scroll over a field, then Go.
-Modal {
+Dialog {
     id: root
-    accessibleName: qsTr("Go to time")
-    cardWidth: Theme.px(420)
-    cardHeight: col.implicitHeight + 2 * inset
+    title: qsTr("Go to time")
+    cancelKeys: false   // Backspace edits the typed digits first
+    bodyHeight: col.implicitHeight
+    // Cancel on the left, Go on the right (the layout of every dialog); ◀▶ reach them after the fields, and the focus
+    // stays on the dialog, so the button under the cursor is drawn as selected.
+    actions: [{ text: qsTr("Go"), action: function() { root.go() } }, { text: qsTr("Cancel"), action: null }]
+    actionList.highlighted: root.field >= 3 && root.activeFocus ? (root.field === 4 ? 0 : 1) : -1
     property real duration: 0
-    property int field: 1              // 0 h, 1 m, 2 s, 3 Go, 4 Cancel
+    property int field: 1              // 0 h, 1 m, 2 s, 3 Cancel, 4 Go (left to right)
     property list<int> parts: [0, 0, 0]
     property string typed: ""
     signal accepted(real seconds)
@@ -28,7 +32,8 @@ Modal {
         forceActiveFocus()
     }
     backdrop: Theme.dimVideo   // over the video
-    onDismissed: close()
+    onCancelled: close()
+    onPicked: (act) => { if (act) act(); else close() }
     // Give up focus when closing, or the player's FocusScope would hand it
     // straight back to this (now hidden) dialog.
     function close() { shown = false; focus = false; closed() }
@@ -54,18 +59,7 @@ Modal {
     Column {
         id: col
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.inset
         spacing: root.section
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: qsTr("Go to time")
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-            font.weight: Font.DemiBold
-        }
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -75,14 +69,13 @@ Modal {
                 Row {
                     visible: index > 0 || root.showHours
                     spacing: Theme.pad(6)
-                    Text {
+                    Label {
+                        role: "display"
+                        font.weight: Font.Normal
                         visible: index > 0 && root.showHours || index === 2
                         anchors.verticalCenter: parent.verticalCenter
                         text: ":"
                         color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontDisplay
-                        font.letterSpacing: Theme.displaySpacing(Theme.fontDisplay)
                     }
                     Column {
                         id: fieldCol
@@ -91,9 +84,9 @@ Modal {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "▲"
-                            color: (upMouse.containsMouse && app.hoverAt(upMouse)) || fieldCol.cur ? Theme.text : Theme.textFaint
+                            color: (upMouse.hovering) || fieldCol.cur ? Theme.text : Theme.textFaint
                             font.pixelSize: Theme.fontCaption
-                            MouseArea { id: upMouse; anchors { fill: parent; margins: -Theme.px(10) } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            TapArea { id: upMouse; anchors { fill: parent; margins: -Theme.px(10) }
                                         onClicked: { root.field = index; root.step(index, 1) } }
                         }
                         Rectangle {
@@ -101,14 +94,11 @@ Modal {
                             height: Theme.px(72)
                             radius: Theme.radius
                             color: fieldCol.cur ? Theme.text : Theme.fillSubtle
-                            Text {
+                            Label {
+                                role: "display"
                                 anchors.centerIn: parent
                                 text: (root.parts[index] < 10 ? "0" : "") + root.parts[index]
                                 color: fieldCol.cur ? Theme.bg : Theme.text
-                                font.family: Theme.font
-                                font.pixelSize: Theme.fontDisplay
-                                font.letterSpacing: Theme.displaySpacing(Theme.fontDisplay)
-                                font.weight: Font.Bold
                                 font.features: { "tnum": 1 }
                             }
                             MouseArea {
@@ -120,9 +110,9 @@ Modal {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "▼"
-                            color: (downMouse.containsMouse && app.hoverAt(downMouse)) || fieldCol.cur ? Theme.text : Theme.textFaint
+                            color: (downMouse.hovering) || fieldCol.cur ? Theme.text : Theme.textFaint
                             font.pixelSize: Theme.fontCaption
-                            MouseArea { id: downMouse; anchors { fill: parent; margins: -Theme.px(10) } hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            TapArea { id: downMouse; anchors { fill: parent; margins: -Theme.px(10) }
                                         onClicked: { root.field = index; root.step(index, -1) } }
                         }
                     }
@@ -130,36 +120,12 @@ Modal {
             }
         }
 
-        Text {
+        Label {
+            role: "caption"
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.total >= root.duration ? qsTr("That's past the end (%1). Pick an earlier time.").arg(Theme.formatTime(root.duration))
                                               : qsTr("of %1").arg(Theme.formatTime(root.duration))
             color: root.total >= root.duration ? Theme.danger : Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontCaption
-        }
-
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.pad(12)
-            // A jumps from any field, B cancels; the glyphs say so.
-            // ◀▶ reach the buttons after the fields; focus stays on the
-            // dialog, so they're drawn as selected.
-            Button {
-                hint: "A"
-                hintOnDemand: true
-                primary: true
-                text: qsTr("Go")
-                selected: root.field === 3 && root.activeFocus
-                onActivated: root.go()
-            }
-            Button {
-                hint: "B"
-                hintOnDemand: true
-                text: qsTr("Cancel")
-                selected: root.field === 4 && root.activeFocus
-                onActivated: root.close()
-            }
         }
 
         HintBar {
@@ -177,7 +143,7 @@ Modal {
         case Qt.Key_Down: if (field < 3) step(field, -1); break
         case Qt.Key_Return: case Qt.Key_Enter:
             if (e.isAutoRepeat) break
-            if (field === 4) close(); else go()
+            if (field === 3) close(); else go()
             break
         case Qt.Key_Escape: case Qt.Key_Back: close(); break
         case Qt.Key_Backspace:

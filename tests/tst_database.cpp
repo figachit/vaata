@@ -7,7 +7,7 @@
 // Schema upgrades and the write counter the card caches rely on.
 class TstDatabase : public QObject {
     Q_OBJECT
-    static constexpr int kLatest = 11; // the last step(N) in Database::migrate()
+    static constexpr int kLatest = 12; // the last step(N) in Database::migrate()
     QTemporaryDir m_dir;
 
     QString path(const char *name) const { return m_dir.filePath(QLatin1String(name)); }

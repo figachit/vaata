@@ -74,17 +74,17 @@ LibraryPage {
     // A cut description ("…") can be focused (▲ from the buttons) and scrolled inside its own block (▲▼). The block never changes size.
     readonly property bool descCut: !textEpisode && overview.truncated
     readonly property int descLines: 5   // how much shows before it is cut
-    Component.onCompleted: { refresh(); enterAnim.start() }
+    Component.onCompleted: { refresh(); enterAnim.start(); library.refreshIfOld(type, itemId) }
 
     // Entrance: the backdrop is up already, so only the info rises, the episodes just after. Reduce motion: a plain fade.
     property real infoIn: 0
     property real listIn: 0
     ParallelAnimation {
         id: enterAnim
-        NumberAnimation { target: page; property: "infoIn"; from: 0; to: 1; duration: Theme.reduceMotion ? 250 : 450; easing.type: Theme.enterEasing }
+        NumberAnimation { target: page; property: "infoIn"; from: 0; to: 1; duration: Theme.reduceMotion ? Theme.dur.fade : Theme.dur.entrance; easing.type: Theme.enterEasing }
         SequentialAnimation {
-            PauseAnimation { duration: Theme.reduceMotion ? 0 : 60 }
-            NumberAnimation { target: page; property: "listIn"; from: 0; to: 1; duration: Theme.reduceMotion ? 250 : 450; easing.type: Theme.enterEasing }
+            PauseAnimation { duration: Theme.reduceMotion ? 0 : Theme.dur.stagger }
+            NumberAnimation { target: page; property: "listIn"; from: 0; to: 1; duration: Theme.reduceMotion ? Theme.dur.fade : Theme.dur.entrance; easing.type: Theme.enterEasing }
         }
     }
 
@@ -143,8 +143,8 @@ LibraryPage {
     SequentialAnimation {
         id: seasonAnim
         ParallelAnimation {
-            NumberAnimation { target: episodeList; property: "x"; to: Theme.reduceMotion ? 0 : -page.slideDir * page.width * 0.08; duration: 100; easing.type: Easing.InCubic }
-            NumberAnimation { target: episodeList; property: "opacity"; to: 0; duration: 100 }
+            NumberAnimation { target: episodeList; property: "x"; to: Theme.reduceMotion ? 0 : -page.slideDir * page.width * 0.08; duration: Theme.dur.exitQuick; easing.type: Easing.InCubic }
+            NumberAnimation { target: episodeList; property: "opacity"; to: 0; duration: Theme.dur.exitQuick }
         }
         ScriptAction {
             script: {
@@ -161,8 +161,8 @@ LibraryPage {
             }
         }
         ParallelAnimation {
-            NumberAnimation { target: episodeList; property: "x"; to: 0; duration: 220; easing.type: Easing.OutCubic }
-            NumberAnimation { target: episodeList; property: "opacity"; to: 1; duration: 220 }
+            NumberAnimation { target: episodeList; property: "x"; to: 0; duration: Theme.dur.slide; easing.type: Easing.OutCubic }
+            NumberAnimation { target: episodeList; property: "opacity"; to: 1; duration: Theme.dur.slide }
         }
     }
     onEpisodesChanged: Theme.syncView(episodeList, episodeKeys, episodes, Theme.cardKey)
@@ -207,7 +207,7 @@ LibraryPage {
             showProgress: false
             fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
             // Its size follows the info's height, which settles as the page lays out. Decode once at the poster width (342) so it does not blink on resize.
-            artSourceWidth: 342
+            artSourceWidth: ArtKeeper.pageCoverWidth
             loadAsync: false
             showFavorite: false      // so does the Favorite button's red heart
             visible: !page.isShow && (!page.hasStrip || page.height > Theme.px(700))   // a show's page has no cover for now
@@ -230,26 +230,22 @@ LibraryPage {
                 logo: page.d.logo || ""
             }
             // One line and one description under the logo: the focused episode's while moving through episodes, else the title's. Never both.
-            Text {
+            Label {
+                role: "body"
                 width: parent.width
                 text: page.textEpisode ? Theme.episodeLine(page.textEpisode)
                                           : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
                 // Plain text colour; the accent is kept for the rating.
                 textFormat: Text.StyledText
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
             // Who directed or created it: the label dim, the names in the text colour. It stays while moving through episodes, since it is the series' credit.
-            Text {
+            Label {
+                role: "body"
                 width: parent.width
                 visible: text !== ""
                 text: page.d.credit ? Theme.mute(page.d.creditLabel) + " " + Theme.escapeHtml(page.d.credit) : ""
                 textFormat: Text.StyledText
-                color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: Theme.fontBody
                 elide: Text.ElideRight
             }
             // The description: focusable when cut (▲ from the buttons). Focus expands it in place; B or ▼ collapses it.
@@ -274,20 +270,19 @@ LibraryPage {
                     radius: width / 2
                     color: Theme.accent
                     opacity: descBox.activeFocus ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+                    Fade on opacity { duration: Theme.anim; easing: Easing.OutCubic }
                 }
-                Flickable {
+                ScrollPane {
                     id: descFlick
                     anchors.fill: parent
-                    clip: true
+                    step: descBox.lineH * 2
                     layer.enabled: descEdges.active
                     layer.effect: descEdges.effect
                     interactive: descBox.activeFocus && contentHeight > height
                     contentHeight: overview.height
-                    boundsBehavior: Flickable.StopAtBounds
-                    Behavior on contentY { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.move(150) } }
-                    Text {
+                    Label {
                         id: overview
+                        role: "body"
                         width: descBox.width
                         verticalAlignment: Text.AlignTop
                         readonly property var ep: page.textEpisode
@@ -295,8 +290,6 @@ LibraryPage {
                         text: ep ? (missing ? qsTr("No description for this episode.") : ep.episodeOverview)
                                  : (page.d.overview || (page.d.matched === false ? qsTr("No description yet. Choose Identify to find one.") : ""))
                         color: missing ? Theme.textFaint : descBox.activeFocus ? Theme.text : Theme.textSoft
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontBody
                         lineHeight: 1.15
                         wrapMode: Text.Wrap
                         maximumLineCount: descBox.activeFocus ? 1000 : page.descLines
@@ -307,15 +300,8 @@ LibraryPage {
                 // The text fades out where more is hidden, above or below.
                 EdgeMask { id: descEdges; view: descFlick; vertical: true; fade: descBox.lineH }
                 TapHandler { enabled: page.descCut; onTapped: descBox.forceActiveFocus() }
-                function scroll(dir) {
-                    const max = Math.max(0, descFlick.contentHeight - descFlick.height)
-                    const to = Math.max(0, Math.min(max, descFlick.contentY + dir * lineH * 2))
-                    if (to === descFlick.contentY) return false
-                    descFlick.contentY = to
-                    return true
-                }
-                Keys.onUpPressed: scroll(-1)
-                Keys.onDownPressed: { if (!scroll(1)) actions.forceActiveFocus() }
+                Keys.onUpPressed: descFlick.scrollBy(-1)
+                Keys.onDownPressed: { if (!descFlick.scrollBy(1)) actions.forceActiveFocus() }
                 Keys.onEscapePressed: actions.forceActiveFocus()
                 Keys.onBackPressed: actions.forceActiveFocus()
             }
@@ -343,9 +329,9 @@ LibraryPage {
                         required property string modelData
                         text: page.actionText(modelData)
                         icon.name: page.actionIcons[modelData]
-                        primary: modelData === "play" || modelData === "resume"
+                        tone: modelData === "play" || modelData === "resume" ? "accent" : "neutral"
                         checked: modelData === "watched" ? page.d.watched === true : modelData === "favorite" ? page.d.favorite === true : false
-                        checkedTint: modelData === "watched" ? Theme.good : modelData === "favorite" ? Theme.danger : "transparent"
+                        iconColor: !checked ? "transparent" : modelData === "watched" ? Theme.good : modelData === "favorite" ? Theme.danger : "transparent"
                         focus: ListView.isCurrentItem
                         onActivated: page.action(modelData, actionBtn)
                     }
@@ -413,11 +399,9 @@ LibraryPage {
                 // How many episodes (the chip turns the accent colour when some are new; a watched season has its ✓).
                 count: !modelData.episodes || modelData.episodes.length === 0 ? "" : modelData.episodes.length
                 news: page.newIn(modelData)
-                chip: true
                 sel: index === page.tabIndex
                 lit: sel && seasonTabs.activeFocus
                 height: seasonTabs.height
-                hovered: seasonMouse.containsMouse && app.hoverAt(seasonMouse)
                 pressedLook: seasonMouse.pressed
                 // Hold A on the lit tab, or press and hold it: the accent draws round the pill and the season's actions
                 // open (as Sort & filter does on Home's tabs).
@@ -461,9 +445,12 @@ LibraryPage {
             }
         }
 
-        ListView {
+        FocusList {
             id: episodeList
             width: parent.width
+            // Faded as one picture while the season changes (as Home's grid): part by part, a watched episode's dark layer
+            // fades with its still and it looks no darker than the others until the fade ends.
+            layer.enabled: seasonAnim.running
             height: Theme.px(135) + Theme.px(56)
             orientation: ListView.Horizontal
             spacing: Theme.gap(16)
@@ -472,8 +459,7 @@ LibraryPage {
             preferredHighlightBegin: Theme.gutter
             // The farthest the focused tile's edge may reach: short of the margin, so the next episode always shows.
             preferredHighlightEnd: width - Theme.gutter - page.stripTileW
-            highlightRangeMode: ListView.ApplyRange
-            highlightMoveDuration: 200
+            travel: Theme.dur.cursorWide
             model: episodeKeys
             cacheBuffer: Theme.px(1000)
             // The backdrop slides the way focus moves, as on the home screen.

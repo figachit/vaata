@@ -9,7 +9,7 @@ FocusScope {
     property bool hasFavorites: false
     readonly property var categories: Theme.homeCategories(hasFavorites)
     property var featured: []          // cards plus a trailing {type: "more"}
-    property var gridItems: []
+    property var gridItems: null   // the shown titles, kept in C++ (library.gridList)
     // The tab you were on, also after a restart (set once the page is made, see below: a binding would read the setting
     // that onCategoryChanged writes).
     property string category: ""
@@ -45,10 +45,29 @@ FocusScope {
                                         && featured[row.currentIndex].type === "more"
     readonly property var backdropCard: focusedCard || (onBrowseAll ? featured[row.currentIndex - 1] || null : null)
     readonly property var focusedCard: browsing
-        ? (grid.currentIndex >= 0 ? gridItems[grid.currentIndex] || null : null)
+        ? (gridItems && grid.currentIndex >= 0 ? gridItems.at(grid.currentIndex) || null : null)
         : (row.currentIndex >= 0 && featured[row.currentIndex] && featured[row.currentIndex].type !== "more"
            ? featured[row.currentIndex] : null)
 
+    // A title focus rests on (a moment, as the backdrop waits): its page's pictures are fetched now, ahead of the rest, so
+    // opening it doesn't wait for them. Passing over covers fetches nothing.
+    onFocusedCardChanged: pagePrefetch.restart()
+    Timer {
+        id: pagePrefetch
+        interval: 180
+        onTriggered: {
+            const c = home.focusedCard
+            if (c) library.prefetchArt([c.fanart || "", c.logo || "", c.poster || ""], true)
+            ArtKeeper.keepPageCover(c)
+        }
+    }
+    function backdropOf(c) { return c && c.type !== "more" ? (c.fanart || c.still || "") : "" }
+    function neighbourBackdrops(at) {
+        let out = []
+        for (let i = at - 2; i <= at + 2; ++i)
+            if (i !== at && i >= 0 && i < featured.length && backdropOf(featured[i]) !== "") out.push(backdropOf(featured[i]))
+        return out
+    }
     function categoryIndex(k) { for (let i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
 
     // Unplugged drives that hold titles. Read here, not on every library change: the check stats each drive.
@@ -64,6 +83,10 @@ FocusScope {
         if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all titles") })
         featured = f
         Theme.syncKeys(featuredKeys, f, Theme.cardKey)
+        // The featured row is the main view: all its pictures are fetched now, not when each tile is reached.
+        let art = []
+        for (let k = 0; k < f.length; ++k) art.push(f[k].fanart || "", f[k].still || "", f[k].logo || "", f[k].poster || "")
+        library.prefetchArt(art)
         let at = -1
         const lp = app.lastPlayed
         for (let i = 0; lp && i < f.length; ++i)
@@ -88,12 +111,23 @@ FocusScope {
     property var gridOptionsNow: ({})
     property bool gridStale: true   // the library changed since gridItems was read
     property string gridCategory: ""   // the tab gridItems was read for (category moves first, while the old covers slide out)
-    function loadGrid() {
+    // `fromTop`: the options changed, so the grid starts again from its first title (a library change keeps its place).
+    function loadGrid(fromTop) {
         gridStale = false
         gridCategory = category
         gridOptionsNow = settings.gridOptions(category)
-        gridItems = library.browseGrid(category, gridOptionsNow)
-        Theme.syncView(grid, gridKeys, gridItems, Theme.cardKey)
+        gridItems = library.gridList(category, gridOptionsNow)
+        Theme.syncViewKeys(grid, gridKeys, gridItems.keys)
+        if (fromTop === true) Theme.toStart(grid)
+    }
+    // A new title looked at in the featured row (focused or hovered) counts as discovered, as in the grid: its outline and shine go. The grid reads the library again when it is entered, so its covers lose them too.
+    property var discovered: ({})
+    function discover(card) {
+        const key = Theme.cardKey(card)
+        if (discovered[key]) return
+        discovered[key] = true
+        library.markSeen(card.type === "show" ? "show" : "movie", card.id)
+        gridStale = true
     }
     // Per tab: titles shown with its filters, all titles, and whether a filter (Show, Genre, Decade; sort is not one) is on. A filtered tab's chip reads "shown/total".
     property var counts: ({})
@@ -105,7 +139,7 @@ FocusScope {
             let k = categories[i].k, o = settings.gridOptions(k)
             opts[k] = o
             none[k] = {}
-            on[k] = !!(o.show || o.hideWatched || o.genre || o.decade)
+            on[k] = !!(o.show || o.hideWatched || (o.genres && o.genres.length) || (o.decades && o.decades.length))
         }
         counts = library.gridCounts(opts)
         totals = library.gridCounts(none)
@@ -124,19 +158,15 @@ FocusScope {
         target: library
         function onRevisionChanged() { if (home.onTop) home.refresh(); else home.stale = true }
     }
-    // The tabs follow the library (the first or last favorite) and the experiment's switch. Home starts on All, and goes
+    // The tabs follow the library (the first or last favorite). Home starts on All, and goes
     // there when its tab is gone: never to Favorites, which is only where you put it.
     function hasTab(k) { return categories.some(function(c) { return c.k === k }) }
     function updateTabs() {
-        hasFavorites = settings.favoritesTab && library.gridCounts({ "favorites": {} }).favorites > 0
+        hasFavorites = library.gridCounts({ "favorites": {} }).favorites > 0
         if (category !== "" && !hasTab(category)) {
             category = "all"
             grid.currentIndex = 0
         }
-    }
-    Connections {
-        target: settings
-        function onFavoritesTabChanged() { if (home.onTop) home.refresh(); else { home.updateTabs(); home.stale = true } }
     }
     Connections {
         target: settings
@@ -147,7 +177,7 @@ FocusScope {
     // Reloads now, cancelling the pending timer.
     function reloadNow() {
         optionsTimer.stop()
-        loadGrid()
+        loadGrid(true)
         refreshCounts()
     }
     // The grid slides out and in on a category change (switchAnim).
@@ -203,10 +233,10 @@ FocusScope {
 
     readonly property Item drivePill: notices.drive
     readonly property Item keyPill: notices.keyNotice
-    // The notice ▼ from Search and ▲ from the row reach: the drive's, else the key's.
-    readonly property Item noticeFocus: drivePill.visible ? drivePill : keyPill.visible ? keyPill : null
-    // ▼ from Search reaches the top one first (the key's, above the drive's).
-    readonly property Item topNotice: keyPill.visible ? keyPill : drivePill.visible ? drivePill : null
+    // The notice ▲ from the row reaches: the nearest, the key's (below the drive's), else the drive's.
+    readonly property Item noticeFocus: keyPill.visible ? keyPill : drivePill.visible ? drivePill : null
+    // ▼ from Search reaches the top one first (the drive's, above the key's).
+    readonly property Item topNotice: drivePill.visible ? drivePill : keyPill.visible ? keyPill : null
     readonly property Item tabsFocus: catBar.tabsItem
     // Corner buttons sit at the same height on the hero and in the category bar. The bar is fixed, so cornerY is the one source.
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.controlH) / 2
@@ -231,13 +261,14 @@ FocusScope {
         // Browse all: a light dim, enough to say "not a title"; the grid's
         // is dark, for the covers on top of it.
         dimLevel: home.browsing ? 0.88 : 0.45
+        // The featured row's neighbours, two each side (not while browsing the grid: its backdrops wait for focus).
+        ahead: home.browsing ? [] : home.neighbourBackdrops(row.currentIndex)
     }
-    // An empty library still looks like the app: the aurora that stands in
-    // for missing artwork, in the accent's hue.
+    // An empty library still looks like the app: the dot screen.
     Loader {
         anchors.fill: parent
         active: row.count === 0
-        sourceComponent: Aurora { base: Theme.accent }
+        sourceComponent: DotScreen { style: settings.emptyStyle }
     }
 
     // The first scan of an empty library: once it is done, say what it found
@@ -279,7 +310,7 @@ FocusScope {
         width: parent.width
         height: heroSection.height + gridSection.height
         y: home.browsing ? -heroSection.height : 0
-        Behavior on y { NumberAnimation { duration: Theme.move(380); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.travelSlow); easing.type: Easing.OutCubic } }
 
             // Immersive list: the backdrop, its info and the row
         Item {
@@ -300,9 +331,11 @@ FocusScope {
                 id: notices
                 page: home
                 featuredRow: row
+                // Open with the hints showing: the hints come first, the notices under them.
+                rowsAbove: !home.browsing && hints.visible && hints.shown && open ? 1 : 0
                 // The hints take the notices' place at the top centre while they show (not over a notice that has the focus).
                 opacity: !home.browsing && hints.visible && hints.opacity > 0 && !drivePill.activeFocus && !keyPill.activeFocus ? 0 : 1
-                Behavior on opacity { NumberAnimation { duration: Theme.move(200) } }
+                Fade on opacity { duration: Theme.dur.change }
             }
 
             ImmersiveInfo {
@@ -363,8 +396,8 @@ FocusScope {
     SequentialAnimation {
         id: switchAnim
         ParallelAnimation {
-            NumberAnimation { target: gridHolder; property: "x"; to: -home.slideDir * home.width * 0.12; duration: Theme.move(120); easing.type: Easing.InCubic }
-            NumberAnimation { target: gridHolder; property: "opacity"; to: 0; duration: 120 }
+            NumberAnimation { target: gridHolder; property: "x"; to: -home.slideDir * home.width * 0.12; duration: Theme.move(Theme.dur.exit); easing.type: Easing.InCubic }
+            NumberAnimation { target: gridHolder; property: "opacity"; to: 0; duration: Theme.dur.exit }
         }
         ScriptAction {
             script: {
@@ -375,8 +408,8 @@ FocusScope {
             }
         }
         ParallelAnimation {
-            NumberAnimation { target: gridHolder; property: "x"; to: 0; duration: Theme.move(220); easing.type: Easing.OutCubic }
-            NumberAnimation { target: gridHolder; property: "opacity"; to: 1; duration: 220 }
+            NumberAnimation { target: gridHolder; property: "x"; to: 0; duration: Theme.move(Theme.dur.slide); easing.type: Easing.OutCubic }
+            NumberAnimation { target: gridHolder; property: "opacity"; to: 1; duration: Theme.dur.slide }
         }
     }
 
@@ -385,6 +418,9 @@ FocusScope {
         z: 50
     }
 
+    // A soft shade behind the corner button when keys focus it or the pointer is on it, so it reads over a pale picture.
+    CornerShade { z: 2; x: 0; y: 0; on: (search.look === "focus" || search.look === "hover") && !home.browsing }
+    CornerShade { z: 2; x: home.width - width; y: 0; atRight: true; on: (gear.look === "focus" || gear.look === "hover") && !home.browsing }
     // Corner buttons: Search top left, Settings top right. The same corners on the hero and while browsing, where they ride in the category bar (◀ past the first category reaches Search, ▶ past the last Settings). On the hero they have a dark fill so they read over any art; in the bar they are flat. Y and View stay their shortcuts.
     Item {
         id: searchBox
@@ -402,10 +438,10 @@ FocusScope {
             // Y opens Search on the hero screen; while browsing it sorts.
             hint: home.browsing ? "" : "Y"
             hintOnDemand: true
-            flat: home.browsing
+            quiet: home.browsing
             restFill: Theme.panel(0.45)
             dimResting: home.browsing     // full white over the art
-            subtle: true
+            revealLabel: true
             onActivated: app.openSearch()
             Keys.onRightPressed: (home.browsing ? tabsFocus : settingsBtn).forceActiveFocus()
             Keys.onDownPressed: {
@@ -429,10 +465,10 @@ FocusScope {
             icon.name: "settings"
             hint: "VIEW"
             hintOnDemand: true
-            flat: home.browsing
+            quiet: home.browsing
             restFill: Theme.panel(0.45)
             dimResting: home.browsing     // full white over the art
-            subtle: true
+            revealLabel: true
             onActivated: app.openSettings()
             Keys.onLeftPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.searchable) searchBtn.forceActiveFocus() }
             Keys.onDownPressed: {
@@ -452,13 +488,26 @@ FocusScope {
         sourceItem: gridSection
         sourceRect: Qt.rect(0, gridSection.height - height, width, height)
         opacity: home.browsing && hints.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 250 } }
+        Fade on opacity { duration: Theme.dur.fade }
+    }
+    // Immersive list: the hints sit on a pill, the notices' own look, so they read over any backdrop.
+    Rectangle {
+        visible: !home.browsing && hints.visible
+        opacity: hints.opacity
+        x: hints.x - Theme.pad(16)
+        y: hints.y + Math.round((hints.height - height) / 2)
+        width: hints.width + 2 * Theme.pad(16)
+        height: Theme.pillH
+        radius: height / 2
+        color: Theme.glass
     }
     HintBar {
         id: hints
-        // Browsing: left of the bottom strip. Immersive list: top centre, between Search and Settings (both widen when their key hints show).
+        // Browsing: left of the bottom strip. Immersive list: top centre, between Search and Settings (both widen when their key hints show);
+        // first even while the notices are open, which then move down a row.
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)   // between Search and Settings, which widen with their hints
-        y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2) : searchBox.y + Math.round((Theme.controlH - height) / 2)
+        y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2)
+           : searchBox.y + Math.round((Theme.controlH - height) / 2)
         visible: home.browsing || row.activeFocus || (keyInjector.mouseActive && (app.mouseHints.length > 0 || hints.opacity > 0)) ||   // stays while it fades: between two tiles the pointer is over nothing for a moment
                 (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible)
         // Search, Sort and the category keys show their own button hints.
@@ -498,8 +547,7 @@ FocusScope {
             e.accepted = true; break
         default:
             const t = e.text
-            // Letters (any script) or digits start a search.
-            if (searchable && t.length === 1 && (t.toLowerCase() !== t.toUpperCase() || (t >= "0" && t <= "9"))) {
+            if (searchable && Theme.startsSearch(t)) {
                 app.openSearch(t); e.accepted = true
             }
         }

@@ -10,6 +10,7 @@ namespace {
 constexpr int kRepeatDelayMs = 380;
 constexpr int kRepeatIntervalMs = 90;
 constexpr qint64 kDuplicateWindowMs = 150;
+constexpr qint64 kStaleDownMs = 1000;
 } // namespace
 
 KeyInjector::KeyInjector(QObject *parent)
@@ -37,11 +38,29 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
         return QObject::eventFilter(obj, event);
 
     const int key = ke->key();
-    if (event->type() == QEvent::KeyRelease)
+    if (event->type() == QEvent::KeyRelease) {
+        if (!ke->isAutoRepeat()) {
+            m_realDown.remove(key);
+            m_swallow.remove(key); // (the release itself goes on)
+        }
         return !ke->isAutoRepeat() ? m_droppedReal.remove(key) : m_droppedReal.contains(key);
+    }
     const qint64 now = m_clock.elapsed();
+    if (swallowed(key))
+        return true;
     if (ke->isAutoRepeat())
         return m_droppedReal.contains(key);
+    // A press of a key that is still down is a repeat, even where the platform does not say so (Steam's keyboard):
+    // pass it on flagged, so a held Space or Enter acts once. (A release is always seen within a second or so; a longer
+    // gap means one was lost.)
+    if (m_realDown.contains(key) && now - m_realDown.value(key) < kStaleDownMs) {
+        m_realDown.insert(key, now);
+        if (m_droppedReal.contains(key))
+            return true; // (the gamepad's own repeat timer is the one that counts)
+        QCoreApplication::postEvent(obj, new QKeyEvent(QEvent::KeyPress, key, ke->modifiers(), ke->text(), true, ke->count()));
+        return true;
+    }
+    m_realDown.insert(key, now);
     if (now - m_lastInjected.value(key, -kDuplicateWindowMs - 1) <= kDuplicateWindowMs) {
         m_droppedReal.insert(key);
         return true;
@@ -115,8 +134,33 @@ void KeyInjector::setInputMode(const QString &mode)
     }
 }
 
+// True for a press of a spent key; each one keeps it spent a little longer (a lost release must not leave it spent).
+bool KeyInjector::swallowed(int key)
+{
+    auto it = m_swallow.find(key);
+    if (it == m_swallow.end())
+        return false;
+    const qint64 now = m_clock.elapsed();
+    if (now - it.value() >= kStaleDownMs) {
+        m_swallow.remove(key);
+        return false;
+    }
+    it.value() = now;
+    return true;
+}
+
+void KeyInjector::consumeHeld()
+{
+    const qint64 now = m_clock.elapsed();
+    for (int key : {int(Qt::Key_Space), int(Qt::Key_Return), int(Qt::Key_Enter)})
+        if ((m_realDown.contains(key) && now - m_realDown.value(key) < kStaleDownMs) || m_repeat.contains(key))
+            m_swallow.insert(key, now);
+}
+
 void KeyInjector::send(int key, bool press, bool autorepeat)
 {
+    if (press && swallowed(key))
+        return;
     QWindow *w = QGuiApplication::focusWindow();
     if (!w) {
         const auto windows = QGuiApplication::topLevelWindows();
@@ -186,6 +230,7 @@ void KeyInjector::release(int key, const QString &holder)
     if (!holders->isEmpty())
         return; // someone else still holds it
     m_holders.remove(key);
+    m_swallow.remove(key);
     if (!m_repeat.contains(key))
         return;
     if (QTimer *t = m_repeat.take(key)) {

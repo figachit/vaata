@@ -42,6 +42,10 @@ public:
     // goes on only when its press did.
     Q_INVOKABLE void spaceAsEnter(bool press, bool autoRepeat);
 
+    // A hold just did its action (opened a dialog) while A, Enter or Space is still down: that press and its repeats
+    // are spent, so they do not go on to act in what opened. They end with the key's release.
+    Q_INVOKABLE void consumeHeld();
+
     QString inputMode() const { return m_inputMode; }
     Q_SIGNAL void inputModeChanged();
     bool mouseActive() const { return m_mouseActive; }
@@ -64,6 +68,7 @@ private:
     void setInputMode(const QString &mode);
     void setMouseActive(bool active);
     bool pointerEvent(QEvent *event);
+    bool swallowed(int key);
     bool m_mouseActive = false;
     bool m_spaceAsEnter = false; // a Space press went on as Enter and is still held
     QPointF m_lastPointer{-100, -100};
@@ -75,5 +80,7 @@ private:
     QHash<int, qint64> m_lastInjected; // key -> ms timestamp of our last press
     QHash<int, qint64> m_lastReal; // key -> ms timestamp of last keyboard press
     QSet<int> m_droppedReal; // keys whose real press we swallowed
+    QHash<int, qint64> m_swallow; // spent keys -> ms of the last press we dropped
+    QHash<int, qint64> m_realDown; // key -> ms of the last real press, until its release
     QSet<int> m_silent; // gamepad presses we didn't forward
 };

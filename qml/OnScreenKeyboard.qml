@@ -196,54 +196,19 @@ FocusScope {
                 spacing: kb.gap
                 Repeater {
                     model: keyRow.r < kb.charRows.length ? kb.charRows[keyRow.r] : kb.actionKeys
-                    Rectangle {
+                    KeyCap {
                         id: keyRect
-                        readonly property bool cur: kb.shown && kb.activeFocus && kb.row === keyRow.r && kb.col === index
                         width: kb.keyWidth(keyRow.r, modelData)
                         height: kb.keySize
-                        radius: Theme.px(6)
-                        color: cur ? Theme.text : (modelData === "⇧" && kb.shift ? Theme.surfaceHi : Theme.fillSubtle)
-                        // Dips under the finger, so a tap registers before the key types.
-                        scale: keyMouse.pressed ? 0.94 : 1
-                        Behavior on scale { NumberAnimation { duration: Theme.move(100); easing.type: Easing.OutCubic } }
-                        // Controller shortcut (X deletes, Y types a space), in the corner like Steam's keyboard. Loaded only on the keys that have one.
-                        Loader {
-                            id: keyGlyph
-                            readonly property string shortcut: ({ "⌫": "X", "space": "Y" })[modelData] || ""
-                            active: shortcut !== ""
-                            visible: active && app.hintsShown && !keyInjector.mouseActive
-                            anchors { top: parent.top; right: parent.right; margins: Theme.pad(4) }
-                            z: 1
-                            sourceComponent: ButtonGlyph { btn: keyGlyph.shortcut; size: Theme.px(15) }
-                        }
-                        Row {
-                            // Leave room for the corner glyph on narrow keys.
-                            anchors { horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: keyGlyph.visible ? -Theme.px(4) : 0; verticalCenter: parent.verticalCenter }
-                            spacing: Theme.pad(6)
-                            Icon {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: kb.iconOf(modelData) !== ""
-                                name: kb.iconOf(modelData)
-                                size: Theme.px(22)
-                                color: keyRect.cur ? Theme.bg : Theme.text
-                            }
-                            // Text keys; the Paste key has its name beside its icon.
-                            CapText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: kb.iconOf(modelData) === "" || modelData === "paste"
-                                text: kb.label(modelData)
-                                color: keyRect.cur ? Theme.bg : Theme.text
-                                font.family: Theme.font
-                                font.pixelSize: modelData === "paste" ? Theme.fontCaption : Theme.fontBody
-                                font.weight: Font.DemiBold
-                            }
-                        }
-                        MouseArea {
-                            id: keyMouse
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: { kb.typing = false; kb.row = keyRow.r; kb.col = index; kb.forceActiveFocus(); kb.press(modelData) }
-                        }
+                        cur: kb.shown && kb.activeFocus && kb.row === keyRow.r && kb.col === index
+                        on: modelData === "⇧" && kb.shift
+                        label: kb.label(modelData)
+                        iconName: kb.iconOf(modelData)
+                        // Text keys; the Paste key has its name beside its icon.
+                        showLabel: iconName === "" || modelData === "paste"
+                        labelSize: modelData === "paste" ? Theme.fontCaption : Theme.fontBody
+                        shortcut: ({ "⌫": "X", "space": "Y" })[modelData] || ""
+                        onClicked: { kb.typing = false; kb.row = keyRow.r; kb.col = index; kb.forceActiveFocus(); kb.press(modelData) }
                     }
                 }
             }

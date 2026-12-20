@@ -16,8 +16,21 @@ Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB a
 - `tests/`: Qt Test (`tst_*.cpp`), registered in `CMakeLists.txt`. `tests/repo/`: Python tests of the workflows,
   the release config and the repo scripts.
 
+## Priorities
+
+Responsive first, then smooth, then light (`DESIGN.md`, Priorities, has the full rules). In practice:
+- A press answers at once. Slow work gets an optimistic result, else a loading indicator; never a half-ready screen.
+- Nothing slow on the UI thread: files, big queries, decoding and parsing go to a worker (as `src/core` already does
+  with `QtConcurrent`) and come back by a signal. Never touch a QML item or a `QObject` of the UI thread from a worker.
+- Proposing a feature or a dependency: say what it costs to run, to build and to maintain, and what it gives.
+- After a change on a screen or a hot path, check it for hitches (`profile` preset, `qt-qml-profiler` skill) when in doubt.
+
 ## Commands
 
+- Before every push: `scripts/ci-local.sh` (lint and tests in the image CI runs in, `ci/Dockerfile`; needs podman). A pass
+  there is a pass in CI, and a CI failure reproduces there. The tools on this machine are newer than the image's, so their
+  results (Qt 6.12, clang-tidy 23, GCC 16) are not CI's. `scripts/ci-local.sh --build` rebuilds the image after a change to
+  `ci/Dockerfile` or `requirements-dev.txt`, and `scripts/ci-local.sh --push` publishes it for CI and pins its digest in the workflows (commit that change; login: see the script).
 - Lint: `scripts/lint.sh` (builds the `ci` preset in `build/ci` when needed, then deps, format, tidy, clazy, qml)
 - Test: `scripts/test.sh` (the Qt tests and the repo tests, on the same build)
 - Build a release: `scripts/build.sh <version>` (the Flatpak into `dist/`). Install on this device: `./build.sh install`.
@@ -79,20 +92,20 @@ Run lint and tests before proposing a commit. Report failures; do not hide them.
 GitHub bills every job minute while the repository is private (2000 a month on the free plan). Keep CI cheap: one run
 and one build per push (`checks.yml`), only the repo tests for docs-only changes (its Scope step), ccache in the setup
 action, clang-tidy and clazy (and their install) only when C++ or the build changed, and only on the changed files of a
-pull request (`TIDY_BASE`, see `scripts/check.sh`). No scheduled runs. Caches made on a branch are seen only by it and
+pull request and the files that include a changed header (`TIDY_BASE`, `scripts/affected_cpp.py`; a changed `CMakeLists.txt` means all), and not on a file already found clean with the same headers (`scripts/lint_cache.py`, kept in `build/ci/lint-cache` and in `actions/cache`; `LINT_CACHE=0` checks everything). No scheduled runs. Caches made on a branch are seen only by it and
 by `main`: run Checks by hand on `main` now and then to make new branches start warm. Batch small changes into one pull
 request and push once, not after each edit (an older run of the same pull request is cancelled, but it was already
-billed from its start). A new job that builds must use `./.github/actions/setup` (`scripts/check.sh deps` checks it;
+billed from its start). A new job that builds must run in the CI image (`container:` with the pinned digest, plus `./.github/actions/ccache`; `scripts/check.sh deps` checks it;
 a job without a toolchain says `# no toolchain` on its line), and every job sets `timeout-minutes` (`tests/repo`
-checks it). The full tests (`full-tests.yml`) run on Ubuntu only unless the `FULL_TEST_OS` variable says otherwise.
+checks it). The full tests (`full-tests.yml`) run in the CI image on Ubuntu (the image is Linux only, so `FULL_TEST_OS` can't add another system).
 
 ## Adding a dependency
 
 A new Qt module (`find_package(Qt6 ... COMPONENTS ...)`) or library (`pkg_check_modules`) goes in all of these, in
 the same commit:
 - `CMakeLists.txt`: the component and the `target_link_libraries` of the targets that use it.
-- `.github/actions/setup/action.yml` (the setup every CI job uses): a Qt module in `modules:` (aqt name: `qt` +
-  the component in lower case, e.g. Multimedia -> `qtmultimedia`); a library's `-dev` package in `apt-get install`.
+- `ci/Dockerfile` (the image the Checks job runs in): a Qt module in the `aqt install-qt ... -m` list, a library's `-dev`
+  package in `apt-get install`. Then run `scripts/ci-local.sh --push` to rebuild and publish it.
 - `org.kinazala.Kinazala.yml`: nothing for Qt modules in the KDE runtime; anything else is a new module there.
 - This file, Build and test: the packages a plain CMake build needs.
 
@@ -151,6 +164,32 @@ check each finding against the code before fixing it (both report false alarms),
   option, overrules a recommendation, rejects a proposal, or states a preference), add one or two lines to
   "Deliberate choices" in `DESIGN.md` in the same commit: what was chosen, and why if they said. When a later call
   replaces one, edit its line. Don't record routine instructions or bug reports.
+- Custom controls: never write state logic (hover, pressed, focus, disabled) in a screen. Use `Button` with a tone
+  first, `EntryField` for any text, and `Pressable` (the base under Button, KeyCap and FieldAction) when the shape is
+  truly different. Add the new control to the gallery in every state (`previewState`), and to the golden image tests
+  (`tests/qml/tst_golden.qml`). After a deliberate change to how a control looks, rewrite its pictures with
+  `KINAZALA_UPDATE_GOLDENS=1 ./tst_qml -input ../../tests/qml/tst_golden.qml` (in `build/dev`) and look at them before
+  committing.
+- Pictures: a picture on screen is a `Picture` (or `RoundedImage`, built on it), never a bare `Image`; test its `shown`,
+  not `status === Image.Ready`. Only a copy decoded ahead and never shown is a plain `Image`, marked `// never on screen`
+  (`tests/repo/test_pictures.py` checks).
+  A picture that won't load shows `PictureFailed` by default; set `failedLook: false` only where the screen draws its own.
+- Focus ring of a cover, still or tile: `FocusRing` (3 px outside the edge). A list row's ring stays its own border
+  (`Theme.ringRow`, `Theme.ringRowWidth`).
+- Fades: `Fade on opacity { duration: … }`, never a hand-made `Behavior on opacity` (`tests/repo/test_fades.py`). A fade
+  keeps its time with Reduce motion; `Theme.move()` is for what travels.
+- A tile or row that draws its own look takes clicks through `TapArea` and reads its `hovering`; with a hold for a
+  menu, `HoldMouseArea` (built on it). Never `containsMouse && app.hoverAt(...)` by hand (`tests/repo/test_tap_areas.py`).
+- Scrolling content (text, a dialog body, a page): `ScrollPane` (`scrollBy(±1)` from the keys, `toTop()`/`toEnd()`),
+  never a Flickable with its own clamping and glide.
+- A list whose view follows focus: `FocusList` (its own `preferredHighlightBegin`/`End`, `travel:` for the glide;
+  `Theme.placeAt`/`toStart` to jump). The glide is cut with Reduce motion (`tests/repo/test_list_travel.py`).
+- Text: use `Label { role: … }` (see `DESIGN.md`, Typography), not a `Text` with its own font lines.
+- D-pad focus: put a screen's controls in a `FocusGroup` (it finds the neighbour by position) rather than chains of
+  `KeyNavigation`, and don't mix the two in one group (see `DESIGN.md`, Every input).
+- Dialogs: build on `Dialog` (a confirmation goes through `app.confirm`), never lay out buttons in a dialog by hand.
+  The actions are `[{text, action}]`, the main one first and Cancel (`action: null`) last; `DialogActions` places them.
+- Durations and corners: `Theme.dur` and `Theme.shape`, never a number (`tests/repo/test_loose_values.py` checks).
 - Whole pixels: any size, offset or space in the UI is a whole (even) pixel at every screen and text size. See
   `DESIGN.md`, Whole pixels.
 - Asked for design variants or options: make a preview page (an artifact) with the options, each in its real states

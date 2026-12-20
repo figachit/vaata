@@ -2,6 +2,7 @@
 
 #include "core/AppSettings.h"
 #include "core/FileHash.h"
+#include "core/UrlQuery.h"
 
 #include <QDir>
 #include <QFile>
@@ -178,7 +179,7 @@ void OpenSubtitlesClient::searchWithHash(const QString &hash, const QString &tit
     }
     QNetworkRequest req = request("/subtitles");
     QUrl url = req.url();
-    url.setQuery(q);
+    setExactQuery(url, q);
     req.setUrl(url);
 
     QNetworkReply *reply = m_nam.get(req);

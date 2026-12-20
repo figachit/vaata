@@ -36,6 +36,57 @@ TestCase {
         app.hintsShown = false
     }
 
+    // "None" needs nothing from TMDB: it is the first tile of each row while the list loads, when it fails and when
+    // TMDB has nothing, and A takes it.
+    function noneChosen(kind) { return library.calls.indexOf("setArtwork movie 5 " + kind + " ") >= 0 }
+    // A visible text item showing exactly this.
+    function findText(item, text) {
+        for (var i = 0; i < item.children.length; ++i) {
+            var c = item.children[i]
+            if (c.visible && c.text === text) return c
+            if (c.visible && findText(c, text)) return true
+        }
+        return null
+    }
+    function opened() {
+        page = createTemporaryObject(pageComp, tc)
+        page.forceActiveFocus()
+        tryVerify(function() { return page.coversFocused })
+        library.calls = []
+    }
+    function test_noneWhileLoading() {
+        opened()
+        verify(page.waiting)
+        keyClick(Qt.Key_Right)   // the placeholders are not tiles to pick
+        compare(covers().currentIndex, 0)
+        keyClick(Qt.Key_Return)
+        verify(noneChosen("poster"), library.calls.join(", "))
+        keyClick(Qt.Key_Down)
+        keyClick(Qt.Key_Return)
+        verify(noneChosen("fanart"), library.calls.join(", "))
+    }
+    function test_noneWhenLoadingFailed() {
+        opened()
+        app.lastToast = ""
+        library.artworkOptionsReady({ error: "No connection" })
+        compare(covers().count, 1)
+        // Said once, as an event; the rows keep only None, with nothing beside it.
+        compare(app.lastToast, "Couldn't load artwork. No connection")
+        verify(!findText(page, "No connection"))
+        keyClick(Qt.Key_Return)
+        verify(noneChosen("poster"), library.calls.join(", "))
+    }
+    function test_noneWhenNothingFound() {
+        opened()
+        library.artworkOptionsReady({ posters: [], backdrops: images(3, "b"), currentPoster: "", currentBackdrop: "" })
+        compare(covers().count, 1)
+        verify(!findText(page, "No covers found."))   // the heading's count, 0, says it
+        page.forceActiveFocus()
+        keyClick(Qt.Key_PageUp)
+        keyClick(Qt.Key_Return)
+        verify(noneChosen("poster"), library.calls.join(", "))
+    }
+
     function test_buttonOnlyWhenCustom() {
         open(false)
         verify(!page.defaultButton.visible)

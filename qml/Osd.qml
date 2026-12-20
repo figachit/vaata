@@ -31,6 +31,8 @@ FocusScope {
     property bool isEpisode: false
     property bool autoplay: true       // after the episode: play the next one
     property bool showTrackButtons: true  // Picture / Subtitles / Audio (off for trailers)
+    property bool showSubsButton: false      // a trailer with captions: just the Subtitles button
+    property string qualityText: ""        // a trailer with a choice of sizes: this button, with the size now ("1080p")
     property bool canGoto: true        // current time opens "Go to time" (off for trailers)
     readonly property Item firstTime: canGoto ? posItem : durItem
     property bool chaptersPeek: false  // opened with the mouse wheel
@@ -46,7 +48,7 @@ FocusScope {
     readonly property bool volumeFocused: volumeBtn.activeFocus
     readonly property bool volumePopupShown: volumePop.shown   // the level bar over the volume button
     property bool fill: false           // the picture covers the screen (see Player.applyFraming)
-    signal action(string key)          // pause, back30, fwd30, chapterPrev, chapterNext, prev, next, goto, autoplay, volume, picture, subs, audio, exit
+    signal action(string key)          // pause, back30, fwd30, chapterPrev, chapterNext, prev, next, goto, autoplay, volume, picture, subs, quality, audio, exit
     signal chapterSeek(real time)
     signal seekKey(int dir, bool autoRepeat, int step)   // step: 10 on the bar, 30 on the 30 s buttons
     signal seekRelease()
@@ -59,7 +61,7 @@ FocusScope {
 
     opacity: shown ? 1 : 0
     visible: opacity > 0
-    Behavior on opacity { NumberAnimation { duration: 180 } }
+    Fade on opacity { duration: Theme.dur.enter }
 
     readonly property bool hasChapters: mpv && mpv.chapters.length > 1
     // Visible buttons in on-screen order, for ◀▶ navigation.
@@ -73,7 +75,9 @@ FocusScope {
         b.push(back30Btn, playBtn, fwd30Btn)
         if (hasChapters) b.push(chapterNextBtn)
         if (hasNext) b.push(nextBtn)
-        if (showTrackButtons) b.push(subsBtn, audioBtn)
+        if (qualityText !== "") b.push(qualityBtn)
+        if (showTrackButtons || showSubsButton) b.push(subsBtn)
+        if (showTrackButtons) b.push(audioBtn)
         return b
     }
 
@@ -83,7 +87,7 @@ FocusScope {
         else if (z === "bar") barZone.forceActiveFocus()
         else if (z === "controls") playBtn.forceActiveFocus()
         else {
-            const named = { pause: playBtn, picture: pictureBtn, subs: subsBtn, audio: audioBtn, volume: app.volumeButton ? volumeBtn : null,
+            const named = { pause: playBtn, picture: pictureBtn, subs: subsBtn, quality: qualityBtn, audio: audioBtn, volume: app.volumeButton ? volumeBtn : null,
                           next: nextBtn, goto: posItem }
             ;(named[z] || playBtn).forceActiveFocus()
         }
@@ -175,29 +179,27 @@ FocusScope {
                 id: exitBtn
                 icon.name: "back"
             accessibleName: qsTr("Back")
-                flat: true
+                quiet: true
                 focus: true
                 anchors.verticalCenter: parent.verticalCenter
                 onActivated: osd.action("exit")
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                Text {
+                // As wide as the file name may be, so a long title stops well before the clock.
+                Label {
+                    role: "title"
+                    width: Math.min(implicitWidth, Math.round(osd.width * 0.55))
                     text: osd.title
-                    color: Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontTitle
-                    font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
-                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
                 }
                 // The file itself, for telling versions apart (as "Ends at").
-                Text {
+                Label {
+                    role: "body"
                     visible: text !== ""
                     width: Math.min(implicitWidth, Math.round(osd.width * 0.55))
                     text: osd.subtitle || osd.videoPath.split("/").pop()
                     color: Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
                     elide: Text.ElideMiddle
                 }
             }
@@ -205,23 +207,20 @@ FocusScope {
     }
     Column {
         anchors { right: parent.right; rightMargin: Theme.gutter; top: parent.top; topMargin: Math.max(Theme.gap(26), Theme.safeY + Theme.pad(4)) }
-        Text {
+        Label {
+            role: "title"
+            font.weight: Font.Normal
             anchors.right: parent.right
             text: Qt.formatTime(clock.now, "hh:mm")
-            color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: Theme.fontTitle
-            font.letterSpacing: Theme.displaySpacing(Theme.fontTitle)
             Timer { id: clock; property date now: new Date(); interval: 10000; running: osd.visible; repeat: true; triggeredOnStart: true; onTriggered: now = new Date() }
         }
-        Text {
+        Label {
+            role: "body"
             anchors.right: parent.right
             visible: osd.mpv && osd.mpv.duration > 0
             // Rests while the overlay is hidden, like the times below.
             text: osd.mpv && osd.visible ? qsTr("Ends at %1").arg(Qt.formatTime(new Date(clock.now.getTime() + (osd.mpv.duration - osd.mpv.position) * 1000 / Math.max(0.1, osd.mpv.speed)), "hh:mm")) : ""
             color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
         }
     }
 
@@ -245,7 +244,7 @@ FocusScope {
         readonly property real stripH: osd.hasChapters ? Theme.px(210) : 0
         height: baseH + stripH
         y: osd.height - baseH - (osd.chaptersOpen ? stripH : 0)
-        Behavior on y { NumberAnimation { duration: Theme.move(280); easing.type: Easing.OutCubic } }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.travel); easing.type: Easing.OutCubic } }
 
         // Wheel down over the controls opens the chapters, up closes them.
         MouseArea {
@@ -284,24 +283,21 @@ FocusScope {
                 Rectangle {
                     anchors.fill: parent
                     radius: height / 2
-                    color: chip.activeFocus ? Theme.text : (chipMouse.containsMouse && app.hoverAt(chipMouse)) ? Theme.fillSelected : "transparent"
+                    color: chip.activeFocus ? Theme.text : (chipMouse.hovering) ? Theme.fillSelected : "transparent"
                 }
-                Text {
+                Label {
                     id: chipText
+                    role: "body"
                     anchors.centerIn: parent
                     text: chip.text
                     color: chip.activeFocus ? Theme.bg : chip.dim ? Theme.textDim : Theme.text
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontBody
                     font.weight: Font.DemiBold
                     font.features: { "tnum": 1 }
                 }
-                MouseArea {
+                TapArea {
                     id: chipMouse
                     enabled: chip.interactive
                     anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
                     onClicked: { chip.forceActiveFocus(); chip.clicked() }
                 }
             }
@@ -421,7 +417,8 @@ FocusScope {
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
-                Button { id: subsBtn; visible: osd.showTrackButtons; icon.name: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
+                Button { id: qualityBtn; visible: osd.qualityText !== ""; icon.name: "tv"; text: osd.qualityText; onActivated: osd.action("quality") }
+                Button { id: subsBtn; visible: osd.showTrackButtons || osd.showSubsButton; icon.name: "subtitles"; text: qsTr("Subtitles"); onActivated: osd.action("subs") }
                 Button { id: audioBtn; visible: osd.showTrackButtons; icon.name: "audio"; text: qsTr("Audio"); onActivated: osd.action("audio") }
             }
         }

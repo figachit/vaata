@@ -1,7 +1,7 @@
 import QtQuick
 
 // Playback failed: a card that says why (the drive is away, the file moved,
-// or it won't play), with Try again (or Rescan) and Back. It stays until you
+// or it won't play), with Back and Try again (or Update library). It stays until you
 // choose: no timer closes the player under you.
 Item {
     id: failView

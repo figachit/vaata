@@ -5,8 +5,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QVariantMap>
 
 namespace {
 QString ytDlp()
@@ -30,13 +32,88 @@ TrailerResolver::Streams TrailerResolver::streamsFrom(const QJsonObject &info)
     if (parts.size() >= 2) {
         for (const auto &v : parts) {
             const QJsonObject f = v.toObject();
-            (f.value("vcodec").toString() == QLatin1String("none") ? s.audio : s.video) = f.value("url").toString();
+            const bool audioOnly = f.value("vcodec").toString() == QLatin1String("none");
+            (audioOnly ? s.audio : s.video) = f.value("url").toString();
+            if (!audioOnly)
+                s.height = f.value("height").toInt();
         }
     } else {
         s.video = info.value("url").toString();
     }
+    if (parts.size() < 2)
+        s.height = info.value("height").toInt();
     s.userAgent = info.value("http_headers").toObject().value("User-Agent").toString();
     return s;
+}
+
+QVariantList TrailerResolver::captionsFrom(const QJsonObject &info)
+{
+    // Of a track's files, WebVTT is what mpv reads without help.
+    const auto pick = [](const QJsonArray &files) {
+        QString url;
+        for (const auto &v : files) {
+            const QJsonObject f = v.toObject();
+            if (f.value("ext").toString() == QLatin1String("vtt"))
+                return f.value("url").toString();
+            if (url.isEmpty())
+                url = f.value("url").toString();
+        }
+        return url;
+    };
+    QVariantList out;
+    QStringList seen;
+    const QJsonObject manual = info.value("subtitles").toObject();
+    for (auto it = manual.begin(); it != manual.end(); ++it) {
+        const QString url = pick(it.value().toArray());
+        if (!url.isEmpty()) {
+            // The key can carry a region or a track id ("en-US", "en-US-eEY6OEpapPo"): the first part is the language.
+            out.push_back(QVariantMap{{"lang", it.key()}, {"code", it.key().section('-', 0, 0)}, {"url", url}, {"auto", false}});
+            seen << it.key().section('-', 0, 0);
+        }
+    }
+    // The automatic track is named "<lang>-orig" when YouTube knows the spoken language, else the video's language tag.
+    const QJsonObject autos = info.value("automatic_captions").toObject();
+    QString key;
+    for (auto it = autos.begin(); it != autos.end() && key.isEmpty(); ++it)
+        if (it.key().endsWith(QLatin1String("-orig")))
+            key = it.key();
+    if (key.isEmpty()) {
+        const QString lang = info.value("language").toString().section('-', 0, 0);
+        if (autos.contains(lang))
+            key = lang;
+    }
+    if (!key.isEmpty()) {
+        const QString lang = key.section('-', 0, 0);
+        const QString url = pick(autos.value(key).toArray());
+        if (!url.isEmpty() && !seen.contains(lang))
+            out.push_back(QVariantMap{{"lang", lang + QStringLiteral("-auto")}, {"code", lang}, {"url", url}, {"auto", true}});
+    }
+    return out;
+}
+
+QVariantList TrailerResolver::qualitiesFrom(const QJsonObject &info)
+{
+    if (info.value("requested_formats").toArray().size() < 2)
+        return {};
+    QMap<int, QJsonObject> best; // height -> the stream with the most bitrate
+    const QJsonArray formats = info.value("formats").toArray();
+    for (const auto &v : formats) {
+        const QJsonObject f = v.toObject();
+        const int h = f.value("height").toInt();
+        const QString vc = f.value("vcodec").toString();
+        if (h <= 0 || h > 1080 || vc == QLatin1String("none") || vc.startsWith(QLatin1String("av01"))
+            || f.value("acodec").toString() != QLatin1String("none")
+            || !f.value("protocol").toString().startsWith(QLatin1String("http")) || f.value("url").toString().isEmpty())
+            continue;
+        if (!best.contains(h) || f.value("tbr").toDouble() > best.value(h).value("tbr").toDouble())
+            best.insert(h, f);
+    }
+    QVariantList out;
+    for (auto it = best.constEnd(); it != best.constBegin();) {
+        --it;
+        out.push_back(QVariantMap{{"height", it.key()}, {"url", it.value().value("url").toString()}});
+    }
+    return out;
 }
 
 void TrailerResolver::cancel()
@@ -66,6 +143,7 @@ void TrailerResolver::resolve(const QString &key)
             return;
         }
         const Streams s = streamsFrom(info);
+        emit detailsResolved(key, captionsFrom(info), qualitiesFrom(info), s.height);
         emit resolved(key, s.video, s.audio, s.userAgent,
                       s.video.isEmpty() ? tr("Couldn't load the trailer. Check your connection and try again.") : QString());
     });
