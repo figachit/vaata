@@ -2,14 +2,14 @@
 # Runs the first-run setup in the real app and saves a screenshot of each screen in docs/setup-screens/.
 #
 # A fresh app: its own HOME and config in a temporary folder, the test library as ~/Videos, and a fake TMDB (scripts/fake-tmdb.py,
-# reached through $KINAZALA_TMDB_BASE, a hook for this script only) that accepts the key "goodkey". A "phone" sends a wrong key
+# reached through $VAATA_TMDB_BASE, a hook for this script only) that accepts the key "goodkey". A "phone" sends a wrong key
 # and then the right one to the address the app prints. A second run on the same config shows that the setup is not offered
 # again, and that Settings, About, "Run setup again" opens it, starting from what is set.
 #
-#   scripts/setup-shots.sh [path/to/kinazala]      default: build/dev/kinazala (needs testdata/library, see make-test-library.py)
+#   scripts/setup-shots.sh [path/to/vaata]      default: build/dev/vaata (needs testdata/library, see make-test-library.py)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP=${1:-build/dev/kinazala}; APP=$(realpath "$APP")
+APP=${1:-build/dev/vaata}; APP=$(realpath "$APP")
 OUT=docs/setup-screens
 [ -d testdata/library ] || scripts/make-test-library.py
 T=$(mktemp -d); trap '[ -f "$T/log2" ] && tail -5 "$T/log2"; kill $(jobs -p) 2>/dev/null || true; [ -n "${KEEP:-}" ] || rm -rf "$T"' EXIT
@@ -19,8 +19,8 @@ PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print
 scripts/fake-tmdb.py "$PORT" & sleep 0.5
 
 run() { # run SCRIPT LOG: the app on the temporary config
-  (cd "$T" && env -u KINAZALA_TMDB_KEY HOME="$T/home" XDG_CONFIG_HOME="$T/cfg" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" \
-     KINAZALA_TMDB_BASE="http://127.0.0.1:$PORT/3" QT_FORCE_STDERR_LOGGING=1 "$APP" --windowed --script "$1" >"$2" 2>&1)
+  (cd "$T" && env -u VAATA_TMDB_KEY HOME="$T/home" XDG_CONFIG_HOME="$T/cfg" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" \
+     VAATA_TMDB_BASE="http://127.0.0.1:$PORT/3" QT_FORCE_STDERR_LOGGING=1 "$APP" --windowed --script "$1" >"$2" 2>&1)
 }
 S() { echo "shot $PWD/$OUT/$1.png"; }
 # The phone: waits for the n-th address the app printed, then sends the form.

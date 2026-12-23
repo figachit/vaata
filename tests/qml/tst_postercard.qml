@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // A cover with no picture of its own asks for a frame of the video: frames are taken only for what is shown.
 TestCase {

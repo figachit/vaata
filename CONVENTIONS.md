@@ -15,14 +15,14 @@ subtitles.
 
 | Directory | What belongs there |
 | --- | --- |
-| `src/core` | Scanner, filename parser, NFO reader, TMDB client, image cache, SQLite library (built as `kinazala_core`, shared with the tests) |
+| `src/core` | Scanner, filename parser, NFO reader, TMDB client, image cache, SQLite library (built as `vaata_core`, shared with the tests) |
 | `src/player` | The libmpv Qt Quick item and the trailer resolver |
 | `src/input` | SDL3 gamepad, HDMI-CEC and key injection |
 | `src/subs` | OpenSubtitles client |
 | `qml/` | The interface. `Theme.qml` is the singleton for colors, sizes and fonts |
 | `tests/` | Qt Test programs (`tst_*.cpp`), Qt Quick Tests (`tests/qml/`), and Python tests of the workflows and repo scripts (`tests/repo/`) |
 | `scripts/` | `lint.sh`, `test.sh` and `build.sh` (the release build), `check.sh` with the single checks, and the repo scripts (`setup-repo.sh`, `check-commits.sh`) |
-| `packaging/`, `org.kinazala.Kinazala.yml` | The Flatpak manifest and metadata |
+| `packaging/`, `io.github.figachit.Vaata.yml` | The Flatpak manifest and metadata |
 
 `AGENTS.md` holds the coding conventions (QML style, `tr()` for user text, database migrations, CI rules) and the
 rules for AI agents; `CLAUDE.md` only imports it.
@@ -53,15 +53,3 @@ tag (`scripts/build.sh <version>` passes it to CMake, which writes it into the a
 or `CHANGELOG.md` by hand: the release notes are on the GitHub release, and the `guard` check refuses such a change.
 Commits and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/); the steps are
 in `CONTRIBUTING.md`.
-
-## 5. Generated artwork
-
-The README banner and pills in `.github/assets/` are generated, never drawn by hand. Edit
-`.github/assets/manifest.json` and run `node .github/assets/generate.mjs` from the repo root, then commit both: a
-hand-edited SVG is overwritten by the next run. Every pill is re-read from a real file (license from the metainfo
-file, Qt from the Flatpak manifest), so `node .github/assets/generate.mjs --check` shows a stale one. The palette is a
-custom one taken by hand from `qml/Theme.qml`: when the theme colors change, update the manifest palette too.
-
-The generator carries one local change: the root banner has no accent bar under the wordmark, which the stock generator
-draws. A newer generator from the toolkit would bring the bar back; re-apply the change (delete the `rect` that fills
-`url(#accent)` under the wordmark, in the root banner template) after any upgrade.

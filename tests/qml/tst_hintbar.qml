@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The hint bar: shown only when it would help and keys, a controller or a remote are in use. Never for the mouse, and
 // its hints are text, not buttons.

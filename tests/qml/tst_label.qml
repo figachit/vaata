@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Label: a Text that takes its size, weight, tracking and colour from a role in Theme.type.
 TestCase {

@@ -106,7 +106,7 @@ public:
     void setRoots(const QVariantList &roots);
     QList<LibraryRoot> libraryRoots() const;
 
-    // TMDB key from settings, falling back to $KINAZALA_TMDB_KEY.
+    // TMDB key from settings, falling back to $VAATA_TMDB_KEY.
     QString effectiveTmdbKey() const;
 
     // True on a fresh install: setup not done, no library folder, no TMDB key. An install that already has a folder or a key

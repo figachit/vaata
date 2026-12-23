@@ -32,7 +32,7 @@ constexpr float kVolume = 0.45f; // under the film's level, never startling
 UiSounds::UiSounds(AppSettings *settings, QObject *parent)
     : QObject(parent)
     , m_settings(settings)
-    , m_dir(QCoreApplication::applicationDirPath() + "/../share/kinazala/sounds/")
+    , m_dir(QCoreApplication::applicationDirPath() + "/../share/vaata/sounds/")
 {
     m_clock.start();
     m_gather.setSingleShot(true);

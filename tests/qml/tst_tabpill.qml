@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // A tab with a count chip: new episodes only turn the chip to the accent. The number stays the total, and there is no
 // second chip.

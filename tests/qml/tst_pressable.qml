@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The one state resolver under Button, KeyCap and FieldAction.
 TestCase {

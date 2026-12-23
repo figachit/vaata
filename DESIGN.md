@@ -477,6 +477,14 @@ replaces one, edit its line. Newest changes are in the commit history.
   stepper row of a file with several tracks. The codec and channels are in the track list, one line under each name. A long
   name was squeezing the description into a narrow, wrapped column.
 
+### Name and logo
+
+- **The app is Vaata** (Flatpak ID `io.github.figachit.Vaata`), renamed from its first name. The app icon is the
+  "vaa/ta" wordmark in white on black (`steam/assets/Icon.svg`). Below 32 px the wordmark blurs, so the 16, 22 and 24 px
+  icons are a solid white play triangle pointing down on black, which is also the V of the name (`Favicon.svg`).
+- **Steam artwork is drawn by hand** (`steam/assets/`), not generated. The hero is plain black, with the logo centred on it.
+- **The README has no banner**: a plain title, with the license and Qt badges under it.
+
 ### Developer mode
 
 - Logs, the display details and the component gallery live in a Developer section of Settings, hidden by default. Tapping the version in About seven times turns it on (Android's way); "Turn off developer mode" in that section hides it again.
@@ -699,7 +707,7 @@ replaces one, edit its line. Newest changes are in the commit history.
   Unknown, Downloaded, Delay, "Back 30 s", Accent color, and the Keyboard and Clear buttons.
 - **HDMI-CEC** keeps its name in messages, with a plain explanation next to it.
 - **One name per idea:** Series, drive, Close on error dialogs, "Resume 29:33". The quit dialog asks only
-  "Quit Kinazala?".
+  "Quit Vaata?".
 
 ### Layout and product
 
@@ -759,7 +767,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ## Checking a change
 
-- Fullscreen at 1280×800 (`flatpak run org.kinazala.Kinazala --script "…; shot <file>"`), and a TV size when layout changes.
+- Fullscreen at 1280×800 (`flatpak run io.github.figachit.Vaata --script "…; shot <file>"`), and a TV size when layout changes.
 - Whole pixels at both sizes (Whole pixels).
 - Walk it with the D-pad (every control reachable, both ways) and with the mouse (hover on everything clickable).
 - New colour pairs: compute the contrast ratio.

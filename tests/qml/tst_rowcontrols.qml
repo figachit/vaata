@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The controls inside a Settings row: Switch and Stepper (‹ value ›). None of
 // them takes the focus (the row keeps it, for the controller); each says what it is to a screen reader.

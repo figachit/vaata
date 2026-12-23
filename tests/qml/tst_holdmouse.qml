@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // A long press that opens a dialog (a poster, a season tab): letting go afterwards neither clicks what was held nor
 // presses the dialog's button that appeared under the pointer.

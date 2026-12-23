@@ -1,7 +1,7 @@
 # Interface sounds
 
 Every interaction that plays a sound, grouped into the cues the app knows. Each cue is one WAV file in
-`sounds/<cue>.wav` (installed to `share/kinazala/sounds`), so trying another sound set means replacing files.
+`sounds/<cue>.wav` (installed to `share/vaata/sounds`), so trying another sound set means replacing files.
 Code: `src/UiSounds.cpp` (playing, ranking, gating), hooks in `qml/Main.qml`, `Button.qml`, `SettingRow.qml`,
 `Settings.qml`, `SidePanel.qml`, `ConfirmDialog.qml`, `Toast.qml`, `HoldAction.qml`, `OnScreenKeyboard.qml`,
 `Identify.qml`. Setting: Settings → Appearance → **Interface sounds** (on by default).

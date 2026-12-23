@@ -40,7 +40,7 @@ void move(const QString &root, const QString &from, const QString &to)
 // would close it when it goes out of scope.
 void namePoster(int id, const QString &path)
 {
-    QSqlQuery q(QSqlDatabase::database(QStringLiteral("kinazala")));
+    QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
     q.prepare(QStringLiteral("UPDATE items SET poster_path=? WHERE id=?"));
     q.addBindValue(path);
     q.addBindValue(id);
@@ -137,7 +137,7 @@ private slots:
         // TMDB images come from a folder here (the network manager reads file:// URLs), before anything builds an image URL.
         QVERIFY(m_images.isValid());
         writeText(m_images.path(), "w342/p.jpg", "POSTER");
-        qputenv("KINAZALA_TMDB_IMAGE_BASE", QUrl::fromLocalFile(m_images.path()).toString().toUtf8());
+        qputenv("VAATA_TMDB_IMAGE_BASE", QUrl::fromLocalFile(m_images.path()).toString().toUtf8());
     }
 
     void artUrlNamesTheRowAndThePicture()
@@ -492,14 +492,14 @@ private slots:
         {
             Database db;
             QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-            db.write("UPDATE items SET frame='/tmp/kinazala-frame.jpg' WHERE guess_title='Birthday party'");
+            db.write("UPDATE items SET frame='/tmp/vaata-frame.jpg' WHERE guess_title='Birthday party'");
         }
         {
             Library lib(&settings, data.path() + "/data", data.path() + "/cache");
             const QVariantMap party = card(lib, "Birthday party");
             QCOMPARE(party.value("poster").toString(), QString()); // the UI blurs the backdrop (the frame) for a cover
-            QCOMPARE(party.value("fanart").toString(), QStringLiteral("file:///tmp/kinazala-frame.jpg"));
-            QCOMPARE(party.value("frame").toString(), QStringLiteral("file:///tmp/kinazala-frame.jpg"));
+            QCOMPARE(party.value("fanart").toString(), QStringLiteral("file:///tmp/vaata-frame.jpg"));
+            QCOMPARE(party.value("frame").toString(), QStringLiteral("file:///tmp/vaata-frame.jpg"));
             QVERIFY(!party.value("framePending").toBool()); // taken already
         }
         {
@@ -715,9 +715,9 @@ private slots:
         FakeTmdb tmdb;
         settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
         auto run = [&]() {
-            qputenv("KINAZALA_TMDB_BASE", tmdb.base());
+            qputenv("VAATA_TMDB_BASE", tmdb.base());
             Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-            qunsetenv("KINAZALA_TMDB_BASE");
+            qunsetenv("VAATA_TMDB_BASE");
             QTRY_COMPARE_WITH_TIMEOUT(lib.tmdbKeyStatus(), QStringLiteral("valid"), 5000);
             scan(lib);
             QTest::qWait(1000);
@@ -779,9 +779,9 @@ private slots:
             return db.scalar("SELECT refreshed_at FROM items").toLongLong();
         };
         auto open = [&](int times, bool now = false) {
-            qputenv("KINAZALA_TMDB_BASE", tmdb.base());
+            qputenv("VAATA_TMDB_BASE", tmdb.base());
             Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-            qunsetenv("KINAZALA_TMDB_BASE");
+            qunsetenv("VAATA_TMDB_BASE");
             QTRY_COMPARE_WITH_TIMEOUT(lib.tmdbKeyStatus(), QStringLiteral("valid"), 5000);
             const int id = lib.browse("all", "title").value(0).toMap().value("id").toInt();
             for (int i = 0; i < times; ++i)
@@ -808,9 +808,9 @@ private slots:
         AppSettings settings;
         settings.setRoots({});
         settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
-        qputenv("KINAZALA_TMDB_BASE", "http://127.0.0.1:1/3"); // nothing listens there
+        qputenv("VAATA_TMDB_BASE", "http://127.0.0.1:1/3"); // nothing listens there
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-        qunsetenv("KINAZALA_TMDB_BASE");
+        qunsetenv("VAATA_TMDB_BASE");
         QSignalSpy spy(&lib, &Library::identifyResults);
         lib.identifySearch("movie", "Heat", 1995);
         QVERIFY(spy.wait(20000));
@@ -830,9 +830,9 @@ private slots:
         tmdb.found["/3/search/movie"] = R"({"results":[{"id":949,"title":"Heat","release_date":"1995-12-15","genre_ids":[80]}]})";
         tmdb.found["/3/genre/movie/list"] = R"({"genres":[{"id":80,"name":"Crime"}]})";
         tmdb.hold = "/3/genre/movie/list";
-        qputenv("KINAZALA_TMDB_BASE", tmdb.base());
+        qputenv("VAATA_TMDB_BASE", tmdb.base());
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-        qunsetenv("KINAZALA_TMDB_BASE");
+        qunsetenv("VAATA_TMDB_BASE");
         QSignalSpy results(&lib, &Library::identifyResults);
         QSignalSpy genres(&lib, &Library::identifyGenres);
         lib.identifySearch("movie", "Heat", 1995);
@@ -1143,7 +1143,7 @@ private slots:
         settings.setRoots({});
         settings.setExcludedPaths({});
         settings.setTmdbKey(QString()); // local files only
-        qunsetenv("KINAZALA_TMDB_KEY");
+        qunsetenv("VAATA_TMDB_KEY");
         write(r, "Films/Alien.1979.mkv", 'i');
         writeText(r, "Films/Alien.1979.nfo", "<movie><title>Alien (Director's Cut)</title><year>1979</year></movie>");
         writeText(r, "Films/Alien.1979-poster.jpg", "jpg");

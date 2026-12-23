@@ -13,4 +13,4 @@ if ! [[ $version =~ $semver ]]; then
 fi
 rm -rf dist
 mkdir dist
-KINAZALA_VERSION=$version ./build.sh "dist/kinazala-$version-x86_64.flatpak"
+VAATA_VERSION=$version ./build.sh "dist/vaata-$version-x86_64.flatpak"

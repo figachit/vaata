@@ -19,7 +19,7 @@ jobs:
         os: ${{ fromJSON(vars.FULL_TEST_OS || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     # The CI image (see checks.yml): Linux only, as the app is.
-    container: ghcr.io/figachit/urban-octo-fiesta-ci@sha256:cedd68a7dc643fa42c40a62ac06e887b51f12734a38cb6688144f6e30d5e4cfa
+    container: ghcr.io/figachit/vaata-ci@sha256:18d2ed61894cfb13ca4a9c8c59645ddae4dd420ec4aca138c1e5bc215e85ce2f
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

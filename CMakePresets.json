@@ -18,25 +18,25 @@
       "name": "ci",
       "displayName": "CI: Debug, warnings are errors, AddressSanitizer + UBSan, coverage, no QML cache (one build for the checks and the tests)",
       "inherits": "dev",
-      "cacheVariables": { "KINAZALA_WARNINGS_AS_ERRORS": "ON", "KINAZALA_SANITIZE": "address,undefined", "KINAZALA_COVERAGE": "ON", "KINAZALA_QML_CACHEGEN": "OFF" }
+      "cacheVariables": { "VAATA_WARNINGS_AS_ERRORS": "ON", "VAATA_SANITIZE": "address,undefined", "VAATA_COVERAGE": "ON", "VAATA_QML_CACHEGEN": "OFF" }
     },
     {
       "name": "asan",
       "displayName": "AddressSanitizer + UndefinedBehaviorSanitizer",
       "inherits": "dev",
-      "cacheVariables": { "KINAZALA_SANITIZE": "address,undefined" }
+      "cacheVariables": { "VAATA_SANITIZE": "address,undefined" }
     },
     {
       "name": "tsan",
       "displayName": "ThreadSanitizer",
       "inherits": "dev",
-      "cacheVariables": { "KINAZALA_SANITIZE": "thread" }
+      "cacheVariables": { "VAATA_SANITIZE": "thread" }
     },
     {
       "name": "coverage",
       "displayName": "Test coverage (gcovr)",
       "inherits": "dev",
-      "cacheVariables": { "KINAZALA_COVERAGE": "ON" }
+      "cacheVariables": { "VAATA_COVERAGE": "ON" }
     },
     {
       "name": "profile",

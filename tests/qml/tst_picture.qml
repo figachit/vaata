@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Picture: every picture on screen loads the same way, as in a browser. A new size of the same picture keeps the old one
 // until the new one is ready; another picture is not shown until it has loaded; sizes are whole pixels; a picture

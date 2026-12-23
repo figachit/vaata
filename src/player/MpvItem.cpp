@@ -133,7 +133,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     opt("target-colorspace-hint", "no");
     opt("screenshot-directory", "~~desktop/");
     // Fonts shipped for subtitles (Inter), next to the binary's share dir.
-    opt("sub-fonts-dir", QByteArray(QCoreApplication::applicationDirPath().toUtf8() + "/../share/kinazala/fonts").constData());
+    opt("sub-fonts-dir", QByteArray(QCoreApplication::applicationDirPath().toUtf8() + "/../share/vaata/fonts").constData());
 
     if (mpv_initialize(m_mpv) < 0)
         qFatal("Could not initialise mpv");
@@ -154,7 +154,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "sub-delay", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "speed", MPV_FORMAT_DOUBLE);
 
-    mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("KINAZALA_MPV_DEBUG") ? "v" : "warn");
+    mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("VAATA_MPV_DEBUG") ? "v" : "warn");
     mpv_set_wakeup_callback(m_mpv, MpvItem::onWakeup, this);
 }
 

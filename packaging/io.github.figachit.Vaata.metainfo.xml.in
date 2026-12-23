@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>org.kinazala.Kinazala</id>
-  <name>Kinazala</name>
+  <id>io.github.figachit.Vaata</id>
+  <name>Vaata</name>
   <summary>Minimal movie and TV library for Steam Deck Gaming Mode</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
   <description>
     <p>A lightweight, controller-friendly media library built on libmpv.</p>
   </description>
-  <launchable type="desktop-id">org.kinazala.Kinazala.desktop</launchable>
+  <launchable type="desktop-id">io.github.figachit.Vaata.desktop</launchable>
   <releases>
-    <release version="@KINAZALA_METAINFO_VERSION@" date="@KINAZALA_RELEASE_DATE@"/>
+    <release version="@VAATA_METAINFO_VERSION@" date="@VAATA_RELEASE_DATE@"/>
   </releases>
 </component>

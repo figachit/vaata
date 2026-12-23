@@ -1,8 +1,8 @@
-app-id: org.kinazala.Kinazala
+app-id: io.github.figachit.Vaata
 runtime: org.kde.Platform
 runtime-version: '6.11'
 sdk: org.kde.Sdk
-command: kinazala
+command: vaata
 finish-args:
   - --share=ipc
   - --share=network
@@ -15,6 +15,9 @@ finish-args:
   - --filesystem=/run/media
   - --filesystem=/media
   - --filesystem=/mnt
+  # Read-only, once: the first run copies the library and settings from the app this one was renamed from
+  # (src/core/LegacyMigration.cpp). Remove with that file.
+  - --filesystem=~/.var/app/org.kinazala.Kinazala:ro
   - --talk-name=org.freedesktop.ScreenSaver
 
 cleanup:
@@ -155,7 +158,7 @@ modules:
         url: https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp
         sha256: e51e69e89489f199530f13d32a4342da3ddb2cf34842f364603a066db05afbf3
 
-  - name: kinazala
+  - name: vaata
     buildsystem: cmake-ninja
     builddir: true
     config-opts:

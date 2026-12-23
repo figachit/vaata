@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 #include <mpv/client.h>
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
 #include <SDL3/SDL_version.h>
 #endif
 
@@ -109,7 +109,7 @@ QString sqliteVersion()
 
 QString sdlVersion()
 {
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
     const int v = SDL_GetVersion();
     return QStringLiteral("%1.%2.%3").arg(SDL_VERSIONNUM_MAJOR(v)).arg(SDL_VERSIONNUM_MINOR(v)).arg(SDL_VERSIONNUM_MICRO(v));
 #else
@@ -174,8 +174,8 @@ QVariantList About::credits() const
 void About::installLog(const QString &dir)
 {
     QDir().mkpath(dir);
-    g_logPath = dir + "/kinazala.log";
-    g_previousPath = dir + "/kinazala.previous.log";
+    g_logPath = dir + "/vaata.log";
+    g_previousPath = dir + "/vaata.previous.log";
     g_markerPath = dir + "/running";
     // The marker is removed on a clean exit, so finding it means the last run did not end cleanly.
     g_badEnd = QFile::exists(g_markerPath);

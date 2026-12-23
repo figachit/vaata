@@ -1,5 +1,5 @@
 import QtQuick
-import Kinazala
+import Vaata
 
 // A title's YouTube trailer, played by mpv from the stream URLs yt-dlp finds.
 // Same overlay as the movie player (without subtitle/audio buttons); no watch

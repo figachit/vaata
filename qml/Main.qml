@@ -353,7 +353,7 @@ Window {
     Component.onCompleted: {
         keyInjector.hideCursor(true)
         // A fresh install starts with the setup; one that has folders or a key is marked done instead (AppSettings).
-        if (startGallery) Qt.callLater(openGallery)   // kinazala --gallery
+        if (startGallery) Qt.callLater(openGallery)   // vaata --gallery
         else if (settings.shouldRunSetup()) Qt.callLater(openSetup)
     }
 

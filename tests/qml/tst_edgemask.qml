@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // A list that overflows by a few pixels must not fade; one that really overflows must.
 TestCase {

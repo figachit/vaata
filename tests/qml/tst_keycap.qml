@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // One key of the on-screen keyboard, in every state: rest, hover (the real pointer only), pressed, focused (the key the
 // D-pad is on), and "on" (Shift while it is active), which sits on top of the others.

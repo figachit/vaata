@@ -11,7 +11,7 @@
 #   scripts/check.sh test     unit tests, and the repo tests (scripts/check.sh repo)
 #   scripts/check.sh repo     the repo tests: workflows, release config, scripts (Python; Node for the release config)
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
-#   scripts/check.sh report   the coverage report of the last test run (a build with KINAZALA_COVERAGE, e.g. ci)
+#   scripts/check.sh report   the coverage report of the last test run (a build with VAATA_COVERAGE, e.g. ci)
 #
 # TIDY_BASE=<git ref> limits tidy and clazy to the .cpp files changed since that ref (CI uses the pull request's base).
 #

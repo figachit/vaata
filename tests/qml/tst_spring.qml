@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The Material 3 spring: settles on its target, overshoots only when under-damped, keeps its velocity, snaps when motion is reduced.
 TestCase {

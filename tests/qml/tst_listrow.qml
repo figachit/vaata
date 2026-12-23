@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The row base (ListRow) and the player-panel row on it (SettingRow).
 TestCase {

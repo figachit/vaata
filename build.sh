@@ -1,11 +1,11 @@
 #!/bin/sh
 # Build the app as a Flatpak.
 #
-#   ./build.sh                  single-file installer: kinazala.flatpak in this folder
+#   ./build.sh                  single-file installer: vaata.flatpak in this folder
 #   ./build.sh ~/out.flatpak    the same, written to the given path
 #   ./build.sh install          build and install for the current user (no file)
 #
-# The version: KINAZALA_VERSION=1.2.0 (scripts/build.sh sets it for a release), else the nearest tag plus the
+# The version: VAATA_VERSION=1.2.0 (scripts/build.sh sets it for a release), else the nearest tag plus the
 # commits since (1.0.0-alpha.1-4-gabc1234), else 0.0.0-dev.
 #
 # The first run downloads the KDE SDK and builds mpv (~15 min on a Steam
@@ -13,7 +13,7 @@
 #
 # Install the file on another x86_64 Linux device with:
 #   flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-#   flatpak install --user kinazala.flatpak
+#   flatpak install --user vaata.flatpak
 # (Flatpak fetches the KDE runtime from Flathub on first install.)
 set -e
 cd "$(dirname "$0")"
@@ -26,7 +26,7 @@ flatpak install --user -y --noninteractive flathub org.flatpak.Builder org.kde.S
 # say where the result goes.
 # flatpak-builder needs its cache on the same filesystem as the build, so a
 # project on another drive (an SD card) keeps the cache inside itself.
-state="$HOME/.cache/kinazala-fb"
+state="$HOME/.cache/vaata-fb"
 out=.flatpak-build
 repo=repo
 [ "$(stat -c %d .)" = "$(stat -c %d "$HOME")" ] || state="$PWD/.flatpak-builder"
@@ -34,20 +34,20 @@ repo=repo
 # have no links: from such a drive everything is built in the home folder.
 case "$(stat -f -c %t .)" in
     7366746e | 2011bab0 | 4d44)
-        state="$HOME/.cache/kinazala-fb"
-        out="$HOME/.cache/kinazala-fb-build"
-        repo="$HOME/.cache/kinazala-fb-repo" ;;
+        state="$HOME/.cache/vaata-fb"
+        out="$HOME/.cache/vaata-fb-build"
+        repo="$HOME/.cache/vaata-fb-repo" ;;
 esac
 
-version=${KINAZALA_VERSION:-$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')}
-manifest=org.kinazala.Kinazala.yml
+version=${VAATA_VERSION:-$(git describe --tags --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')}
+manifest=io.github.figachit.Vaata.yml
 if [ -n "$version" ]; then
     # The same manifest with the version added to the app's CMake options. It stays next to the original, because
     # the app's source path (.) is relative to the manifest.
     manifest=.flatpak-version.yml
-    awk -v v="$version" '{ print } /- -DCMAKE_BUILD_TYPE=RelWithDebInfo/ { sub(/-.*/, ""); print $0 "- -DKINAZALA_VERSION_STRING=" v }' \
-        org.kinazala.Kinazala.yml > "$manifest"
-    grep -q "DKINAZALA_VERSION_STRING=$version" "$manifest" || { echo "Could not add the version to the manifest" >&2; exit 1; }
+    awk -v v="$version" '{ print } /- -DCMAKE_BUILD_TYPE=RelWithDebInfo/ { sub(/-.*/, ""); print $0 "- -DVAATA_VERSION_STRING=" v }' \
+        io.github.figachit.Vaata.yml > "$manifest"
+    grep -q "DVAATA_VERSION_STRING=$version" "$manifest" || { echo "Could not add the version to the manifest" >&2; exit 1; }
 fi
 
 build() {
@@ -59,15 +59,15 @@ if [ "$1" = install ]; then
     # Installed straight from the build, without making a file first.
     build --install
     echo
-    echo "Installed. Run with: flatpak run org.kinazala.Kinazala"
+    echo "Installed. Run with: flatpak run io.github.figachit.Vaata"
     exit 0
 fi
 
-OUT="${1:-kinazala.flatpak}"
+OUT="${1:-vaata.flatpak}"
 # Into a local repo, then one file that knows where to get the runtime.
 build --repo="$repo"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
-    "$repo" "$OUT" org.kinazala.Kinazala
+    "$repo" "$OUT" io.github.figachit.Vaata
 
 echo
 echo "Bundle: $(realpath "$OUT") ($(du -h "$OUT" | cut -f1))"

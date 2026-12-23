@@ -1,10 +1,10 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Golden image tests: each shared control in each state, drawn and compared with tests/qml/goldens/<name>.png. A pixel is
 // off when a channel differs by more than 40; at most 0.5 % may be off. A missing golden is written and the test fails,
-// so a person looks at the new picture; KINAZALA_UPDATE_GOLDENS=1 rewrites them all after a deliberate change.
+// so a person looks at the new picture; VAATA_UPDATE_GOLDENS=1 rewrites them all after a deliberate change.
 TestCase {
     id: tc
     name: "Golden"

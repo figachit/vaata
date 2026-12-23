@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Sort and filter: Genre and Decade open a page that slides in from the right (as the player's audio tracks do) and take
 // several picks; the other rows change in place.
@@ -118,7 +118,7 @@ TestCase {
         compare(saved().show, "unwatched")
     }
 
-    // How the dialog looks: the options, and a page of picks, on its card (rewrite with KINAZALA_UPDATE_GOLDENS=1).
+    // How the dialog looks: the options, and a page of picks, on its card (rewrite with VAATA_UPDATE_GOLDENS=1).
     function look(name) {
         wait(700)   // the page has slid in and the card has settled
         const path = golden.tempPath(name)

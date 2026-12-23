@@ -15,9 +15,9 @@ constexpr int kRetryDefault = 1500; // ms, when it gives none
 TmdbClient::TmdbClient(QNetworkAccessManager *nam, QObject *parent)
     : QObject(parent)
     , m_nam(nam)
-    // $KINAZALA_TMDB_BASE points the client at a fake server (scripts/setup-shots.sh); nothing else sets it. Read once here,
+    // $VAATA_TMDB_BASE points the client at a fake server (scripts/setup-shots.sh); nothing else sets it. Read once here,
     // not per request.
-    , m_base(qEnvironmentVariable("KINAZALA_TMDB_BASE", QStringLiteral("https://api.themoviedb.org/3")))
+    , m_base(qEnvironmentVariable("VAATA_TMDB_BASE", QStringLiteral("https://api.themoviedb.org/3")))
 {
 }
 
@@ -25,8 +25,8 @@ QString TmdbClient::imageUrl(const QString &path, const QString &size)
 {
     if (path.isEmpty())
         return {};
-    // $KINAZALA_TMDB_IMAGE_BASE: the fake server's images (scripts/fake-tmdb.py), for timing tests. Read once.
-    static const QString base = qEnvironmentVariable("KINAZALA_TMDB_IMAGE_BASE", QStringLiteral("https://image.tmdb.org/t/p"));
+    // $VAATA_TMDB_IMAGE_BASE: the fake server's images (scripts/fake-tmdb.py), for timing tests. Read once.
+    static const QString base = qEnvironmentVariable("VAATA_TMDB_IMAGE_BASE", QStringLiteral("https://image.tmdb.org/t/p"));
     return QStringLiteral("%1/%2%3").arg(base, size, path);
 }
 

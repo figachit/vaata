@@ -1,7 +1,7 @@
 import QtQuick
 
 // Every shared control in the states that can be shown side by side, for design review (Settings, Experiments,
-// "Component gallery", or `kinazala --gallery`). The "Start here" sections are the ones suggested to improve first.
+// "Component gallery", or `vaata --gallery`). The "Start here" sections are the ones suggested to improve first.
 // A state a component can't be put in from outside (hover, focus on several items at once) is shown as a live copy to
 // point at or move to; Button pins any state with previewState. ▲ ▼ scroll, B goes back. The controls here change nothing in the app.
 FocusScope {
@@ -373,7 +373,7 @@ FocusScope {
                 priority: 6
                 why: qsTr("One layout for every dialog: art, title, text, content, then the actions. One action is a centered button, two are equal buttons with the main one on the right, more stack with the main one on top. Focus starts on the first safe action and only the main action turns amber. B cancels.")
                 Tile { label: qsTr("One action, with art (try it)"); Button { text: qsTr("Open"); onActivated: app.confirm(qsTr("Couldn't save your library"), qsTr("The disk may be full. Free some space and try again."), [{ text: qsTr("Close"), action: null }], null, { art: "save", error: true }) } }
-                Tile { label: qsTr("Two actions (try it)"); Button { text: qsTr("Open"); onActivated: app.confirm(qsTr("Quit Kinazala?"), "", [{ text: qsTr("Quit"), action: function() {} }, { text: qsTr("Cancel"), action: null }]) } }
+                Tile { label: qsTr("Two actions (try it)"); Button { text: qsTr("Open"); onActivated: app.confirm(qsTr("Quit Vaata?"), "", [{ text: qsTr("Quit"), action: function() {} }, { text: qsTr("Cancel"), action: null }]) } }
                 Tile { label: qsTr("Two, one destructive: starts on Cancel (try it)"); Button { text: qsTr("Open"); onActivated: app.confirm(qsTr("Remove this folder?"), qsTr("Your files stay on the drive. Watch history is kept if you add it back."), [{ text: qsTr("Remove"), danger: true, action: function() {} }, { text: qsTr("Cancel"), action: null }], null, { detail: "/run/media/deck/Movies" }) } }
                 Tile { label: qsTr("Three actions stack (try it)"); Button { text: qsTr("Open"); onActivated: app.confirm(qsTr("Blade Runner"), qsTr("You stopped at 41:20."), [{ text: qsTr("Resume 41:20"), action: function() {} }, { text: qsTr("Start over"), action: function() {} }, { text: qsTr("Cancel"), action: null }]) } }
                 Tile { label: qsTr("Hold to confirm (try it)"); Button { text: qsTr("Open"); onActivated: app.confirm(qsTr("Delete the file?"), qsTr("Hold A to delete it from the drive."), [{ text: qsTr("Delete"), danger: true, hold: true, action: function() {} }, { text: qsTr("Cancel"), action: null }]) } }

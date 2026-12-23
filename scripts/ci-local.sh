@@ -5,7 +5,7 @@
 #   scripts/ci-local.sh --build         (re)build the image from ci/Dockerfile first
 #   scripts/ci-local.sh --push          build it, then publish it as the image CI runs in (see below)
 #   scripts/ci-local.sh -- <command>    any command in the image, e.g. -- bash
-# --push uploads to ghcr.io/<owner>/urban-octo-fiesta-ci:latest and pins its digest in the workflows (commit them). Log in once, with a token that can write packages:
+# --push uploads to ghcr.io/<owner>/vaata-ci:latest and pins its digest in the workflows (commit them). Log in once, with a token that can write packages:
 #   gh auth refresh -h github.com -s write:packages && gh auth token | podman login ghcr.io -u <you> --password-stdin
 # After the first upload set the package to public (GitHub, Packages, the package, Package settings): it holds only the
 # toolchain, and public packages have no storage quota. Do it after any change to ci/Dockerfile or requirements-dev.txt.
@@ -14,14 +14,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 engine=$(command -v podman || command -v docker || { echo "ci-local: install podman (sudo pacman -S podman)" >&2; exit 1; })
-image=${CI_IMAGE:-kinazala-ci}
+image=${CI_IMAGE:-vaata-ci}
 if [ "${1:-}" = "--build" ] || [ "${1:-}" = "--push" ]; then
     push=$1
     shift
     "$engine" build -t "$image" -f ci/Dockerfile .
     if [ "$push" = "--push" ]; then
         owner=$(git remote get-url origin | sed -E 's#.*[:/]([^/]+)/[^/]+(\.git)?$#\1#' | tr '[:upper:]' '[:lower:]')
-        remote="ghcr.io/$owner/urban-octo-fiesta-ci:latest"
+        remote="ghcr.io/$owner/vaata-ci:latest"
         digestfile=$(mktemp)
         "$engine" tag "$image" "$remote" && "$engine" push --digestfile "$digestfile" "$remote"
         # CI runs the exact image just pushed, by digest: pin it in every workflow, so a change to the image is a reviewed
@@ -39,6 +39,6 @@ fi
 here=$PWD
 exec "$engine" run --rm -t \
     -v "$here:$here:Z" -w "$here" \
-    -v kinazala-ci-build:"$here/build" -v kinazala-ci-ccache:/tmp/.cache/ccache \
+    -v vaata-ci-build:"$here/build" -v vaata-ci-ccache:/tmp/.cache/ccache \
     -e "TIDY_BASE=${TIDY_BASE:-}" -e HOME=/tmp \
     "$image" "${cmd[@]}"

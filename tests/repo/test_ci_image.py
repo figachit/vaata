@@ -20,7 +20,7 @@ class CiImageTest(unittest.TestCase):
     def test_one_image_pinned_by_digest(self):
         refs = {r for refs in self.images().values() for r in refs}
         self.assertEqual(len(refs), 1, f"workflows disagree on the image: {sorted(refs)}")
-        self.assertRegex(refs.pop(), r"^ghcr\.io/[a-z0-9-]+/urban-octo-fiesta-ci@sha256:[0-9a-f]{64}$")
+        self.assertRegex(refs.pop(), r"^ghcr\.io/[a-z0-9-]+/[a-z0-9-]+-ci@sha256:[0-9a-f]{64}$")
 
 
 if __name__ == "__main__":

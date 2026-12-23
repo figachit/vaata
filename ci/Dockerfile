@@ -5,7 +5,7 @@
 FROM ubuntu:24.04
 
 # Links the package to this repository on GitHub.
-LABEL org.opencontainers.image.source="https://github.com/figachit/urban-octo-fiesta"
+LABEL org.opencontainers.image.source="https://github.com/figachit/vaata"
 
 ARG QT_VERSION=6.11.3
 ARG SDL_VERSION=3.2.26

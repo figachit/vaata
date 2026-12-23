@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The Settings row list with keys: ◀ ▶ step a value, and ◀ past a library folder's first type moves to its Remove
 // button, from where A or Space removes and another ◀ goes back to the categories.

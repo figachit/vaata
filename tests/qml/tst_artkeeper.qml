@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // A picture the app has shown stays decoded (ArtKeeper), as a browser keeps its images: shown again, it is there in the
 // same frame, with no placeholder. Qt itself keeps only about 2 MB of pictures nothing uses.

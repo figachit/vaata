@@ -43,7 +43,7 @@ private slots:
     // The bundled libraries' versions are written down in About.cpp: they must say what the manifest builds.
     void bundledVersionsMatchTheManifest()
     {
-        QFile file(QStringLiteral(KINAZALA_MANIFEST));
+        QFile file(QStringLiteral(VAATA_MANIFEST));
         QVERIFY(file.open(QIODevice::ReadOnly));
         const QString manifest = QString::fromUtf8(file.readAll());
         static const QRegularExpression module(QStringLiteral("^  - name: (\\S+)$(.*?)(?=^  - name: |\\z)"),
@@ -54,7 +54,7 @@ private slots:
         for (auto it = module.globalMatch(manifest); it.hasNext();) {
             const auto m = it.next();
             const QString name = m.captured(1);
-            if (name == "kinazala" || name == "mpv") // the app itself; mpv's version is read from the library
+            if (name == "vaata" || name == "mpv") // the app itself; mpv's version is read from the library
                 continue;
             const QVariantMap entry = credit(name);
             QVERIFY2(!entry.isEmpty(), qPrintable("no credit for " + name));

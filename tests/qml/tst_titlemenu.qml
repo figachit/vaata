@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // What More... offers on a title: Refresh info for a matched title while TMDB works.
 TestCase {

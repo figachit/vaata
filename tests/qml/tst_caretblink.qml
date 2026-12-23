@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // CaretBlink: the text caret goes on and off while active, shows at once after wake(), and holds still with Reduce motion.
 TestCase {

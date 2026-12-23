@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // TapArea: the mouse side of a tile or row that draws its own look. It clicks, shows the hand cursor, and says when the
 // real pointer is over it (Qt's hover alone stays on after a tap on the Deck).

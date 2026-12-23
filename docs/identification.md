@@ -1,4 +1,4 @@
-# How Kinazala identifies titles
+# How Vaata identifies titles
 
 From a file on disk to a title with a poster: what the scan decides, how a TMDB result is chosen, how sure it
 has to be, and what the user can override. Code: `src/core/Scanner.cpp`, `src/core/FilenameParser.cpp`,

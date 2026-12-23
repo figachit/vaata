@@ -32,7 +32,7 @@ unformatted code or a dependency CI doesn't install.
 
 ```bash
 cmake --preset dev && cmake --build --preset dev   # build in build/dev
-./build/dev/kinazala --windowed                    # run
+./build/dev/vaata --windowed                    # run
 scripts/lint.sh                                    # lint: the ci build (warnings are errors, sanitizers), format, clang-tidy, clazy, qmllint
 scripts/test.sh                                    # test: the Qt tests and the repo tests on the same build
 ./build.sh install                                 # build the Flatpak and install it on this device

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // A Settings row with a mouse: a click on a switch, value or options row only selects it; its own control acts. A row
 // that runs an action or opens something acts on a click. A library folder has a Remove button.

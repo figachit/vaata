@@ -9,7 +9,7 @@ Controller-first movie and TV library for the Steam Deck (Gaming Mode), built as
 Qt 6.11 (KDE runtime) with Qt Quick, libmpv for playback, FFmpeg, SQLite, TMDB and OpenSubtitles.
 
 - `src/core`: scanner, filename parser, NFO, TMDB client, image cache, SQLite library (`Library` is the `library`
-  context property), settings (`AppSettings` = `settings`). Built as `kinazala_core`, shared with the tests.
+  context property), settings (`AppSettings` = `settings`). Built as `vaata_core`, shared with the tests.
 - `src/player`: `MpvItem` (libmpv Qt Quick item, `QML_ELEMENT`), trailer resolver (yt-dlp).
 - `src/input`: SDL3 gamepad, HDMI-CEC, key injection. `src/subs`: OpenSubtitles.
 - `qml/`: the UI. `Theme.qml` is a singleton (colors, sizes, fonts, `Theme.px()`).
@@ -42,8 +42,8 @@ Run lint and tests before proposing a commit. Report failures; do not hide them.
 ### Build and test
 
 - Flatpak: `./build.sh install` builds and installs on the device; `./build.sh` writes the single-file
-  installer `kinazala.flatpak`. Developer loop inside the SDK (after a one-time
-  `flatpak run org.flatpak.Builder --user --stop-at=kinazala --state-dir=$HOME/.cache/kinazala-fb build-dir org.kinazala.Kinazala.yml`; if the project is on another drive than `$HOME`, use
+  installer `vaata.flatpak`. Developer loop inside the SDK (after a one-time
+  `flatpak run org.flatpak.Builder --user --stop-at=vaata --state-dir=$HOME/.cache/vaata-fb build-dir io.github.figachit.Vaata.yml`; if the project is on another drive than `$HOME`, use
   `--state-dir=$PWD/.flatpak-builder`, as `build.sh` does; on NTFS, exFAT or FAT, put `build-dir` and the state dir under
   `$HOME/.cache` instead):
   `flatpak build --filesystem=$PWD build-dir sh -c "cd $PWD && PKG_CONFIG_PATH=/app/lib/pkgconfig cmake --preset dev && cmake --build --preset dev && ctest --preset dev"`.
@@ -51,7 +51,7 @@ Run lint and tests before proposing a commit. Report failures; do not hide them.
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
   Other presets: `ci` (-Werror, sanitizers, coverage, no QML cache), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
   `release`. ccache and mold are used when installed.
-- App test script: `kinazala --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
+- App test script: `vaata --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 
 ## Branches (strict)
 
@@ -76,7 +76,7 @@ Run lint and tests before proposing a commit. Report failures; do not hide them.
 ## Never touch
 
 - Versions come only from git tags created by CI. Do not edit version fields
-  (`KINAZALA_VERSION_STRING` and `project(VERSION)` in `CMakeLists.txt`, the metainfo release line),
+  (`VAATA_VERSION_STRING` and `project(VERSION)` in `CMakeLists.txt`, the metainfo release line),
   `release.config.cjs` or CHANGELOG.md.
 - Never create, move or delete tags or releases.
 
@@ -106,7 +106,7 @@ the same commit:
 - `CMakeLists.txt`: the component and the `target_link_libraries` of the targets that use it.
 - `ci/Dockerfile` (the image the Checks job runs in): a Qt module in the `aqt install-qt ... -m` list, a library's `-dev`
   package in `apt-get install`. Then run `scripts/ci-local.sh --push` to rebuild and publish it.
-- `org.kinazala.Kinazala.yml`: nothing for Qt modules in the KDE runtime; anything else is a new module there.
+- `io.github.figachit.Vaata.yml`: nothing for Qt modules in the KDE runtime; anything else is a new module there.
 - This file, Build and test: the packages a plain CMake build needs.
 
 `scripts/check.sh deps` checks the first two (no build needed). It runs in CI first and in the pre-push hook;
@@ -168,7 +168,7 @@ check each finding against the code before fixing it (both report false alarms),
   first, `EntryField` for any text, and `Pressable` (the base under Button, KeyCap and FieldAction) when the shape is
   truly different. Add the new control to the gallery in every state (`previewState`), and to the golden image tests
   (`tests/qml/tst_golden.qml`). After a deliberate change to how a control looks, rewrite its pictures with
-  `KINAZALA_UPDATE_GOLDENS=1 ./tst_qml -input ../../tests/qml/tst_golden.qml` (in `build/dev`) and look at them before
+  `VAATA_UPDATE_GOLDENS=1 ./tst_qml -input ../../tests/qml/tst_golden.qml` (in `build/dev`) and look at them before
   committing.
 - Pictures: a picture on screen is a `Picture` (or `RoundedImage`, built on it), never a bare `Image`; test its `shown`,
   not `status === Image.Ready`. Only a copy decoded ahead and never shown is a plain `Image`, marked `// never on screen`

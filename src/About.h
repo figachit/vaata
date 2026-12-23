@@ -11,8 +11,8 @@ class About : public QObject {
 public:
     using QObject::QObject;
 
-    // The log file: every message of this run is written to `dir`/kinazala.log (the run before it is kept as
-    // kinazala.previous.log), and a crash adds its signal and a backtrace. Call first thing in main().
+    // The log file: every message of this run is written to `dir`/vaata.log (the run before it is kept as
+    // vaata.previous.log), and a crash adds its signal and a backtrace. Call first thing in main().
     static void installLog(const QString &dir);
     // For Settings → About → Logs, where there is no file manager (Gaming Mode).
     Q_INVOKABLE QString logPath() const;

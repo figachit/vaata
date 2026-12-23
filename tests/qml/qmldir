@@ -1,4 +1,4 @@
-module KinazalaUnderTest
+module AppUnderTest
 singleton Theme 1.0 Theme.qml
 HoldAction 1.0 HoldAction.qml
 CaretBlink 1.0 CaretBlink.qml

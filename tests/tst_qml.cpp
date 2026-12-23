@@ -1,5 +1,5 @@
 // Qt Quick Tests (tests/qml/tst_*.qml) for the QML logic that has no C++ behind it: Theme's helpers, HoldAction, CaretBlink, the cover grid's layout and the shared controls.
-// They load copies of the real files from KINAZALA_QMLTEST_DIR (see CMakeLists.txt), with stand-ins for the
+// They load copies of the real files from VAATA_QMLTEST_DIR (see CMakeLists.txt), with stand-ins for the
 // context properties the app provides.
 #include <QCoreApplication>
 #include <QDir>
@@ -240,7 +240,7 @@ private:
 // `golden`: compares a grabbed picture with tests/qml/goldens/<name>.png (tst_golden.qml). A pixel is off when a channel
 // differs by more than 40; a match allows `tolerance` of them, for the little antialiasing differs between machines.
 // The average difference (`meanTolerance`, in steps of 255) catches what that misses: a faint fill a few steps off over a
-// wide area. A size change counts the part outside the overlap as off. A missing golden, or KINAZALA_UPDATE_GOLDENS=1,
+// wide area. A size change counts the part outside the overlap as off. A missing golden, or VAATA_UPDATE_GOLDENS=1,
 // writes the picture there for a person to look at.
 class GoldenStub : public QObject {
     Q_OBJECT
@@ -252,7 +252,7 @@ public:
     // run, so two runs at once (dev and ci builds) do not write over each other.
     Q_INVOKABLE QString tempPath(const QString &name) const
     {
-        const QString dir = QDir::temp().filePath(QStringLiteral("kinazala-goldens-%1").arg(QCoreApplication::applicationPid()));
+        const QString dir = QDir::temp().filePath(QStringLiteral("vaata-goldens-%1").arg(QCoreApplication::applicationPid()));
         QDir().mkpath(dir);
         return QDir(dir).filePath(name + QStringLiteral(".png"));
     }
@@ -263,10 +263,10 @@ public:
     // {ok, off, message} for the picture saved at `actual` against the golden `name`.
     Q_INVOKABLE QVariantMap check(const QString &actual, const QString &name) const
     {
-        const QString path = QDir(QStringLiteral(KINAZALA_GOLDENS_DIR)).filePath(name + QStringLiteral(".png"));
-        const bool update = qEnvironmentVariableIntValue("KINAZALA_UPDATE_GOLDENS") == 1;
+        const QString path = QDir(QStringLiteral(VAATA_GOLDENS_DIR)).filePath(name + QStringLiteral(".png"));
+        const bool update = qEnvironmentVariableIntValue("VAATA_UPDATE_GOLDENS") == 1;
         if (update || !QFile::exists(path)) {
-            QDir().mkpath(QStringLiteral(KINAZALA_GOLDENS_DIR));
+            QDir().mkpath(QStringLiteral(VAATA_GOLDENS_DIR));
             QFile::remove(path);
             const bool written = QFile::copy(actual, path);
             return {
@@ -346,12 +346,12 @@ class Setup : public QObject {
 public slots:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
-        engine->addImportPath(QStringLiteral(KINAZALA_QMLTEST_DIR));
+        engine->addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         engine->addImageProvider(QStringLiteral("slow"), new SlowProvider);
         // The app's font, as main.cpp loads it: text is drawn as in the app, and the same on every machine.
         // Without it every golden would fail with no hint why: stop at once and say so.
         for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"}) {
-            const QString path = QStringLiteral(KINAZALA_FONTS_DIR "/Inter-%1.ttf").arg(QLatin1String(f));
+            const QString path = QStringLiteral(VAATA_FONTS_DIR "/Inter-%1.ttf").arg(QLatin1String(f));
             if (QFontDatabase::addApplicationFont(path) < 0)
                 qFatal("tst_qml: could not load the font %s", qPrintable(path));
         }
@@ -368,6 +368,6 @@ public slots:
 };
 } // namespace
 
-QUICK_TEST_MAIN_WITH_SETUP(kinazala_qml, Setup)
+QUICK_TEST_MAIN_WITH_SETUP(vaata_qml, Setup)
 
 #include "tst_qml.moc"

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Button: activation by click, Return, Enter and Space, the focus look per input, hover through the real pointer, and
 // what a screen reader hears.

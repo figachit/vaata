@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Theme's pure helpers: the list sync the grids rely on, tile placement, cycling and formatting.
 TestCase {

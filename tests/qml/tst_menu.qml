@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Menu: opens under its anchor with the first item current, ▲ ▼ move (stopping at the ends), A, Enter or Space (once,
 // on release) pick and close, B or Escape close; either way the focus goes back to what opened it.

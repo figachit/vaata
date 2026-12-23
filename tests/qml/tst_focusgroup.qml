@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // FocusGroup: ◀▶▲▼ move to the nearest focusable item in that direction, groups nest and remember, and a key the group
 // can't use goes on to the screen.

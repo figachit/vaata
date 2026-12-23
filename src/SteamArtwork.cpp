@@ -1,11 +1,17 @@
 #include "SteamArtwork.h"
 
+#include "core/LegacyMigration.h"
+
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QSettings>
+
+#include <algorithm>
 
 namespace SteamArtwork {
 
@@ -62,7 +68,9 @@ void readShortcuts(const QByteArray &b, int &i, QList<quint32> &ids, int depth)
             return;
         }
     }
-    if (depth >= 2 && appId != 0 && (exe + ' ' + options).contains(QLatin1String("org.kinazala.Kinazala"))
+    const QString command = exe + ' ' + options;
+    if (depth >= 2 && appId != 0
+        && (command.contains(QLatin1String("io.github.figachit.Vaata")) || command.contains(LegacyMigration::oldAppId()))
         && !ids.contains(appId))
         ids << appId;
 }
@@ -120,9 +128,21 @@ void installForShortcut()
 
 namespace {
 
+QByteArray digest(const QByteArray &bytes)
+{
+    return QCryptographicHash::hash(bytes, QCryptographicHash::Sha1).toHex();
+}
+
+// Logo placement on the hero, in the format Steam's own "adjust logo" dialog writes. steam/preview.html shows the same values.
+constexpr char kLayout[] = R"({"nVersion":1,"logoPosition":{"pinnedPosition":"CenterCenter","nWidthPct":42,"nHeightPct":36}})";
+// What older builds wrote, before they kept a record: still ours, so replaced. Add the old kLayout here when changing it.
+constexpr const char *kLegacyLayouts[] = {
+    R"({"nVersion":1,"logoPosition":{"pinnedPosition":"BottomLeft","nWidthPct":42,"nHeightPct":36}})",
+};
+
 void installFor(quint32 appId)
 {
-    const QString src = QCoreApplication::applicationDirPath() + "/../share/kinazala/steam/";
+    const QString src = QCoreApplication::applicationDirPath() + "/../share/vaata/steam/";
     if (!QFileInfo::exists(src + "hero.png"))
         return;
     const QString id = QString::number(appId);
@@ -142,28 +162,52 @@ void installFor(quint32 appId)
                 userDirs << canon;
         }
     }
+    QSettings settings;
     for (const QString &user : userDirs) {
         const QString grid = user + "/config/grid/";
         QDir().mkpath(grid);
-        int copied = 0;
+        int written = 0;
         for (const auto &[from, to] : files) {
-            // Respect artwork the user set (any format).
-            if (QFileInfo::exists(grid + to + ".png") || QFileInfo::exists(grid + to + ".jpg"))
+            // A picture the user set in another format is theirs.
+            if (QFileInfo::exists(grid + to + ".jpg"))
                 continue;
-            copied += QFile::copy(src + from, grid + to + ".png");
+            QFile in(src + from);
+            if (in.open(QIODevice::ReadOnly))
+                written += syncFile(grid + to + ".png", in.readAll(), settings);
         }
-        // Logo placement on the hero: bottom left, like Steam's own games.
-        const QString layout = grid + id + ".json";
-        if (!QFileInfo::exists(layout)) {
-            QFile f(layout);
-            if (f.open(QIODevice::WriteOnly))
-                f.write(R"({"nVersion":1,"logoPosition":{"pinnedPosition":"BottomLeft","nWidthPct":42,"nHeightPct":36}})");
-        }
-        if (copied > 0)
-            qInfo() << "Installed" << copied << "Steam artwork images for shortcut" << id << "in" << grid;
+        written += syncFile(grid + id + ".json", kLayout, settings);
+        if (written > 0)
+            qInfo() << "Installed" << written << "Steam artwork files for shortcut" << id << "in" << grid;
     }
 }
 
 } // namespace
+
+bool syncFile(const QString &dest, const QByteArray &bytes, QSettings &settings)
+{
+    const QByteArray want = digest(bytes);
+    const QString key = "steam/written/" + QString::fromLatin1(digest(dest.toUtf8()));
+    QFile f(dest);
+    if (f.exists()) {
+        if (!f.open(QIODevice::ReadOnly))
+            return false;
+        const QByteArray have = digest(f.readAll());
+        f.close();
+        if (have == want) {
+            settings.setValue(key, want);
+            return false;
+        }
+        // Replace only what this app wrote before (or an older build's layout); a file the user changed stays.
+        if (settings.value(key).toByteArray() != have
+            && !std::any_of(std::begin(kLegacyLayouts), std::end(kLegacyLayouts),
+                            [&](const char *l) { return digest(l) == have; }))
+            return false;
+    }
+    QSaveFile out(dest);
+    if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.commit())
+        return false;
+    settings.setValue(key, want);
+    return true;
+}
 
 } // namespace SteamArtwork

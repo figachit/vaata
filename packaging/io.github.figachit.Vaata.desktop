@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Kinazala
+Name=Vaata
 GenericName=Media Library
 Comment=Minimal movie and TV library for the couch
-Exec=kinazala
-Icon=org.kinazala.Kinazala
+Exec=vaata
+Icon=io.github.figachit.Vaata
 Categories=AudioVideo;Video;Player;
 Keywords=movies;tv;video;player;library;

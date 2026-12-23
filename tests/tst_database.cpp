@@ -16,7 +16,7 @@ private slots:
     void cleanup()
     {
         // Each test's Database is gone by now; free its connection name.
-        QSqlDatabase::removeDatabase(QStringLiteral("kinazala"));
+        QSqlDatabase::removeDatabase(QStringLiteral("vaata"));
     }
 
     void fresh()
@@ -35,7 +35,7 @@ private slots:
             QVERIFY(db.open(path("keep.db")));
             db.write("INSERT INTO seasons(show_id, season, title) VALUES(1, 1, 'One')");
         }
-        QSqlDatabase::removeDatabase(QStringLiteral("kinazala"));
+        QSqlDatabase::removeDatabase(QStringLiteral("vaata"));
         Database db;
         QVERIFY(db.open(path("keep.db")));
         QCOMPARE(db.scalar("SELECT title FROM seasons WHERE show_id=1").toString(), QStringLiteral("One"));
@@ -50,7 +50,7 @@ private slots:
             QVERIFY(db.open(path("redo.db")));
             db.exec("PRAGMA user_version = 8");
         }
-        QSqlDatabase::removeDatabase(QStringLiteral("kinazala"));
+        QSqlDatabase::removeDatabase(QStringLiteral("vaata"));
         Database db;
         QVERIFY(db.open(path("redo.db")));
         QCOMPARE(db.scalar("PRAGMA user_version").toInt(), kLatest);

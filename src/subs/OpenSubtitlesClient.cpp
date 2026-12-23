@@ -19,7 +19,7 @@
 #include <QtConcurrent>
 
 namespace {
-constexpr char kUserAgent[] = "Kinazala v" KINAZALA_VERSION;
+constexpr char kUserAgent[] = "Vaata v" VAATA_VERSION;
 }
 
 OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)

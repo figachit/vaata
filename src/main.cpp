@@ -1,6 +1,7 @@
 #include "core/AppInfo.h"
 #include <QCommandLineParser>
 #include <QDir>
+#include <QFile>
 #include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -8,6 +9,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QtConcurrent>
@@ -21,6 +23,7 @@
 #include "UiSounds.h"
 #include "core/AppSettings.h"
 #include "core/DisplayInfo.h"
+#include "core/LegacyMigration.h"
 #include "core/Library.h"
 #include "core/PhoneEntry.h"
 #include "core/QrCode.h"
@@ -45,9 +48,9 @@ int main(int argc, char *argv[])
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QString::fromLatin1(kAppName));
-    app.setOrganizationName("kinazala");
-    app.setApplicationVersion(QStringLiteral(KINAZALA_VERSION));
-    app.setDesktopFileName("org.kinazala.Kinazala");
+    app.setOrganizationName("vaata");
+    app.setApplicationVersion(QStringLiteral(VAATA_VERSION));
+    app.setDesktopFileName("io.github.figachit.Vaata");
     About::installLog(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/logs");
 
     for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"})
@@ -68,6 +71,10 @@ int main(int argc, char *argv[])
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+
+    // Once, in the Flatpak: the library, settings and pictures of the app this one was renamed from.
+    if (QFile::exists(QStringLiteral("/.flatpak-info")))
+        LegacyMigration::run(LegacyMigration::oldRoot(), dataDir, cacheDir, QSettings().fileName());
 
     AppSettings settings;
     for (const QString &p : cli.values(addRoot))
@@ -132,7 +139,7 @@ int main(int argc, char *argv[])
 
     QObject::connect(
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("Kinazala", "Main");
+    engine.loadFromModule("Vaata", "Main");
 
     library.rescan();
     // File copies into Steam's folder: in a worker thread, not before the

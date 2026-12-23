@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The hold ring waits before it draws, so a tap or a click does not flash it; the mouse waits longer than keys. It
 // still completes when the hold's action fires.

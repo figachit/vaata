@@ -70,9 +70,9 @@ private:
     AppSettings *m_settings;
     QNetworkAccessManager m_nam;
     QString m_token;
-    // $KINAZALA_OS_BASE points the client at a fake server (stress tests); nothing else sets it. A login's base_url
+    // $VAATA_OS_BASE points the client at a fake server (stress tests); nothing else sets it. A login's base_url
     // still replaces it, as with the real service.
-    QString m_baseUrl = qEnvironmentVariable("KINAZALA_OS_BASE", QStringLiteral("https://api.opensubtitles.com/api/v1"));
+    QString m_baseUrl = qEnvironmentVariable("VAATA_OS_BASE", QStringLiteral("https://api.opensubtitles.com/api/v1"));
     bool m_busy = false;
     QString m_keyStatus = "none";
     QString m_loginStatus = "none";

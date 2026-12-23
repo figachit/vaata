@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Select: the pill and its pop-out list for a named choice. It never changes the setting itself: it says which option
 // was chosen, and the owner decides.

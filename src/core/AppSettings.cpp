@@ -73,7 +73,7 @@ QList<LibraryRoot> AppSettings::libraryRoots() const
 QString AppSettings::effectiveTmdbKey() const
 {
     const QString k = tmdbKey().trimmed();
-    return k.isEmpty() ? qEnvironmentVariable("KINAZALA_TMDB_KEY") : k;
+    return k.isEmpty() ? qEnvironmentVariable("VAATA_TMDB_KEY") : k;
 }
 
 bool AppSettings::shouldRunSetup()

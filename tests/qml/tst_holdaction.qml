@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // HoldAction tells a tap of A / Enter from a hold, and ends the hold when its item loses focus.
 TestCase {

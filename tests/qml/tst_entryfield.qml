@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The text of a search or Settings field: the caret and a selection, with the mouse (click, drag, double click) and with
 // keys (Ctrl+A, Shift+arrows, typing over a selection).

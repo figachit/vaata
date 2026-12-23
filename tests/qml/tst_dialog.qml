@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // How every dialog lays out its actions (option C): one centered button, two equal buttons with the main one on the
 // right, a stack for more; focus starts on the first safe action; ◀▶ or ▲▼ move; a choice reports its action.

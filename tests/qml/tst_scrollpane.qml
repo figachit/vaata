@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // ScrollPane: content taller than its box, scrolled a step at a time by the keys, stopping at the ends.
 TestCase {

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Steam artwork preview</title>
+<meta name="claude:search" content="Preview page for Steam library artwork, checked against the Steamworks library assets rules (capsule 600x900, header 920x430, hero 3840x1240 with an 860x380 safe area, logo 1280 wide or 720 tall). Switch between the Steam Deck home and game screens, 16:10 and 16:9, the four logo positions and the safe area. Dark console UI mock, like Steam Big Picture.">
+<style>
+body{margin:0;background:#111;color:#ccc;font:14px system-ui,sans-serif;padding:16px}
+.bar{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+button{background:#2a2f3a;color:#fff;border:0;padding:8px 14px;border-radius:6px;cursor:pointer}
+button.on{background:#1a9fff}
+#fit{width:100%;max-width:1280px}
+#stage{position:relative;width:1280px;overflow:hidden;background:#1b2838;color:#fff;transform-origin:0 0}
+.view{display:none;position:absolute;inset:0}.view.on{display:block}
+.hero{position:absolute;left:0;right:0;top:0;background:url(assets/Hero.png) center/cover}
+.top{position:absolute;right:24px;top:12px;font-size:20px}
+.bottom{position:absolute;left:0;right:0;bottom:0;height:44px;background:#000a;font-size:13px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-weight:600}
+.row{position:absolute;left:30px;bottom:130px;display:flex;gap:12px;align-items:flex-end}
+.row img{display:block;height:200px}
+.row img.sel{height:290px;outline:3px solid #fff}
+.lbl{position:absolute;left:30px;bottom:236px;font-size:20px}
+.title{position:absolute;left:30px;bottom:96px;font-weight:600}
+.logo{position:absolute;display:flex;left:0;top:0;width:42%;height:36%;padding:4%;box-sizing:border-box}
+.logo img{width:100%;height:100%;object-fit:contain}
+.logo.BottomLeft{left:0;top:auto;bottom:0;justify-content:flex-start;align-items:flex-end}
+.logo.UpperCenter{left:50%;transform:translateX(-50%);top:0;align-items:flex-start;justify-content:center}
+.logo.CenterCenter{left:50%;top:50%;transform:translate(-50%,-50%);align-items:center;justify-content:center}
+.logo.BottomCenter{left:50%;top:auto;bottom:0;transform:translateX(-50%);align-items:flex-end;justify-content:center}
+.pos{margin:10px 0;display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12px}
+.pos input{vertical-align:middle}
+#json{display:block;margin-top:6px;padding:8px;background:#000;color:#9fe;font:12px monospace;user-select:all}
+.safe{display:none;position:absolute;left:50%;top:50%;width:22.4%;height:30.65%;transform:translate(-50%,-50%);outline:2px dashed #ffd23f;background:#ffd23f18}
+.safe.on{display:block}
+.chk{margin:12px 0 0;padding:0;list-style:none;font-size:12px}
+.chk li{margin:3px 0}.ok{color:#5ad17a}.bad{color:#ff6b6b}
+.bar2{position:absolute;left:0;right:0;top:0;background:#16202d}
+.play{position:absolute;left:30px;width:190px;padding:14px 0;background:#3d4450;text-align:center;font-size:17px}
+.sp{position:absolute;left:30px;font-size:12px;color:#8b929a}
+.size{margin:6px 0 16px;color:#888;font-size:12px}
+.assets{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:12px}
+.assets figure{margin:0;font-size:12px;color:#999}
+.assets img{display:block;background:#222 repeating-conic-gradient(#333 0 25%,#222 0 50%) 0 0/16px 16px}
+</style></head><body>
+<div class="bar" id="v">
+ <button data-v="home" class="on">Home (recent games)</button>
+ <button data-v="detail">Game page</button>
+ <button data-p="BottomLeft">Bottom left</button>
+ <button data-p="UpperCenter">Upper center</button>
+ <button data-p="CenterCenter" class="on">Center</button>
+ <button data-p="BottomCenter">Bottom center</button>
+ <button id="sf">Safe area 860x380</button>
+ <span style="flex:1"></span>
+ <button data-r="800" class="on">Steam Deck 16:10</button>
+ <button data-r="720">Steam Machine 16:9</button>
+</div>
+<div id="fit"><div id="stage" style="height:800px">
+ <div class="view on" id="home">
+  <div class="hero" style="height:100%"></div>
+  <div style="position:absolute;inset:0;background:linear-gradient(#0000 35%,#10151dcc 100%)"></div>
+  <div class="top">Search &nbsp; 10:57 AM</div>
+  <div class="lbl">Recent Games</div>
+  <div class="row"><img class="sel" src="assets/Wide capsule.png"><img src="assets/Capsule.png"><img src="assets/Capsule.png"><img src="assets/Capsule.png"></div>
+  <div class="title">Vaata<br><small style="color:#8b929a">LAST TWO WEEKS: 66 MIN</small></div>
+  <div class="bottom"><span>STEAM &nbsp; MENU</span><span>OPTIONS &nbsp; A SELECT &nbsp; B BACK</span></div>
+ </div>
+ <div class="view" id="detail">
+  <div class="hero" id="herobox" style="height:413px;bottom:auto"><div class="logo CenterCenter" id="logo"><img src="assets/Logo.png"></div><div class="safe" id="safe"></div></div>
+  <div class="bar2" id="bar2" style="bottom:0"></div>
+  <div class="play" id="play">Play</div>
+  <div class="sp" id="sp" style="left:260px">LAST PLAYED &nbsp; Sep 25 &nbsp;&nbsp; PLAY TIME &nbsp; 13.8 hours</div>
+  <div class="top">Search &nbsp; 11:27 AM</div>
+  <div class="bottom"><span>MENU</span><span>A SELECT &nbsp; B BACK</span></div>
+ </div>
+</div></div>
+<div class="assets">
+ <figure><img src="assets/Capsule.png" height="180" data-w="600" data-h="900">Library capsule 600x900 (300x450 is made by Steam)</figure>
+ <figure><img src="assets/Wide capsule.png" height="120" data-w="920" data-h="430">Library header 920x430</figure>
+ <figure><img src="assets/Hero.png" height="80" data-w="3840" data-h="1240">Hero 3840x1240, no text (1920x620 is made by Steam)</figure>
+ <figure><img src="assets/Logo.png" height="80" data-logo>Logo 1280 wide and/or 720 tall, transparent PNG</figure>
+ <figure><img src="assets/Icon.png" height="64" data-w="256" data-h="256">Icon 256x256 (our own, not on the Steam page)</figure>
+</div>
+<div class="pos">
+ <label>Logo width <input type="range" id="lw" min="10" max="100" value="42"> <b id="lwv">42</b>%</label>
+ <label>Logo height <input type="range" id="lh" min="10" max="100" value="36"> <b id="lhv">36</b>%</label>
+ <span>Steam keeps the logo inside this box, pinned to the chosen corner. The app writes this file next to the pictures:</span>
+</div>
+<code id="json"></code>
+<ul class="chk" id="chk"></ul>
+<script>
+const s=document.getElementById('stage'),f=document.getElementById('fit');
+function fit(){const k=Math.min(1,f.clientWidth/1280);s.style.transform=`scale(${k})`;f.style.height=s.offsetHeight*k+'px'}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x==b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==b.dataset.v))});
+document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x==b));s.style.height=b.dataset.r+'px';fit();place()});
+addEventListener('resize',fit);
+function place(){const h=Math.round(1280*1240/3840);for(const [id,t,l] of [['bar2',h,0],['play',h+16,0],['sp',h+26,0]])document.getElementById(id).style.top=t+'px'}
+const logo=document.getElementById('logo'),lw=document.getElementById('lw'),lh=document.getElementById('lh'),lwv=document.getElementById('lwv'),lhv=document.getElementById('lhv'),json=document.getElementById('json');
+let pin='CenterCenter';
+// Same file the app writes to Steam's grid folder (src/SteamArtwork.cpp, kLayout).
+function layout(){const w=+lw.value,h=+lh.value;lwv.textContent=w;lhv.textContent=h;logo.className='logo '+pin;logo.style.width=w+'%';logo.style.height=h+'%';
+ json.textContent=JSON.stringify({nVersion:1,logoPosition:{pinnedPosition:pin,nWidthPct:w,nHeightPct:h}})}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x==b));pin=b.dataset.p;layout()});
+lw.oninput=lh.oninput=layout;layout();
+document.getElementById('sf').onclick=e=>{e.target.classList.toggle('on');document.getElementById('safe').classList.toggle('on')};
+// Compare each real file with the Steamworks size rules.
+const chk=document.getElementById('chk');
+document.querySelectorAll('.assets img').forEach(i=>i.decode().then(()=>{
+ const w=i.naturalWidth,h=i.naturalHeight,ok=i.hasAttribute('data-logo')?(w==1280||h==720):(w==i.dataset.w&&h==i.dataset.h);
+ const want=i.hasAttribute('data-logo')?'1280 wide or 720 tall':i.dataset.w+'x'+i.dataset.h;
+ chk.insertAdjacentHTML('beforeend',`<li class="${ok?'ok':'bad'}">${ok?'OK':'WRONG SIZE'}: ${i.getAttribute('src')} is ${w}x${h}, needs ${want}</li>`)}));
+fit();place();
+</script></body></html>

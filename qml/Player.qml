@@ -1,5 +1,5 @@
 import QtQuick
-import Kinazala
+import Vaata
 
 PlaybackOverlay {
     id: player

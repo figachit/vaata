@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Fade: the app's fade of opacity. It takes its time, and it stays with Reduce motion (it moves nothing).
 TestCase {

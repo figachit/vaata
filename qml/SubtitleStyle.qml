@@ -1,5 +1,5 @@
 import QtQuick
-import Kinazala
+import Vaata
 
 // How subtitles look, from the Subtitles settings: for the player and for a trailer's captions. It sets mpv's options
 // now and again whenever one of the settings changes.

@@ -3,9 +3,9 @@
 
     scripts/fake-tmdb.py PORT                       /3/authentication: 200 for the key "goodkey", 401 for any other; 404 elsewhere.
     scripts/fake-tmdb.py PORT IMAGES [--delay MS]   also /t/p/<size>/<name>: IMAGES/<name>, or IMAGES/any.jpg when there is
-                                                    none, after MS milliseconds (KINAZALA_TMDB_IMAGE_BASE=http://127.0.0.1:PORT/t/p)
+                                                    none, after MS milliseconds (VAATA_TMDB_IMAGE_BASE=http://127.0.0.1:PORT/t/p)
 
-scripts/setup-shots.sh points the app at it with KINAZALA_TMDB_BASE.
+scripts/setup-shots.sh points the app at it with VAATA_TMDB_BASE.
 """
 
 import os

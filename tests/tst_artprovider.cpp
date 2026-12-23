@@ -42,7 +42,7 @@ private slots:
         QImage poster(400, 600, QImage::Format_RGB32);
         poster.fill(Qt::red);
         QVERIFY(poster.save(m_images.filePath("w342/p.jpg")));
-        qputenv("KINAZALA_TMDB_IMAGE_BASE", QUrl::fromLocalFile(m_images.path()).toString().toUtf8());
+        qputenv("VAATA_TMDB_IMAGE_BASE", QUrl::fromLocalFile(m_images.path()).toString().toUtf8());
     }
 
     void loadsAndScales()

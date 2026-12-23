@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Modal, the base of the dialogs, on Qt Quick Controls' popup: it opens over everything, takes the focus, gives it back
 // to what opened it, closes on a backdrop click, and leaves B / Escape to each dialog.

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // Checkbox: A, Enter, Space (once, on release) and a click say `toggled`; it never flips itself (the owner binds
 // `checked`); disabled ignores everything; a screen reader hears a check box and its state.

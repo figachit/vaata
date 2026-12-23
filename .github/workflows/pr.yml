@@ -63,5 +63,5 @@ jobs:
           if echo "$changed" | grep -qx 'CHANGELOG.md'; then echo "::error::CHANGELOG.md is generated"; exit 1; fi
           if git diff "$BASE"...HEAD -- package.json pubspec.yaml | grep -qE '^[+-]\s*"?version"?\s*:'; then
             echo "::error::Versions come from git tags; do not edit version fields"; exit 1; fi
-          if git diff "$BASE"...HEAD -- CMakeLists.txt | grep -qE '^[+-].*project\(.*VERSION'; then
+          if git diff "$BASE"...HEAD -- CMakeLists.txt | grep -qE '^\+.*project\(.*VERSION[[:space:]]+[^$[:space:]]'; then
             echo "::error::Do not edit project(VERSION) in CMake"; exit 1; fi

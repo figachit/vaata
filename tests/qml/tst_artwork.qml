@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The artwork screen against a stand-in library: the "Use default" button, and rows that the mouse never moves.
 TestCase {

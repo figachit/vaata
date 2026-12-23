@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // FocusList: the view follows the focused item, gliding with motion on, at once with Reduce motion, and at once when
 // told to jump; the setting is followed live, also after a jump.

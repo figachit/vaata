@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import KinazalaUnderTest
+import AppUnderTest
 
 // The grid takes its cards as a JS array, a C++ list (Search) or a CardList (Home): each gives the card at an index.
 TestCase {

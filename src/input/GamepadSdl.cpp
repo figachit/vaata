@@ -5,7 +5,7 @@
 #include <QDebug>
 #include <QFile>
 
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
 #include <SDL3/SDL.h>
 #endif
 
@@ -16,7 +16,7 @@ enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 // their own keys, so the D-pad and the stick can both hold Up.
 constexpr QLatin1String kAxes("gamepad-axes");
 
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
 constexpr QLatin1String kButtons("gamepad");
 constexpr int kPollMs = 8;
 // With no pad connected, only looking out for one: a few checks a second
@@ -58,7 +58,7 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
     : QObject(parent)
     , m_keys(keys)
 {
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
     // We have no SDL window, so SDL never sees focus; accept events anyway.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     // SDL's HIDAPI drivers write configuration reports that can switch off the Deck's trackpad mouse and keyboard mappings, and Steam may not restore them on exit. The kernel evdev drivers are enough: in Steam the virtual gamepad is evdev too.
@@ -81,7 +81,7 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
 
 GamepadSdl::~GamepadSdl()
 {
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
     if (m_ok) {
         // Close every pad explicitly so the devices are handed back cleanly.
         int n = 0;
@@ -118,7 +118,7 @@ void GamepadSdl::setAxisKey(int group, int key)
 
 void GamepadSdl::poll()
 {
-#ifdef KINAZALA_HAVE_SDL3
+#ifdef VAATA_HAVE_SDL3
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
         switch (ev.type) {

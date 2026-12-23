@@ -13,9 +13,9 @@ private slots:
     void init()
     {
         QSettings().clear();
-        qunsetenv("KINAZALA_TMDB_KEY");
+        qunsetenv("VAATA_TMDB_KEY");
     }
-    void cleanup() { qunsetenv("KINAZALA_TMDB_KEY"); }
+    void cleanup() { qunsetenv("VAATA_TMDB_KEY"); }
 
     void freshInstallRuns()
     {
@@ -43,7 +43,7 @@ private slots:
 
     void envKeyCounts()
     {
-        qputenv("KINAZALA_TMDB_KEY", "abc");
+        qputenv("VAATA_TMDB_KEY", "abc");
         AppSettings s;
         QVERIFY(!s.shouldRunSetup());
     }
