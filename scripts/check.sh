@@ -13,7 +13,8 @@
 #   scripts/check.sh coverage tests with a coverage report (coverage preset, gcovr)
 #   scripts/check.sh report   the coverage report of the last test run (a build with VAATA_COVERAGE, e.g. ci)
 #
-# TIDY_BASE=<git ref> limits tidy and clazy to the .cpp files changed since that ref (CI uses the pull request's base).
+# TIDY_BASE=<git ref> limits tidy and clazy to the .cpp files changed since that ref (CI uses the pull request's base), and
+# tidy's static analyzer to the files the change touched.
 #
 # tidy, clazy, qml and test need a CMake build: build/dev by default (the
 # dev preset), or BUILD=<dir>; coverage uses build/coverage by default. Set
@@ -90,21 +91,52 @@ lint_clean() {
     [ "${LINT_CACHE:-1}" = 0 ] || xargs -r python3 scripts/lint_cache.py record "$1" "$BUILD"
 }
 
+# clang-tidy on the files on stdin, one at a time and as many as cores. A file that passes is remembered as clean at once, not
+# at the end: a run cut off (a timeout) keeps what it did. $1: the name it is remembered under; $2: checks added to
+# .clang-tidy's (the command line's come last, so "-clang-analyzer-*" turns the analyzer off). Findings go to $3.
+tidy_run() {
+    TIDY_BUILD=$BUILD TIDY_TOOL=$1 TIDY_CHECKS=$2 TIDY_OUT=$3 TIDY_CACHE=${LINT_CACHE:-1} \
+        xargs -r -n 1 -P "$(nproc)" sh -c '
+        res=$(clang-tidy -p "$TIDY_BUILD" --quiet ${TIDY_CHECKS:+"-checks=$TIDY_CHECKS"} "$1" 2>/dev/null || true)
+        printf "%s\n" "$res" >> "$TIDY_OUT"
+        printf "%s\n" "$res" | grep -qE "warning:|error:" || [ "$TIDY_CACHE" = 0 ] \
+            || python3 scripts/lint_cache.py record "$TIDY_TOOL" "$TIDY_BUILD" "$1"' _
+}
+
+# The static analyzer (clang-analyzer-*) is about three quarters of clang-tidy's time. With TIDY_BASE it runs on the .cpp files
+# the change touched; the files that only include a changed header get the other checks (a full run: no TIDY_BASE).
 tidy() {
     need_build
     echo "== clang-tidy"
     [ -f "$BUILD/compile_commands.json" ] || { echo "Reconfigure $BUILD with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON" >&2; exit 2; }
-    files=$(tidy_files | lint_todo tidy)
-    [ -n "$files" ] || { echo "no C++ file to check (none changed, or already found clean)"; return 0; }
-    # One file per run, as many runs as cores; a file that doesn't compile
-    # shows as error:.
-    out=$(echo "$files" | xargs -n 1 -P "$(nproc)" clang-tidy -p "$BUILD" --quiet 2>/dev/null || true)
-    echo "$out"
-    if echo "$out" | grep -qE "warning:|error:"; then
-        echo "clang-tidy: $(echo "$out" | grep -cE "warning:|error:") finding(s)" >&2
+    files=$(tidy_files)
+    own=
+    if [ -n "$TIDY_BASE" ]; then
+        own=$(git diff --name-only --diff-filter=d "$TIDY_BASE"...HEAD 2>/dev/null | grep -E '^(src|tests)/.*\.cpp$' || true)
+    fi
+    if [ -n "$own" ]; then
+        full=$(echo "$files" | grep -xF "$own" || true)
+        lite=$(echo "$files" | grep -vxF "$own" || true)
+    elif [ -n "$TIDY_BASE" ]; then
+        full=
+        lite=$files
+    else
+        full=$files
+        lite=
+    fi
+    todo_full=$(echo "$full" | grep . | lint_todo tidy || true)
+    todo_lite=$(echo "$lite" | grep . | lint_todo tidy-lite || true)
+    [ -n "$todo_full$todo_lite" ] || { echo "no C++ file to check (none changed, or already found clean)"; return 0; }
+    out=$(mktemp)
+    echo "$todo_full" | tidy_run tidy "" "$out"
+    echo "$todo_lite" | tidy_run tidy-lite "-clang-analyzer-*" "$out"
+    cat "$out"
+    n=$(grep -cE "warning:|error:" "$out" || true)
+    rm -f "$out"
+    if [ "$n" -gt 0 ]; then
+        echo "clang-tidy: $n finding(s)" >&2
         return 1
     fi
-    echo "$files" | lint_clean tidy
 }
 
 # A module or library missing from the CI image fails every job after the push. Checked here without a build: each Qt module must be in the image's `aqt install-qt ... -m`, each pkg-config library in its `apt-get install` line.

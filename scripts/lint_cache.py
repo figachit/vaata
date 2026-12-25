@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Remembers which C++ files clang-tidy and clazy found clean, so a push that did not change them skips them.
+(tidy-lite is clang-tidy without its static analyzer: a file clean under it is not known clean under tidy.)
 
   scripts/lint_cache.py todo   <tool> <build dir> <file>...   the files not known clean (one a line)
   scripts/lint_cache.py record <tool> <build dir> <file>...   remember these files as clean
@@ -19,7 +20,7 @@ import sys
 from pathlib import Path
 
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
-VERSION_CMD = {"tidy": ["clang-tidy", "--version"], "clazy": ["clazy-standalone", "--version"]}
+VERSION_CMD = {"tidy": ["clang-tidy", "--version"], "tidy-lite": ["clang-tidy", "--version"], "clazy": ["clazy-standalone", "--version"]}
 
 
 def read(p):
@@ -49,7 +50,7 @@ def closure(file, by_name):
 
 def settings(tool):
     v = subprocess.run(VERSION_CMD[tool], capture_output=True, text=True).stdout
-    extra = read(".clang-tidy").decode() if tool == "tidy" else os.environ.get("CLAZY_ARGS", "")
+    extra = read(".clang-tidy").decode() if tool.startswith("tidy") else os.environ.get("CLAZY_ARGS", "")
     return "\n".join([tool, v, extra, os.environ.get("QT_ROOT_DIR", "")])
 
 

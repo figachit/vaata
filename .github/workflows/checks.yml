@@ -15,7 +15,8 @@ name: Checks
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
 # - clang-tidy and clazy only run when C++ or the build changed, and only on the changed .cpp files and the ones that
 #   include a changed header (all of them when a build file changed), and not on a file already found clean by an
-#   earlier push (scripts/lint_cache.py).
+#   earlier push (scripts/lint_cache.py). The static analyzer is most of clang-tidy's time: it runs only on the .cpp
+#   files the pull request changed, not on the ones that merely include a changed header.
 # Caches made on a branch are only seen by that branch and by `main`. To make new branches start warm, run this workflow
 # by hand on `main` now and then (Actions, Checks, Run workflow); unused caches expire after a week.
 
@@ -109,10 +110,11 @@ jobs:
         run: scripts/check.sh format
 
       # The files clang-tidy and clazy found clean (scripts/lint_cache.py): a push that left a file and its headers
-      # alone skips it. Saved when the job passes, so only clean files are ever in it.
+      # alone skips it. Only clean files are in it, and it is saved even when the job fails or runs out of time (the
+      # last step), so a run that was cut off is not started over.
       - name: Files already found clean
         if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: build/ci/lint-cache
           key: lint-${{ github.sha }}
@@ -130,3 +132,10 @@ jobs:
         run: BUILD=build/ci scripts/check.sh clazy
         env:
           TIDY_BASE: ${{ steps.scope.outputs.base }}
+
+      - name: Save the files found clean
+        if: always() && steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: build/ci/lint-cache
+          key: lint-${{ github.sha }}-${{ github.run_attempt }}
