@@ -1,6 +1,6 @@
 # The one toolchain for the checks: CI runs its job in this image, and scripts/ci-local.sh runs the same image on a
 # developer machine, so a CI failure reproduces locally and a local pass means a CI pass. Same base as the old CI runner
-# (Ubuntu 24.04: GCC 13, its clang-tidy and clazy). Build it with scripts/ci-local.sh --build; publish it for CI
+# (Ubuntu 24.04: GCC 13 and its clazy; clang-tidy and clang-format are pinned in requirements-dev.txt). Build it with scripts/ci-local.sh --build; publish it for CI
 # with --push (only when this file or requirements-dev.txt changes).
 FROM ubuntu:24.04
 
@@ -19,10 +19,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         python3 python3-pip python3-venv nodejs \
         libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
         libgl-dev libegl-dev libxkbcommon-dev libfontconfig1 libdbus-1-3 libglib2.0-0t64 libxcb-cursor0 \
-        clang-tidy clazy \
+        clazy \
     && rm -rf /var/lib/apt/lists/*
 
-# Python tools, pinned in requirements-dev.txt (clang-format, gcovr, lefthook) and aqt for Qt.
+# Python tools, pinned in requirements-dev.txt (clang-format, clang-tidy, gcovr, lefthook) and aqt for Qt.
 COPY requirements-dev.txt /tmp/requirements-dev.txt
 RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir -r /tmp/requirements-dev.txt aqtinstall \

@@ -7,7 +7,7 @@ name: Checks
 # - The `ci` preset is Debug with -Werror, AddressSanitizer + UBSan and coverage, so the same build serves the compiler
 #   warnings, the tests (under the sanitizers), the coverage number, qmllint, clang-tidy and clazy.
 # - Branches: pull requests go into `next`; only a release or a hotfix goes into `main` (CONTRIBUTING.md).
-# - A pull request is checked once per push (an older run of the same PR is cancelled). `main` is not checked again
+# - A pull request is checked once per push (an older run of the same PR is cancelled). The tests don't run again
 #   after a merge: it is the code the pull request just passed.
 # - A draft pull request doesn't start it: open work in progress as a draft (gh pr create --draft) and mark it ready
 #   when it should be checked. A change to docs only (see the Scope step) runs just the repo tests, about a minute.
@@ -15,14 +15,19 @@ name: Checks
 # - ccache (see the setup action) makes a rebuild of unchanged code almost free.
 # - clang-tidy and clazy only run when C++ or the build changed, and only on the changed .cpp files and the ones that
 #   include a changed header (all of them when a build file changed), and not on a file already found clean by an
-#   earlier push (scripts/lint_cache.py). The static analyzer is most of clang-tidy's time: it runs only on the .cpp
+#   earlier push (scripts/lint_cache.py). The static analyzer is about 40% of clang-tidy's time: it runs only on the .cpp
 #   files the pull request changed, not on the ones that merely include a changed header.
-# Caches made on a branch are only seen by that branch and by `main`. To make new branches start warm, run this workflow
-# by hand on `main` now and then (Actions, Checks, Run workflow); unused caches expire after a week.
+# - A pull request sees its own caches and those of the branch it goes into, never another pull request's. So a merge of code
+#   into `next` runs the build and the linters once more, without the tests: with warm caches that is only what the merge
+#   changed, and every new pull request then starts warm instead of building and checking everything.
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  # Code merged into next: build and lint only (the pull request ran the tests), to fill the caches new pull requests start from.
+  push:
+    branches: [next]
+    paths: ['src/**', 'tests/**', '**/CMakeLists.txt', 'CMakePresets.json', '.clang-tidy', '.github/**']
   workflow_dispatch:
 
 concurrency:
@@ -38,7 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     # The toolchain is one image (ci/Dockerfile), published with scripts/ci-local.sh --push, which also pins its digest here and in the other workflows: the same one scripts/ci-local.sh runs on
     # a developer machine, so a failure here reproduces there. Public, so no login and no storage quota.
-    container: ghcr.io/figachit/vaata-ci@sha256:18d2ed61894cfb13ca4a9c8c59645ddae4dd420ec4aca138c1e5bc215e85ce2f
+    container: ghcr.io/figachit/vaata-ci@sha256:130df9afddf52cf0a88d5dbb853430c50de2d7ed15d0164bf85419ff40fc26f0
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -75,6 +80,7 @@ jobs:
           fi
 
       - uses: ./.github/actions/ccache
+        id: ccache
         if: steps.scope.outputs.code == 'true'
 
       # Debug, -Werror, AddressSanitizer + UBSan.
@@ -89,24 +95,24 @@ jobs:
         run: cmake --build --preset ci
 
       - name: Tests
-        if: steps.scope.outputs.code == 'true'
+        if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         run: ctest --preset ci -j "$(nproc)"
 
       # The same build carries coverage, so this costs a report, not a build. A number to watch, never a gate:
       # the step can't fail the run.
       - name: Coverage
-        if: steps.scope.outputs.code == 'true'
+        if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         continue-on-error: true
         run: |
           BUILD=build/ci scripts/check.sh report
           { echo '```'; tail -n 20 build/ci/coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: qmllint
-        if: steps.scope.outputs.code == 'true'
+        if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         run: BUILD=build/ci scripts/check.sh qml
 
       - name: clang-format
-        if: steps.scope.outputs.code == 'true'
+        if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         run: scripts/check.sh format
 
       # The files clang-tidy and clazy found clean (scripts/lint_cache.py): a push that left a file and its headers
@@ -139,3 +145,11 @@ jobs:
         with:
           path: build/ci/lint-cache
           key: lint-${{ github.sha }}-${{ github.run_attempt }}
+
+      # The ccache action saves only when the job succeeds: a failed test or a timeout must not cost the next run its build.
+      - name: Save the compiled objects of a run that failed
+        if: (failure() || cancelled()) && steps.ccache.outputs.dir != ''
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.ccache.outputs.dir }}
+          key: ccache-${{ github.workflow }}-${{ github.job }}-${{ github.sha }}-${{ github.run_attempt }}

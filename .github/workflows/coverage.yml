@@ -13,7 +13,7 @@ jobs:
   coverage:
     runs-on: ubuntu-24.04
     # The CI image (see checks.yml).
-    container: ghcr.io/figachit/vaata-ci@sha256:18d2ed61894cfb13ca4a9c8c59645ddae4dd420ec4aca138c1e5bc215e85ce2f
+    container: ghcr.io/figachit/vaata-ci@sha256:130df9afddf52cf0a88d5dbb853430c50de2d7ed15d0164bf85419ff40fc26f0
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

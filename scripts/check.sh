@@ -27,6 +27,9 @@ BUILD_GIVEN=${BUILD:-}
 BUILD=${BUILD:-build/dev}
 what=${1:-all}
 
+# Without git (a worktree in a container that doesn't see the main checkout) every file list is empty, and an empty list passes.
+git rev-parse --git-dir >/dev/null || { echo "check.sh: git can't read this checkout, so there is nothing to list" >&2; exit 2; }
+
 cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' ':!src/third_party'; }
 
 # The same clang-format as CI, so formatting doesn't depend on the machine.
@@ -97,13 +100,15 @@ lint_clean() {
 tidy_run() {
     TIDY_BUILD=$BUILD TIDY_TOOL=$1 TIDY_CHECKS=$2 TIDY_OUT=$3 TIDY_CACHE=${LINT_CACHE:-1} \
         xargs -r -n 1 -P "$(nproc)" sh -c '
-        res=$(clang-tidy -p "$TIDY_BUILD" --quiet ${TIDY_CHECKS:+"-checks=$TIDY_CHECKS"} "$1" 2>/dev/null || true)
+        res=$(clang-tidy -p "$TIDY_BUILD" --quiet ${TIDY_CHECKS:+"-checks=$TIDY_CHECKS"} "$1" 2>/dev/null) \
+            || res="$res
+$1: error: clang-tidy failed (exit $?)"
         printf "%s\n" "$res" >> "$TIDY_OUT"
         printf "%s\n" "$res" | grep -qE "warning:|error:" || [ "$TIDY_CACHE" = 0 ] \
             || python3 scripts/lint_cache.py record "$TIDY_TOOL" "$TIDY_BUILD" "$1"' _
 }
 
-# The static analyzer (clang-analyzer-*) is about three quarters of clang-tidy's time. With TIDY_BASE it runs on the .cpp files
+# The static analyzer (clang-analyzer-*) is about 40% of clang-tidy's time, more on the largest files. With TIDY_BASE it runs on the .cpp files
 # the change touched; the files that only include a changed header get the other checks (a full run: no TIDY_BASE).
 tidy() {
     need_build
@@ -125,9 +130,11 @@ tidy() {
         lite=
     fi
     todo_full=$(echo "$full" | grep . | lint_todo tidy || true)
-    todo_lite=$(echo "$lite" | grep . | lint_todo tidy-lite || true)
+    todo_lite=$(echo "$lite" | grep . | lint_todo tidy | lint_todo tidy-lite || true)
     [ -n "$todo_full$todo_lite" ] || { echo "no C++ file to check (none changed, or already found clean)"; return 0; }
     out=$(mktemp)
+    # The largest first, so that a long one doesn't start last and run alone.
+    [ -z "$todo_full" ] || todo_full=$(echo "$todo_full" | xargs ls -S)
     echo "$todo_full" | tidy_run tidy "" "$out"
     echo "$todo_lite" | tidy_run tidy-lite "-clang-analyzer-*" "$out"
     cat "$out"
@@ -194,7 +201,7 @@ clazy_() {
     # leftRef() and friends, which Qt 6 removed.
     files=$(tidy_files | grep '^src/' | lint_todo clazy || true)
     [ -n "$files" ] || { echo "no C++ file to check (none changed, or already found clean)"; return 0; }
-    out=$(echo "$files" | xargs -n 1 clazy-standalone -p "$BUILD" $CLAZY_ARGS \
+    out=$(echo "$files" | xargs -n 1 -P "$(nproc)" clazy-standalone -p "$BUILD" $CLAZY_ARGS \
         -checks=level0,level1,no-qstring-ref --ignore-dirs='(/usr/|/Qt/|/build/)' 2>&1 || true)
     printf '%s\n' "$out" | grep -E "warning:|error:" | head -n 100 || true
     if echo "$out" | grep -qE "warning:|error:"; then

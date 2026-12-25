@@ -4,6 +4,10 @@ description: >-
   unchanged file is a lookup. The newest cache of the job's own kind is restored, and this run's saved when the job
   succeeds. Each job type has its own, so the sanitizer build doesn't push the plain one out. The toolchain itself is the
   CI image (ci/Dockerfile), not this action.
+outputs:
+  dir:
+    description: ccache's folder, for a job that saves it itself.
+    value: ${{ steps.ccache.outputs.dir }}
 runs:
   using: composite
   steps:

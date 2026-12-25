@@ -29,7 +29,7 @@ Responsive first, then smooth, then light (`DESIGN.md`, Priorities, has the full
 
 - Before every push: `scripts/ci-local.sh` (lint and tests in the image CI runs in, `ci/Dockerfile`; needs podman). A pass
   there is a pass in CI, and a CI failure reproduces there. The tools on this machine are newer than the image's, so their
-  results (Qt 6.12, clang-tidy 23, GCC 16) are not CI's. `scripts/ci-local.sh --build` rebuilds the image after a change to
+  results (Qt 6.12, GCC 16) are not CI's. `scripts/ci-local.sh --build` rebuilds the image after a change to
   `ci/Dockerfile` or `requirements-dev.txt`, and `scripts/ci-local.sh --push` publishes it for CI and pins its digest in the workflows (commit that change; login: see the script).
 - Lint: `scripts/lint.sh` (builds the `ci` preset in `build/ci` when needed, then deps, format, tidy, clazy, qml)
 - Test: `scripts/test.sh` (the Qt tests and the repo tests, on the same build)
@@ -98,8 +98,8 @@ Run lint and tests before proposing a commit. Report failures; do not hide them.
 GitHub bills every job minute while the repository is private (2000 a month on the free plan). Keep CI cheap: one run
 and one build per push (`checks.yml`), only the repo tests for docs-only changes (its Scope step), ccache in the setup
 action, clang-tidy and clazy (and their install) only when C++ or the build changed, and only on the changed files of a
-pull request and the files that include a changed header (`TIDY_BASE`, `scripts/affected_cpp.py`; a changed `CMakeLists.txt` means all), and not on a file already found clean with the same headers (`scripts/lint_cache.py`, kept in `build/ci/lint-cache` and in `actions/cache`, saved also when a run fails or times out; `LINT_CACHE=0` checks everything). clang-tidy's static analyzer is most of its time, so a pull request runs it only on the .cpp files it changed; the others get the other checks (`scripts/check.sh tidy` without `TIDY_BASE` runs everything). No scheduled runs. Caches made on a branch are seen only by it and
-by `main`: run Checks by hand on `main` now and then to make new branches start warm. Batch small changes into one pull
+pull request and the files that include a changed header (`TIDY_BASE`, `scripts/affected_cpp.py`; a changed `CMakeLists.txt` means all), and not on a file already found clean with the same headers (`scripts/lint_cache.py`, kept in `build/ci/lint-cache` and in `actions/cache`, saved also when a run fails or times out; `LINT_CACHE=0` checks everything). clang-tidy's static analyzer is about 40% of its time, so a pull request runs it only on the .cpp files it changed; the others get the other checks (`scripts/check.sh tidy` without `TIDY_BASE` runs everything). No scheduled runs. A pull request sees only
+its own caches and those of the branch it goes into, so a merge of code into `next` runs the build and the linters (not the tests) to keep them warm. Batch small changes into one pull
 request and push once, not after each edit (an older run of the same pull request is cancelled, but it was already
 billed from its start). A new job that builds must run in the CI image (`container:` with the pinned digest, plus `./.github/actions/ccache`; `scripts/check.sh deps` checks it;
 a job without a toolchain says `# no toolchain` on its line), and every job sets `timeout-minutes` (`tests/repo`
@@ -138,7 +138,8 @@ Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that i
   unformatted code or a dependency CI doesn't install is refused.
 - Claude Code: `.claude/settings.json` formats each C++ file Claude edits right after the edit
   (`scripts/claude-format-hook.sh`, clang-format 23.1.5; without it, a note says the file wasn't formatted).
-- clang-tidy: `.clang-tidy` (bugprone, analyzer, performance). Needs `compile_commands.json` (on by default).
+- clang-tidy: `.clang-tidy` (bugprone, analyzer, performance), the version pinned in `requirements-dev.txt`
+  (from 22 on it skips Qt's headers: less than half the time; its new checks are off until we want them). Needs `compile_commands.json` (on by default).
 - qmllint: `.qmllint.ini`; runs the `all_qmllint` build target, and any warning fails. Unqualified access is
   off because the C++ objects are context properties. For a lookup that is dynamic on purpose, end the line
   with `// qmllint disable <category>`; for a clang-tidy false alarm, `// NOLINT(<check>): reason`.

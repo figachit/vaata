@@ -2,5 +2,7 @@
 # How to install them: README.md, Set up a development machine.
 # clang-format must be exactly this version: others format differently.
 clang-format==23.1.5
+# clang-tidy: from 22 it skips system headers (all of Qt), less than half the time of Ubuntu's 18.
+clang-tidy==23.1.8
 gcovr==8.8
 lefthook==2.2.2
