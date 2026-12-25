@@ -10,10 +10,13 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QVariantList>
+#include <atomic>
 #include <functional>
+#include <memory>
 
 #include "Database.h"
 #include "ImageCache.h"
+#include "IntroFinder.h"
 #include "Scanner.h"
 #include "TmdbClient.h"
 
@@ -111,6 +114,9 @@ public:
     Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
     // Black borders inside the video, measured in the background; answers with cropFound.
     Q_INVOKABLE void requestCrop(int itemId);
+    // An episode's intro and credits, found by comparing its sound with its neighbours' (IntroFinder) and kept; answers
+    // with segmentsFound. Nothing for movies.
+    Q_INVOKABLE void requestSegments(int itemId);
     // Probed in the background; answers with fileInfoReady.
     Q_INVOKABLE void requestFileInfo(int itemId);
     // Removes for good. Scans skip its paths until Settings → Removed titles restores them.
@@ -236,6 +242,8 @@ signals:
     void fileInfoReady(int itemId, const QVariantMap &info);
     // mpv's video-crop for the title, "" when there is nothing to crop.
     void cropFound(int itemId, const QString &crop);
+    // {introStart, introEnd, creditsStart, creditsEnd} in seconds, -1 where none was found.
+    void segmentsFound(int itemId, const QVariantMap &found);
 
 private:
     // artworkOptions, once the pictures on disk are known.
@@ -426,6 +434,24 @@ private:
     QString m_artworkDir; // pictures the user chose, kept with the library (not a cache)
     QString m_previewsDir;
     QThreadPool m_framePool;
+    // What requestSegments still has to look for in one episode, one part at a time (the intro first).
+    struct SegmentJob {
+        int itemId = 0;
+        QString path;
+        QStringList neighbours;
+        QHash<QString, int> ids; // of every path, the episode's own too
+        int episodes = 0; // in its season, when it was asked
+        int parts = 0; // IntroFinder::Part
+        bool checkChapters = true; // the first step leaves out what the file's chapters name
+        QVariantMap mine; // the answer so far, as segmentsFound gives it
+        std::shared_ptr<std::atomic_bool> cancel; // set when another episode is asked for, or the library closes
+    };
+    void findSegments(SegmentJob job);
+    void forgetSegmentJob(const SegmentJob &job);
+    void keepSegments(const SegmentJob &job, int part, const QHash<QString, IntroFinder::Found> &found, bool allThere);
+    QThreadPool m_introPool; // one season's analysis at a time
+    QHash<int, std::shared_ptr<std::atomic_bool>> m_segmentJobs; // items being analysed, and what stops each
+    std::atomic_bool m_stopping{false};
     QFutureWatcher<bool> m_frameWatcher;
     int m_frameId = 0;
     QList<int> m_frameWanted; // asked for by the screen, taken before the rest

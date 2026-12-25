@@ -157,7 +157,7 @@ LibraryPage {
                  detail: qsTr("After 3 episodes in a row without a button press."),
                  action: function() { settings.stillWatching = !settings.stillWatching } })
         r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, reset: function() { settings.skipIntro = false }, toggle: function() { return settings.skipIntro },
-                 detail: qsTr("Works when the video marks where the intro ends."),
+                 detail: qsTr("Works when the app finds the intro."),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
         r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, reset: function() { settings.pauseWhenAway = true }, toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pauses when you open the Steam menu or another app. Resumes when you return. Also pauses when the TV turns off."),
@@ -348,6 +348,9 @@ LibraryPage {
     function experimentRows() {
         let r = []
         r.push({ header: true, label: qsTr("Experiments"), icon: "flask", note: qsTr("These may change or go away") })
+        r.push({ label: qsTr("Find intros and credits"), defaultText: qsTr("On"), changed: function() { return settings.findIntros !== true }, reset: function() { settings.findIntros = true }, toggle: function() { return settings.findIntros },
+                 detail: qsTr("Compares the sound of episodes in a season to find the intro and the credits. Works without chapters."),
+                 action: function() { settings.findIntros = !settings.findIntros } })
         r.push({ label: qsTr("Empty screen style"), defaultText: qsTr("Ripple"), changed: function() { return settings.emptyStyle !== "ripple" }, reset: function() { settings.emptyStyle = "ripple" }, adjustable: true,
                  value: function() { return settings.emptyStyle === "quiet" ? qsTr("Quiet") : qsTr("Ripple") },
                  detail: qsTr("The dot screen behind an empty library and titles with no picture. Ripple is bands of violet and blue; Quiet is soft grey-blue and calmer."),

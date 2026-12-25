@@ -477,6 +477,26 @@ replaces one, edit its line. Newest changes are in the commit history.
   stepper row of a file with several tracks. The codec and channels are in the track list, one line under each name. A long
   name was squeezing the description into a narrow, wrapped column.
 
+### Skip intro
+
+- **Intros and credits are found by sound** when a file has no named chapters: the episode is compared with its neighbours
+  when it is played, not for the whole library after a scan, so no work goes to shows nobody watches. A named chapter
+  always wins. The setting is in Experiments, on by default, until it has proven itself; then it moves to Playback.
+- **The Skip intro button looks like Home's Search and Settings** (dark at rest, white when focused), not the accent
+  colour, and stays bottom right. It was easy to miss. No icon. Not moved to the left or the middle: the controls' gradient
+  is gone most of the intro, and subtitles sit in the middle.
+- **Only the focused button skips.** It takes the focus when it appears (never from the controls), so A or Enter skips at
+  once; the player keeps its keys around it (◀▶ seek, ▲▼ the controls).
+- **The found intro and credits cut the seek bar** as chapters do.
+- **Descriptions never name the app** ("Works when the app finds the intro.").
+- **Where it looks:** the intro in the first quarter of the running time, at most 5 minutes; the credits in the last
+  quarter, at most 10. An intro lasts 15 s to 3 min, credits 15 s to 10 min. All of it is tuned in one place, at the top
+  of `src/core/IntroFinder.cpp`.
+- **Chapters spare the work:** a file whose chapters name both the intro and the credits isn't analysed; with one of
+  them, only the other is looked for.
+- **No wrong skips before many misses:** an intro found by only one compared episode shows the button but is never
+  skipped automatically; credits found that way don't move Up next.
+
 ### Name and logo
 
 - **The app is Vaata** (Flatpak ID `io.github.figachit.Vaata`), renamed from its first name. The app icon is the

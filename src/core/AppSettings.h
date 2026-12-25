@@ -37,6 +37,7 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, autoplayNext, AutoplayNext, "playback/autoplayNext", true)
     KZ_SETTING(bool, nightMode, NightMode, "playback/nightMode", false)
     KZ_SETTING(bool, skipIntro, SkipIntro, "playback/skipIntro", false)
+    KZ_SETTING(bool, findIntros, FindIntros, "playback/findIntros", true) // by comparing episodes' sound (IntroFinder)
     KZ_SETTING(double, subScale, SubScale, "subs/scale", 1.0)
     // Plain-text subtitles: font ("dejavu", "sans", "inter", "serif", "mono") and line height, a multiple of the letter size.
     KZ_SETTING(QString, subFont, SubFont, "subs/font", QStringLiteral("dejavu"))

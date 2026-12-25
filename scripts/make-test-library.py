@@ -10,6 +10,11 @@ list of tracks drawn on it. The titles are real, so TMDB can match them, and a f
 has its real length (after the first seconds, one frame in ten seconds: a two-hour
 file stays under 1 MB), as a file much shorter than its film isn't matched. Needs
 ffmpeg with libx264 and drawtext. A run replaces what the last one made.
+
+The Intros root holds series of 8-minute episodes for Skip intro and Up next: one with Intro and Credits chapters, one
+without, whose episodes share an intro and credits sound at other times, and hard cases (a near-silent scene after the
+intro, no intro, a trimmed copy). The times are on the picture and in Intros/labels.csv, which scripts/intro-eval.py
+scores the detector against.
 """
 
 import argparse
@@ -17,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -134,6 +140,69 @@ TV = {
     # An episode lying loose in the root.
     "Chernobyl.S01E01.mkv": {},
 }
+
+# Intros root: series for trying Skip intro and Up next. Fixed lengths, whatever --seconds says. Each part of an episode's
+# sound is (kind, seconds): "intro" and "credits" sound the same in every episode ("credits-b" is another song), "scene"
+# differs, "quiet" is silence and "hush" a scene so quiet (about -60 dB) it passes for silence.
+def episodes(show, opens, extra_end=None, chapters=False, hush=0, intro=True, own_credits=False, delay=0):
+    out = {}
+    for n, cold in enumerate(opens, 1):
+        tail = 20 if n == extra_end else 0  # a scene after the credits
+        opening = [("quiet", 0.5), ("intro", 45), ("quiet", 0.5)] if intro else []
+        if hush:
+            opening.append(("hush", hush))
+        body = 480 - cold - sum(s for _, s in opening) - 60 - tail
+        credits = f"credits-{'ab'[n - 1]}" if own_credits else "credits"
+        parts = [("scene", cold), *opening, ("scene", body), (credits, 60)]
+        if tail:
+            parts.append(("scene", tail))
+        out[f"{show}/Season 1/{show} S01E{n:02}.mkv"] = dict(parts=parts, chapters=chapters, delay=delay)
+    return out
+
+
+def truth(parts, delay=0):
+    """Where the intro and the credits of `parts` are, in a file whose sound starts `delay` seconds after its picture:
+    ((start, end) or None, (start, end) or None)."""
+    found, at = {}, float(delay)
+    for kind, seconds in parts:
+        found.setdefault(kind.split("-")[0], (at, at + seconds))
+        at += seconds
+    return found.get("intro"), found.get("credits")
+
+
+INTROS = {
+    # Named chapters: the button and Up next come from them.
+    **episodes("Intro Chapters Test", [10, 25, 15], chapters=True),
+    # No chapters: the intro and the credits are found by comparing the episodes' sound.
+    **episodes("Intro Sound Test", [5, 20, 35, 12], extra_end=3),
+    # Hard cases, each listed in labels.csv with what a right answer is. A near-silent scene of 12 s right after the
+    # intro: the skip must not jump over it.
+    **episodes("Intro Quiet Test", [8, 18, 28], hush=12),
+    # No intro, only shared credits: nothing may be skipped at the start.
+    **episodes("Intro None Test", [30, 30, 30], intro=False),
+    # A copy of E01 with 40 s cut from each end, beside an E02 whose credits are another song: the copy shares nearly all of
+    # E01's credits window with it, which must not pass for credits.
+    **episodes("Intro Copy Test", [50, 15], own_credits=True),
+    # The sound starts 3 s after the picture (an audio delay, a TV recording): times count from the start of the file, as
+    # the player's do.
+    **episodes("Intro Delay Test", [10, 20, 30], delay=3),
+    "Intro Copy Test/Season 1/Intro Copy Test S01E01 (copy).mkv": dict(copy_of="Intro Copy Test/Season 1/Intro Copy Test S01E01.mkv", trim=40),
+}
+
+
+def write_labels(root):
+    """labels.csv in the Intros root, for scripts/intro-eval.py: the true intro and credits of every episode."""
+    rows = ["file,intro_start,intro_end,credits_start,credits_end"]
+    for name, extra in INTROS.items():
+        if "copy_of" in extra:
+            parts, cut = INTROS[extra["copy_of"]]["parts"], extra["trim"]
+            length = sum(s for _, s in parts) - 2 * cut
+            shift = [None if r is None else (max(0.0, r[0] - cut), min(length, r[1] - cut)) for r in truth(parts)]
+        else:
+            shift = truth(extra["parts"], extra.get("delay", 0))
+        cells = [f"{a:.1f},{b:.1f}" if r and b > a else "none,none" for r in shift for a, b in [r or (0, 0)]]
+        rows.append(f'"{name}",' + ",".join(cells))
+    (root / "labels.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 # A root of the "auto" kind: movies, series and home videos together.
 MIXED = {
@@ -306,6 +375,63 @@ def video(
     ffmpeg(*args, path)
 
 
+def clock_tenths(s):
+    return f"{int(s) // 60}:{s % 60:04.1f}"
+
+
+def episode_with_intro(path, label, tmp, parts, chapters, delay=0):
+    """A test card whose sound is `parts` (see INTROS), with the times of the intro and credits drawn on it. With
+    chapters, the file names them: Intro, Episode and Credits."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seeds = {"intro": 1000, "credits": 2000, "credits-a": 2001, "credits-b": 2002}
+    total = sum(s for _, s in parts)
+    (intro, intro_end), (credits, credits_end) = [r or (None, None) for r in truth(parts, delay)]
+    lines = [label, "", f"Intro {clock_tenths(intro)} - {clock_tenths(intro_end)}" if intro is not None else "No intro",
+             f"Credits {clock_tenths(credits)} - {clock_tenths(credits_end)}",
+             "Chapters: Intro, Episode, Credits" if chapters else "No chapters: found by sound"]
+    text = tmp / "label.txt"
+    text.write_text("\n".join(lines), encoding="utf-8")
+    box = "font=monospace:fontcolor=white:box=1:boxcolor=black@0.75:boxborderw=6"
+    draw = (f"drawtext={box}:fontsize=14:x=20:y=20:expansion=none:textfile={text},"
+            f"drawtext={box}:fontsize=32:x=(w-tw)/2:y=h-th-24:text='%{{pts\\:hms}}',setsar=1")
+    args = ["-f", "lavfi", "-i", f"smptehdbars=size=640x360:rate=5:duration={total}"]
+    for n, (kind, seconds) in enumerate(parts):
+        if kind == "quiet":
+            args += ["-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo:d={seconds}"]
+        else:
+            seed = seeds.get(kind, zlib.crc32(f"{path.stem}/{n}".encode()) & 0x7FFFFFFF)
+            gain = 0.002 if kind == "hush" else 0.3
+            args += ["-f", "lavfi", "-i",
+                     f"anoisesrc=r=48000:c=pink:a={gain}:d={seconds}:seed={seed},aformat=channel_layouts=stereo"]
+    mix = "".join(f"[{n + 1}:a]" for n in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1[a]"
+    args += ["-filter_complex", mix]
+    if chapters:
+        marks = [(0, "Cold open"), (intro, "Intro"), (intro_end, "Episode"), (credits, "Credits"), (total, None)]
+        meta = tmp / "chapters.txt"
+        meta.write_text(";FFMETADATA1\n" + "".join(
+            f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={int(a * 1000)}\nEND={int(b * 1000)}\ntitle={name}\n"
+            for (a, name), (b, _) in zip(marks, marks[1:])))
+        args += ["-i", meta, "-map_chapters", len(parts) + 1]
+    args += ["-map", "0:v", "-map", "[a]", "-metadata:s:a:0", "language=eng", "-vf", draw, "-pix_fmt", "yuv420p",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-c:a", "aac", "-b:a", "96k"]
+    if not delay:
+        ffmpeg(*args, path)
+        return
+    plain = tmp / f"plain{path.suffix}"
+    ffmpeg(*args, plain)
+    # The same picture, the sound stamped `delay` seconds later (stream copy would start it at zero again).
+    ffmpeg("-i", plain, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"asetpts=PTS+{delay}/TB", "-c:a", "aac",
+           "-b:a", "96k", path)
+
+
+def trimmed_copy(path, source, cut):
+    """`source` without its first and last `cut` seconds, encoded again: the same episode from another release."""
+    length = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source],
+                                  capture_output=True, text=True, check=True).stdout)
+    ffmpeg("-ss", cut, "-i", source, "-t", length - 2 * cut, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30",
+           "-c:a", "aac", "-b:a", "96k", path)
+
+
 def picture(path, size, color):
     """Artwork found next to the videos: soft colour with film grain, named after its file, so it looks like a picture
     and can't be taken for one from TMDB."""
@@ -381,14 +507,20 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / MARKER).write_text("Made by scripts/make-test-library.py, which replaces this folder.\n")
 
-    roots = {"Movies": MOVIES, "TV": TV, "Mixed": MIXED, "Framing": FRAMING}
+    roots = {"Movies": MOVIES, "TV": TV, "Mixed": MIXED, "Framing": FRAMING, "Intros": INTROS}
     jobs = [(f"{root}/{name}", extra) for root, files in roots.items() for name, extra in files.items()]
     jobs += [(name, {}) for name in IGNORED_VIDEOS]
     with tempfile.TemporaryDirectory() as tmp:
         for i, (name, extra) in enumerate(jobs, 1):
             print(f"[{i}/{len(jobs)}] {name}", flush=True)
-            video(out / name, name, Path(tmp), opts.seconds, **extra)
+            if "parts" in extra:
+                episode_with_intro(out / name, name, Path(tmp), **extra)
+            elif "copy_of" in extra:
+                trimmed_copy(out / name, out / "Intros" / extra["copy_of"], extra["trim"])
+            else:
+                video(out / name, name, Path(tmp), opts.seconds, **extra)
         discs(out / "Movies", Path(tmp), opts.seconds)
+    write_labels(out / "Intros")
     sidecar_files(out / "Movies", out / "TV", opts.seconds)
     for name in IGNORED_FILES:
         (out / name).write_text("The app must ignore this file.\n")
@@ -396,6 +528,11 @@ def main():
     print("\nDone. In the app, add these folders in Settings:")
     for root in roots:
         print(f"  {out / root}")
+    sound = sorted((out / "Intros" / "Intro Sound Test" / "Season 1").glob("*.mkv"))
+    print("\nWhat the app finds in the second Intro Sound Test episode (the times are on its picture):")
+    print("  vaata --find-intros " + " ".join(f"'{p}'" for p in [sound[1], *sound[:1], *sound[2:]]))
+    print("\nHow well every Intros episode is found, against its labels:")
+    print(f"  scripts/intro-eval.py '{out / 'Intros' / 'labels.csv'}'")
 
 
 if __name__ == "__main__":

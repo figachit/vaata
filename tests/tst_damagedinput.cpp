@@ -6,6 +6,7 @@
 #include <QTest>
 
 #include "core/FilenameParser.h"
+#include "core/IntroFinder.h"
 #include "core/NfoReader.h"
 #include "subs/OpenSubtitlesClient.h"
 
@@ -92,6 +93,39 @@ private slots:
             for (const QVariant &v : found)
                 QVERIFY(v.toMap().contains("fileId"));
         });
+    }
+
+    // A video's sound for the intro finder: a short WAV, cut and damaged. Fewer copies than the text samples, as each
+    // one is opened and decoded by FFmpeg.
+    void soundFiles()
+    {
+        QByteArray samples;
+        for (int i = 0; i < 4000; ++i) // half a second at 8 kHz, a falling saw
+            samples.append(char(i & 0xff)).append(char((i >> 3) & 0x7f));
+        auto le = [](quint32 v, int bytes) {
+            QByteArray b;
+            for (int i = 0; i < bytes; ++i)
+                b.append(char((v >> (8 * i)) & 0xff));
+            return b;
+        };
+        const QByteArray wav = "RIFF" + le(quint32(36 + samples.size()), 4) + "WAVEfmt " + le(16, 4) + le(1, 2) + le(1, 2)
+            + le(8000, 4) + le(16000, 4) + le(2, 2) + le(16, 2) + "data" + le(quint32(samples.size()), 4) + samples;
+        const QTemporaryDir dir;
+        const QString path = dir.filePath("episode.wav");
+        auto check = [&path](const QByteArray &bytes) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(bytes);
+            f.close();
+            const IntroFinder::Print p = IntroFinder::readPrint(path, 0, 60);
+            QCOMPARE(p.bits.size(), p.loud.size());
+            QVERIFY(!IntroFinder::find(path, {path}).value(path).intro.valid());
+        };
+        for (qsizetype end = 0; end <= wav.size(); end += 97)
+            check(wav.left(end));
+        QRandomGenerator rng(20261223);
+        for (int i = 0; i < 300 && !QTest::currentTestFailed(); ++i)
+            check(damaged(wav, rng));
     }
 };
 

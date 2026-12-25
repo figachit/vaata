@@ -35,13 +35,15 @@ FocusScope {
         readonly property int gap: Theme.even(Theme.px(2))
         readonly property int lift: Theme.even(Theme.px(4))
         readonly property var chapters: barZone.overlay.mpv ? barZone.overlay.mpv.chapters : []
-        // The bar is one piece per chapter, cut by a small gap at each chapter start. A gap is left out where its piece
+        // The bar is one piece per chapter, cut by a small gap at each chapter start (and at each mark). A gap is left out where its piece
         // would be too narrow, so a very short chapter, or very many, never turn the bar into dust.
+        // Chapter starts, and the overlay's marks (the found intro and credits), in order.
+        readonly property var times: chapters.map(function(c) { return c.time }).concat(barZone.overlay.marks || []).sort(function(p, q) { return p - q })
         readonly property var pieces: {
             let w = Math.round(width), dur = barZone.bar.dur, min = Theme.px(8) + gap, cuts = [], last = 0
-            for (let i = 0; dur > 0 && i < chapters.length; ++i) {
-                if (chapters[i].time <= 1 || chapters[i].time >= dur) continue
-                let x = Math.round(w * chapters[i].time / dur)
+            for (let i = 0; dur > 0 && i < times.length; ++i) {
+                if (times[i] <= 1 || times[i] >= dur) continue
+                let x = Math.round(w * times[i] / dur)
                 if (x - last >= min && w - x >= min) { cuts.push(x); last = x }
             }
             let out = [], a = 0

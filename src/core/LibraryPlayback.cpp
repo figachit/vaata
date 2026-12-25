@@ -7,6 +7,7 @@
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
+#include "IntroFinder.h"
 #include "MatchScore.h"
 #include "MediaProbe.h"
 #include "NfoReader.h"
@@ -277,6 +278,173 @@ void Library::requestCrop(int itemId)
         watcher->deleteLater();
     });
     watcher->setFuture(QtConcurrent::run([path]() { return BlackBorders::detect(path); }));
+}
+
+namespace {
+// What is kept of an episode's intro and credits, as segmentsFound gives it: -1 where none was found, or none by this
+// version of the finder; the votes say how many compared episodes found it (-1 not looked for).
+QVariantMap segmentsOf(const QVariantMap &r)
+{
+    const bool current = r.value("segments_version").toInt() == IntroFinder::kVersion;
+    QVariantMap out;
+    for (const char *part : {"intro", "credits"}) {
+        const QString p = QString::fromLatin1(part);
+        const int votes = current ? r.value(p + "_votes", -1).toInt() : -1;
+        out[p + "Votes"] = votes;
+        out[p + "Start"] = votes > 0 ? r.value(p + "_start", -1) : -1;
+        out[p + "End"] = votes > 0 ? r.value(p + "_end", -1) : -1;
+    }
+    return out;
+}
+} // namespace
+
+void Library::requestSegments(int itemId)
+{
+    const QVariantMap r = m_db.row("SELECT path, kind, show_id, season, episode, intro_start, intro_end, credits_start, "
+                                   "credits_end, intro_votes, credits_votes, segments_version, segments_checked FROM "
+                                   "items WHERE id=?",
+                                   {itemId});
+    if (r.value("kind") != "episode" || r.value("show_id").toInt() <= 0)
+        return;
+    const QVariantList others = m_db.rows("SELECT id, path, episode FROM items WHERE kind='episode' AND missing=0 AND "
+                                          "show_id=? AND season=? AND id<>?",
+                                          {r.value("show_id"), r.value("season"), itemId});
+    SegmentJob job;
+    job.itemId = itemId;
+    job.episodes = int(others.size()) + 1;
+    job.mine = segmentsOf(r);
+    // A part is looked for when it never was, or when nothing or only one episode backed it while the season had fewer
+    // episodes: more of them may now agree.
+    const int checked = r.value("segments_checked").toInt();
+    for (const auto &[key, part] : {std::pair{"introVotes", IntroFinder::Intro}, {"creditsVotes", IntroFinder::Credits}}) {
+        const int votes = job.mine.value(key).toInt();
+        if (votes < 0 || (votes < 2 && checked < job.episodes))
+            job.parts |= part;
+    }
+    // Only the episode asked for last is analysed: the others' steps stop, and are taken up when they are played again.
+    for (auto it = m_segmentJobs.cbegin(); it != m_segmentJobs.cend(); ++it)
+        if (it.key() != itemId)
+            *it.value() = true;
+    // Nothing to look for, or already being looked for (played again meanwhile): what is kept so far.
+    // (A job stopped for another episode still holds its place until its step returns: a new one starts beside it.)
+    const auto running = m_segmentJobs.value(itemId);
+    if (job.parts == 0 || others.isEmpty() || (running && !*running)) {
+        QMetaObject::invokeMethod(
+            this, [this, itemId, found = job.mine]() { emit segmentsFound(itemId, found); }, Qt::QueuedConnection);
+        return;
+    }
+    job.cancel = std::make_shared<std::atomic_bool>(false);
+    m_segmentJobs.insert(itemId, job.cancel);
+    // The nearest episodes by number: the same season's intro, before a later one may change it.
+    QList<QVariantMap> near;
+    for (const QVariant &v : others)
+        near.append(v.toMap());
+    const int episode = r.value("episode").toInt();
+    std::stable_sort(near.begin(), near.end(), [episode](const QVariantMap &x, const QVariantMap &y) {
+        return qAbs(x.value("episode").toInt() - episode) < qAbs(y.value("episode").toInt() - episode);
+    });
+    job.path = r.value("path").toString();
+    for (const QVariantMap &n : near.mid(0, 3)) {
+        job.neighbours.append(n.value("path").toString());
+        job.ids.insert(job.neighbours.last(), n.value("id").toInt());
+    }
+    job.ids.insert(job.path, itemId);
+    // What is kept already (an intro saved on the way through a neighbour) comes at once, not after the step.
+    QMetaObject::invokeMethod(
+        this, [this, itemId, found = job.mine]() { emit segmentsFound(itemId, found); }, Qt::QueuedConnection);
+    findSegments(job);
+}
+
+// Its place among the jobs, unless a new job for the same episode has taken it.
+void Library::forgetSegmentJob(const SegmentJob &job)
+{
+    if (m_segmentJobs.value(job.itemId) == job.cancel)
+        m_segmentJobs.remove(job.itemId);
+}
+
+// One step: the first part still to look for, then the next step for the rest, each answered as it comes.
+void Library::findSegments(SegmentJob job)
+{
+    struct Step {
+        int part = 0; // looked for in this step, 0 for none
+        int rest = 0; // left for the next steps
+        QHash<QString, IntroFinder::Found> found;
+        bool allThere = true; // every file compared was there (not a share that isn't mounted yet)
+    };
+    auto *watcher = new QFutureWatcher<Step>(this);
+    connect(watcher, &QFutureWatcher<Step>::finished, this, [this, watcher, job]() mutable {
+        watcher->deleteLater();
+        const Step step = watcher->result();
+        // Stopped: what it has is cut short, and isn't kept.
+        if (m_stopping || *job.cancel) {
+            forgetSegmentJob(job);
+            return;
+        }
+        if (step.part != 0)
+            keepSegments(job, step.part, step.found, step.allThere);
+        if (step.part != 0) {
+            const IntroFinder::Found mine = step.found.value(job.path);
+            const bool intro = step.part == IntroFinder::Intro;
+            const IntroFinder::Range &range = intro ? mine.intro : mine.credits;
+            const QString p = intro ? QStringLiteral("intro") : QStringLiteral("credits");
+            job.mine[p + "Votes"] = range.valid() ? (intro ? mine.introVotes : mine.creditsVotes) : (step.allThere ? 0 : -1);
+            job.mine[p + "Start"] = range.valid() ? range.start : -1.0;
+            job.mine[p + "End"] = range.valid() ? range.end : -1.0;
+        }
+        emit segmentsFound(job.itemId, job.mine);
+        job.parts = step.rest;
+        job.checkChapters = false;
+        if (job.parts != 0)
+            findSegments(job);
+        else
+            forgetSegmentJob(job);
+    });
+    watcher->setFuture(QtConcurrent::run(&m_introPool, [job]() {
+        Step s;
+        if (*job.cancel)
+            return s;
+        int parts = job.parts;
+        // What the chapters name, the player takes from them: not looked for.
+        if (job.checkChapters)
+            parts &= ~IntroFinder::namedParts(job.path);
+        s.part = (parts & IntroFinder::Intro) ? IntroFinder::Intro : (parts & IntroFinder::Credits);
+        s.rest = parts & ~s.part;
+        if (s.part == 0)
+            return s;
+        s.found = IntroFinder::find(job.path, job.neighbours, job.cancel.get(), s.part);
+        s.allThere = QFileInfo::exists(job.path)
+            && std::all_of(job.neighbours.cbegin(), job.neighbours.cend(), [](const QString &n) { return QFileInfo::exists(n); });
+        return s;
+    }));
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is the library's child and deletes itself when done
+
+// Saves one part: the episode's answer, and the neighbours' that agreed, where nothing was looked for in them yet.
+void Library::keepSegments(const SegmentJob &job, int part, const QHash<QString, IntroFinder::Found> &found, bool allThere)
+{
+    const bool intro = part == IntroFinder::Intro;
+    const QString p = intro ? QStringLiteral("intro") : QStringLiteral("credits");
+    const QString other = intro ? QStringLiteral("credits") : QStringLiteral("intro");
+    // Saved by another version: the other part is looked for again too.
+    const QString set = QStringLiteral("UPDATE items SET %1_start=?, %1_end=?, %1_votes=?, %2_votes=CASE WHEN "
+                                       "segments_version=? THEN %2_votes ELSE -1 END, segments_version=?")
+                            .arg(p, other);
+    for (auto it = found.cbegin(); it != found.cend(); ++it) {
+        const int id = job.ids.value(it.key());
+        const IntroFinder::Found &f = it.value();
+        const IntroFinder::Range &range = intro ? f.intro : f.credits;
+        const int votes = range.valid() ? (intro ? f.introVotes : f.creditsVotes) : 0;
+        const QVariantList binds = {range.valid() ? range.start : -1.0, range.valid() ? range.end : -1.0, votes,
+                                    IntroFinder::kVersion, IntroFinder::kVersion};
+        if (id == job.itemId) {
+            // Nothing found while a file was missing says nothing: looked for again next time.
+            if (votes == 0 && !allThere)
+                continue;
+            m_db.writeQuiet(set + QStringLiteral(", segments_checked=? WHERE id=?"), binds + QVariantList{job.episodes, id});
+        } else if (votes > 0) {
+            m_db.writeQuiet(set + QStringLiteral(" WHERE id=? AND (%1_votes<0 OR segments_version<>?)").arg(p),
+                            binds + QVariantList{id, IntroFinder::kVersion});
+        }
+    }
 }
 
 void Library::setWatched(const QString &type, int id, bool watched)

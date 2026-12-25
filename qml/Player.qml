@@ -47,9 +47,8 @@ PlaybackOverlay {
     readonly property bool hasPrev: (info.prevId || -1) > 0
     // Read once: each read of mpv.chapters builds a new JavaScript array.
     readonly property var chapters: mpv.chapters
-    readonly property var chapterNow: mpv.chapter >= 0 && mpv.chapter < chapters.length ? chapters[mpv.chapter] : null
-    readonly property bool inIntro: chapterNow !== null && /^(intro|opening|op|recap|previously)/i.test(chapterNow.title || "")
-                                    && mpv.chapter + 1 < chapters.length
+    // The intro and credits found by sound for this episode (library.requestSegments), -1 where none.
+    property var found: ({})
 
     // Watching stats: seconds actually played in this viewing (seeks and pauses do not count), and whether it reached the end. Reported when the viewing ends.
     property real sessionSeconds: 0
@@ -73,6 +72,8 @@ PlaybackOverlay {
         info = library.playInfo(id)
         nextDismissed = false
         askAtEnd = false
+        found = ({})
+        if (settings.findIntros && info.kind === "episode") library.requestSegments(id)
         restored = false
         started = false
         finished = false
@@ -175,7 +176,7 @@ PlaybackOverlay {
         load(info.nextId, 0)
     }
 
-    // End credits start: a chapter called "Credits", "Ending" or similar, else the last few percent of the running time (30 s to 2 min).
+    // End credits start: a chapter called "Credits", "Ending" or similar, else where they were found by sound, else the last few percent of the running time (30 s to 2 min).
     readonly property real creditsStart: {
         const d = mpv.duration
         if (!(d > 0)) return 1e12
@@ -183,7 +184,10 @@ PlaybackOverlay {
         for (let i = ch.length - 1; i >= 0; --i)
             if (ch[i].time > d * 0.6 && /credit|ending|outro|^ed\b|end titles|титры/i.test(ch[i].title || ""))
                 return ch[i].time
-        // Without a credits chapter, guess only for real episodes (> 5 min).
+        // Found by sound, in the second half, and by at least two compared episodes: Up next may move on by itself.
+        if (settings.findIntros && (player.found.creditsVotes ?? 0) >= 2 && player.found.creditsStart > d * 0.5
+            && player.found.creditsStart < d) return player.found.creditsStart
+        // Else guess, only for real episodes (> 5 min).
         return d > 300 ? d - Math.max(30, Math.min(120, d * 0.04)) : 1e12
     }
     readonly property var nextInfo: hasNext ? library.playInfo(info.nextId) : ({})
@@ -199,6 +203,7 @@ PlaybackOverlay {
         mpv.seek(jumpTarget, true)
     }
     // The bar comes up for a key seek; from a control button, focus stays on that button.
+    // A seek from the Skip intro button too: the bar takes the focus, so a held arrow goes on scrubbing there.
     function showBar() { showOsd(osd.activeFocus ? undefined : "bar") }
     function seekBy(sec) {
         jump(sec)
@@ -313,6 +318,11 @@ PlaybackOverlay {
     }
     Connections {
         target: library
+        // Found a moment after the episode started, or another episode by now.
+        function onSegmentsFound(id, f) {
+            console.log("player: segments found", id, JSON.stringify(f))
+            if (id === player.itemId) player.found = f
+        }
         // The measurement takes a moment: by now it may be Fit, or another file.
         function onCropFound(id, crop) {
             console.log("player: crop found", id, crop)
@@ -402,7 +412,6 @@ PlaybackOverlay {
                 Qt.callLater(function() { failView.focusCard() })
             }
         }
-        onChapterChanged: if (player.inIntro && settings.skipIntro) player.nextChapter()
     }
 
 
@@ -456,7 +465,13 @@ PlaybackOverlay {
         cardAbove: nextCard.visible || skipIntro.visible
         onEdgeRight: player.focusCard()
         onEdgeUp: player.focusCard()
-        onShownChanged: if (!shown) skipIntro.focus = false   // A still skips; ◀▶ seek again
+        // The found intro and credits cut the seek bar as chapters do, where no chapter names them.
+        marks: {
+            const m = []
+            if (skipIntro.usesFound) m.push(player.found.introStart, player.found.introEnd)
+            if (settings.findIntros && player.creditsStart === player.found.creditsStart) m.push(player.found.creditsStart)
+            return m
+        }
         onSeekKey: (dir, autoRepeat, step) => player.seekKey(dir, autoRepeat, step)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
@@ -500,25 +515,13 @@ PlaybackOverlay {
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.max(Theme.space(36), Theme.safeY) }
     }
 
-    // Skip intro (Netflix style: the button takes A while visible).
-    Button {
+    // Skip intro (SkipIntroButton): from a named chapter, else from the intro found by sound.
+    SkipIntroButton {
         id: skipIntro
-        visible: player.inIntro && !settings.skipIntro && player.panel === "" && !osd.chaptersOpen
-        // Above the controls while they show, near the bottom otherwise.
-        anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (osd.shown ? Theme.space(200) : Theme.space(48)) + Theme.safeY }
-        Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
-        text: qsTr("Skip intro")
-        tone: "accent"
-        onActivated: player.nextChapter()
-        Keys.onDownPressed: player.showOsd("bar")
-        Keys.onUpPressed: player.showOsd("top")
-        Keys.onLeftPressed: { player.showOsd("controls"); osd.focusLastButton() }
-        Keys.onRightPressed: {}
-        onVisibleChanged: {
-            const had = activeFocus
-            if (!visible) focus = false
-            if (!visible && had) player.showOsd("bar")
-        }
+        playback: player
+        video: mpv
+        controls: osd
+        found: player.found
     }
 
     // Up next: appears when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next episode starts by itself after a countdown.
@@ -640,9 +643,6 @@ ShowEndCard {
         if (nextCard.visible) {
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { player.playNext(); e.accepted = true; return }
             if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { nextCard.decline(); e.accepted = true; return }
-        }
-        if (skipIntro.visible && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
-            player.nextChapter(); e.accepted = true; return
         }
         const act = player.keyActions[e.key]
         if (!act) return

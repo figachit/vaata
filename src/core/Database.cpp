@@ -188,6 +188,24 @@ bool Database::migrate()
     // v13: whether the file is long enough for the film it was matched to (LengthCheck).
     if (version < 13 && !step(13, {"ALTER TABLE items ADD COLUMN length_check INT DEFAULT 0"}))
         return false;
+    // v14: an episode's intro and credits found by sound (IntroFinder), -1 when none; how many episodes its season had
+    // when it was looked for (0: not yet).
+    if (version < 14
+        && !step(14,
+                 {"ALTER TABLE items ADD COLUMN intro_start REAL DEFAULT -1",
+                  "ALTER TABLE items ADD COLUMN intro_end REAL DEFAULT -1",
+                  "ALTER TABLE items ADD COLUMN credits_start REAL DEFAULT -1",
+                  "ALTER TABLE items ADD COLUMN credits_end REAL DEFAULT -1",
+                  "ALTER TABLE items ADD COLUMN segments_checked INT DEFAULT 0"}))
+        return false;
+    // v15: for the intro and the credits, how many compared episodes found it (-1: not looked for, 0: nothing found), and
+    // the version of the finder that did (IntroFinder::kVersion), so a newer one looks again.
+    if (version < 15
+        && !step(15,
+                 {"ALTER TABLE items ADD COLUMN intro_votes INT DEFAULT -1",
+                  "ALTER TABLE items ADD COLUMN credits_votes INT DEFAULT -1",
+                  "ALTER TABLE items ADD COLUMN segments_version INT DEFAULT 0"}))
+        return false;
     return true;
 }
 

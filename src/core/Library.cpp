@@ -48,6 +48,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_framesDir = cacheDir + "/frames";
     QDir().mkpath(m_framesDir);
     m_framePool.setMaxThreadCount(1);
+    m_introPool.setMaxThreadCount(1);
     m_chapterPool.setMaxThreadCount(1);
     connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
         const bool ok = m_frameWatcher.result();
@@ -120,6 +121,9 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 
 Library::~Library()
 {
+    m_stopping = true; // an intro analysis takes seconds: it ends early
+    for (const auto &cancel : std::as_const(m_segmentJobs))
+        *cancel = true;
     // Background work ends before the watchers do: a scan still running would hand its result to a deleted watcher. The thread pool members wait on their own.
     m_scanWatcher.waitForFinished();
     m_frameWatcher.waitForFinished();

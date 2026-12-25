@@ -14,7 +14,7 @@
 class Database {
 public:
     // The schema's version: the number of the last step in migrate().
-    static constexpr int kVersion = 13;
+    static constexpr int kVersion = 15;
 
     bool open(const QString &path);
 

@@ -261,6 +261,12 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
     // The name of a loose episode's show is read differently now: keepMovedShows() keeps the show's match and choices.
     if (showId && it->showId && showId != it->showId)
         st.movedFromShow.insert(it->id, it->showId);
+    // Another file in its place: its intro and credits are looked for again.
+    if (it->size != e.size || it->mtime != e.mtime)
+        m_db.writeQuiet("UPDATE items SET intro_start=-1, intro_end=-1, credits_start=-1, credits_end=-1, intro_votes=-1, "
+                        "credits_votes=-1, segments_checked=0 "
+                        "WHERE id=?",
+                        {it->id});
     // A clip too short for its film that has grown (a download) or been renamed is looked up again.
     if (it->size != e.size || it->mtime != e.mtime || it->guessTitle != e.title || it->guessYear != e.year)
         m_db.write("UPDATE items SET meta_state=0, length_check=0 WHERE id=? AND length_check=2 AND locked=0", {it->id});

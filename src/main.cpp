@@ -11,6 +11,7 @@
 #include <QScreen>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTextStream>
 #include <QTimer>
 #include <QtConcurrent>
 #include <clocale>
@@ -25,6 +26,7 @@
 #include "core/AppSettings.h"
 #include "core/Backup.h"
 #include "core/DisplayInfo.h"
+#include "core/IntroFinder.h"
 #include "core/LegacyMigration.h"
 #include "core/Library.h"
 #include "core/PhoneEntry.h"
@@ -68,8 +70,26 @@ int main(int argc, char *argv[])
     QCommandLineOption addRoot("add-folder", "Add a library folder.", "path");
     QCommandLineOption script("script", "Run a test script (developer use).", "steps");
     QCommandLineOption gallery("gallery", "Open the component gallery (design review).");
-    cli.addOptions({windowed, addRoot, script, gallery});
+    QCommandLineOption findIntros("find-intros",
+                                  "Print the intro and credits found in the first file, compared with the "
+                                  "others (developer use).");
+    cli.addOptions({windowed, addRoot, script, gallery, findIntros});
     cli.process(app);
+    if (cli.isSet(findIntros)) {
+        const QStringList files = cli.positionalArguments();
+        if (files.isEmpty())
+            return 1;
+        const auto text = [](const IntroFinder::Range &r) {
+            return r.valid() ? QStringLiteral("%1-%2").arg(r.start, 0, 'f', 1).arg(r.end, 0, 'f', 1) : QStringLiteral("none");
+        };
+        const QHash<QString, IntroFinder::Found> found = IntroFinder::find(files.first(), files.mid(1));
+        QTextStream out(stdout);
+        for (const QString &f : files) {
+            const IntroFinder::Found r = found.value(f);
+            out << f << ": intro " << text(r.intro) << ", credits " << text(r.credits) << Qt::endl;
+        }
+        return 0;
+    }
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     // Before anything of the app that may be open is touched: its log, settings and library.

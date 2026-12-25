@@ -58,6 +58,7 @@ FocusScope {
     signal hideRequested()
     signal edgeRight()                 // ▶ past the last button (the Up next card or Skip intro is there)
     property bool cardAbove: false     // one of those two is up: ▲ from the seek bar goes to it
+    property var marks: []             // seconds where the seek bar is cut as at a chapter start (found intro and credits)
     signal edgeUp()
     signal activity()
 

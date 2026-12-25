@@ -244,12 +244,14 @@ private:
     QStringList m_played;
 };
 
-// What CoverGridLayout reads from `settings`.
+// What CoverGridLayout, Up next and Skip intro read from `settings`.
 class SettingsStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(int coverColumns MEMBER m_columns NOTIFY changed)
     Q_PROPERTY(bool coverTitles MEMBER m_titles NOTIFY changed)
     Q_PROPERTY(bool autoplayNext MEMBER m_autoplayNext NOTIFY changed)
+    Q_PROPERTY(bool skipIntro MEMBER m_skipIntro NOTIFY changed)
+    Q_PROPERTY(bool findIntros MEMBER m_findIntros NOTIFY changed)
 public:
     using QObject::QObject;
     // Sort and filter's saved options, per category, as the real settings keep them.
@@ -269,6 +271,8 @@ private:
     int m_columns = 0;
     bool m_titles = true;
     bool m_autoplayNext = false;
+    bool m_skipIntro = false;
+    bool m_findIntros = true;
 };
 
 // `golden`: compares a grabbed picture with tests/qml/goldens/<name>.png (tst_golden.qml). A pixel is off when a channel

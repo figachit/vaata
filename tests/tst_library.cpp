@@ -1386,6 +1386,143 @@ private slots:
         QCOMPARE(spy.first().at(1).toString(), QString());
     }
 
+    // An episode's intro and credits: looked for once per season size, kept, and looked for again when its file changes.
+    void segmentsAreKept()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Heat.1995.mkv", 'a');
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'b'); // not real videos: nothing is found in them
+        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'c');
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        const auto idOf = [&q](const QString &file) {
+            q.exec("SELECT id FROM items WHERE path LIKE '%" + file + "'");
+            return q.next() ? q.value(0).toInt() : -1;
+        };
+        const auto column = [&q](const QString &name, int id) {
+            q.exec(QStringLiteral("SELECT %1 FROM items WHERE id=%2").arg(name).arg(id));
+            return q.next() ? q.value(0).toDouble() : -2;
+        };
+        const int e1 = idOf("Lost.S01E01.mkv");
+        const int e2 = idOf("Lost.S01E02.mkv");
+        QSignalSpy spy(&lib, &Library::segmentsFound);
+        // Asks, and gives the last answer: the intro and then the credits are answered as each is done.
+        const auto ask = [&](int id) {
+            spy.clear();
+            lib.requestSegments(id);
+            if (!spy.wait(10000))
+                return QVariantMap();
+            while (spy.wait(500)) { }
+            return spy.last().at(1).toMap();
+        };
+
+        lib.requestSegments(idOf("Heat.1995.mkv")); // a movie: no answer
+        QVERIFY(!spy.wait(500));
+
+        // Another episode asked for meanwhile (Next pressed): the first one's analysis stops. It got what was kept (nothing
+        // yet), and nothing it found is sent or saved.
+        lib.requestSegments(e1);
+        QVariantMap a = ask(e2);
+        for (const QList<QVariant> &answer : std::as_const(spy))
+            if (answer.at(0).toInt() == e1)
+                QCOMPARE(answer.at(1).toMap().value("introVotes").toInt(), -1);
+        QCOMPARE(column("intro_votes", e1), -1.0);
+        q.exec(QStringLiteral("UPDATE items SET intro_votes=-1, credits_votes=-1, segments_checked=0 WHERE id=%1").arg(e2));
+
+        // Played again while it is looked for: answered at once with what is kept, then as each part is done.
+        lib.requestSegments(e1);
+        a = ask(e1);
+        QCOMPARE(spy.size(), 4); // what is kept, at the start and again when played again; then the intro and the credits
+        QCOMPARE(spy.first().at(0).toInt(), e1);
+        QCOMPARE(a.value("introStart").toDouble(), -1.0);
+        QCOMPARE(a.value("introVotes").toInt(), 0); // looked for, nothing found
+        QCOMPARE(column("segments_checked", e1), 2.0);
+        QCOMPARE(column("credits_votes", e1), 0.0);
+        QCOMPARE(column("segments_version", e1), double(IntroFinder::kVersion));
+
+        // Kept: answered from the row (a value the files could never give), with how many episodes agreed.
+        q.exec(QStringLiteral("UPDATE items SET intro_start=12, intro_end=57, intro_votes=2 WHERE id=%1").arg(e1));
+        a = ask(e1);
+        QCOMPARE(spy.size(), 1);
+        QCOMPARE(a.value("introEnd").toDouble(), 57.0);
+        QCOMPARE(a.value("introVotes").toInt(), 2);
+
+        // The intro kept, the credits still to look for: the intro is answered at once, not after the credits.
+        q.exec(QStringLiteral("UPDATE items SET credits_votes=-1 WHERE id=%1").arg(e1));
+        a = ask(e1);
+        QCOMPARE(spy.size(), 2);
+        QCOMPARE(spy.first().at(1).toMap().value("introEnd").toDouble(), 57.0);
+
+        // Back to an episode whose analysis was just stopped: it is looked for again, not taken as still running.
+        q.exec(QStringLiteral("UPDATE items SET credits_votes=-1 WHERE id=%1").arg(e1));
+        lib.requestSegments(e1);
+        lib.requestSegments(e2);
+        ask(e1);
+        QCOMPARE(column("credits_votes", e1), 0.0);
+        q.exec(QStringLiteral("UPDATE items SET intro_votes=-1, credits_votes=-1, segments_checked=0 WHERE id=%1").arg(e2));
+
+        // Found by one episode only: kept while the season is the same, looked for again when it has grown.
+        q.exec(QStringLiteral("UPDATE items SET intro_votes=1 WHERE id=%1").arg(e1));
+        a = ask(e1);
+        QCOMPARE(spy.size(), 1);
+        QCOMPARE(a.value("introVotes").toInt(), 1);
+        write(r, "Lost/Season 1/Lost.S01E03.mkv", 'e');
+        scan(lib);
+        a = ask(e1);
+        QCOMPARE(a.value("introVotes").toInt(), 0);
+        QCOMPARE(column("segments_checked", e1), 3.0);
+
+        // Saved by another version of the finder: looked for again.
+        q.exec(QStringLiteral("UPDATE items SET segments_version=0 WHERE id=%1").arg(e1));
+        a = ask(e1);
+        QCOMPARE(a.value("introStart").toDouble(), -1.0);
+        QCOMPARE(column("segments_version", e1), double(IntroFinder::kVersion));
+
+        // A file that can't be read just now, the episode's or a neighbour's: answered, but not kept as nothing found.
+        QVERIFY(QFile::remove(QDir(r).filePath("Lost/Season 1/Lost.S01E02.mkv")));
+        ask(e2);
+        QCOMPARE(column("segments_checked", e2), 0.0);
+        QCOMPARE(column("intro_votes", e2), -1.0);
+        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'c');
+        QVERIFY(QFile::remove(QDir(r).filePath("Lost/Season 1/Lost.S01E01.mkv")));
+        ask(e2);
+        QCOMPARE(column("intro_votes", e2), -1.0);
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'b');
+
+        // Named chapters for both: nothing is looked for. (FFmpeg's metadata format: chapters and no streams.)
+        {
+            QFile c(QDir(r).filePath("Lost/Season 1/Lost.S01E02.mkv"));
+            QVERIFY(c.open(QIODevice::WriteOnly));
+            c.write(
+                ";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=60000\ntitle=Intro\n[CHAPTER]\nTIMEBASE=1/1000\n"
+                "START=60000\nEND=500000\ntitle=Episode\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500000\nEND=560000\ntitle=Credits\n");
+        }
+        a = ask(e2);
+        QCOMPARE(spy.size(), 2); // what is kept, then the answer once the chapters were read
+        QCOMPARE(a.value("introVotes").toInt(), -1);
+        QCOMPARE(column("intro_votes", e2), -1.0);
+        QCOMPARE(column("credits_votes", e2), -1.0);
+        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'c');
+
+        // The file changed: looked for again.
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'd');
+        QFile f(QDir(r).filePath("Lost/Season 1/Lost.S01E01.mkv"));
+        QVERIFY(f.open(QIODevice::Append));
+        f.write("more");
+        f.close();
+        scan(lib);
+        QCOMPARE(column("intro_start", e1), -1.0);
+        QCOMPARE(column("intro_votes", e1), -1.0);
+        QCOMPARE(column("segments_checked", e1), 0.0);
+        QCOMPARE(column("segments_checked", e2), 0.0);
+    }
+
     // The card list is cached: grids, counts and search must still see each
     // change at once, and a rescan of unchanged files must keep everything.
     void cardsFollowChanges()
