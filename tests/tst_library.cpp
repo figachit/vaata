@@ -1,3 +1,4 @@
+#include <QDataStream>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -6,8 +7,6 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QStandardPaths>
-#include <QTcpServer>
-#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -15,6 +14,7 @@
 #include <functional>
 #include <memory>
 
+#include "FakeTmdb.h"
 #include "core/AppSettings.h"
 #include "core/Database.h"
 #include "core/FileHash.h"
@@ -59,59 +59,6 @@ void scan(Library &lib)
     if (lib.scanning())
         QVERIFY(spy.wait(10000));
 }
-
-// A TMDB on this machine: any key is good; everything else is "not found" (as TMDB says it: status code 34), or no answer
-// at all (dropped).
-class FakeTmdb {
-public:
-    bool drop = false;
-    QStringList asked; // paths, as asked
-    QHash<QByteArray, QByteArray> found; // path -> the JSON it answers with 200; any other path is not found
-    QByteArray dropPath; // this one path gets no answer
-    QByteArray hold; // a path left unanswered until release()
-    FakeTmdb()
-    {
-        QVERIFY(m_server.listen(QHostAddress::LocalHost));
-        QObject::connect(&m_server, &QTcpServer::newConnection, &m_server, [this]() {
-            QTcpSocket *s = m_server.nextPendingConnection();
-            QObject::connect(s, &QTcpSocket::readyRead, s, [this, s]() {
-                const QByteArray path = s->readAll().split(' ').value(1).split('?').value(0);
-                const bool key = path.endsWith("/authentication");
-                if (!key)
-                    asked << QString::fromUtf8(path);
-                if ((drop && !key) || path == dropPath) {
-                    s->abort();
-                    return;
-                }
-                if (path == hold) {
-                    m_held << qMakePair(s, path);
-                    return;
-                }
-                answer(s, key ? QByteArray(R"({"success":true})") : found.value(path));
-            });
-        });
-    }
-    QByteArray base() const { return "http://127.0.0.1:" + QByteArray::number(m_server.serverPort()) + "/3"; }
-    int asks(const QString &path) const { return int(asked.count(path)); }
-    void release()
-    {
-        for (const auto &[s, path] : std::as_const(m_held))
-            answer(s, found.value(path));
-        m_held.clear();
-    }
-
-private:
-    static void answer(QTcpSocket *s, const QByteArray &json)
-    {
-        const QByteArray body = json.isEmpty() ? QByteArray(R"({"status_code":34,"success":false})") : json;
-        s->write((json.isEmpty() ? "HTTP/1.1 404 Not Found" : "HTTP/1.1 200 OK")
-                 + QByteArray("\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: ")
-                 + QByteArray::number(body.size()) + "\r\n\r\n" + body);
-        s->disconnectFromHost();
-    }
-    QTcpServer m_server;
-    QList<QPair<QTcpSocket *, QByteArray>> m_held;
-};
 
 void writeText(const QString &root, const QString &rel, const QByteArray &text)
 {
@@ -428,9 +375,11 @@ private slots:
         const int heat = card(lib, "Heat").value("id").toInt();
         QVERIFY(heat > 0);
         QVERIFY(card(lib, "Alien").value("framePending").toBool());
+        QSignalSpy taken(&lib, &Library::frameTaken);
         lib.requestFrame(heat);
         // Not a real video here: the attempt is recorded ("-"), which is enough to see it ran.
         QTRY_VERIFY(!card(lib, "Heat").value("framePending").toBool());
+        QCOMPARE(taken.value(0), QVariantList({heat, QString()})); // the tile waiting for it stops waiting
         QTest::qWait(1500);
         QVERIFY(card(lib, "Alien").value("framePending").toBool());
     }
@@ -443,6 +392,7 @@ private slots:
         AppSettings settings;
         settings.setRoots({});
         settings.setExcludedPaths({});
+        settings.setJoinParts(false);
         write(r, "Das.Boot.1981.CD1.avi", 'c');
         write(r, "Das.Boot.1981.CD2.avi", 'd');
         write(r, "Lost/Season 1/Lost.S01E01.mkv", 'e');
@@ -1273,6 +1223,7 @@ private slots:
         settings.setExcludedPaths({});
         write(r, "Heat.1995.mkv", 'a');
         write(r, "Alien.1979.mkv", 'b');
+        settings.setJoinParts(false);
         write(r, "Das.Boot.1981.CD1.avi", 'c');
         write(r, "Das.Boot.1981.CD2.avi", 'd');
         write(r, "Lost/Season 1/Lost.S01E01.mkv", 'e');
@@ -1780,6 +1731,117 @@ private slots:
         QVERIFY(!inRow(heat));
     }
 
+    // A sound file is a video to the scanner by its name, and says its length: enough to be joined.
+    static void writeSound(const QString &root, const QString &rel, int seconds)
+    {
+        const quint32 rate = 8000, size = rate * quint32(seconds);
+        QByteArray wav;
+        QDataStream s(&wav, QIODevice::WriteOnly);
+        s.setByteOrder(QDataStream::LittleEndian);
+        s.writeRawData("RIFF", 4);
+        s << quint32(36 + size);
+        s.writeRawData("WAVEfmt ", 8);
+        s << quint32(16) << quint16(1) << quint16(1) << rate << rate << quint16(1) << quint16(8);
+        s.writeRawData("data", 4);
+        s << size;
+        wav.append(qsizetype(size), char(-128));
+        QVERIFY(QDir(root).mkpath(QFileInfo(rel).path()));
+        QFile f(QDir(root).filePath(rel));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(wav);
+    }
+
+    // Joined, a film split over files is one video: one place to resume from, nothing before or after it.
+    void filmInPartsPlaysAsOne()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setJoinParts(true);
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        writeSound(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD1.avi", 100);
+        writeSound(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD2.avi", 200);
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int film = card(lib, "Seven Samurai").value("id").toInt();
+        QVERIFY(lib.details("movie", film).value("parts").toList().isEmpty()); // no tiles
+        QCOMPARE(lib.playInfo(film).value("nextId").toInt(), -1);
+        QVERIFY(lib.playInfo(film).value("joined").toBool());
+        QVERIFY(!lib.playInfo(film).contains("part"));
+        QCOMPARE(card(lib, "Seven Samurai").value("subtitle").toString(), QStringLiteral("1954"));
+
+        QSignalSpy ready(&lib, &Library::joinedReady);
+        auto join = [&]() {
+            ready.clear();
+            lib.requestJoined(film);
+            return ready.wait(5000) ? ready.first().at(1).toMap() : QVariantMap();
+        };
+        QVariantMap j = join();
+        QVERIFY(j.value("url").toString().startsWith("edl://"));
+        const QVariantList files = j.value("files").toList();
+        QCOMPARE(files.size(), 2);
+        QCOMPARE(files.at(0).toMap().value("id").toInt(), film);
+        QCOMPARE(files.at(1).toMap().value("start").toDouble(), 100.0);
+        QVERIFY(files.at(1).toMap().value("path").toString().endsWith("CD2.avi"));
+
+        // Into the second file: the place counts from the start of the film, on its page and when it is opened again.
+        lib.saveProgress(film, 150, 300);
+        QCOMPARE(lib.playInfo(film).value("position").toDouble(), 150.0);
+        QCOMPARE(lib.playInfo(film).value("duration").toDouble(), 300.0);
+        QCOMPARE(lib.details("movie", film).value("playId").toInt(), film);
+        QCOMPARE(lib.details("movie", film).value("position").toDouble(), 150.0);
+        QVERIFY(lib.details("movie", film).value("resume").toBool());
+        QCOMPARE(join().value("position").toDouble(), 150.0);
+        QVERIFY(!card(lib, "Seven Samurai").value("watched").toBool());
+
+        // Back into the first file, also just after its start; then to the end.
+        lib.saveProgress(film, 40, 300);
+        QCOMPARE(lib.playInfo(film).value("position").toDouble(), 40.0);
+        lib.saveProgress(film, 5, 300);
+        QCOMPARE(lib.playInfo(film).value("position").toDouble(), 0.0);
+        QVERIFY(lib.saveProgress(film, 290, 300));
+        QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
+        QCOMPARE(lib.playInfo(film).value("position").toDouble(), 0.0);
+
+        // Watched again from the start: still a watched film.
+        lib.saveProgress(film, 150, 300);
+        QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
+        QCOMPARE(lib.playInfo(film).value("position").toDouble(), 150.0);
+
+        // One file gone: the other plays, instead of nothing.
+        QVERIFY(QFile::remove(QDir(r).filePath("Seven Samurai (1954)/Seven.Samurai.1954.CD1.avi")));
+        QCOMPARE(join().value("files").toList().size(), 1);
+
+        // Switched off: separate parts again, each with its own place.
+        settings.setJoinParts(false);
+        QVERIFY(card(lib, "Seven Samurai").value("subtitle").toString().contains("2 parts"));
+        QCOMPARE(lib.details("movie", film).value("parts").toList().size(), 2);
+        QVERIFY(!lib.playInfo(film).contains("joined"));
+        lib.saveProgress(film, 60, 100);
+        QCOMPARE(lib.playInfo(film).value("position").toDouble(), 60.0);
+    }
+
+    // A disc's files can't be joined, so its parts stay apart.
+    void discPartsStayApart()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setJoinParts(true);
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD1.iso", 'p');
+        write(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD2.iso", 'q');
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int film = card(lib, "Seven Samurai").value("id").toInt();
+        QCOMPARE(lib.details("movie", film).value("parts").toList().size(), 2);
+        QVERIFY(lib.playInfo(film).value("nextId").toInt() > 0);
+    }
+
     // A film split over files is one card; its parts play in order; parts
     // of different films (other TMDB ids) would stay apart.
     void filmInPartsIsOneTitle()
@@ -1787,6 +1849,7 @@ private slots:
         QTemporaryDir data, media;
         const QString r = media.path();
         AppSettings settings;
+        settings.setJoinParts(false);
         settings.setRoots({});
         settings.setExcludedPaths({});
         write(r, "Seven Samurai (1954)/Seven.Samurai.1954.CD1.avi", 'p');
@@ -2007,7 +2070,7 @@ private slots:
         for (const QString &p : paths)
             QVERIFY2(p.endsWith(".mkv") && p.contains("Lost.S01E0"), qPrintable(p));
 
-        QVERIFY(lib.removeTitle("show", show, true));
+        QVERIFY(lib.removeTitle("show", show, true, paths));
         QVERIFY(QFileInfo::exists(QDir(r).filePath("Downloads/Heat.1995.mkv")));
         QVERIFY(!QFileInfo::exists(QDir(r).filePath("Downloads/Lost.S01E01.mkv")));
     }
@@ -2049,7 +2112,7 @@ private slots:
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner); // read-only folder
         if (QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly))
             QSKIP("running as root: permissions are not enforced");
-        const bool removed = lib.removeTitle("movie", id, true);
+        const bool removed = lib.removeTitle("movie", id, true, lib.removalInfo("movie", id).value("paths").toStringList());
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QVERIFY(!removed);
         QVERIFY(QFileInfo::exists(QDir(dir).filePath("Alien.1979.mkv")));
@@ -2489,7 +2552,7 @@ private slots:
         // Ronin goes: its id is free again, and no file of its may wait for it. Heat's covers stay.
         const QString own = QStringLiteral("%1/items-%2-poster-1.jpg").arg(art).arg(ronin);
         QVERIFY(pic.save(own, "JPG"));
-        QVERIFY(lib.removeTitle("movie", ronin, true));
+        QVERIFY(lib.removeTitle("movie", ronin, true, lib.removalInfo("movie", ronin).value("paths").toStringList()));
         QVERIFY(!QFileInfo::exists(own));
         QCOMPARE(QDir(art).entryList(QDir::Files).size(), 2);
     }

@@ -5,6 +5,44 @@
 class TstFilenameParser : public QObject {
     Q_OBJECT
 private slots:
+    void edition_data()
+    {
+        QTest::addColumn<QString>("file");
+        QTest::addColumn<QString>("folder");
+        QTest::addColumn<QString>("edition");
+        QTest::newRow("dots") << "Movie.2001.Extended.1080p.mkv" << "" << "Extended";
+        QTest::newRow("cut") << "Movie (2001) Extended Cut.mkv" << "" << "Extended";
+        QTest::newRow("director's") << "Movie (2001) Director's Cut.mkv" << "" << "Director's Cut";
+        QTest::newRow("directors") << "Movie.2001.Directors.Cut.mkv" << "" << "Director's Cut";
+        QTest::newRow("curly") << QString::fromUtf8("Movie (2001) Director\xe2\x80\x99s Cut.mkv") << "" << "Director's Cut";
+        QTest::newRow("final") << "Blade.Runner.1982.Final.Cut.2160p.mkv" << "" << "Final Cut";
+        QTest::newRow("theatrical") << "Movie.2001.Theatrical.mkv" << "" << "Theatrical";
+        QTest::newRow("unrated") << "Movie.2001.UNRATED.mkv" << "" << "Unrated";
+        QTest::newRow("uncut") << "Movie.2001.Uncut.mkv" << "" << "Uncut";
+        QTest::newRow("special") << "Movie [2001] [Special Edition].mkv" << "" << "Special Edition";
+        QTest::newRow("remastered") << "Movie_2001_remastered.mkv" << "" << "Remastered";
+        QTest::newRow("imax") << "Movie.2001.IMAX.mkv" << "" << "IMAX";
+        QTest::newRow("two") << "Movie.2001.Extended.Remastered.mkv" << "" << "Extended Remastered";
+        QTest::newRow("plex") << "Movie (2001) {edition-Black & Chrome}.mkv" << "" << "Black & Chrome";
+        QTest::newRow("no year") << "Movie.Extended.1080p.mkv" << "" << "Extended";
+        QTest::newRow("folder") << "movie.mkv" << "Movie (2001) Unrated" << "Unrated";
+        QTest::newRow("file first") << "Movie.2001.IMAX.mkv" << "Movie (2001) Unrated" << "IMAX";
+        QTest::newRow("title 1") << "Uncut Gems (2019).mkv" << "" << "";
+        QTest::newRow("title 2") << "The Final Cut (2004).mkv" << "The Final Cut (2004)" << "";
+        QTest::newRow("title 3") << "The Final Cut 1080p.mkv" << "" << "";
+        QTest::newRow("part of a word") << "Movie.2001.Extendedness.mkv" << "" << "";
+        QTest::newRow("none") << "Movie.2001.1080p.mkv" << "Movie (2001)" << "";
+        QTest::newRow("empty") << "" << "" << "";
+        QTest::newRow("empty plex") << "Movie (2001) {edition-}.mkv" << "" << "";
+        QTest::newRow("very long") << QString(5000, 'a') + ".2001.Extended.mkv" << QString(5000, '(') << "Extended";
+    }
+    void edition()
+    {
+        QFETCH(QString, file);
+        QFETCH(QString, folder);
+        QTEST(FilenameParser::edition(file, folder), "edition");
+    }
+
     void parse_data()
     {
         QTest::addColumn<QString>("name");

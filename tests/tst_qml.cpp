@@ -66,6 +66,7 @@ public:
         m_pickerPath = props.value("path").toString();
         emit changed();
     }
+    Q_INVOKABLE void leaveTitlePage() { back(); }
     // The last dialog asked for.
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
                              const QJSValue & = {})
@@ -142,6 +143,26 @@ public:
     {
         record(QStringLiteral("setSeasonWatched %1 %2 %3").arg(showId).arg(season).arg(watched ? "true" : "false"));
     }
+    // What a test says the library holds: details(), removalInfo() by "type id", and each item's place.
+    Q_PROPERTY(QVariantMap answers MEMBER m_answers NOTIFY changed)
+    Q_INVOKABLE QVariantMap details(const QString &type, int id) const
+    {
+        return m_answers.value(key("details", type, id)).toMap();
+    }
+    Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id) const
+    {
+        return m_answers.value(key("removal", type, id)).toMap();
+    }
+    Q_INVOKABLE QVariantMap playInfo(int id) const { return m_answers.value(key("play", "item", id)).toMap(); }
+    Q_INVOKABLE void setHidden(const QString &type, int id, bool hidden)
+    {
+        record(QStringLiteral("setHidden %1 %2 %3").arg(type).arg(id).arg(hidden ? "true" : "false"));
+    }
+    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool files, const QStringList &confirmed = {})
+    {
+        record(QStringLiteral("removeTitle %1 %2 %3 %4").arg(type).arg(id).arg(files ? "true" : "false", confirmed.join(',')));
+        return true;
+    }
     Q_INVOKABLE void refreshTitle(const QString &type, int id) { record(QStringLiteral("refreshTitle %1 %2").arg(type).arg(id)); }
 signals:
     void changed();
@@ -151,6 +172,7 @@ signals:
     void artworkReset();
     void artworkPreviewReady(const QString &thumbUrl, const QString &source);
     void revisionChanged();
+    void frameTaken(int itemId, const QString &url);
 
 private:
     void record(const QString &call)
@@ -158,6 +180,11 @@ private:
         m_calls.append(call);
         emit changed();
     }
+    static QString key(const char *what, const QString &type, int id)
+    {
+        return QStringLiteral("%1 %2 %3").arg(QLatin1String(what), type).arg(id);
+    }
+    QVariantMap m_answers;
     QStringList m_calls;
     bool m_custom = false;
     QString m_tmdbKeyStatus = QStringLiteral("valid");

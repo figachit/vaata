@@ -1,6 +1,7 @@
 #include "MpvItem.h"
 #include "MpvNode.h"
 #include "core/DiscInfo.h"
+#include "core/JoinedFilm.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -295,6 +296,28 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
         m_speed = has ? dbl() : 1.0;
         emit speedChanged();
     }
+}
+
+QVariantList MpvItem::tracks() const
+{
+    return JoinedFilm::tracksOf(m_tracks, m_fileTracks, m_fileIndex);
+}
+
+void MpvItem::setFileTracks(const QVariantList &tracks)
+{
+    if (m_fileTracks == tracks)
+        return;
+    m_fileTracks = tracks;
+    emit tracksChanged();
+}
+
+void MpvItem::setFileIndex(int index)
+{
+    if (m_fileIndex == index)
+        return;
+    m_fileIndex = index;
+    if (!m_fileTracks.isEmpty())
+        emit tracksChanged();
 }
 
 void MpvItem::setPaused(bool p)

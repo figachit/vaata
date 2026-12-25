@@ -74,6 +74,8 @@ class AppSettings : public QObject {
     // Pause while the app is not the active one (Steam menu, another app). Play on when it returns.
     KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
     // After a few episodes in a row with no input, ask before the next one starts by itself.
+    KZ_SETTING(bool, joinParts, JoinParts, "playback/joinParts", true) // a film split over files plays as one (JoinedFilm)
+    KZ_SETTING(bool, groupVersions, GroupVersions, "library/groupVersions", true) // files of one movie are one title
     KZ_SETTING(bool, stillWatching, StillWatching, "playback/stillWatching", true)
     // Minutes without input before the screensaver; 0 is off.
     KZ_SETTING(int, screenSaver, ScreenSaver, "ui/screenSaver", 5)

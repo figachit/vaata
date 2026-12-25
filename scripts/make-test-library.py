@@ -15,6 +15,10 @@ The Intros root holds series of 8-minute episodes for Skip intro and Up next: on
 without, whose episodes share an intro and credits sound at other times, and hard cases (a near-silent scene after the
 intro, no intro, a trimmed copy). The times are on the picture and in Intros/labels.csv, which scripts/intro-eval.py
 scores the detector against.
+
+The Versions and Second drive roots hold movies in several versions (4K HDR, 1080p, other cuts, one split over files, a wrong
+match): each is one title with a tile per version. Rename Second drive and update the library to act out an unplugged drive.
+Deleting in the app deletes these files; run the script again to get them back.
 """
 
 import argparse
@@ -41,7 +45,7 @@ MOVIES = {
     "The Matrix (1999)/The Matrix (1999).mkv": dict(minutes=136, audio=[ENG, FRE, COMMENTARY], subs=[ENG, FRE], chapters=True),
     "Your Name (2016) [Dual Audio]/Your.Name.2016.1080p.BluRay.mkv": dict(minutes=106, audio=[JPN, ENG], subs=[ENG]),
     # The folder name is cleaner than the file name.
-    "Casino (1995)/casino.1080p.mkv": dict(minutes=179),
+    "Goodfellas (1990)/goodfellas.1080p.mkv": dict(minutes=145),
     # Release-style names and numbers that are part of the title.
     "Snatch.2000.1080p.BluRay.x264-GROUP.mkv": dict(minutes=103),
     "8.Mile.2002.2160p.UHD.mkv": dict(minutes=111),
@@ -238,18 +242,65 @@ FRAMING = {
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E03.mkv": shaped((640, 360), "16:9"),
 }
 
+FULL_HD, UHD = (1920, 800), (3840, 1600)
+# Movies in several versions: one title each, with a tile per version. The best comes first.
+VERSIONS = {
+    # 4K HDR, 1080p and a DVD split over two files, in two folders.
+    "Blade Runner (1982)/Blade.Runner.1982.Final.Cut.2160p.HDR.mkv": dict(minutes=117, picture=UHD, hdr=True),
+    "Blade Runner (1982)/Blade.Runner.1982.1080p.mkv": dict(minutes=117, picture=FULL_HD),
+    "Blade Runner DVD (1982)/Blade.Runner.1982.CD1.avi": dict(minutes=58, picture=(720, 480)),
+    "Blade Runner DVD (1982)/Blade.Runner.1982.CD2.avi": dict(minutes=59, picture=(720, 480)),
+    # One folder, and a name that starts the others: deleting it must leave them and their subtitles.
+    "The Godfather (1972)/The Godfather (1972).mkv": dict(minutes=175, picture=FULL_HD),
+    "The Godfather (1972)/The Godfather (1972)-4K.mkv": dict(minutes=175, picture=UHD),
+    "The Godfather (1972)/The Godfather (1972).Remastered.720p.mkv": dict(minutes=177, picture=(1280, 536)),
+    # Its other version is in SECOND_DRIVE.
+    "Casino (1995)/Casino.1995.1080p.mkv": dict(minutes=179, picture=FULL_HD),
+    # More than fit on the screen, and in the list of what to delete.
+    "Metropolis (1927)/Metropolis.1927.2160p.mkv": dict(minutes=153, picture=(2880, 2160)),
+    "Metropolis (1927)/Metropolis.1927.1440p.mkv": dict(minutes=153, picture=(1920, 1440)),
+    "Metropolis (1927)/Metropolis.1927.1080p.mkv": dict(minutes=153, picture=(1440, 1080)),
+    "Metropolis (1927)/Metropolis.1927.Remastered.1080p.mkv": dict(minutes=149, picture=(1440, 1080)),
+    "Metropolis (1927)/Metropolis (1927) {edition-Giorgio Moroder Presents Metropolis, Tinted, with a New Score}.mkv":
+        dict(minutes=83, picture=(1440, 1080)),
+    "Metropolis (1927)/Metropolis.1927.720p.mkv": dict(minutes=148, picture=(960, 720)),
+    "Metropolis (1927)/Metropolis.1927.Extended.576p.mkv": dict(minutes=145, picture=(720, 576)),
+    "Metropolis (1927)/Metropolis.1927.480p.mkv": dict(minutes=124, picture=(640, 480)),
+    "Metropolis (1927)/Metropolis.1927.Theatrical.480p.mkv": dict(minutes=118, picture=(640, 480)),
+    # A film matched wrongly (its .nfo names the other one): Identify on its tile takes it out.
+    "The Thing (1982)/The.Thing.1982.1080p.mkv": dict(minutes=109, picture=FULL_HD),
+    "The Thing (2011)/The.Thing.2011.720p.mkv": dict(minutes=103, picture=(1280, 536)),
+    # No match on TMDB: two titles, as a name alone could join two films.
+    "Qwertle Vandoon (2001) 1080p.mkv": dict(minutes=90, picture=FULL_HD),
+    "Qwertle Vandoon (2001) 720p.mkv": dict(minutes=90, picture=(1280, 536)),
+}
+# Rename this folder and update the library to see what an unplugged drive does.
+SECOND_DRIVE = {
+    "Casino (1995)/Casino.1995.2160p.HDR.mkv": dict(minutes=179, picture=UHD, hdr=True),
+}
+# Folder -> what its movie.nfo says, so the versions are matched without a TMDB key too.
+VERSION_NFO = {
+    "Blade Runner (1982)": ("Blade Runner", 1982, 78),
+    "Blade Runner DVD (1982)": ("Blade Runner", 1982, 78),
+    "The Godfather (1972)": ("The Godfather", 1972, 238),
+    "Casino (1995)": ("Casino", 1995, 524),
+    "Metropolis (1927)": ("Metropolis", 1927, 19),
+    "The Thing (1982)": ("The Thing", 1982, 1091),
+    "The Thing (2011)": ("The Thing", 1982, 1091),
+}
+
 # None of these may show up in the library.
 IGNORED_VIDEOS = [
-    "Movies/Casino (1995)/casino.sample.mkv",
-    "Movies/Casino (1995)/Sample/casino.mkv",
-    "Movies/Casino (1995)/Extras/Making of.mkv",
-    "Movies/Casino (1995)/Trailers/Casino trailer.mkv",
-    "Movies/Casino (1995)/Behind The Scenes/On set.mkv",
+    "Movies/Goodfellas (1990)/goodfellas.sample.mkv",
+    "Movies/Goodfellas (1990)/Sample/goodfellas.mkv",
+    "Movies/Goodfellas (1990)/Extras/Making of.mkv",
+    "Movies/Goodfellas (1990)/Trailers/Goodfellas trailer.mkv",
+    "Movies/Goodfellas (1990)/Behind The Scenes/On set.mkv",
     "Movies/.hidden/Hidden Movie (2000).mkv",
 ]
 IGNORED_FILES = [
     "Movies/notes.txt",
-    "Movies/Casino (1995)/Casino (1995).torrent",
+    "Movies/Goodfellas (1990)/Goodfellas (1990).torrent",
     "Movies/Downloading (1999).mkv.part",
     "TV/Better Call Saul/Season 1/desktop.ini",
 ]
@@ -274,7 +325,7 @@ def clock(s):
 
 def video(
     path, label, tmp, seconds, audio=(ENG,), subs=(), chapters=False, codec=None,
-    picture=(640, 360), frame=None, note=None, scene=None, minutes=0,
+    picture=(640, 360), frame=None, note=None, scene=None, minutes=0, hdr=False,
 ):
     """minutes: the length of the whole file. After `seconds` the card and its clock go on without sound, at one frame in
     ten seconds, which adds next to nothing to its size."""
@@ -317,6 +368,8 @@ def video(
         draw += [f"drawbox=x=0:y=0:w=iw:h=46:{first}", f"drawbox=x=0:y=ih-46:w=iw:h=46:{first}"]
     if frame:
         draw.append(f"pad={frame[0]}:{frame[1]}:(ow-iw)/2:(oh-ih)/2:black")
+    if hdr:  # only marked as HDR10, which is what the app reads
+        draw.append("setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc")
     draw = ",".join(draw + ["setsar=1"])
     bars = f"smptehdbars=size={width}x{height}"
     source = f"{bars}:rate=24:duration={seconds}"
@@ -489,6 +542,17 @@ def discs(movies, tmp, seconds):
         video(movies / stream, f"{label}: {stream}", tmp, seconds, codec="mpeg2video")
 
 
+def version_files(roots, seconds):
+    for root in roots:
+        for folder, (title, year, tmdb) in VERSION_NFO.items():
+            if (root / folder).is_dir():
+                (root / folder / "movie.nfo").write_text(
+                    f"<movie>\n  <title>{title}</title>\n  <year>{year}</year>\n"
+                    f'  <uniqueid type="tmdb">{tmdb}</uniqueid>\n</movie>\n')
+    for video in sorted((roots[0] / "The Godfather (1972)").glob("*.mkv")):
+        srt(video.with_suffix(".en.srt"), video.stem, seconds)
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--out", type=Path, default=REPO / "testdata" / "library")
@@ -507,7 +571,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / MARKER).write_text("Made by scripts/make-test-library.py, which replaces this folder.\n")
 
-    roots = {"Movies": MOVIES, "TV": TV, "Mixed": MIXED, "Framing": FRAMING, "Intros": INTROS}
+    roots = {"Movies": MOVIES, "TV": TV, "Mixed": MIXED, "Framing": FRAMING, "Intros": INTROS,
+             "Versions": VERSIONS, "Second drive": SECOND_DRIVE}
     jobs = [(f"{root}/{name}", extra) for root, files in roots.items() for name, extra in files.items()]
     jobs += [(name, {}) for name in IGNORED_VIDEOS]
     with tempfile.TemporaryDirectory() as tmp:
@@ -522,6 +587,7 @@ def main():
         discs(out / "Movies", Path(tmp), opts.seconds)
     write_labels(out / "Intros")
     sidecar_files(out / "Movies", out / "TV", opts.seconds)
+    version_files([out / "Versions", out / "Second drive"], opts.seconds)
     for name in IGNORED_FILES:
         (out / name).write_text("The app must ignore this file.\n")
 

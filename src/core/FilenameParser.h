@@ -37,6 +37,10 @@ QStringList alternateTitles(const QString &name);
 // text isn't plain Latin letters.
 QString toCyrillic(const QString &latin);
 
+// The cut of a film a file name tells ("Extended", "Director's Cut", Plex's "{edition-...}" as written), else its folder's.
+// Only from what follows the title: "Uncut Gems" is one. Several are joined. Empty: none.
+QString edition(const QString &fileName, const QString &folderName);
+
 // Normalise a title for grouping/comparison ("The Office (US)" -> "the office us").
 QString normalized(const QString &title);
 

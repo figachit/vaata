@@ -436,6 +436,18 @@ QtObject {
         return isNaN(d.getTime()) ? "" : d.toLocaleDateString(Qt.locale(), "d MMM yyyy")
     }
     // An episode's date and runtime: "12 Oct 1978 · 7m".
+    function joinFacts(list) { return list.filter(function(s) { return !!s }).join(" · ") }
+    // A movie's version, on its tile: "1080p · 14.0 GB", and under it "2h 31m · Extended". The cut can be long and explains
+    // the length, so it isn't on the first line, where it would push the size out.
+    function versionTitle(v) {
+        const known = v.quality || v.edition
+        return joinFacts([known ? v.quality : v.code, v.bytes > 0 ? formatSize(v.bytes) : ""]) || v.code || ""
+    }
+    function versionFacts(v) { return joinFacts([v.runtime, v.edition]) }
+    // In the list of what to delete, the drive matters too.
+    function versionChoice(v) {
+        return joinFacts([versionTitle(v), v.drive || qsTr("Internal"), v.hidden ? qsTr("Hidden") : "", v.edition])
+    }
     function episodeFacts(ep) {
         if (!ep) return ""
         return [formatDate(ep.airDate), ep.runtime || ""].filter(function(s) { return s !== "" }).join(" · ")

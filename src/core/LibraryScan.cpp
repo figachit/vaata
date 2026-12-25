@@ -92,10 +92,10 @@ struct ScanState {
     QSet<int> moved; // item ids that followed their file
     QHash<int, int> movedFromShow; // item id -> show it belonged to
     int added = 0;
-    int returnedMovies = 0;
+    QList<int> returnedMovies; // item ids
     QSet<int> returnedShows;
     QString returnedFrom;
-    int goneMovies = 0;
+    QList<int> goneMovies; // item ids
     QSet<int> goneShows;
     QString goneFrom;
 
@@ -234,7 +234,7 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
     // Back after its drive was away: counted once (a show for all its episodes), and the drive noted.
     if (it->missing && !st.moved.contains(it->id)) {
         if (kind == QLatin1String("movie"))
-            ++st.returnedMovies;
+            st.returnedMovies.append(it->id);
         else
             st.returnedShows.insert(showId);
         st.returnedFrom = driveName(e.path);
@@ -246,12 +246,13 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
     // A file changed in place (new size or time) lets its content hash go: the old one would hide a later move.
     // hashNext() makes a new one.
     if (!same)
-        m_db.write(
-            "UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, "
-            "fhash=CASE WHEN size=? AND mtime=? THEN fhash ELSE NULL END, "
-            "size=?, mtime=?, part=?, guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
-            "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
-            {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.size, e.mtime, e.part, e.title, e.year, it->id});
+        m_db.write("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, "
+                   "fhash=CASE WHEN size=? AND mtime=? THEN fhash ELSE NULL END, "
+                   "quality_checked=CASE WHEN size=? AND mtime=? THEN quality_checked ELSE 0 END, "
+                   "size=?, mtime=?, part=?, guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
+                   "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
+                   {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.size, e.mtime, e.size, e.mtime, e.part,
+                    e.title, e.year, it->id});
     // Read as an episode before and a movie now, or the other way round: what was found for it doesn't apply.
     if (it->kind != kind && !it->locked)
         m_db.write(QLatin1String(kResetMovieSql) + "WHERE id=?", {it->id});
@@ -286,7 +287,7 @@ void Library::markMissing(ScanState &st)
             there = rootThere.insert(root, root.isEmpty() || !driveAway(root));
         if (!*there) {
             if (it->kind == QLatin1String("movie"))
-                ++st.goneMovies;
+                st.goneMovies.append(it->id);
             else
                 st.goneShows.insert(it->showId);
             st.goneFrom = driveName(it.key());
@@ -330,14 +331,16 @@ void Library::keepMovedShows(const ScanState &st)
 void Library::finishScan(const ScanState &st)
 {
     setStatus(st.added == 0 ? QString() : st.added == 1 ? tr("Added 1 new title") : tr("Added %1 new titles").arg(st.added));
-    if (const int titles = st.returnedMovies + int(st.returnedShows.size()); titles > 0)
+    if (const int titles = moviesWithout(st.returnedMovies) + int(st.returnedShows.size()); titles > 0)
         emit titlesReturned(titles, st.returnedFrom);
-    if (const int titles = st.goneMovies + int(st.goneShows.size()); titles > 0)
+    if (const int titles = moviesWithout(st.goneMovies) + int(st.goneShows.size()); titles > 0)
         emit titlesGone(titles, st.goneFrom);
     updateWatcher();
     scheduleChanged();
     startMetadata();
     checkOldMatches();
+    m_qualityTried.clear();
+    nextQuality();
     QTimer::singleShot(20000, this, &Library::hashNext);
     resizeBackdrops();
     fetchExtras();

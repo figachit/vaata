@@ -77,6 +77,9 @@ Pressable {
                  : revealLabel ? row.x + row.implicitWidth + sidePadding
                  : row.implicitWidth + 2 * sidePadding
     property real sidePadding: Theme.pad(18)   // between the edge and the content, each side
+    // The label is cut with an ellipsis past this (a button whose width is given).
+    property real maxLabelWidth: Infinity
+    readonly property alias labelWidth: label.width
     property bool caps: false                  // the label in bold capitals (Home's tabs)
     property Component trailing: null           // drawn after the label (a tab's count chip)
     implicitHeight: Theme.controlH
@@ -180,6 +183,8 @@ Pressable {
             opacity: root.collapsed ? 0 : 1
             Fade on opacity { enabled: root.revealLabel; duration: Theme.dur.enterQuick }
             text: root.text
+            width: Math.min(implicitWidth, root.maxLabelWidth)
+            elide: Text.ElideRight
             color: root.fgNow
             role: "body"
             font.weight: root.caps ? Font.Bold : Font.DemiBold

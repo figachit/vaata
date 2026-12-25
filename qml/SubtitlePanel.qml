@@ -23,6 +23,8 @@ SidePanel {
     property string downloadFor: ""     // video the running download is for
     signal closed()
     signal subtitleAdded(string path)
+    // What they are searched for and named after; a film split over files has a name of its own, not one of the files'.
+    readonly property string videoFile: info.subtitlesFor || info.path || ""
     onDismissRequested: close()
 
     function show() {
@@ -168,7 +170,7 @@ SidePanel {
     // --- Online --------------------------------------------------------------
     function searchOnline() {
         searchedOnline = true
-        searchFor = info.path || ""
+        searchFor = videoFile
         onlineResults = []
         if (!opensubs.configured) {
             onlineKind = "nokey"
@@ -177,14 +179,14 @@ SidePanel {
         }
         onlineKind = ""
         onlineStatus = qsTr("Searching for subtitles…")
-        opensubs.search(info.path, info.searchTitle || info.title, info.season || 0, info.episode || 0)
+        opensubs.search(videoFile, info.searchTitle || info.title, info.season || 0, info.episode || 0)
     }
     // Always listening, also while closed: an answer that arrives after B
     // must still end "Searching…" and add a finished download.
     Connections {
         target: opensubs
         function onResults(items) {
-            if (panel.searchFor !== (panel.info.path || "")) return   // answer for the previous video
+            if (panel.searchFor !== panel.videoFile) return   // answer for the previous video
             panel.onlineResults = items
             panel.onlineStatus = ""
             panel.onlineKind = items.length ? "" : "none"
@@ -198,14 +200,14 @@ SidePanel {
                 if (!opensubs.busy) panel.downloadFor = ""
                 return
             }
-            if (panel.searchFor !== (panel.info.path || "")) return   // a search for the previous video
+            if (panel.searchFor !== panel.videoFile) return   // a search for the previous video
             panel.onlineStatus = message
             panel.onlineKind = "error"
         }
         function onDownloaded(path) {
             const forVideo = panel.downloadFor
             panel.downloadFor = ""
-            if (forVideo !== panel.info.path) return   // video changed meanwhile; the file is kept next to it
+            if (forVideo !== panel.videoFile) return   // video changed meanwhile; the file is kept next to it
             panel.onlineStatus = qsTr("Downloaded")
             panel.subtitleAdded(path)
             if (panel.open && panel.page === "online") panel.pop()   // the new subtitle is on; show it on the first page
@@ -311,8 +313,8 @@ SidePanel {
                 const res = panel.onlineResults[panel.onlineRows.indexOf(row)]
                 if (res && !opensubs.busy) {
                     panel.onlineStatus = qsTr("Downloading subtitles…")
-                    panel.downloadFor = panel.info.path
-                    opensubs.download(res.fileId, panel.info.path, res.language)
+                    panel.downloadFor = panel.videoFile
+                    opensubs.download(res.fileId, panel.videoFile, res.language)
                 }
             }
         }

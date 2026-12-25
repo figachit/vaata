@@ -32,6 +32,55 @@ PlaybackOverlay {
     // Another part of the same film: the track choice and subtitle delay go with the viewer instead of each part
     // starting from its own saved ones. Set by playPrev / playNext, used once by the next load.
     property var carry: null
+    // A film split over files, playing as one: the library's answer (joinedReady), else null.
+    property var film: null
+    property bool resumeFilm: false      // start it where it was left
+    // Which of its files is on screen.
+    readonly property int fileIndex: {
+        let at = 0
+        if (film) for (let i = 1; i < film.files.length; ++i) if (mpv.position >= film.files[i].start) at = i
+        return at
+    }
+    readonly property int fileId: film ? film.files[fileIndex].id : itemId
+    onFileIdChanged: {
+        if (film && fill) applyFraming()   // its black borders may differ
+        followTracks()
+    }
+    // The tracks chosen, and in which file (sid / aid: {file, id}). When the files' tracks differ, the same language is
+    // picked again in each file; the choice itself changes only when the viewer changes it, so a file without that language
+    // doesn't lose it. Until the first frame, a track is one of the first file, as saved.
+    property var picked: ({})
+    property var following: ({})         // the change just asked of mpv, so it isn't taken for the viewer's
+    function trackChanged(prop) {
+        if (!film || film.tracks.length === 0) return
+        const id = mpv[prop]
+        if (following[prop] === id) return
+        picked[prop] = { file: settled ? fileIndex : 0, id: id }
+        if (!settled) followTracks()
+    }
+    property bool settled: false
+    Timer { running: player.started && !mpv.seeking; interval: 1000; onTriggered: player.settled = true }
+    function followTracks() {
+        if (!film || film.tracks.length === 0) return
+        for (const prop of ["aid", "sid"]) {
+            const p = picked[prop]
+            if (!p) continue
+            // No such language in this file: some sound is better than none, but not subtitles nobody asked for.
+            const id = library.sameTrack(film.tracks, prop === "aid" ? "audio" : "sub", p.file, fileIndex, p.id)
+                       || (prop === "aid" ? "1" : "no")
+            following[prop] = id
+            if (id !== mpv[prop]) {
+                console.log("player: file", fileIndex + 1, prop, mpv[prop], "to", id)
+                mpv.setProp(prop, id)
+            }
+        }
+    }
+    // As a number in the first file, where a saved one is read.
+    function trackToSave(prop) {
+        const p = picked[prop]
+        if (!film || film.tracks.length === 0 || !p) return mpv[prop]
+        return library.sameTrack(film.tracks, prop === "aid" ? "audio" : "sub", p.file, 0, p.id) || "auto"
+    }
     property bool fill: false            // Fill instead of Fit, as saved for this movie or series
     // A frame of this file is on screen (false while it opens).
     property bool started: false
@@ -80,9 +129,18 @@ PlaybackOverlay {
         failure = ""
         subFile = carry ? "" : info.subFile || ""   // a sidecar file belongs to its own part
         mpv.setProp("sub-delay", carry ? carry.subDelay : info.subDelay || 0)
+        film = null
+        picked = ({})
+        following = ({})
+        settled = false
         fill = info.fill === true
         applyFraming()
-        mpv.loadFile(info.path, start)
+        if (info.joined) {
+            resumeFilm = start > 0
+            library.requestJoined(id)   // onJoinedReady opens it
+        } else {
+            mpv.loadFile(info.path, start)
+        }
         showOsd()
     }
 
@@ -91,7 +149,7 @@ PlaybackOverlay {
         // Into the credits (or the last tenth): this viewing finished it.
         if (mpv.position >= player.creditsStart || mpv.position / mpv.duration >= 0.9) sessionCompleted = true
         library.saveProgress(itemId, mpv.position, mpv.duration)
-        library.saveTrackPrefs(itemId, mpv.sid, mpv.aid, mpv.subDelay, subFile)
+        library.saveTrackPrefs(itemId, trackToSave("sid"), trackToSave("aid"), mpv.subDelay, subFile)
     }
 
     // Fill enlarges the picture until it covers the screen and cuts the overflow evenly. mpv keeps this between
@@ -100,7 +158,7 @@ PlaybackOverlay {
         console.log("player: framing", fill ? "Fill" : "Fit")
         mpv.setProp("video-crop", "")
         mpv.setProp("panscan", fill ? 1 : 0)
-        if (fill) library.requestCrop(itemId)
+        if (fill) library.requestCrop(fileId)
     }
     function toggleFill() {
         fill = !fill
@@ -323,10 +381,17 @@ PlaybackOverlay {
             console.log("player: segments found", id, JSON.stringify(f))
             if (id === player.itemId) player.found = f
         }
+        function onJoinedReady(id, film) {
+            if (id !== player.itemId || !player.info.joined || player.exiting) return
+            // None of its files can be read: opening the first one says why.
+            if (!film.url) { mpv.loadFile(player.info.path, 0); return }
+            player.film = film
+            mpv.loadFile(film.url, player.resumeFilm ? Math.max(0, film.position - 3) : 0)
+        }
         // The measurement takes a moment: by now it may be Fit, or another file.
         function onCropFound(id, crop) {
             console.log("player: crop found", id, crop)
-            if (id === player.itemId && player.fill && crop !== "") mpv.setProp("video-crop", crop)
+            if (id === player.fileId && player.fill && crop !== "") mpv.setProp("video-crop", crop)
         }
     }
     Connections {
@@ -351,6 +416,10 @@ PlaybackOverlay {
     MpvItem {
         id: mpv
         anchors.fill: parent
+        fileTracks: player.film ? player.film.tracks : []
+        fileIndex: player.fileIndex
+        onAidChanged: player.trackChanged("aid")
+        onSidChanged: player.trackChanged("sid")
 
         onFileLoaded: { player.restored = false; player.started = true }
         onTracksChanged: {
@@ -401,11 +470,18 @@ PlaybackOverlay {
         }
         onEndFile: (reason) => {
             if (reason.indexOf("error") === 0) {
+                // One damaged subtitle file stops a joined film from opening: without them, then.
+                if (player.film && !player.started && player.film.url !== player.film.plainUrl) {
+                    console.warn("Joined film failed with its subtitle files, trying without:", reason)
+                    player.film = Object.assign({}, player.film, { url: player.film.plainUrl })
+                    mpv.loadFile(player.film.url, player.resumeFilm ? Math.max(0, player.film.position - 3) : 0)
+                    return
+                }
                 console.warn("Playback failed:", reason, player.info.path)
                 mpv.stop()   // the sound may go on without the picture
                 // Why, so the card can say what to do: the drive went, the
                 // file moved, or the file itself won't play.
-                let f = library.fileState(player.itemId)
+                let f = library.fileState(player.fileId)
                 player.failedDrive = f.drive || ""
                 player.failure = f.state === "drive" || f.state === "missing" ? f.state : "decode"
                 player.hideOsd()
@@ -475,6 +551,7 @@ PlaybackOverlay {
         onSeekKey: (dir, autoRepeat, step) => player.seekKey(dir, autoRepeat, step)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
+        files: player.film ? player.film.files : []
         // A film's parts follow each other like episodes (and the after-this
         // button applies to them too).
         isEpisode: player.info.kind === "episode" || player.info.part > 0

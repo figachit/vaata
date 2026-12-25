@@ -351,6 +351,12 @@ LibraryPage {
         r.push({ label: qsTr("Find intros and credits"), defaultText: qsTr("On"), changed: function() { return settings.findIntros !== true }, reset: function() { settings.findIntros = true }, toggle: function() { return settings.findIntros },
                  detail: qsTr("Compares the sound of episodes in a season to find the intro and the credits. Works without chapters."),
                  action: function() { settings.findIntros = !settings.findIntros } })
+        r.push({ label: qsTr("Join movies split into files"), defaultText: qsTr("On"), changed: function() { return settings.joinParts !== true }, reset: function() { settings.joinParts = true }, toggle: function() { return settings.joinParts },
+                 detail: qsTr("Plays all the files as one movie, with a chapter for each part. DVD and Blu-ray discs stay separate."),
+                 action: function() { settings.joinParts = !settings.joinParts } })
+        r.push({ label: qsTr("Show copies of a movie as one"), defaultText: qsTr("On"), changed: function() { return settings.groupVersions !== true }, reset: function() { settings.groupVersions = true }, toggle: function() { return settings.groupVersions },
+                 detail: qsTr("Several files of the same movie, such as 4K and 1080p, become one title with a tile for each."),
+                 action: function() { settings.groupVersions = !settings.groupVersions } })
         r.push({ label: qsTr("Empty screen style"), defaultText: qsTr("Ripple"), changed: function() { return settings.emptyStyle !== "ripple" }, reset: function() { settings.emptyStyle = "ripple" }, adjustable: true,
                  value: function() { return settings.emptyStyle === "quiet" ? qsTr("Quiet") : qsTr("Ripple") },
                  detail: qsTr("The dot screen behind an empty library and titles with no picture. Ripple is bands of violet and blue; Quiet is soft grey-blue and calmer."),

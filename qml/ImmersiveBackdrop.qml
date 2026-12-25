@@ -74,9 +74,9 @@ Item {
         const waiting = !!c && c.framePending === true
         const front = root.flip ? b : a
         // The cover and frame are stand-ins, drawn only while there is no backdrop: another address of the same cover (a
-        // new poster size after a window resize) is no change when the backdrop itself is on screen.
-        const sameAlts = !front.noBackdrop || front.alts.join("|") === alts.join("|")
-        if (front.src === src && sameAlts && front.waiting === waiting && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
+        // new poster size after a window resize), or a frame just taken, is no change when the backdrop itself is on screen.
+        const sameStandIns = !front.noBackdrop || (front.alts.join("|") === alts.join("|") && front.waiting === waiting)
+        if (front.src === src && sameStandIns && Qt.colorEqual(front.tint, tint)) { root.announce(); return }
         const back = root.flip ? a : b
         back.tint = tint
         back.alts = alts

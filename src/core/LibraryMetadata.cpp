@@ -46,6 +46,7 @@ void Library::metaTaskDone()
         m_metaPending = 0;
         m_detailsRunning = false;
         setStatus(QString());
+        nextQuality(); // a match may have made a file one of several
         if (m_detailsAgain) {
             m_detailsAgain = false;
             QTimer::singleShot(0, this, &Library::updateDetails);
@@ -164,6 +165,7 @@ void Library::startMetadata()
         scheduleBackgroundChanged();
         if (m_metaPending == 0) {
             setStatus(QString());
+            nextQuality(); // an .nfo may have named the movie
             if (m_metaAgain) {
                 m_metaAgain = false;
                 QTimer::singleShot(0, this, &Library::startMetadata);
@@ -470,7 +472,8 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
 
 void Library::applyMovie(int id, int tmdbId, bool ok, const QJsonObject &m, bool refresh)
 {
-    const QVariantMap r = m_db.row("SELECT path, locked, poster, poster_path, art_locked FROM items WHERE id=?", {id});
+    const QVariantMap r
+        = m_db.row("SELECT path, locked, poster, poster_path, art_locked, refreshed_at FROM items WHERE id=?", {id});
     if (ok && !r.isEmpty()) {
         const QString title = m.value("title").toString();
         const int year = yearOf(m.value("release_date").toString()).toInt();
@@ -502,6 +505,8 @@ void Library::applyMovie(int id, int tmdbId, bool ok, const QJsonObject &m, bool
         m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {QDateTime::currentSecsSinceEpoch(), id});
         if (refresh)
             scheduleBackgroundChanged();
+        else
+            joinMovie(id, r.value("refreshed_at").toLongLong() == 0);
     } else if (!refresh && tmdbNotFound(m)) {
         // An id TMDB doesn't know (from an NFO): left for Identify, not looked up on every scan.
         m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});

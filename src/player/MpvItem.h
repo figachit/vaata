@@ -22,6 +22,10 @@ class MpvItem : public QQuickFramebufferObject {
     Q_PROPERTY(bool seeking READ seeking NOTIFY seekingChanged)
     Q_PROPERTY(bool eof READ eof NOTIFY eofChanged)
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
+    // A film split over files, joined: each file's own tracks (empty when they are alike) and which file plays, so that
+    // `tracks` names what is heard now.
+    Q_PROPERTY(QVariantList fileTracks MEMBER m_fileTracks WRITE setFileTracks NOTIFY tracksChanged)
+    Q_PROPERTY(int fileIndex MEMBER m_fileIndex WRITE setFileIndex NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
     Q_PROPERTY(int chapter READ chapter NOTIFY chapterChanged)
     Q_PROPERTY(QString sid READ sid NOTIFY sidChanged)
@@ -42,7 +46,9 @@ public:
     bool buffering() const { return m_buffering; }
     bool seeking() const { return m_seeking; }
     bool eof() const { return m_eof; }
-    QVariantList tracks() const { return m_tracks; }
+    QVariantList tracks() const;
+    void setFileTracks(const QVariantList &tracks);
+    void setFileIndex(int index);
     QVariantList chapters() const { return m_chapters; }
     int chapter() const { return m_chapter; }
     QString sid() const { return m_sid; }
@@ -114,6 +120,8 @@ private:
     bool m_eof = false;
     bool m_loaded = false; // the file's tracks are picked: from file-loaded until the next file starts or this one ends
     QVariantList m_tracks;
+    QVariantList m_fileTracks;
+    int m_fileIndex = 0;
     QVariantList m_chapters;
     int m_chapter = -1;
     QString m_sid;

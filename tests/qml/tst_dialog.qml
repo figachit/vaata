@@ -51,6 +51,29 @@ TestCase {
         const l = make([act("Update the whole library now"), act("Do not update, keep what I have")])
         compare(l.mode, "stack")
     }
+    // More choices than fit (a movie with a dozen versions): the list stays inside, and follows the focus to its end.
+    function test_aLongListScrollsWithTheFocus() {
+        const many = []
+        for (let i = 0; i < 14; ++i) many.push(act("Version " + i))
+        const l = make(many, { maxHeight: 300 })
+        compare(l.height, 300)
+        l.focusFirst()
+        for (let i = 0; i < 13; ++i) keyClick(Qt.Key_Down)
+        compare(l.currentIndex, 13)
+        tryVerify(function() {
+            const y = l.currentItem ? l.currentItem.mapToItem(l, 0, 0).y : -1
+            return y >= 0 && y + l.currentItem.height <= l.height + 1
+        })
+        const few = make([act("a"), act("b"), act("c")], { maxHeight: 300 })
+        verify(few.height < 300)
+        verify(!few.interactive)
+    }
+    function test_aLongLabelStaysInItsButton() {
+        const l = make([act("One"), act("Two"), act("1080p " + "very long name ".repeat(20))])
+        tryVerify(function() { return item(l, 2) !== null })
+        verify(item(l, 2).labelWidth <= item(l, 2).width - 2 * item(l, 2).sidePadding)
+        verify(Math.abs(item(l, 0).labelWidth - (item(l, 0).implicitWidth - 2 * item(l, 0).sidePadding)) < 1, "a short one is whole")
+    }
     function test_focusStartsOnTheFirstSafeAction() {
         const l = make([act("Remove", { danger: true }), act("Cancel")])
         compare(l.firstFocus, 1)

@@ -7,7 +7,7 @@
 // Schema upgrades and the write counter the card caches rely on.
 class TstDatabase : public QObject {
     Q_OBJECT
-    static constexpr int kLatest = 15; // the last step(N) in Database::migrate()
+    static constexpr int kLatest = 16; // the last step(N) in Database::migrate()
     QTemporaryDir m_dir;
 
     QString path(const char *name) const { return m_dir.filePath(QLatin1String(name)); }
@@ -54,6 +54,24 @@ private slots:
         Database db;
         QVERIFY(db.open(path("redo.db")));
         QCOMPARE(db.scalar("PRAGMA user_version").toInt(), kLatest);
+    }
+
+    // The step for a movie's versions, on a library from before it.
+    void versionsStepKeepsTheLibrary()
+    {
+        {
+            Database db;
+            QVERIFY(db.open(path("v15.db")));
+            db.write("INSERT INTO items(path, kind, watched, position) VALUES('/a.mkv', 'movie', 1, 42)");
+            for (const char *column : {"video_width", "video_height", "hdr", "bitrate", "quality_checked"})
+                db.exec(QStringLiteral("ALTER TABLE items DROP COLUMN %1").arg(QLatin1String(column)));
+            db.exec("PRAGMA user_version = 15");
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("vaata"));
+        Database db;
+        QVERIFY(db.open(path("v15.db")));
+        QCOMPARE(db.scalar("PRAGMA user_version").toInt(), kLatest);
+        QCOMPARE(db.scalar("SELECT position FROM items WHERE watched=1 AND quality_checked=0 AND video_width=0").toInt(), 42);
     }
 
     void writesCountOnlyChanges()

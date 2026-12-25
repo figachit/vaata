@@ -1,6 +1,8 @@
 #include "FilenameParser.h"
 
+#include <QCoreApplication>
 #include <QDate>
+#include <QMap>
 #include <QRegularExpression>
 #include <QSet>
 
@@ -413,6 +415,47 @@ ParsedName parse(const QString &rawName, bool movie)
     if (movie)
         out.title.remove(first);
     return out;
+}
+
+QString edition(const QString &fileName, const QString &folderName)
+{
+    static const QRegularExpression plex(R"(\{edition-([^\}]+)\})", QRegularExpression::CaseInsensitiveOption);
+    static const QList<QPair<QRegularExpression, const char *>> cuts = [] {
+        QList<QPair<QRegularExpression, const char *>> out;
+        for (const auto &[pattern, name] :
+             {std::pair{R"(extended)", QT_TRANSLATE_NOOP("FilenameParser", "Extended")},
+              std::pair{R"(director['\x{2019}]?s[\s]cut)", QT_TRANSLATE_NOOP("FilenameParser", "Director's Cut")},
+              std::pair{R"(final\scut)", QT_TRANSLATE_NOOP("FilenameParser", "Final Cut")},
+              std::pair{R"(theatrical)", QT_TRANSLATE_NOOP("FilenameParser", "Theatrical")},
+              std::pair{R"(unrated)", QT_TRANSLATE_NOOP("FilenameParser", "Unrated")},
+              std::pair{R"(uncut)", QT_TRANSLATE_NOOP("FilenameParser", "Uncut")},
+              std::pair{R"(special\sedition)", QT_TRANSLATE_NOOP("FilenameParser", "Special Edition")},
+              std::pair{R"(remastered)", QT_TRANSLATE_NOOP("FilenameParser", "Remastered")},
+              std::pair{R"(imax)", QT_TRANSLATE_NOOP("FilenameParser", "IMAX")}})
+            out.append(
+                {QRegularExpression(QStringLiteral(R"((?<![\p{L}\p{N}])(?:%1)(?![\p{L}\p{N}]))").arg(QLatin1String(pattern)),
+                                    QRegularExpression::CaseInsensitiveOption),
+                 name});
+        return out;
+    }();
+    for (const QString &name : {fileName, folderName}) {
+        if (const auto m = plex.match(name); m.hasMatch())
+            return m.captured(1).trimmed();
+        // What follows the title: the year ends it, else what the parser took for it.
+        const QString s = separated(name);
+        const ParsedName p = parse(name, true);
+        const QString last = p.year > 0 ? QString::number(p.year) : p.title;
+        const qsizetype at = last.isEmpty() ? -1 : p.year > 0 ? s.lastIndexOf(last) : s.indexOf(last, 0, Qt::CaseInsensitive);
+        if (at < 0)
+            continue;
+        QMap<qsizetype, QString> found; // in the order of the name
+        for (const auto &[re, cut] : cuts)
+            if (const auto m = re.match(s, at + last.size()); m.hasMatch())
+                found.insert(m.capturedStart(), QCoreApplication::translate("FilenameParser", cut));
+        if (!found.isEmpty())
+            return QStringList(found.cbegin(), found.cend()).join(QLatin1Char(' '));
+    }
+    return {};
 }
 
 } // namespace FilenameParser

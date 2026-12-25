@@ -42,13 +42,15 @@ FocusList {
         readonly property real fraction: !isPlaying || chapterEnd <= modelData.time ? 0
             : Math.max(0, Math.min(1, (chapterList.overlay.mpv.position - modelData.time) / (chapterEnd - modelData.time)))
         property string thumb: ""
+        readonly property var file: chapterList.overlay.fileAt(modelData.time + 0.5)   // mpv rounds a part's start
+        readonly property real fileTime: Math.max(0, modelData.time - file.start)
         width: Theme.px(220)
         height: chapterList.height
-        Component.onCompleted: thumb = library.chapterThumb(chapterList.overlay.videoPath, modelData.time)
+        Component.onCompleted: thumb = library.chapterThumb(file.path, fileTime)
         Connections {
             target: library
             function onChapterThumbReady(path, seconds, url) {
-                if (path === chapterList.overlay.videoPath && Math.abs(seconds - chapterTile.modelData.time) < 0.5) chapterTile.thumb = url
+                if (path === chapterTile.file.path && Math.abs(seconds - chapterTile.fileTime) < 0.5) chapterTile.thumb = url
             }
         }
         Rectangle {

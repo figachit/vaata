@@ -206,6 +206,14 @@ bool Database::migrate()
                   "ALTER TABLE items ADD COLUMN credits_votes INT DEFAULT -1",
                   "ALTER TABLE items ADD COLUMN segments_version INT DEFAULT 0"}))
         return false;
+    // v16: the quality of a file that is one of a movie's versions. quality_checked: 0 not read yet, 1 read, 2 can't be read.
+    if (version < 16
+        && !step(16,
+                 {"ALTER TABLE items ADD COLUMN video_width INT DEFAULT 0",
+                  "ALTER TABLE items ADD COLUMN video_height INT DEFAULT 0", "ALTER TABLE items ADD COLUMN hdr INT DEFAULT 0",
+                  "ALTER TABLE items ADD COLUMN bitrate INT DEFAULT 0",
+                  "ALTER TABLE items ADD COLUMN quality_checked INT DEFAULT 0"}))
+        return false;
     return true;
 }
 

@@ -126,6 +126,34 @@ QVariantMap MediaProbe::probe(const QString &path)
     return out;
 }
 
+QVariantList MediaProbe::tracks(const QString &path)
+{
+    QVariantList out;
+    AVFormatContext *ctx = nullptr;
+    if (avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, nullptr) < 0)
+        return out;
+    ctx->max_analyze_duration = 2 * AV_TIME_BASE;
+    avformat_find_stream_info(ctx, nullptr); // without it, still what the headers say
+    for (unsigned i = 0; i < ctx->nb_streams; ++i) {
+        const AVStream *s = ctx->streams[i];
+        const AVCodecParameters *p = s->codecpar;
+        const bool audio = p->codec_type == AVMEDIA_TYPE_AUDIO;
+        if (!audio && p->codec_type != AVMEDIA_TYPE_SUBTITLE)
+            continue;
+        QVariantMap t{{"type", audio ? QStringLiteral("audio") : QStringLiteral("sub")},
+                      {"lang", tag(s, "language")},
+                      {"title", tag(s, "title")},
+                      {"codec", QString::fromLatin1(avcodec_get_name(p->codec_id))},
+                      {"default", (s->disposition & AV_DISPOSITION_DEFAULT) != 0},
+                      {"forced", (s->disposition & AV_DISPOSITION_FORCED) != 0}};
+        if (audio)
+            t["demux-channel-count"] = p->ch_layout.nb_channels;
+        out.append(t);
+    }
+    avformat_close_input(&ctx);
+    return out;
+}
+
 double MediaProbe::duration(const QString &path)
 {
     AVFormatContext *ctx = nullptr;

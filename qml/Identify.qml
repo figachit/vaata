@@ -5,6 +5,8 @@ import QtQuick
 LibraryPage {
     id: page
     property string type: "movie"
+    property bool onlyVersion: false   // of a movie in several versions, just this file
+    readonly property string target: onlyVersion ? "version" : type
     property int itemId: 0
     property string initialQuery: ""
     property var results: []
@@ -52,7 +54,7 @@ LibraryPage {
             app.toast(qsTr("Type a title first"))
             return
         }
-        library.setManualTitle(page.type, page.itemId, page.parsed.title, page.parsed.year)
+        library.setManualTitle(page.target, page.itemId, page.parsed.title, page.parsed.year)
         app.toast(qsTr("Title saved"))
         app.back()
     }
@@ -399,7 +401,7 @@ LibraryPage {
             app.openDetails("show", showId)
             return
         }
-        library.applyMatch(type, itemId, r.tmdbId)
+        library.applyMatch(target, itemId, r.tmdbId)
         sounds.play("success")
         app.toast(qsTr("Matched to “%1”").arg(r.title))
         app.back()

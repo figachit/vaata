@@ -34,9 +34,17 @@ ListView {
     readonly property real sideMargin: mode === "single" ? Math.max(0, Theme.even((width - singleWidth) / 2)) : 0
     leftMargin: sideMargin
     rightMargin: sideMargin
-    height: mode === "stack" ? contentHeight : Theme.controlH
+    property real maxHeight: Infinity   // a longer stack scrolls, following the focus
+    readonly property bool overflows: mode === "stack" && contentHeight > maxHeight
+    height: mode === "stack" ? Math.min(contentHeight, maxHeight) : Theme.controlH
+    clip: overflows
+    highlightMoveDuration: Theme.move(Theme.dur.cursorWide)
+    highlightMoveVelocity: -1
+    layer.enabled: edges.active
+    layer.effect: edges.effect
+    EdgeMask { id: edges; view: list.overflows ? list : null; vertical: true }
     spacing: mode === "stack" ? Theme.pad(10) : Theme.pad(12)
-    interactive: false
+    interactive: overflows
     keyNavigationEnabled: true
     keyNavigationWraps: mode === "stack"
     model: list.actions
@@ -48,6 +56,7 @@ ListView {
         property real progress: 0
         width: list.mode === "stack" ? list.width : list.mode === "row" ? Theme.even(Math.floor((list.width - list.spacing) / 2)) : list.singleWidth
         text: modelData.text
+        maxLabelWidth: width - 2 * sidePadding
         readonly property bool main: modelData.primary !== undefined ? modelData.primary : !list.plain && index === 0
         tone: modelData.danger === true ? "danger" : (activeFocus || selected) && main ? "accent" : "neutral"
         selected: list.highlighted === index

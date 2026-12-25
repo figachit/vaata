@@ -16,10 +16,14 @@ spec.loader.exec_module(library)
 
 class TestLibrary(unittest.TestCase):
     def test_every_film_has_its_length(self):
-        films = {**library.MOVIES, **library.MIXED, **library.FRAMING}
+        films = {**library.MOVIES, **library.MIXED, **library.FRAMING, **library.VERSIONS, **library.SECOND_DRIVE}
         missing = [name for name, extra in films.items()
                    if "Season" not in name and "Home Videos" not in name and not extra.get("minutes")]
         self.assertEqual(missing, [])
+
+    def test_every_versions_folder_says_which_movie_it_is(self):
+        folders = {name.split("/")[0] for name in {**library.VERSIONS, **library.SECOND_DRIVE} if "/" in name}
+        self.assertEqual(folders, set(library.VERSION_NFO))
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg")
     def test_two_hours_in_a_small_file(self):

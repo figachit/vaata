@@ -82,7 +82,12 @@ public:
     Q_INVOKABLE void setFill(int itemId, bool fill);
     Q_INVOKABLE int nextEpisode(int itemId);
     Q_INVOKABLE int prevEpisode(int itemId);
+    // `itemId`: the film's own id for one in parts that plays as one (playInfo "joined"); `position` is then in the whole film.
     Q_INVOKABLE bool saveProgress(int itemId, double position, double duration);
+    // What to open for such a film; joinedReady follows. Its files are looked at in the background.
+    Q_INVOKABLE void requestJoined(int itemId);
+    // The track chosen in one of its files, in another (JoinedFilm::sameTrack); `files`: joinedReady's "tracks".
+    Q_INVOKABLE static QString sameTrack(const QVariantList &files, const QString &type, int from, int to, const QString &id);
     // Seconds played (not position). Under 30 s is ignored.
     Q_INVOKABLE void recordSession(int itemId, double seconds, bool completed);
     // Since a time (0 = ever). Keys: moviesPlayed, moviesMarked, episodesPlayed, episodesMarked, showsPlayed,
@@ -110,7 +115,10 @@ public:
     static QString driveRoot(const QString &path);
     // The drive's mount folder is gone, or there but empty: an unplugged drive, or a network share that is not mounted (its mount point stays behind as an empty folder).
     static bool driveAway(const QString &root);
-    // {paths, files, bytes}.
+    // {paths, files, bytes, versions: the copies these are, away: copies on drives that are not connected, which stay,
+    // linked: another version is the same file by another path, so this one can't be deleted alone, choices: the versions, as
+    // on the movie's page, with the hidden ones}.
+    // type: "movie" is every copy of it, "version" the one with this file.
     Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
     // Black borders inside the video, measured in the background; answers with cropFound.
     Q_INVOKABLE void requestCrop(int itemId);
@@ -121,7 +129,9 @@ public:
     Q_INVOKABLE void requestFileInfo(int itemId);
     // Removes for good. Scans skip its paths until Settings → Removed titles restores them.
     // deleteFiles also deletes from disk. False if a file could not be deleted; the title is kept.
-    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool deleteFiles);
+    // confirmed: the paths the user said yes to (removalInfo's). Without them, or when they are others by now, nothing is
+    // deleted.
+    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool deleteFiles, const QStringList &confirmed = {});
     // The next scan picks it up again.
     Q_INVOKABLE void restorePath(const QString &path);
     // Empty category means automatic.
@@ -221,6 +231,8 @@ signals:
     void cacheBytesChanged();
     void tmdbKeyStatusChanged();
     void playingChanged();
+    // A frame asked for with requestFrame is there, "" when none could be taken. revisionChanged follows after the last one.
+    void frameTaken(int itemId, const QString &url);
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
     // error is "" when the picture was copied and is in use.
@@ -244,6 +256,9 @@ signals:
     void cropFound(int itemId, const QString &crop);
     // {introStart, introEnd, creditsStart, creditsEnd} in seconds, -1 where none was found.
     void segmentsFound(int itemId, const QVariantMap &found);
+    // {url, plainUrl (without the subtitle files), position (where it was left), files: [{id, path, start}], tracks (each file's
+    // own, only when they differ)}. No url: none of its files can be read.
+    void joinedReady(int itemId, const QVariantMap &film);
 
 private:
     // artworkOptions, once the pictures on disk are known.
@@ -294,6 +309,9 @@ private:
     bool stillSearching(const FilmSearch &search);
     // Reads the lengths of the files whose film is known, one at a time and not while a film plays.
     void nextLength();
+    // Reads the quality of the files that are versions of a movie, one at a time and not while a film plays; those of
+    // `firstId`'s movie first.
+    void nextQuality(int firstId = 0);
     // Queries tried in turn: with and without the year, alternate titles, parsed names, transliterations.
     QList<QPair<QString, int>> matchQueries(const QString &title, int year, const QStringList &rawNames) const;
     // The first query to score MatchScore::kAccept wins. knownYear still counts for a year off by one.
@@ -341,6 +359,7 @@ private:
     int showIdOf(const QString &type, int id);
     bool isLibraryRoot(const QString &dir) const;
     QPair<QString, int> artTarget(const QString &type, int id);
+    void dropOwnCopies(const QString &table, const QList<int> &rows, const QString &kind = {});
     // Next episodes of shows in progress, most recent first.
     QList<QPair<qint64, QVariantMap>> nextUp(const QSet<int> &excludeShows);
     // Empty when there is none.
@@ -410,6 +429,11 @@ private:
     QVariantMap filmDetails(int id);
     QVariantList partTiles(const QList<QVariantMap> &rows, const QVariantMap &film);
     static QVariantMap partToPlay(const QList<QVariantMap> &rows);
+    // The parts of a film that plays as one, in order; empty for anything else (the setting is off, or a part is a disc).
+    QList<QVariantMap> joinedRows(int itemId);
+    bool playsJoined(const QList<QVariantMap> &rows) const;
+    static double joinedPosition(const QList<QVariantMap> &rows);
+    bool saveJoinedProgress(const QList<QVariantMap> &rows, double position, double duration);
     QVariantMap showDetails(const QString &type, int id);
     QVariantList seasonTabs(int showId, const QVariantMap &show);
     QVariantMap episodeToPlay(int episodeId, int showId);
@@ -424,15 +448,67 @@ private:
         QHash<int, QList<int>> groups;
         quint64 writes = ~quint64(0);
     } m_parts;
-    void dropOwnCopies(const QString &table, const QList<int> &rows, const QString &kind = {});
+    // One of a movie's versions: its file, or files when it is split; and what is saved for them (see movieOf).
+    struct Copy {
+        QList<int> ids;
+        QList<QVariantMap> rows;
+    };
+    // The files with one TMDB id. Copies on a drive that is away are known by their ids only.
+    struct Movie {
+        QList<Copy> shown, hidden;
+        QList<int> away;
+        bool watched = false, favorite = false; // any copy's
+    };
+    // Null for a film with one copy, and when versions aren't grouped. Valid until the next write.
+    const Movie *movieOf(int id);
+    // The copies to show, by age: the visible ones, else the hidden ones. Just this film when it has no other.
+    QList<Copy> movieCopies(int id);
+    // Every file of the movie, also hidden and away.
+    QList<int> movieIds(int id);
+    // The file that stands for the movie on its card.
+    int leadOf(int id);
+    // Of the copies that are here. Empty: none was played, or there is only one.
+    QList<int> copyPlayedLast(int id);
+    // What Play starts: the copy played last while it is under way, else the best one.
+    QList<int> copyToPlay(int id);
+    QList<Copy> bestFirst(QList<Copy> copies);
+    // For SQL: "1,2,3".
+    QString titleIds(const QString &type, int id);
+    void addMovieState(QVariantMap &card, int id);
+    // {quality: "4K HDR", edition: "Extended", code: both, or the file's name when neither is known}.
+    static QVariantMap versionName(const QList<QVariantMap> &rows);
+    // The tiles of a movie's versions, the best first.
+    QVariantList versionTiles(const QList<Copy> &copies, const QVariantMap &film);
+    void shareWatched(int id);
+    // first: its first match, not one looked up again.
+    void joinMovie(int id, bool first);
+    // One copy turns out to be another movie: what it only had through the others stays with them.
+    void leaveMovie(int id);
+    QString artRows(const QString &type, int row);
+    QStringList moviePaths(const QList<Copy> &copies);
+    void keepMarks(const QList<int> &going);
+    void forgetItems(const QList<int> &items);
+    // How many movies these files are, without the ones that have another copy here.
+    int moviesWithout(const QList<int> &items);
+    struct FilmProgress {
+        bool watched = false, resumable = false;
+        double progress = 0;
+    };
+    static FilmProgress filmProgress(const QList<QVariantMap> &rows);
+    struct MovieCache {
+        QList<Movie> list;
+        QHash<int, qsizetype> index; // item id -> position in list
+        quint64 writes = ~quint64(0);
+    } m_movies;
     int m_metaPending = 0;
     QString m_tmdbKeyStatus = "none";
     int m_verifySerial = 0;
-    // One file at a time.
     QString m_framesDir;
     QString m_imagesDir;
+    QVariantList m_joined; // the files of the film joined last (joinedReady "files")
     QString m_artworkDir; // pictures the user chose, kept with the library (not a cache)
     QString m_previewsDir;
+    // One file at a time.
     QThreadPool m_framePool;
     // What requestSegments still has to look for in one episode, one part at a time (the intro first).
     struct SegmentJob {
@@ -470,6 +546,9 @@ private:
     };
     QList<LengthCheckJob> m_lengthJobs;
     bool m_readingLength = false;
+    bool m_readingQuality = false;
+    int m_qualityFirst = 0; // the movie whose page is open
+    QSet<int> m_qualityTried; // tried again after a scan: the drive just went, or the disk was full
     bool m_metaAgain = false; // startMetadata() came in while a pass ran
     bool m_localLookup = false;
     bool m_detailsRunning = false; // updateDetails() started and its lookups have not all answered

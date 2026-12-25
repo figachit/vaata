@@ -32,7 +32,7 @@ Modal {
         horizontalAlignment: Text.AlignHCenter
         lineHeight: 1.25
         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-        maximumLineCount: 6
+        maximumLineCount: 12
         elide: Text.ElideRight
     }
     signal picked(var action)
@@ -97,6 +97,9 @@ Modal {
         width: root.innerWidth
         anchors.bottom: parent.bottom
         anchors.bottomMargin: root.inset
+        // What the text leaves of the screen, but never less than a few rows.
+        maxHeight: Math.max(Theme.controlH * 3, root.height - Theme.px(48) - 2 * root.inset - head.height - root.section
+                                                - (root.bodyHeight > 0 ? root.section + Theme.controlH * 2 : 0))
         actions: root.actions
         plain: root.plain
         onPicked: (a) => root.picked(a)

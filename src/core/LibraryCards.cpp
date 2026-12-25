@@ -19,6 +19,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
+#include <QLocale>
 #include <QScreen>
 #include <QSqlRecord>
 #include <QStandardPaths>
@@ -403,9 +404,12 @@ QStringList Library::screenSaverBackdrops(int max)
                       {max});
     std::shuffle(rows.begin(), rows.end(), *QRandomGenerator::global());
     QStringList out;
-    for (const QVariant &v : rows.mid(0, max)) {
+    // The versions of a movie share one backdrop: it comes up once.
+    for (const QVariant &v : std::as_const(rows)) {
         const QVariantMap r = v.toMap();
-        out.append(artOf(r.value("tbl").toString(), r, "fanart"));
+        const QString art = artOf(r.value("tbl").toString(), r, "fanart");
+        if (out.size() < max && !out.contains(art))
+            out.append(art);
     }
     return out;
 }
@@ -426,7 +430,7 @@ void Library::takeRows(const QString &sql, int max, const std::function<bool(con
 // One tile per film, unless it is in the row already.
 QVariantMap Library::filmTile(FeaturedRow &row, int itemId)
 {
-    const int lead = filmParts(itemId).constFirst();
+    const int lead = leadOf(itemId);
     if (row.movies.contains(lead))
         return {};
     row.movies.insert(lead);
@@ -445,6 +449,10 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                  QVariantMap c;
                  if (r.value("kind") == "movie") {
                      if (played <= r.value("featured_off").toLongLong())
+                         return false;
+                     // Finished in another copy since, or another copy is under way: that one speaks for the movie.
+                     const QList<int> last = copyPlayedLast(r.value("id").toInt());
+                     if (!last.isEmpty() && !last.contains(r.value("id").toInt()))
                          return false;
                      // A film in parts: one tile, whichever part is under way.
                      c = filmTile(row, r.value("id").toInt());
@@ -494,6 +502,9 @@ void Library::addRecentTiles(FeaturedRow &row, int max)
              "ORDER BY MAX(added_at, new_since) DESC",
              max, [&](const QVariantMap &r) {
                  if (arrived(r) <= r.value("featured_off").toLongLong())
+                     return false;
+                 // Another copy of a movie doesn't make it new.
+                 if (!movieCopies(r.value("id").toInt()).constFirst().ids.contains(r.value("id").toInt()))
                      return false;
                  const QVariantMap c = filmTile(row, r.value("id").toInt());
                  if (c.isEmpty() || c.value("watched").toBool())
@@ -557,28 +568,38 @@ QList<int> Library::filmParts(int id)
     return partGroups().value(id, {id});
 }
 
+// Through the whole film: finished parts count whole.
+Library::FilmProgress Library::filmProgress(const QList<QVariantMap> &rows)
+{
+    FilmProgress out{true};
+    double done = 0;
+    for (const QVariantMap &r : rows) {
+        const bool watched = r.value("watched").toBool();
+        out.watched &= watched;
+        out.resumable |= r.value("position").toDouble() > 30;
+        done += watched ? 1.0 : progressOf(r);
+    }
+    out.progress = rows.size() == 1 ? progressOf(rows.first()) : out.watched || done <= 0 ? 0.0 : done / double(rows.size());
+    return out;
+}
+
 QVariantMap Library::filmCardFromRows(const QList<QVariantMap> &rows, bool brief)
 {
     QVariantMap c = movieCard(rows.first(), brief);
-    if (rows.size() < 2)
+    // (In several copies, how one of them is split says nothing about the movie: see addMovieState.)
+    if (rows.size() < 2 || movieCopies(rows.first().value("id").toInt()).size() > 1)
         return c;
-    // Progress through the whole film: finished parts count whole.
-    double done = 0;
-    bool all = true, any = false;
+    const FilmProgress p = filmProgress(rows);
     int minutes = 0;
-    for (const QVariantMap &r : rows) {
-        const bool watched = r.value("watched").toBool();
-        const double pos = r.value("position").toDouble();
-        all &= watched;
-        any |= pos > 30;
-        done += watched ? 1.0 : progressOf(r);
+    for (const QVariantMap &r : rows)
         minutes += minutesOf(r);
-    }
-    c["watched"] = all;
-    c["progress"] = all || done <= 0 ? 0.0 : done / rows.size();
-    c["resumable"] = any;
+    c["watched"] = p.watched;
+    c["progress"] = p.progress;
+    c["resumable"] = p.resumable;
     c["parts"] = int(rows.size());
     c["runtimeMin"] = minutes;
+    if (playsJoined(rows))
+        return c; // one movie to the viewer: nothing about parts
     QStringList sub;
     if (c.value("year").toInt() > 0)
         sub << QString::number(c.value("year").toInt());
@@ -593,7 +614,11 @@ QVariantMap Library::filmCard(int id, bool brief)
     for (const int pid : filmParts(id))
         if (const QVariantMap r = m_db.row("SELECT * FROM items WHERE id=?", {pid}); !r.isEmpty())
             rows.append(r);
-    return rows.isEmpty() ? QVariantMap() : filmCardFromRows(rows, brief);
+    if (rows.isEmpty())
+        return {};
+    QVariantMap c = filmCardFromRows(rows, brief);
+    addMovieState(c, id);
+    return c;
 }
 
 const QVariantList &Library::allCards(bool hiddenOnly)
@@ -628,12 +653,28 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         const auto g = groups.constFind(r.value("id").toInt());
         if (g != groups.constEnd() && g->first() != r.value("id").toInt())
             continue;
+        // A movie in several copies is the card of the first one. A version hidden on its own has its own.
+        const Movie *movie = movieOf(r.value("id").toInt());
+        const bool oneVersion = hiddenOnly && movie && !movie->shown.isEmpty();
+        if (!oneVersion && leadOf(r.value("id").toInt()) != r.value("id").toInt())
+            continue;
         QList<QVariantMap> rows{r};
         if (g != groups.constEnd())
             for (qsizetype i = 1; i < g->size(); ++i)
                 if (rowById.contains(g->at(i)))
                     rows.append(rowById.value(g->at(i)));
         QVariantMap c = filmCardFromRows(rows, true);
+        if (oneVersion) {
+            qint64 bytes = 0;
+            for (const QVariantMap &file : std::as_const(rows))
+                bytes += file.value("size").toLongLong();
+            c["version"] = true;
+            c["code"] = versionName(rows).value("code");
+            c["subtitle"] = QStringLiteral("%1 · %2").arg(
+                c.value("code").toString(), QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat));
+        } else {
+            addMovieState(c, r.value("id").toInt());
+        }
         // Other: in an Other folder, or unidentified and not named like a film (see looksLikeHomeVideo). A movie the user made is not Other.
         const bool homeVideo = r.value("tmdb_id").toInt() <= 0 && !r.value("locked").toBool()
             && r.value("kind_lock").toString().isEmpty() && [&]() {
@@ -739,9 +780,13 @@ QVariantMap Library::details(const QString &type, int id)
 }
 
 // A film's page. For a film in parts, the first part's row, with the parts listed and Play on the part under way.
+// Of a movie in several copies, the first one's row, with Play on the copy that comes next.
 QVariantMap Library::filmDetails(int id)
 {
-    const QList<int> partIds = filmParts(id);
+    const QList<Copy> copies = movieCopies(id);
+    if (copies.size() > 1)
+        nextQuality(id);
+    const QList<int> partIds = copies.first().ids;
     id = partIds.first();
     QHash<int, QVariantMap> partRows;
     for (const QVariant &v : m_db.rows("SELECT * FROM items WHERE id IN (" + partList(id) + ")"))
@@ -754,12 +799,27 @@ QVariantMap Library::filmDetails(int id)
         if (partRows.contains(pid))
             rows.append(partRows.value(pid));
     QVariantMap d = filmCardFromRows(rows, false);
+    addMovieState(d, id);
     d.insert("overview", r.value("overview").toString());
     d["path"] = r.value("path");
     d["runtimeText"] = runtimeText(r.value("runtime").toInt());
     d["matched"] = r.value("meta_state").toInt() == MetaDone && r.value("tmdb_id").toInt() > 0;
-    QVariantMap play = r;
-    if (rows.size() > 1) {
+    if (copies.size() > 1) {
+        d["versions"] = versionTiles(copies, d);
+        id = copyToPlay(id).constFirst();
+        d["playTile"] = id; // a copy split into parts plays one of them
+        rows.clear();
+        for (const int pid : filmParts(id))
+            rows.append(m_db.row("SELECT * FROM items WHERE id=?", {pid}));
+    }
+    QVariantMap play = rows.first();
+    if (const QList<QVariantMap> joined = joinedRows(id); !joined.isEmpty()) {
+        // One video to the viewer: its place counts from the start of the film.
+        play["position"] = joinedPosition(joined);
+        play["duration"] = playInfo(id).value("duration");
+    } else if (copies.size() > 1) {
+        play = partToPlay(rows);
+    } else if (rows.size() > 1) {
         d["parts"] = partTiles(rows, d);
         play = partToPlay(rows);
         d["playLabel"] = tr("Part %1").arg(play.value("part").toInt());

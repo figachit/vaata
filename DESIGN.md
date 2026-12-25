@@ -497,6 +497,32 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **No wrong skips before many misses:** an intro found by only one compared episode shows the button but is never
   skipped automatically; credits found that way don't move Up next.
 
+### Films split over files
+
+- **They play as one movie** (one Play button, one time, one place to resume), with the parts as chapters on the seek bar
+  instead of tiles on the movie's page. The file name in the player's top bar follows the part on screen. mpv joins the
+  files into one timeline. Discs can't be joined and keep their part tiles.
+- **Nothing on the page says it is in parts** (no "2 parts" beside the year).
+- **The chosen audio and subtitles stay the same in every part**, by language and title, also when the files list their
+  tracks in another order. A part without that language plays its first audio track and no subtitles.
+- **It is a switch in Experiments**, on by default; off, the parts are tiles again and play one after another.
+
+### Copies of a movie
+
+- **Files with the same TMDB match are one movie** (4K and 1080p, other cuts, on any drive), with a tile for each on its
+  page, the best quality first. Without a match they stay apart: a name alone could join two films.
+- **A tile shows a frame of its file**, with the quality and size under it ("1080p · 14.0 GB"), then the length and the cut
+  ("2h 31m · Extended"): a long cut can't push the size out. No drive: it doesn't help to choose. The list of what to delete
+  names it. Until the frame is there the tile shimmers; it never shows the movie's backdrop first and then switches. The
+  same goes for episodes and parts without a still. Only a file no frame can be taken from shows the backdrop.
+- **Each file has its own progress**, never shared, and the bar is only on the files that were started. The Play button
+  follows the file played last; when that one is finished, or none was started, it plays the best.
+- **Finishing any file marks the movie watched**; the others keep their progress. The tiles never dim.
+- **Watched, favorite, category and chosen artwork are the movie's**, on every file, also on a drive that is away.
+- **Deleting from Home asks which version**, or all; Remove takes the whole movie out and keeps the files. A single version
+  is hidden, removed or identified from its own tile.
+- **It is a switch in Experiments**, on by default; off, every file is its own title.
+
 ### Name and logo
 
 - **The app is Vaata** (Flatpak ID `io.github.figachit.Vaata`), renamed from its first name. The app icon is the
@@ -713,7 +739,8 @@ replaces one, edit its line. Newest changes are in the commit history.
   button look for both, and it reads as a key. Flat, no keycap edge. Mouse hints keep their dark chip.
 - **A window resize never flashes pictures:** the covers are asked at another size a moment after a resize (1.5 s, when the
   size step changes), and that is the same picture: the old size stays on screen until the new one is ready, and the
-  backdrop does not cross-fade or settle again for a changed cover address.
+  backdrop does not cross-fade or settle again for a changed cover address, nor when a frame was taken of a title that has
+  a backdrop.
 - **The focus ring reaches 1 px under the cover's edge:** the cover's corner mask is soft by a pixel, and without the overlap
   a thin dark line shows between the ring and the cover. The ring still shows 3 px outside.
 - **A keyboard key's label is rounded up to the next whole pixel when centred:** the measured ink is a little narrow at

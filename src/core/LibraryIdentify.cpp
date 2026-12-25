@@ -148,7 +148,7 @@ void Library::reidentifyAll()
         = QStringLiteral("(SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0 AND show_id NOT IN "
                          "(SELECT id FROM shows WHERE locked=1 AND tmdb_id=0))");
     m_db.transaction();
-    m_db.write(QLatin1String(kResetMovieSql) + "WHERE kind='movie' AND missing=0 AND NOT (locked=1 AND tmdb_id=0)");
+    m_db.write(QLatin1String(kResetMovieSql) + "WHERE kind='movie' AND missing=0 AND NOT (locked=1 AND tmdb_id<=0)");
     m_db.write(QLatin1String(kResetShowSql) + "WHERE id IN " + shows);
     m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE show_id IN " + shows);
     m_db.write("DELETE FROM seasons WHERE show_id IN " + shows);
@@ -364,19 +364,25 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
 
 void Library::applyMatch(const QString &type, int id, int tmdbId)
 {
-    if (type == "movie") {
-        const QList<int> parts = filmParts(id);
-        for (const int pid : parts) {
-            m_db.write("UPDATE items SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, pid});
-            if (pid != id)
-                refreshMetadata("movie", pid);
+    if (type == "movie" || type == "version") {
+        QList<int> files = type == "movie" ? movieIds(id) : filmParts(id);
+        if (type == "version" && m_db.scalar("SELECT tmdb_id FROM items WHERE id=?", {id}).toInt() != tmdbId)
+            leaveMovie(id);
+        files.removeOne(id);
+        files.append(id);
+        for (const int file : std::as_const(files)) {
+            m_db.write("UPDATE items SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, file});
+            if (file != id)
+                refreshMetadata("movie", file);
         }
+        refreshMetadata("movie", id);
+        return;
     } else {
         const int showId = showIdOf(type, id);
         m_db.write("UPDATE shows SET tmdb_id=?, locked=1 WHERE id=?", {tmdbId, showId});
         id = showId;
     }
-    refreshMetadata(type == "movie" ? "movie" : "show", id);
+    refreshMetadata("show", id);
 }
 
 QVariantList Library::convertToMovies(int showId, int tmdbId)
@@ -527,11 +533,16 @@ void Library::setManualTitle(const QString &type, int id, const QString &title, 
     const QString t = title.trimmed();
     if (t.isEmpty())
         return;
-    if (type == "movie") {
-        m_db.write("UPDATE items SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=0 "
+    if (type == "movie" || type == "version") {
+        if (type == "version")
+            leaveMovie(id);
+        // The files of one movie stay together under a made-up id, which no code takes for a match: those are above 0.
+        const QList<int> files = type == "movie" && movieOf(id) ? movieIds(id) : QList<int>();
+        const int own = files.isEmpty() ? 0 : -*std::min_element(files.cbegin(), files.cend());
+        m_db.write("UPDATE items SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=? "
                    "WHERE id IN ("
-                       + partList(id) + ")",
-                   {t, year, t, year, sortKey(t)});
+                       + titleIds(type, id) + ")",
+                   {t, year, t, year, sortKey(t), own});
     } else {
         const int showId = showIdOf(type, id);
         m_db.write("UPDATE shows SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=0 WHERE id=?",

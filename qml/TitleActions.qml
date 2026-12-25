@@ -11,6 +11,7 @@ Item {   // (an Item only to hold the Connections below)
         // Often after a long press: its menu still answers it.
         sounds.input()
         if (!card || card.type === "more") return
+        if (card.version) { actions.versionMenu(card); return }   // hidden on its own (Hidden titles)
         const type = card.type === "movie" ? "movie" : "show"
         const id = card.type === "episode" ? card.showId : card.id
         const d = library.details(type, id)
@@ -84,6 +85,28 @@ Item {   // (an Item only to hold the Connections below)
         app.confirm((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
     }
 
+    // One file of a movie in several versions: from its tile, or its cover in Hidden titles.
+    function versionMenu(v) {
+        sounds.input()
+        const pos = library.playInfo(v.id).position || 0
+        let list = []
+        if (pos > 30) {
+            list.push({ text: qsTr("Resume %1").arg(Theme.formatTime(pos)), action: function() { app.startPlayer(v.id, pos) } })
+            list.push({ text: qsTr("Start over"), action: function() { app.startPlayer(v.id, 0) } })
+        } else {
+            list.push({ text: qsTr("Play"), action: function() { app.startPlayer(v.id, 0) } })
+        }
+        list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(v.id) } })
+        list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify("version", v.id, v.title, 0) } })
+        list.push({ text: v.hidden ? qsTr("Unhide this version") : qsTr("Hide this version"), action: function() {
+            library.setHidden("version", v.id, !v.hidden)
+            app.toast(v.hidden ? qsTr("The %1 version is back").arg(v.code)
+                               : qsTr("The %1 version is hidden. Find it in Settings, Hidden titles.").arg(v.code))
+        } })
+        list.push({ text: qsTr("Remove this version…"), danger: true, action: function() { actions.removeVersionMenu(v) } })
+        app.confirm(v.code, v.title || "", list)
+    }
+
     // A season of a show: hold A or ☰ on its tab, or a long press. (The Favorites tab is no season.)
     function seasonMenu(showId, showTitle, season) {
         sounds.input()
@@ -127,8 +150,8 @@ Item {   // (an Item only to hold the Connections below)
                 library.refreshTitle(type, id)
                 app.toast(qsTr("Updating “%1”…").arg(d.title))
             } })
-        // A show's file: the episode Play would start.
-        const fileId = type === "movie" ? id : (d.playId || 0)
+        // A show's file: the episode Play would start; of a movie in several versions, that version.
+        const fileId = type === "movie" && !d.versions ? id : (d.playId || 0)
         if (fileId > 0)
             list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(fileId) } })
         list.push({ text: qsTr("Move to category…"), action: function() { actions.categoryMenu(type, id, d.title, d.category || "") } })
@@ -144,35 +167,76 @@ Item {   // (an Item only to hold the Connections below)
     // or with its files deleted from disk, a second prompt that is confirmed by holding A.
     function removeMenu(type, id, title) {
         const info = library.removalInfo(type, id)
-        // Don't stay on the page of a title that no longer exists.
-        const leave = function() { app.leaveTitlePage() }
+        const versions = info.choices || []
+        let list = [{ text: qsTr("Remove"), action: function() {
+            library.removeTitle(type, id, false)
+            sounds.play("remove")
+            app.toast(qsTr("“%1” removed from your library").arg(title))
+            app.leaveTitlePage()   // don't stay on the page of a title that no longer exists
+        } }]
+        // (No files: they are on a drive that isn't connected.)
+        if (info.files > 0)
+            list.push({ text: versions.length > 1 ? qsTr("Delete files…") : info.files === 1 ? qsTr("Delete the file…") : qsTr("Delete the files…"), danger: true, action: function() {
+                if (versions.length > 1) actions.whichVersionMenu(id, title, versions, info)
+                else actions.deleteMenu(type, id, title)
+            } })
+        list.push({ text: qsTr("Cancel"), action: null })
         app.confirm(qsTr("Remove “%1”?").arg(title),
-                    qsTr("It leaves your library and won't come back on its own. Your files stay on the drive. To bring it back, go to Settings, then Removed titles."), [
+                    info.versions > 1 ? qsTr("All %1 versions leave your library and won't come back on their own. Your files stay on the drives. To bring them back, go to Settings, then Removed titles.").arg(info.versions)
+                                      : qsTr("It leaves your library and won't come back on its own. Your files stay on the drive. To bring it back, go to Settings, then Removed titles."), list)
+    }
+    // Deleting the files of a movie in several versions: one of them, or all.
+    function whichVersionMenu(id, title, versions, info) {
+        app.confirm(qsTr("Delete which version?"), title, versions.map(function(v) {
+            return { text: Theme.versionChoice(v), action: function() { actions.deleteMenu("version", v.id, v.code) } }
+        }).concat([
+            { text: qsTr("All %1 versions · %2").arg(info.versions).arg(Theme.formatSize(info.bytes)), danger: true, action: function() { actions.deleteMenu("movie", id, title) } },
+            { text: qsTr("Cancel"), action: null },
+        ]), null, { plain: true })
+    }
+    // Out of the library, or deleted: only this version. The page stays, on the others.
+    function removeVersionMenu(v) {
+        app.confirm(qsTr("Remove the %1 version?").arg(v.code),
+                    qsTr("The other versions stay. The file stays on the drive too, unless you delete it. To bring it back, go to Settings, then Removed titles."), [
             { text: qsTr("Remove"), action: function() {
-                library.removeTitle(type, id, false)
+                library.removeTitle("version", v.id, false)
                 sounds.play("remove")
-                app.toast(qsTr("“%1” removed from your library").arg(title))
-                leave()
+                app.toast(qsTr("The %1 version was removed from your library").arg(v.code))
             } },
-            { text: info.files === 1 ? qsTr("Delete the file…") : qsTr("Delete the files…"), danger: true, action: function() {
-                app.confirm(qsTr("Delete “%1” for good?").arg(title),
-                            (info.files === 1 ? qsTr("Deletes 1 file (%1) for good.").arg(Theme.formatSize(info.bytes))
-                                               : qsTr("Deletes %1 files (%2) for good.").arg(info.files).arg(Theme.formatSize(info.bytes)))
-                            + "\n" + qsTr("You can't undo this."), [
-                    { text: qsTr("Cancel"), action: null },
-                    { text: qsTr("Hold to delete"), danger: true, hold: true, holdTime: 1500, action: function() {
-                        if (library.removeTitle(type, id, true)) {
-                            sounds.play("remove")
-                            app.toast(qsTr("“%1” deleted").arg(title))
-                            leave()
-                        } else {
-                            app.toast(qsTr("Couldn't delete some files of “%1”. The drive may be locked. Check it and try again.").arg(title))
-                        }
-                    } },
-                ], null, { plain: true, detailFirst: true, detail: info.paths.join("\n") })
-            } },
+            { text: library.removalInfo("version", v.id).files === 1 ? qsTr("Delete the file…") : qsTr("Delete the files…"), danger: true,
+              action: function() { actions.deleteMenu("version", v.id, v.code) } },
             { text: qsTr("Cancel"), action: null },
         ])
+    }
+    // name: the title's, or the version's ("4K HDR").
+    function deleteMenu(type, id, name) {
+        const one = type === "version"
+        const info = library.removalInfo(type, id)
+        if (info.linked) {
+            app.confirm(qsTr("The %1 version can't be deleted alone").arg(name),
+                        qsTr("Another version is the same file, found through a link in another folder. Deleting one would delete both. You can hide or remove this one, or delete all versions."),
+                        [{ text: qsTr("Close"), action: null }])
+            return
+        }
+        let message = info.files === 1 ? qsTr("Deletes 1 file (%1) for good.").arg(Theme.formatSize(info.bytes))
+                                       : qsTr("Deletes %1 files (%2) for good.").arg(info.files).arg(Theme.formatSize(info.bytes))
+        if (one) message += " " + qsTr("The other versions stay.")
+        if (info.away > 0)
+            message += "\n" + (info.away === 1 ? qsTr("1 version is on a drive that isn't connected. It stays.")
+                                               : qsTr("%1 versions are on drives that aren't connected. They stay.").arg(info.away))
+        app.confirm(one ? qsTr("Delete the %1 version for good?").arg(name) : qsTr("Delete “%1” for good?").arg(name),
+                    message + "\n" + qsTr("You can't undo this."), [
+            { text: qsTr("Cancel"), action: null },
+            { text: qsTr("Hold to delete"), danger: true, hold: true, holdTime: 1500, action: function() {
+                if (library.removeTitle(type, id, true, info.paths)) {
+                    sounds.play("remove")
+                    app.toast(one ? qsTr("The %1 version was deleted").arg(name) : qsTr("“%1” deleted").arg(name))
+                    if (!one) app.leaveTitlePage()
+                } else {
+                    app.toast(qsTr("Couldn't delete some files of “%1”. The drive may be locked. Check it and try again.").arg(name))
+                }
+            } },
+        ], null, { plain: true, detailFirst: true, detail: info.paths.join("\n") })
     }
     function categoryMenu(type, id, title, current) {
         const cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)

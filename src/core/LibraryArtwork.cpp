@@ -251,6 +251,12 @@ QPair<QString, int> Library::artTarget(const QString &type, int id)
     return {"shows", showIdOf(type, id)};
 }
 
+// For SQL: a movie's picture is for all its copies.
+QString Library::artRows(const QString &type, int row)
+{
+    return type == QLatin1String("movie") ? titleIds(type, row) : QString::number(row);
+}
+
 // The user's own copies (<table>-<id>-<kind>-<time>.jpg) of these rows go, except any a row still names: a movie's
 // copies share one picture, and a copy split off by a re-match keeps pointing at the old file. Also for rows that are
 // deleted: their ids can come back, and an old file must not be offered as the new title's.
@@ -477,25 +483,27 @@ void Library::artworkOptionsFromTmdb(const QString &table, int row, bool still, 
 void Library::setArtwork(const QString &type, int id, const QString &kind, const QString &path)
 {
     const ArtSlot slot = slotFor(artTarget(type, id), type, kind);
+    const QString rows = artRows(type, slot.row);
     if (path.isEmpty()) {
         // "None" stays none across metadata refreshes. The TMDB path goes too: a card would fetch it (artOf).
-        m_db.write(QStringLiteral("UPDATE %1 SET %2='', %2_path=NULL, art_locked=art_locked|%3 WHERE id=?")
+        m_db.write(QStringLiteral("UPDATE %1 SET %2='', %2_path=NULL, art_locked=art_locked|%3 WHERE id IN (%4)")
                        .arg(slot.table, slot.column)
-                       .arg(slot.bit),
-                   {slot.row});
+                       .arg(slot.bit)
+                       .arg(rows));
         scheduleChanged();
         return;
     }
     const QString size = slot.column == QLatin1String("poster") ? posterSize()
         : slot.column == QLatin1String("still")                 ? QStringLiteral("w780")
                                                                 : backdropSize();
-    m_images.fetch(TmdbClient::imageUrl(path, size), [this, slot, path](const QString &local) {
+    m_images.fetch(TmdbClient::imageUrl(path, size), [this, slot, path, rows](const QString &local) {
         if (local.isEmpty())
             return;
-        m_db.write(QStringLiteral("UPDATE %1 SET %2=?, %2_path=?, art_locked=art_locked|%3 WHERE id=?")
+        m_db.write(QStringLiteral("UPDATE %1 SET %2=?, %2_path=?, art_locked=art_locked|%3 WHERE id IN (%4)")
                        .arg(slot.table, slot.column)
-                       .arg(slot.bit),
-                   {local, path, slot.row});
+                       .arg(slot.bit)
+                       .arg(rows),
+                   {local, path});
         scheduleChanged();
     });
 }
@@ -503,10 +511,13 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
 void Library::useArtworkFile(const QString &type, int id, const QString &kind, const QString &file)
 {
     const ArtSlot slot = slotFor(artTarget(type, id), type, kind);
+    const QString rows = artRows(type, slot.row);
     // The file wins over the TMDB path (artOf), which stays for "Use default".
-    m_db.write(
-        QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id=?").arg(slot.table, slot.column).arg(slot.bit),
-        {file, slot.row});
+    m_db.write(QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id IN (%4)")
+                   .arg(slot.table, slot.column)
+                   .arg(slot.bit)
+                   .arg(rows),
+               {file});
     scheduleChanged();
 }
 
@@ -565,8 +576,8 @@ void Library::resetArtwork(const QString &type, int id)
     if (still)
         m_db.write("UPDATE items SET art_locked=art_locked&~4, still=NULL WHERE id=?", {row});
     else
-        m_db.write(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL, fanart_path=NULL WHERE id=?").arg(table),
-                   {row});
+        m_db.write(QStringLiteral("UPDATE %1 SET art_locked=0, poster=NULL, fanart=NULL, fanart_path=NULL WHERE id IN (%2)")
+                       .arg(table, artRows(type, row)));
     const QString src
         = m_db.scalar(QStringLiteral("SELECT %1 FROM %2 WHERE id=?").arg(show ? "dir" : "path", table), {row}).toString();
     // Off the UI thread: the user's own copies go, and the pictures next to the video are looked up again. The match stays:
@@ -582,6 +593,11 @@ void Library::resetArtwork(const QString &type, int id)
         if (!still && !folder.second.isEmpty())
             m_db.write(QStringLiteral("UPDATE %1 SET fanart=? WHERE id=? AND (art_locked&2)=0").arg(table), {folder.second, row});
         refreshTitle(still ? QStringLiteral("episode") : type, id);
+        // A movie's other copies got their pictures from this one: TMDB's again for them too.
+        if (type == QLatin1String("movie"))
+            for (const int other : movieIds(id))
+                if (other != id)
+                    refreshTitle(type, other);
         scheduleChanged();
         emit artworkReset();
     });

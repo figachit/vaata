@@ -54,8 +54,11 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
         const bool ok = m_frameWatcher.result();
         m_localUrls.clear();
         // Not quiet: cards show the frame, so their cache must be rebuilt.
-        m_db.write("UPDATE items SET frame=? WHERE id=?", {ok ? m_frameFile : QStringLiteral("-"), m_frameId});
+        const QString frame = ok ? m_frameFile : QStringLiteral("-");
+        const int taken = m_frameId;
+        m_db.write("UPDATE items SET frame=? WHERE id=?", {frame, taken});
         m_frameId = 0;
+        emit frameTaken(taken, frameUrl({{"frame", frame}})); // a tile waiting for it shows it now
         // Each refresh rebuilds every card: one when the stills the screen asked for are all taken. Asked after nextFrame,
         // which drops stale requests (a title that has its frame or is gone): idle after that means the last one is done.
         nextFrame();
@@ -97,6 +100,14 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 
     connect(m_settings, &AppSettings::rootsChanged, this, [this]() { m_otherRootsRead = false; });
     connect(m_settings, &AppSettings::rootsChanged, this, &Library::rescan);
+    connect(m_settings, &AppSettings::joinPartsChanged, this, [this]() {
+        forgetCards(); // a film's card says how many parts it has only when they are apart
+        scheduleChanged();
+    });
+    connect(m_settings, &AppSettings::groupVersionsChanged, this, [this]() {
+        forgetCards();
+        nextQuality();
+    });
     connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() {
         // A new key (or none) from now on.
         m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
@@ -187,6 +198,7 @@ void Library::setPlaying(bool p)
         QTimer::singleShot(3000, this, &Library::nextFrame);
         QTimer::singleShot(4000, this, &Library::hashNext);
         nextLength();
+        nextQuality();
         checkOldMatches();
     }
 }

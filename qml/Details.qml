@@ -13,7 +13,11 @@ LibraryPage {
     readonly property bool isShow: type !== "movie"
     // A film split over files: its parts in the strip (no season tabs).
     readonly property bool hasParts: !isShow && !!d.parts && d.parts.length > 1
-    readonly property bool hasStrip: isShow || hasParts
+    // A movie in several files (4K, 1080p): a tile for each, the best first.
+    readonly property bool hasVersions: !isShow && !!d.versions && d.versions.length > 1
+    readonly property bool hasStrip: isShow || hasParts || hasVersions
+    // Down to one version: its tile goes, and the focus with it.
+    onHasStripChanged: if (!hasStrip && onTop && !actions.activeFocus) actions.forceActiveFocus()
     // Episodes that arrived since the page was last looked at. Focused ones are cleared by the library; this keeps the page in step without a reload.
     property var seenNew: ({})
     function newIn(season) {
@@ -22,7 +26,7 @@ LibraryPage {
     }
     property int seasonIndex: 0
     readonly property var season: isShow && d.seasons && d.seasons.length > 0 ? d.seasons[Math.min(seasonIndex, d.seasons.length - 1)] : null
-    readonly property var episodes: season ? season.episodes : hasParts ? d.parts : []
+    readonly property var episodes: season ? season.episodes : hasVersions ? d.versions : hasParts ? d.parts : []
     readonly property var focusedEpisode: episodeList.activeFocus && episodeList.currentIndex >= 0 ? episodes[episodeList.currentIndex] : null
     // The info line and description follow the focused episode. A film's parts keep the film's.
     readonly property var textEpisode: isShow ? focusedEpisode : null
@@ -32,7 +36,13 @@ LibraryPage {
         keepFocusedAction()
         // The season shown, by number. The Favorites tab (-1) comes and goes, shifting the tabs after it.
         const shown = season ? season.season : undefined
-        d = library.details(type, itemId)
+        let now = library.details(type, itemId)
+        // The file the page was opened with was deleted: the movie is still there with the others.
+        for (let i = 0; now.id === undefined && hasVersions && i < d.versions.length; ++i) {
+            now = library.details(type, d.versions[i].id)
+            if (now.id !== undefined) itemId = d.versions[i].id
+        }
+        d = now
         if (!first && isShow && d.seasons && shown !== undefined) {
             let at = d.seasons.findIndex(function(s) { return s.season === shown })
             seasonIndex = at >= 0 ? at : Math.min(seasonIndex, d.seasons.length - 1)
@@ -53,7 +63,7 @@ LibraryPage {
                 if (d.seasons[i].season === d.playSeason) seasonIndex = i
         Qt.callLater(function() {
             for (let j = 0; j < page.episodes.length; ++j)
-                if (page.episodes[j].id === d.playId) page.placeInStrip(j)
+                if (page.episodes[j].id === (d.playTile || d.playId)) page.placeInStrip(j)
         })
     }
     // A season's strip starts on its first unwatched episode (watched ones sit a ◀ away), or on the first when all are watched.
@@ -116,7 +126,7 @@ LibraryPage {
         switch (k) {
         case "play": return hasStrip && d.playLabel ? qsTr("Play %1").arg(d.playLabel) : qsTr("Play")
         // "Resume S1:E2" / "Resume Part 2"; a film, "Resume from 29:33" (as in the menus)
-        case "resume": return hasStrip ? qsTr("Resume %1").arg(d.playLabel) : qsTr("Resume %1").arg(Theme.formatTime(d.position))
+        case "resume": return qsTr("Resume %1").arg(d.playLabel || Theme.formatTime(d.position))
         case "restart": return qsTr("Start over")
         case "trailer": return qsTr("Trailer")
         case "watched": return d.watched ? qsTr("Watched") : qsTr("Mark watched")
@@ -167,6 +177,14 @@ LibraryPage {
     }
     onEpisodesChanged: Theme.syncView(episodeList, episodeKeys, episodes, Theme.cardKey)
     ListModel { id: episodeKeys }
+    // Tiles waiting for a frame of their file: while there are any, one clock drives their shimmer (see Shimmer), so they
+    // sweep together. Flat with Reduce motion.
+    property int shimmering: 0
+    property real shimmerPhase: 0
+    NumberAnimation on shimmerPhase {
+        running: page.visible && page.shimmering > 0 && !Theme.reduceMotion
+        from: 0.001; to: 1; duration: Theme.dur.pulse; loops: Animation.Infinite
+    }
 
     // --- Backdrop ---
     // The show's (or movie's) backdrop, whichever episode is focused: stills are small and may give the episode away; its
@@ -336,13 +354,21 @@ LibraryPage {
                     }
                     Keys.onDownPressed: {
                         if (page.isShow) seasonTabs.forceActiveFocus()
-                        else if (page.hasParts) episodeList.forceActiveFocus()
+                        else if (page.hasStrip) episodeList.forceActiveFocus()
                     }
                     Keys.onUpPressed: if (page.descCut) descBox.forceActiveFocus()
                 }
                 EdgeMask { id: actionEdges; view: actions }
             }
         }
+    }
+
+    function tileMenu(card) {
+        if (!hasVersions) { app.episodeMenu(card); return }
+        // The menu can make this file another movie. The page stays with the movie, through one of the others.
+        const other = d.versions.find(function(v) { return v.id !== card.id })
+        if (other) itemId = other.id
+        app.versionMenu(card)
     }
 
     // Watched and Favorite change the page at once. The library's refresh arrives in batches about 0.4 s later and then agrees.
@@ -474,6 +500,17 @@ LibraryPage {
                 showFavorite: !(page.season && page.season.favorites)
                 artWidth: page.stripTileW   // placeInStrip counts on it
                 card: page.episodes[index] || ({})
+                waitForFrame: true
+                shimmerPhase: page.shimmerPhase
+                property bool counted: false
+                function count() {
+                    if (shimmering === counted) return
+                    counted = shimmering
+                    page.shimmering += counted ? 1 : -1
+                }
+                onShimmeringChanged: count()
+                Component.onCompleted: count()
+                Component.onDestruction: if (counted) page.shimmering -= 1
                 showNew: !page.seenNew[card.id]
                 onNewSeen: { const s = Object.assign({}, page.seenNew); s[card.id] = true; page.seenNew = s }
                 focused: ListView.isCurrentItem && episodeList.activeFocus
@@ -487,7 +524,7 @@ LibraryPage {
                     holdText: qsTr("More options")
                     // Selects it too, so focus comes back to it after playback.
                     onClicked: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.playItem(page.episodes[index].id) }
-                    onHeld: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.episodeMenu(page.episodes[index]) }
+                    onHeld: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); page.tileMenu(page.episodes[index]) }
                 }
             }
             // Tap A plays, hold A (or ☰) opens the episode menu.
@@ -495,7 +532,7 @@ LibraryPage {
                 id: episodeHold
                 scope: episodeList
                 onTap: if (episodeList.currentIndex >= 0) app.playItem(page.episodes[episodeList.currentIndex].id)
-                onHeld: if (episodeList.currentIndex >= 0) app.episodeMenu(page.episodes[episodeList.currentIndex])
+                onHeld: if (episodeList.currentIndex >= 0) page.tileMenu(page.episodes[episodeList.currentIndex])
             }
             Keys.onUpPressed: page.isShow ? seasonTabs.forceActiveFocus() : actions.forceActiveFocus()
             Keys.onReturnPressed: (e) => episodeHold.pressed(e)
@@ -504,10 +541,11 @@ LibraryPage {
             Keys.onPressed: (e) => {
                 const ep = page.episodes[currentIndex]
                 if (e.key === Qt.Key_F2 && ep) {
-                    library.setWatched("episode", ep.id, !ep.watched)
+                    if (page.hasVersions) library.setWatched("movie", page.d.id, !page.d.watched)
+                    else library.setWatched("episode", ep.id, !ep.watched)
                     e.accepted = true
                 } else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && ep) {
-                    app.episodeMenu(ep)
+                    page.tileMenu(ep)
                     e.accepted = true
                 } else if (e.key === Qt.Key_PageDown && page.tabIndex < seasonTabs.count - 1) {
                     page.goSeason(page.tabIndex + 1); e.accepted = true
@@ -524,7 +562,7 @@ LibraryPage {
         hints: descBox.activeFocus
                ? [{ btn: "▲▼", text: qsTr("Scroll") }, { btn: "B", text: qsTr("Back") }]
                : episodeList.activeFocus
-               ? [{ btn: "A", text: qsTr("Play") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: page.focusedEpisode && page.focusedEpisode.watched ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
+               ? [{ btn: "A", text: qsTr("Play") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: (page.hasVersions ? page.d.watched : page.focusedEpisode && page.focusedEpisode.watched) ? qsTr("Mark unwatched") : qsTr("Mark watched") }]
                  .concat(page.isShow ? [{ btn: "LB/RB", text: qsTr("Season") }] : [])
                  .concat([{ btn: "B", text: qsTr("Back") }])
                : seasonTabs.activeFocus

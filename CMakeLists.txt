@@ -94,12 +94,15 @@ add_library(vaata_core STATIC
     src/core/LibraryPlayback.cpp
     src/core/LibraryScan.cpp
     src/core/LibraryUpkeep.cpp
+    src/core/LibraryVersions.cpp
     src/core/AppSettings.cpp
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
     src/core/BlackBorders.cpp
     src/core/IntroFinder.cpp
     src/core/DiscInfo.cpp
+    src/core/JoinedFilm.cpp
+    src/core/MovieVersion.cpp
     src/core/FileHash.cpp
     src/core/Backup.cpp
     src/core/LegacyMigration.cpp
@@ -322,7 +325,7 @@ foreach(s 16 22 24 32 36 48 64 72 96 128 192 256 512)
 endforeach()
 
 enable_testing()
-foreach(t tst_filenameparser tst_discinfo tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
+foreach(t tst_filenameparser tst_discinfo tst_joinedfilm tst_movieversion tst_versions tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
         tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_setup tst_qrcode tst_phoneentry tst_legacymigration tst_backup tst_interruptedscan tst_introfinder)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_core Qt6::Test)
@@ -360,7 +363,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # one module (AppUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 foreach(f Theme HoldAction CaretBlink CoverGrid CoverGridLayout Icon IconData ButtonGlyph Pressable Spring Spinner FocusGroup Label Checkbox Menu EdgeMask FileInfoDialog DialogActions Dialog ListRow RowControl SettingRow Button IconButton Switch Stepper FormRow FormList HintBar Modal TitleActions TapArea ScrollPane FocusList HoldMouseArea OnScreenKeyboard KeyCap EntryField FieldAction
-        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard Scrim SeekBar SkipIntroButton)
+        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/AppUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/AppUnderTest/qmldir COPYONLY)

@@ -35,15 +35,24 @@ namespace {
 QStringList sidecars(const QString &video)
 {
     const QFileInfo fi(video);
-    QStringList out;
+    auto belongs
+        = [](const QString &name, const QString &base) { return name.startsWith(base + '.') || name.startsWith(base + '-'); };
     const QString base = fi.completeBaseName();
+    QFileInfoList files;
+    QStringList longer; // other videos whose name starts with this one's: "Heat-4K.mkv" beside "Heat.mkv"
     for (const QFileInfo &f : fi.absoluteDir().entryInfoList(QDir::Files)) {
-        if (f.absoluteFilePath() == fi.absoluteFilePath())
-            continue;
         const QString n = f.fileName();
-        if (n.startsWith(base + '.') || n.startsWith(base + '-'))
-            out << f.absoluteFilePath();
+        if (f.absoluteFilePath() == fi.absoluteFilePath() || !belongs(n, base))
+            continue;
+        if (FilenameParser::isVideoFile(n) && !FilenameParser::isBonusClip(n, {n, fi.fileName()}, false))
+            longer << f.completeBaseName();
+        else
+            files << f;
     }
+    QStringList out;
+    for (const QFileInfo &f : std::as_const(files))
+        if (std::none_of(longer.cbegin(), longer.cend(), [&](const QString &other) { return belongs(f.fileName(), other); }))
+            out << f.absoluteFilePath();
     return out;
 }
 
@@ -62,16 +71,22 @@ void Library::requestFileInfo(int itemId)
     watcher->setFuture(QtConcurrent::run([path]() { return MediaProbe::probe(path); }));
 }
 
-QVariantMap Library::removalInfo(const QString &type, int id)
+// What goes with these copies: a copy in a folder of its own takes the folder, unless that holds another video than the ones
+// that go.
+QStringList Library::moviePaths(const QList<Copy> &copies)
 {
+    QStringList all; // the files of every copy that goes
+    QList<QStringList> perCopy;
+    for (const Copy &c : copies) {
+        QStringList files; // a film in parts: all of them
+        for (const int part : c.ids)
+            files << m_db.scalar("SELECT path FROM items WHERE id=?", {part}).toString();
+        perCopy << files;
+        all << files;
+    }
     QStringList paths;
-    if (type == "movie") {
-        // A film in parts: all of them.
-        QStringList files;
-        for (const int pid : filmParts(id))
-            files << m_db.scalar("SELECT path FROM items WHERE id=?", {pid}).toString();
-        const QString path = files.first();
-        // A movie in its own folder is removed with the folder, unless that folder holds other videos.
+    for (const QStringList &files : std::as_const(perCopy)) {
+        const QString &path = files.first();
         QString parent = QDir::cleanPath(QFileInfo(path).absolutePath());
         // Parts in CD1/, CD2/: the folder that holds them all.
         const QString last = QDir::cleanPath(QFileInfo(files.last()).absolutePath());
@@ -79,15 +94,16 @@ QVariantMap Library::removalInfo(const QString &type, int id)
             parent = QDir::cleanPath(DiscInfo::filmFolder(path));
         const bool isRoot = isLibraryRoot(parent)
             || !FilenameParser::kindOfFolder(QFileInfo(parent).fileName()).isEmpty(); // "Movies" stays, also when empty
-        bool others = false;
-        if (!isRoot && !QFileInfo(path).isDir()) {
+        // A folder that isn't there (its drive is away) can't be looked into.
+        bool others = !QFileInfo(parent).isDir();
+        if (!isRoot && !others && !QFileInfo(path).isDir()) {
             QStringList names; // the film's own, to tell its trailer from another video
-            for (const QString &f : std::as_const(files))
+            for (const QString &f : files)
                 names << QFileInfo(f).fileName();
             QDirIterator it(parent, QDir::Files, QDirIterator::Subdirectories);
             while (it.hasNext() && !others) {
                 const QString f = it.next();
-                others = !files.contains(f) && FilenameParser::isVideoFile(f)
+                others = !all.contains(f) && FilenameParser::isVideoFile(f)
                     && !FilenameParser::isBonusClip(it.fileName(), names + QStringList{it.fileName()}, true);
             }
         }
@@ -95,6 +111,59 @@ QVariantMap Library::removalInfo(const QString &type, int id)
             paths << parent;
         else
             paths << files;
+    }
+    paths.removeDuplicates();
+    // Links after what they lead to: deleting through a link first would leave it behind.
+    std::stable_partition(paths.begin(), paths.end(), [](const QString &p) { return QFileInfo(p).canonicalFilePath() == p; });
+    // A folder inside another one that goes.
+    const QStringList found = paths;
+    paths.removeIf([&found](const QString &p) {
+        return std::any_of(found.cbegin(), found.cend(), [&p](const QString &f) { return p.startsWith(f + QLatin1Char('/')); });
+    });
+    return paths;
+}
+
+QVariantMap Library::removalInfo(const QString &type, int id)
+{
+    QStringList paths;
+    int versions = 1, away = 0;
+    bool linked = false;
+    QVariantList choices;
+    if (type == "movie" || type == "version") {
+        const Movie *movie = type == "movie" ? movieOf(id) : nullptr;
+        QList<Copy> copies;
+        if (movie)
+            copies = movie->shown + movie->hidden;
+        else
+            copies.append({filmParts(id), {}});
+        versions = int(copies.size());
+        if (versions > 1)
+            choices = versionTiles(copies, {});
+        paths = moviePaths(copies);
+        // The same file by another path (a link in a second library folder): it would go with this one.
+        if (type == "version") {
+            QSet<QString> going;
+            for (const QString &p : std::as_const(paths))
+                going.insert(QFileInfo(p).canonicalFilePath());
+            going.remove(QString());
+            const QList<int> own = filmParts(id);
+            for (const int item : movieIds(id)) {
+                if (own.contains(item))
+                    continue;
+                const QString real
+                    = QFileInfo(m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString()).canonicalFilePath();
+                linked |= !real.isEmpty() && std::any_of(going.cbegin(), going.cend(), [&real](const QString &p) {
+                    return real == p || real.startsWith(p + QLatin1Char('/'));
+                });
+            }
+        }
+        const QList<int> gone = movie ? movie->away : QList<int>();
+        for (const int item : gone) {
+            const QVariantMap r = m_db.row("SELECT path, part FROM items WHERE id=?", {item});
+            const QString root = driveRoot(r.value("path").toString());
+            // (A film in parts is counted by its first.)
+            away += r.value("part").toInt() < 2 && !root.isEmpty() && driveAway(root) ? 1 : 0;
+        }
     } else {
         const int showId = showIdOf(type, id);
         const QString dir = QDir::cleanPath(m_db.scalar("SELECT dir FROM shows WHERE id=?", {showId}).toString());
@@ -133,22 +202,85 @@ QVariantMap Library::removalInfo(const QString &type, int id)
         }
         bytes += pathSize(p);
     }
-    return {{"paths", paths}, {"files", files}, {"bytes", bytes}};
+    return {{"paths", paths}, {"files", files},   {"bytes", bytes},    {"versions", versions},
+            {"away", away},   {"linked", linked}, {"choices", choices}};
 }
 
-bool Library::removeTitle(const QString &type, int id, bool deleteFiles)
+void Library::forgetItems(const QList<int> &items)
 {
-    const QStringList paths = removalInfo(type, id).value("paths").toStringList();
+    if (items.isEmpty())
+        return;
+    keepMarks(items);
+    QStringList list;
+    for (const int item : items)
+        list << QString::number(item);
+    m_db.write("DELETE FROM items WHERE id IN (" + list.join(',') + ")");
+    dropOwnCopies(QStringLiteral("items"), items);
+}
+
+// Before copies of a movie go: what was marked on them holds for the ones that stay.
+void Library::keepMarks(const QList<int> &going)
+{
+    const Movie *m = movieOf(going.first());
+    if (!m)
+        return;
+    QStringList stay, leave;
+    for (const int item : movieIds(going.first()))
+        (going.contains(item) ? leave : stay) << QString::number(item);
+    if (stay.isEmpty())
+        return;
+    const bool watched = m->watched, favorite = m->favorite;
+    const QString rest = stay.join(',');
+    if (favorite)
+        m_db.write("UPDATE items SET favorite=1 WHERE id IN (" + rest + ")");
+    if (!watched)
+        return;
+    // One of them takes over how it was watched ('play' or 'mark'), or the movie would leave the watch stats.
+    const QString via = m_db.scalar("SELECT MAX(watched_via) FROM items WHERE watched_via IN ('play','mark') AND id IN ("
+                                    + leave.join(',') + ")")
+                            .toString();
+    m_db.write("UPDATE items SET watched_via=CASE WHEN id=? AND ?<>'' AND watched_via NOT IN ('play','mark') THEN ? "
+               "WHEN watched=1 THEN watched_via ELSE 'copy' END, watched=1 WHERE id IN ("
+                   + rest + ")",
+               {stay.first().toInt(), via, via});
+}
+
+bool Library::removeTitle(const QString &type, int id, bool deleteFiles, const QStringList &confirmed)
+{
+    const QVariantMap info = removalInfo(type, id);
+    QStringList paths = info.value("paths").toStringList();
+    // A copy found, a drive back or a video put in the folder while the question was open: nobody said yes to that.
+    if (deleteFiles && (confirmed != paths || info.value("linked").toBool())) {
+        qWarning() << "Not deleted, as these are not the files that were confirmed:" << type << id;
+        return false;
+    }
+    const bool film = type == "movie" || type == "version";
+    // Files on drives that are away can't be deleted, so those copies stay. Taken out of the library, they must not come back.
+    QList<int> items;
+    if (film) {
+        items = type == "movie" ? movieIds(id) : filmParts(id);
+        if (const Movie *movie = type == "movie" ? movieOf(id) : nullptr) {
+            const QList<int> away = movie->away;
+            for (const int item : away)
+                if (deleteFiles)
+                    items.removeOne(item);
+                else
+                    paths << m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString();
+        }
+    }
     QStringList excluded = m_settings->excludedPaths();
     bool ok = true;
     for (const QString &p : paths) {
         if (deleteFiles) {
             if (QFileInfo(p).isDir()) {
                 ok &= QDir(p).removeRecursively();
+            } else if (!QFileInfo::exists(p)) {
+                // Gone already. A link to what was just deleted goes too.
+                ok &= !QFileInfo(p).isSymLink() || QFile::remove(p);
             } else {
                 for (const QString &f : sidecars(p))
                     ok &= QFile::remove(f);
-                ok &= !QFileInfo::exists(p) || QFile::remove(p);
+                ok &= QFile::remove(p);
             }
         } else if (!excluded.contains(QDir::cleanPath(p))) {
             // Future scans skip it.
@@ -160,17 +292,19 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles)
     if (!ok) {
         // Read-only cards or permission errors keep the title and its watch state. A rescan drops what was deleted.
         qWarning() << "Could not delete all files of" << type << id << paths;
+        // Of a movie's copies, the ones that did go are gone.
+        if (film && movieOf(id)) {
+            items.removeIf([this](int item) {
+                return QFileInfo::exists(m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString());
+            });
+            forgetItems(items);
+        }
         rescan();
         return false;
     }
 
-    if (type == "movie") {
-        const QStringList parts = partList(id).split(u',');
-        m_db.write("DELETE FROM items WHERE id IN (" + parts.join(u',') + ")");
-        QList<int> gone;
-        for (const QString &part : parts)
-            gone << part.toInt();
-        dropOwnCopies(QStringLiteral("items"), gone);
+    if (film) {
+        forgetItems(items);
     } else {
         const int showId = showIdOf(type, id);
         const QVariantList episodes = m_db.rows("SELECT id FROM items WHERE show_id=?", {showId});

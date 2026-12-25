@@ -4,10 +4,12 @@
 
 #include "AppSettings.h"
 #include "BlackBorders.h"
+#include "DiscInfo.h"
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
 #include "IntroFinder.h"
+#include "JoinedFilm.h"
 #include "MatchScore.h"
 #include "MediaProbe.h"
 #include "NfoReader.h"
@@ -33,9 +35,8 @@ using namespace LibraryInternal;
 
 void Library::setTitleColumn(const QString &type, int id, const QString &column, const QVariant &value)
 {
-    // A film in parts: all of its parts.
-    if (type == "movie")
-        m_db.write("UPDATE items SET " + column + "=? WHERE id IN (" + partList(id) + ")", {value});
+    if (type == "movie" || type == "version")
+        m_db.write("UPDATE items SET " + column + "=? WHERE id IN (" + titleIds(type, id) + ")", {value});
     else
         m_db.write("UPDATE shows SET " + column + "=? WHERE id=?", {value, showIdOf(type, id)});
     scheduleChanged();
@@ -57,11 +58,122 @@ void Library::setCategory(const QString &type, int id, const QString &category)
 }
 
 // --- Playback state ---
+QList<QVariantMap> Library::joinedRows(int itemId)
+{
+    const QList<int> ids = filmParts(itemId);
+    if (ids.size() < 2 || !m_settings->joinParts())
+        return {};
+    QList<QVariantMap> rows;
+    for (const int id : ids)
+        rows.append(m_db.row("SELECT * FROM items WHERE id=?", {id}));
+    return playsJoined(rows) ? rows : QList<QVariantMap>();
+}
+
+bool Library::playsJoined(const QList<QVariantMap> &rows) const
+{
+    return m_settings->joinParts() && rows.size() > 1 && std::all_of(rows.cbegin(), rows.cend(), [](const QVariantMap &r) {
+               return JoinedFilm::canJoin(r.value("path").toString());
+           });
+}
+
+QString Library::sameTrack(const QVariantList &files, const QString &type, int from, int to, const QString &id)
+{
+    return JoinedFilm::sameTrack(files, type, from, to, id);
+}
+
+// Each part keeps its own place, so nothing is lost when a part goes away or the setting is switched off. The film's is the
+// one under way, after the parts before it.
+double Library::joinedPosition(const QList<QVariantMap> &rows)
+{
+    const QVariantMap at = partToPlay(rows);
+    double before = 0;
+    for (const QVariantMap &r : rows) {
+        if (r.value("id") == at.value("id"))
+            break;
+        before += r.value("duration").toDouble();
+    }
+    return before + at.value("position").toDouble();
+}
+
+void Library::requestJoined(int itemId)
+{
+    struct File {
+        int id = 0;
+        JoinedFilm::Part part;
+    };
+    struct Result {
+        QList<File> files;
+        QString url, plainUrl;
+        QVariantList tracks;
+    };
+    QList<File> files;
+    for (const QVariantMap &r : joinedRows(itemId))
+        files.append({r.value("id").toInt(), {r.value("path").toString(), 0, tr("Part %1").arg(r.value("part").toInt())}});
+    const QString blank = m_framesDir + QStringLiteral("/blank.srt");
+    auto *watcher = new QFutureWatcher<Result>(this);
+    connect(watcher, &QFutureWatcher<Result>::finished, this, [this, watcher, itemId]() {
+        watcher->deleteLater();
+        const Result result = watcher->result();
+        QVariantList list;
+        double start = 0;
+        for (const File &f : result.files) {
+            // Kept, so the film's place is right on its page too. Only when it changed: a write renews the cards.
+            if (std::abs(m_db.scalar("SELECT duration FROM items WHERE id=?", {f.id}).toDouble() - f.part.seconds) > 0.01)
+                m_db.write("UPDATE items SET duration=? WHERE id=?", {f.part.seconds, f.id});
+            list.append(QVariantMap{{"id", f.id}, {"path", f.part.path}, {"start", start}});
+            start += f.part.seconds;
+        }
+        m_joined = list;
+        QList<QVariantMap> rows; // of the files that are there
+        for (const QVariantMap &r : joinedRows(itemId))
+            if (std::any_of(list.cbegin(), list.cend(),
+                            [&r](const QVariant &f) { return f.toMap().value("id") == r.value("id"); }))
+                rows.append(r);
+        emit joinedReady(itemId,
+                         {{"url", result.url},
+                          {"plainUrl", result.plainUrl},
+                          {"position", rows.isEmpty() ? 0.0 : joinedPosition(rows)},
+                          {"files", list},
+                          {"tracks", result.tracks}});
+    });
+    watcher->setFuture(QtConcurrent::run([files, blank]() {
+        Result out;
+        QList<JoinedFilm::Part> parts;
+        QStringList paths;
+        for (File f : files) {
+            f.part.seconds = MediaProbe::duration(f.part.path);
+            // One that is gone or damaged is left out: mpv plays none of them otherwise.
+            if (f.part.seconds <= 0) {
+                qWarning() << "Left out of the film:" << f.part.path;
+                continue;
+            }
+            out.files.append(f);
+            parts.append(f.part);
+            paths.append(f.part.path);
+            out.tracks.append(QVariant(MediaProbe::tracks(f.part.path)));
+        }
+        if (!JoinedFilm::tracksDiffer(out.tracks))
+            out.tracks.clear();
+        if (parts.isEmpty())
+            return out;
+        out.plainUrl = JoinedFilm::url(parts);
+        if (QFile f(blank); !f.exists() && f.open(QIODevice::WriteOnly))
+            f.write("1\n00:00:00,000 --> 00:00:00,001\n\xe2\x80\x8b\n"); // a zero-width space
+        out.url = JoinedFilm::url(parts, JoinedFilm::subtitles(paths), blank);
+        return out;
+    }));
+}
+
 QVariantMap Library::playInfo(int itemId)
 {
-    const QVariantMap r = m_db.row("SELECT * FROM items WHERE id=?", {itemId});
+    QVariantMap r = m_db.row("SELECT * FROM items WHERE id=?", {itemId});
     if (r.isEmpty())
         return {};
+    const QList<QVariantMap> joined = joinedRows(itemId);
+    if (!joined.isEmpty()) {
+        r = joined.first();
+        itemId = r.value("id").toInt();
+    }
     QVariantMap out{
         {"id", itemId},
         {"path", r.value("path")},
@@ -94,7 +206,22 @@ QVariantMap Library::playInfo(int itemId)
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();
         out["logo"] = artOf("items", r, "logo");
-        if (const int part = r.value("part").toInt(); part > 0 && filmParts(itemId).size() > 1) {
+        out["movieId"] = leadOf(itemId); // whose card shows it
+        if (!joined.isEmpty()) {
+            out["joined"] = true;
+            out["position"] = joinedPosition(joined);
+            out["duration"] = std::accumulate(joined.cbegin(), joined.cend(), 0.0, [](double sum, const QVariantMap &p) {
+                return sum + p.value("duration").toDouble();
+            });
+            // Downloaded subtitles are for the whole film, so they are looked for by title and not named after one part
+            // (nor is one saved for a part, before the parts were joined, put over the whole film).
+            const QString path = r.value("path").toString();
+            QString name = out.value("title").toString();
+            out["subtitlesFor"] = DiscInfo::filmFolder(path) + QLatin1Char('/') + name.replace(QLatin1Char('/'), QLatin1Char('-'))
+                + QStringLiteral(".mkv");
+            if (QFileInfo(r.value("sub_file").toString()).fileName().startsWith(QFileInfo(path).completeBaseName()))
+                out["subFile"] = QString();
+        } else if (const int part = r.value("part").toInt(); part > 0 && filmParts(itemId).size() > 1) {
             out["part"] = part;
             out["parts"] = int(filmParts(itemId).size());
             out["code"] = tr("Part %1").arg(part);
@@ -114,8 +241,8 @@ int Library::nextEpisode(int itemId)
 {
     const QVariantMap r = m_db.row("SELECT show_id, season, episode, part, kind FROM items WHERE id=?", {itemId});
     if (r.value("kind") == "movie") {
-        // A film in parts: the next part, as the next episode would be.
-        const QList<int> parts = filmParts(itemId);
+        // A film in parts: the next part, as the next episode would be. Joined, it has none.
+        const QList<int> parts = joinedRows(itemId).isEmpty() ? filmParts(itemId) : QList<int>();
         const qsizetype i = parts.indexOf(itemId);
         return i >= 0 && i + 1 < parts.size() ? parts.at(i + 1) : -1;
     }
@@ -132,7 +259,7 @@ int Library::prevEpisode(int itemId)
 {
     const QVariantMap r = m_db.row("SELECT show_id, season, episode, part, kind FROM items WHERE id=?", {itemId});
     if (r.value("kind") == "movie") {
-        const QList<int> parts = filmParts(itemId);
+        const QList<int> parts = joinedRows(itemId).isEmpty() ? filmParts(itemId) : QList<int>();
         const qsizetype i = parts.indexOf(itemId);
         return i > 0 ? parts.at(i - 1) : -1;
     }
@@ -148,8 +275,50 @@ int Library::prevEpisode(int itemId)
     return prev.isValid() ? prev.toInt() : -1;
 }
 
+// `rows`: the parts that are playing. The ones before the place count as watched, the ones after it as not started, unless the
+// whole film was watched already (watching it again leaves that).
+bool Library::saveJoinedProgress(const QList<QVariantMap> &rows, double position, double duration)
+{
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    const bool was = std::all_of(rows.cbegin(), rows.cend(), [](const QVariantMap &r) { return r.value("watched").toBool(); });
+    const bool finished = duration > 0 && position / duration >= kWatchedThreshold;
+    qsizetype at = 0;
+    for (qsizetype i = 0; i < rows.size(); ++i)
+        if (position >= rows.at(i).value("start").toDouble())
+            at = i;
+    for (qsizetype i = 0; i < rows.size(); ++i) {
+        const QVariantMap &r = rows.at(i);
+        const bool watched = was || finished || i < at;
+        const double local = i == at && !finished ? position - r.value("start").toDouble() : 0;
+        const double place = local < 10 ? 0 : local;
+        const bool newly = watched && !r.value("watched").toBool();
+        if (i != at && !newly && !finished && watched == r.value("watched").toBool() && r.value("position").toDouble() == 0)
+            continue; // as it was: this runs every few seconds
+        m_db.write(
+            "UPDATE items SET watched=?, watched_via=CASE WHEN ? THEN 'play' WHEN ? THEN watched_via ELSE '' END, position=?, "
+            "last_played=?, play_count=play_count+? WHERE id=?",
+            {watched, newly || finished, watched, place, now, newly ? 1 : 0, r.value("id")});
+    }
+    if (finished)
+        shareWatched(rows.first().value("id").toInt());
+    scheduleChanged();
+    return finished && !was;
+}
+
 bool Library::saveProgress(int itemId, double position, double duration)
 {
+    // The files joined last are the ones playing; one that was left out keeps its place.
+    if (!m_joined.isEmpty()) {
+        QList<QVariantMap> playing;
+        for (QVariantMap r : joinedRows(itemId))
+            for (const QVariant &f : std::as_const(m_joined))
+                if (f.toMap().value("id") == r.value("id")) {
+                    r["start"] = f.toMap().value("start");
+                    playing.append(r);
+                }
+        if (!playing.isEmpty())
+            return saveJoinedProgress(playing, position, duration);
+    }
     const qint64 now = QDateTime::currentSecsSinceEpoch();
     if (duration > 0 && position / duration >= kWatchedThreshold) {
         const bool was = m_db.scalar("SELECT watched FROM items WHERE id=?", {itemId}).toBool();
@@ -157,6 +326,7 @@ bool Library::saveProgress(int itemId, double position, double duration)
         m_db.write("UPDATE items SET watched=1, watched_via='play', position=0, duration=?, last_played=?, "
                    "play_count=play_count+? WHERE id=?",
                    {duration, now, was ? 0 : 1, itemId});
+        shareWatched(itemId);
         scheduleChanged();
         return !was;
     }
@@ -180,11 +350,13 @@ QVariantMap Library::stats(qint64 since)
 {
     QVariantMap out;
     // Watched titles, by how: played (to the end, in the app) or marked.
-    const QVariantMap w
-        = m_db.row("SELECT SUM(kind='movie' AND watched_via='play') AS mp, SUM(kind='movie' AND watched_via='mark') AS mm, "
-                   "SUM(kind='episode' AND watched_via='play') AS ep, SUM(kind='episode' AND watched_via='mark') AS em "
-                   "FROM items WHERE watched=1 AND (?=0 OR last_played>=?)",
-                   {since, since});
+    const QVariantMap w = m_db.row(
+        "SELECT COUNT(DISTINCT CASE WHEN kind='movie' AND watched_via='play' THEN COALESCE(NULLIF(tmdb_id,0),-id) END) "
+        "AS mp, "
+        "COUNT(DISTINCT CASE WHEN kind='movie' AND watched_via='mark' THEN COALESCE(NULLIF(tmdb_id,0),-id) END) AS mm, "
+        "SUM(kind='episode' AND watched_via='play') AS ep, SUM(kind='episode' AND watched_via='mark') AS em "
+        "FROM items WHERE watched=1 AND (?=0 OR last_played>=?)",
+        {since, since});
     out["moviesPlayed"] = w.value("mp").toInt();
     out["moviesMarked"] = w.value("mm").toInt();
     out["episodesPlayed"] = w.value("ep").toInt();
@@ -450,9 +622,12 @@ void Library::keepSegments(const SegmentJob &job, int part, const QHash<QString,
 void Library::setWatched(const QString &type, int id, bool watched)
 {
     const qint64 now = QDateTime::currentSecsSinceEpoch();
-    // Marked by hand. A title already watched by playing keeps that. Unmarking clears it.
-    const QString via = QStringLiteral("watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via ELSE 'mark' END) "
-                                       "ELSE '' END");
+    // Marked by hand. A title already watched by playing keeps that. Unmarking clears it. A movie's other copies only follow.
+    const QString via = QStringLiteral("watched_via=CASE WHEN ? THEN (CASE WHEN watched=1 THEN watched_via%1 ELSE 'mark' END) "
+                                       "ELSE '' END")
+                            .arg(type != "movie" || !movieOf(id)
+                                     ? QString()
+                                     : " WHEN id NOT IN (" + partList(copyToPlay(id).constFirst()) + ") THEN 'copy'");
     if (type == "show")
         m_db.write("UPDATE items SET " + via
                        + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END "
@@ -461,7 +636,7 @@ void Library::setWatched(const QString &type, int id, bool watched)
     else // a film in parts: all of them ("episode" is one part, from its tile)
         m_db.write("UPDATE items SET " + via
                        + ", watched=?, position=0, last_played=CASE WHEN ? THEN ? ELSE last_played END WHERE id IN ("
-                       + (type == "movie" ? partList(id) : QString::number(id)) + ")",
+                       + (type == "movie" ? titleIds(type, id) : QString::number(id)) + ")",
                    {watched, watched, watched, now});
     scheduleChanged();
 }
@@ -484,8 +659,10 @@ void Library::toggleEpisodeFavorite(int itemId)
 
 void Library::toggleFavorite(const QString &type, int id)
 {
-    // A film in parts: every part follows the first.
-    const bool on = type == "movie" ? !m_db.scalar("SELECT favorite FROM items WHERE id=?", {filmParts(id).constFirst()}).toBool()
-                                    : !m_db.scalar("SELECT favorite FROM shows WHERE id=?", {showIdOf(type, id)}).toBool();
+    // A film in parts: every part follows the first. In several copies: one if any copy is.
+    const Movie *movie = type == "movie" ? movieOf(id) : nullptr;
+    const bool on = movie ? !movie->favorite
+        : type == "movie" ? !m_db.scalar("SELECT favorite FROM items WHERE id=?", {filmParts(id).constFirst()}).toBool()
+                          : !m_db.scalar("SELECT favorite FROM shows WHERE id=?", {showIdOf(type, id)}).toBool();
     setTitleColumn(type, id, QStringLiteral("favorite"), on);
 }

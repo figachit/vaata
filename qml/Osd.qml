@@ -27,6 +27,13 @@ FocusScope {
     }
     property bool showRemaining: true  // right-hand time: remaining or total
     property string videoPath          // for chapter thumbnails; its file name shows under the title
+    property var files: []             // a film split over files: [{path, start}], in order
+    // The file that plays at a time of the video, and where in the video it starts.
+    function fileAt(seconds) {
+        let f = { path: videoPath, start: 0 }
+        for (const x of files) if (seconds >= x.start) f = x
+        return f
+    }
     property string subtitle           // in place of the file name (the trailer player: "Trailer")
     property bool isEpisode: false
     property bool autoplay: true       // after the episode: play the next one
@@ -201,7 +208,7 @@ FocusScope {
                     role: "body"
                     visible: text !== ""
                     width: Math.min(implicitWidth, Math.round(osd.width * 0.55))
-                    text: osd.subtitle || osd.videoPath.split("/").pop()
+                    text: osd.subtitle || osd.fileAt(osd.mpv && osd.visible ? osd.mpv.position : 0).path.split("/").pop()
                     color: Theme.textDim
                     elide: Text.ElideMiddle
                 }

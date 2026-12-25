@@ -103,7 +103,8 @@ Window {
     }
     function openSetup() { setupWizard.open() }
     function openIdentify(type, id, title, year) {
-        stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
+        // ("version": one file of a movie)
+        stack.push(identifyComp, { type: type === "version" ? "movie" : type, onlyVersion: type === "version", itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
     }
     function back() { if (stack.depth > 1) stack.pop() }
     // Back out of this page and the title's own page under it (the title changed kind, so its page no longer exists).
@@ -171,7 +172,7 @@ Window {
         }
         // Home focuses this title when it shows again (see Home.refresh).
         let p = library.playInfo(itemId)
-        lastPlayed = p.kind === "episode" ? { show: p.showId } : { movie: itemId }
+        lastPlayed = p.kind === "episode" ? { show: p.showId } : { movie: p.movieId || itemId }
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
     // What was played last: {movie: id} or {show: id}, until Home uses it.
@@ -199,6 +200,7 @@ Window {
     function titleMenu(card, fromDetails, fromFeatured) { actions.titleMenu(card, fromDetails, fromFeatured) }
     function seasonMenu(showId, showTitle, season) { actions.seasonMenu(showId, showTitle, season) }
     function episodeMenu(ep) { actions.episodeMenu(ep) }
+    function versionMenu(version) { actions.versionMenu(version) }
 
     function confirmQuit() {
         if (!settings.confirmQuit) { Qt.quit(); return }   // Settings, Ask before quitting

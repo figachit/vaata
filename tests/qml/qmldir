@@ -68,5 +68,6 @@ EdgeProgress 1.0 EdgeProgress.qml
 UpNextCard 1.0 UpNextCard.qml
 SkipIntroButton 1.0 SkipIntroButton.qml
 Scrim 1.0 Scrim.qml
+ImmersiveBackdrop 1.0 ImmersiveBackdrop.qml
 MpvItem 1.0 MpvItem.qml
 SeekBar 1.0 SeekBar.qml

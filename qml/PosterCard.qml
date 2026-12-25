@@ -38,7 +38,7 @@ Item {
             library.markSeen(card.type === "show" ? "show" : "movie", card.id)
         }
     }
-    onCardChanged: seenHere = false
+    onCardChanged: { seenHere = false; frameCame = false; newFrame = "" }
     // Emitted when a new card is focused: the list remembers it.
     signal newSeen()
     // Emitted for the shine, which only new titles get.
@@ -52,7 +52,7 @@ Item {
     // No picture of its own (an episode or a film's part without a still in a row, a cover with no poster and no backdrop):
     // a frame of the video is asked for. Frames are taken only for what is shown.
     readonly property bool wantsFrame: card.framePending === true && card.frameItem > 0
-                                       && (landscape ? (card.type === "episode" || card.part > 0) && !card.still
+                                       && (landscape ? (card.type === "episode" || card.type === "version" || card.part > 0) && !card.still
                                                      : !card.poster && !card.fanart)
     onWantsFrameChanged: askFrame()
     property int frameAsked: 0
@@ -61,6 +61,13 @@ Item {
         frameAsked = card.frameItem
         library.requestFrame(frameAsked)
     }
+    // A title's page: until its frame is taken a tile shimmers, rather than showing the title's backdrop and switching.
+    property bool waitForFrame: false
+    property real shimmerPhase: 0       // the page's (see Shimmer)
+    property bool frameCame: false      // taken, or it can't be: the card's own data follows with the page's refresh
+    property string newFrame: ""
+    readonly property bool awaitingFrame: waitForFrame && wantsFrame && !frameCame
+    readonly property bool shimmering: awaitingFrame || (waitForFrame && img.status === Image.Loading)
     // Watched titles and episodes are dimmed until focused or hovered: a dark layer over the art, not transparency (which would show the backdrop through the cover).
     property bool showProgress: true      // off on the title page's cover: its buttons already say where you are
     property bool fadeWhenWatched: true   // off on the title page's big cover
@@ -79,9 +86,16 @@ Item {
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
     // Set to None by the user (card.none: 1 cover, 2 backdrop, 4 still): the plain placeholder, no stand-in.
     readonly property bool chosenNone: ((card.none || 0) & (!landscape ? 1 : card.type === "episode" ? 4 : 2)) !== 0
-    readonly property string art: chosenNone ? "" : landscape ? (card.still || card.fanart || "") : (card.poster || "")
+    readonly property string art: chosenNone ? "" : landscape ? (card.still || newFrame || (awaitingFrame ? "" : card.fanart) || "") : (card.poster || "")
     // No picture, or it won't load: the title's other ones, blurred, stand in (a cover from the backdrop; a landscape card from the cover), then a frame of the video. The title stays on it.
-    readonly property var softArt: !chosenNone && (art === "" || img.status === Image.Error) ? [landscape ? card.poster : card.fanart, card.frame] : []
+    readonly property var softArt: !chosenNone && !awaitingFrame && (art === "" || img.status === Image.Error) ? [landscape ? card.poster : card.fanart, card.frame] : []
+
+    // An episode (or a film's part): its code and title, not the show's.
+    readonly property string line1: landscape && card.type === "version" ? Theme.versionTitle(card)
+                                    : landscape && (card.type === "episode" || card.type === "part")
+                                    ? ((card.code || "") + "  " + (card.episodeTitle || "")).trim() : (card.title || "")
+    readonly property string line2: landscape ? (card.type === "version" ? Theme.versionFacts(card) : Theme.episodeFacts(card))
+                                              : card.type === "episode" ? (card.code || "") : (card.subtitle || "")
 
     width: artWidth
     height: artHeight + (showLabel ? Theme.px(48) : 0)
@@ -123,7 +137,7 @@ Item {
         }
         Item {
             anchors.fill: parent
-            visible: img.status !== Image.Ready
+            visible: img.status !== Image.Ready && !root.shimmering
             Rectangle {   // keeps the title readable over a picture
                 anchors.fill: parent
                 radius: Theme.coverRadius
@@ -153,6 +167,25 @@ Item {
             sourceWidth: root.artSourceWidth
             asynchronous: root.loadAsync
             cache: true
+        }
+        Loader {
+            anchors.fill: parent
+            active: root.waitForFrame
+            sourceComponent: Shimmer {
+                phase: root.shimmerPhase
+                opacity: root.shimmering ? 1 : 0
+                visible: opacity > 0
+                Fade on opacity { duration: Theme.anim }
+                Connections {
+                    target: library
+                    enabled: root.awaitingFrame
+                    function onFrameTaken(itemId, url) {
+                        if (itemId !== root.card.frameItem) return
+                        root.newFrame = url
+                        root.frameCame = true
+                    }
+                }
+            }
         }
 
         Rectangle {
@@ -269,9 +302,7 @@ Item {
         Label {
             role: "caption"
             width: parent.width
-            // An episode (or a film's part): its code and title, not the show's.
-            text: root.landscape && (root.card.type === "episode" || root.card.type === "part")
-                  ? ((root.card.code || "") + "  " + (root.card.episodeTitle || "")).trim() : (root.card.title || "")
+            text: root.line1
             color: root.focused ? Theme.text : Theme.textDim
             // Always bold; focus only changes the colour (no width jump).
             font.weight: Font.DemiBold
@@ -280,7 +311,7 @@ Item {
         Label {
             role: "caption"
             width: parent.width
-            text: root.landscape ? Theme.episodeFacts(root.card) : (root.card.type === "episode" ? (root.card.code || "") : (root.card.subtitle || ""))
+            text: root.line2
             color: Theme.textFaint
             elide: Text.ElideRight
         }
