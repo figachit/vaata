@@ -1,0 +1,97 @@
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QTest>
+
+#include "core/DiscInfo.h"
+
+// What a DVD or Blu-ray kept as files is called, and which of its files are the film.
+class TstDiscInfo : public QObject {
+    Q_OBJECT
+
+    static QString write(const QTemporaryDir &tmp, const QString &rel, const QByteArray &data)
+    {
+        const QString path = tmp.filePath(rel);
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size())
+            qFatal("can't write %s", qPrintable(path));
+        return path;
+    }
+
+private slots:
+    void labels_data()
+    {
+        QTest::addColumn<QString>("label");
+        QTest::addColumn<QString>("title");
+        QTest::newRow("disc number") << "CASINO_DISC1" << "CASINO";
+        QTest::newRow("shape and disc") << "THE_MATRIX_16X9_D1" << "THE MATRIX";
+        QTest::newRow("title with a number") << "OCEANS_11" << "OCEANS 11";
+        QTest::newRow("DVD_VIDEO") << "DVD_VIDEO" << "";
+        QTest::newRow("DISC2") << "DISC2" << "";
+        QTest::newRow("volume id") << "LOGICAL_VOLUME_ID" << "";
+        QTest::newRow("only a tail") << "NEW_DVD1" << "";
+        QTest::newRow("empty") << "" << "";
+    }
+    void labels()
+    {
+        QFETCH(QString, label);
+        QTEST(DiscInfo::titleFromLabel(label), "title");
+    }
+
+    void imageLabel()
+    {
+        QTemporaryDir tmp;
+        QByteArray image(17 * 2048, '\0');
+        image.replace(16 * 2048, 6,
+                      QByteArray("\x01"
+                                 "CD001"));
+        image.replace(16 * 2048 + 40, 32, QByteArray("CASINO_DISC1").leftJustified(32, ' '));
+        QCOMPARE(DiscInfo::title(write(tmp, "DISC1.iso", image)), QStringLiteral("CASINO"));
+        QCOMPARE(DiscInfo::title(write(tmp, "short.iso", "CD001")), QString());
+        QCOMPARE(DiscInfo::title(write(tmp, "zeros.iso", QByteArray(17 * 2048, '\0'))), QString());
+        QCOMPARE(DiscInfo::title(write(tmp, "film.mkv", image)), QString()); // only images are read
+        QCOMPARE(DiscInfo::title(tmp.filePath("missing.iso")), QString());
+    }
+
+    void blurayTitle()
+    {
+        QTemporaryDir tmp;
+        write(tmp, "New Folder/BDMV/META/DL/bdmt_deu.xml", "<disclib><di:name xmlns:di='x'>Deutsch</di:name></disclib>");
+        write(tmp, "New Folder/BDMV/META/DL/bdmt_eng.xml",
+              "<disclib xmlns:di='x'><di:discinfo><di:title><di:name>Casino</di:name></di:title></di:discinfo></disclib>");
+        QCOMPARE(DiscInfo::title(tmp.filePath("New Folder")), QStringLiteral("Casino"));
+        write(tmp, "broken/BDMV/META/DL/bdmt_eng.xml", "<disclib><di:na");
+        QCOMPARE(DiscInfo::title(tmp.filePath("broken")), QString());
+    }
+
+    void looseDvd()
+    {
+        QVERIFY(DiscInfo::isLooseDvd({"VIDEO_TS.VOB", "VTS_01_0.VOB", "VTS_01_1.VOB", "vts_01_2.vob"}));
+        QVERIFY(!DiscInfo::isLooseDvd({"VTS_01_1.VOB", "Holiday.mkv"})); // its folder is not only the disc's
+        QVERIFY(!DiscInfo::isLooseDvd({"VIDEO_TS.VOB", "VTS_01_0.VOB"})); // menus only
+        QVERIFY(!DiscInfo::isLooseDvd({}));
+    }
+
+    void whatToPlay()
+    {
+        QTemporaryDir tmp;
+        const QString film = tmp.filePath("Casino (1995)");
+        write(tmp, "Casino (1995)/VTS_01_0.VOB", QByteArray(900, 'm'));
+        write(tmp, "Casino (1995)/VTS_01_1.VOB", QByteArray(100, 'x'));
+        write(tmp, "Casino (1995)/VTS_02_2.VOB", QByteArray(200, 'b'));
+        write(tmp, "Casino (1995)/VTS_02_1.VOB", QByteArray(300, 'a'));
+        QCOMPARE(DiscInfo::playPath(film), "lavf://concat:" + film + "/VTS_02_1.VOB|" + film + "/VTS_02_2.VOB");
+        write(tmp, "Casino (1995)/VIDEO_TS.IFO", "x");
+        QCOMPARE(DiscInfo::playPath(film), film);
+
+        write(tmp, "One/VIDEO_TS/VTS_01_1.VOB", "x");
+        QCOMPARE(DiscInfo::playPath(tmp.filePath("One")), tmp.filePath("One/VIDEO_TS/VTS_01_1.VOB"));
+        const QString file = write(tmp, "film.mkv", "x");
+        QCOMPARE(DiscInfo::playPath(file), file);
+        QCOMPARE(DiscInfo::playPath(tmp.filePath("gone")), tmp.filePath("gone"));
+    }
+};
+
+QTEST_GUILESS_MAIN(TstDiscInfo)
+#include "tst_discinfo.moc"

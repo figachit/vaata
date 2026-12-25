@@ -31,6 +31,20 @@ private slots:
         QCOMPARE(MpvNode::trackName("", "Director"), QStringLiteral("Unknown \u2013 Director"));
     }
 
+    // A video track mpv couldn't decode is there but not selected.
+    void droppedVideo()
+    {
+        const auto track = [](const char *type, bool selected, bool image = false) {
+            return QVariant(QVariantMap{{"type", QString::fromLatin1(type)}, {"selected", selected}, {"image", image}});
+        };
+        QVERIFY(MpvNode::videoDropped({track("video", false), track("audio", true)}));
+        QVERIFY(!MpvNode::videoDropped({track("video", true), track("audio", true)}));
+        QVERIFY(!MpvNode::videoDropped({track("video", false), track("video", true)})); // another angle plays
+        QVERIFY(!MpvNode::videoDropped({track("audio", true)})); // sound only
+        QVERIFY(!MpvNode::videoDropped({track("video", false, true), track("audio", true)})); // sound with a cover
+        QVERIFY(!MpvNode::videoDropped({}));
+    }
+
     void scalars()
     {
         QCOMPARE(roundTrip(QStringLiteral("hevc")), QVariant(QStringLiteral("hevc")));

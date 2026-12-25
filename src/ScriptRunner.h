@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <functional>
 
+class FrameMeter;
 class KeyInjector;
 class QQmlApplicationEngine;
 class QQuickWindow;
@@ -21,6 +22,9 @@ class QQuickWindow;
 //   click / rclick <x> <y>  mouse clicks; move <x> <y> moves the pointer
 //   activate, focus         raise the window; log the focus chain
 //   shot <file>             screenshot
+//   audit <name>            logs what LayoutAudit finds in the window, as "audit <name>: ..."
+//   measure                 starts timing the frames; measured <name> logs them as "bench {json}" (FrameMeter)
+//   loop ... repeat <n>     runs the steps between them n times
 //   quit
 // Key names are Qt's (Down, Return, Escape, F1, Menu, PgUp...), plus PageUp
 // and PageDown.
@@ -41,7 +45,10 @@ private:
 
     QStringList m_steps;
     int m_index = 0;
+    int m_loopStart = 0; // the step after `loop`
+    int m_rounds = 0; // done since `loop`
     int m_delay = 250;
+    FrameMeter *m_meter;
     KeyInjector *m_keys;
     QQmlApplicationEngine *m_engine;
     QHash<QString, std::function<void(const QString &)>> m_commands;

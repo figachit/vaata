@@ -1,5 +1,6 @@
 #include "MpvItem.h"
 #include "MpvNode.h"
+#include "core/DiscInfo.h"
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -123,12 +124,17 @@ MpvItem::MpvItem(QQuickItem *parent)
     opt("config", "no");
     opt("load-scripts", "no");
     opt("audio-display", "no");
+    // What the system's volume mixer shows; both say "mpv" otherwise.
+    opt("audio-client-name", "Vaata");
+    opt("title", "${media-title}");
     opt("sub-auto", "fuzzy");
     opt("sub-file-paths", "subs:Subs:subtitles:Subtitles:Sub:sub");
     opt("audio-file-auto", "fuzzy");
     opt("demuxer-max-bytes", "150MiB");
     opt("cache", "auto");
     opt("hr-seek", "default");
+    // DVDs and TV recordings: comb lines on whatever moves without it. Only video marked interlaced is filtered.
+    opt("deinterlace", "auto");
     opt("tone-mapping", "auto");
     opt("target-colorspace-hint", "no");
     opt("screenshot-directory", "~~desktop/");
@@ -204,8 +210,13 @@ void MpvItem::onMpvEvents()
             qInfo().noquote() << "mpv[" << m->prefix << "]" << QString::fromUtf8(m->text).trimmed();
             break;
         }
-        case MPV_EVENT_FILE_LOADED: emit fileLoaded(); break;
+        case MPV_EVENT_START_FILE: m_loaded = false; break;
+        case MPV_EVENT_FILE_LOADED:
+            m_loaded = true;
+            emit fileLoaded();
+            break;
         case MPV_EVENT_END_FILE: {
+            m_loaded = false;
             auto *e = static_cast<mpv_event_end_file *>(ev->data);
             QString reason;
             switch (e->reason) {
@@ -260,6 +271,11 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
     } else if (n == "track-list") {
         m_tracks = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList();
         emit tracksChanged();
+        // mpv drops a video track it can't decode and plays the sound over a black screen: an error to the viewer.
+        if (m_loaded && MpvNode::videoDropped(m_tracks)) {
+            m_loaded = false; // said once
+            emit endFile(QStringLiteral("error: the video can't be decoded"));
+        }
     } else if (n == "chapter-list") {
         m_chapters = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList();
         emit chaptersChanged();
@@ -318,7 +334,7 @@ void MpvItem::loadFile(const QString &path, double start)
         return;
     }
     setProp("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
-    command({"loadfile", path, "replace"});
+    command({"loadfile", DiscInfo::playPath(path), "replace"});
     setProp("pause", false);
 }
 

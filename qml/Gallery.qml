@@ -56,13 +56,13 @@ FocusScope {
 
             Column {
                 spacing: Theme.gap(10)
-                Text { text: qsTr("Component gallery"); color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontPage; font.weight: Font.Bold }
-                Text {
+                Label { text: qsTr("Component gallery"); color: Theme.text; role: "page"; font.weight: Font.Bold }
+                Label {
                     width: Math.min(content.width, Theme.px(900))
                     wrapMode: Text.Wrap
                     lineHeight: 1.3
                     text: qsTr("Every shared control, in each state it can be put in. Tiles marked Try it are working copies: point at them, move to them or press them. Sections marked Start here are the ones to improve first. Need a new control? Start from Button (a tone), EntryField (text) or Pressable (a different shape), never from scratch.")
-                    color: Theme.textDim; font.family: Theme.font; font.pixelSize: Theme.fontBody
+                    color: Theme.textDim; role: "body"
                 }
             }
 
@@ -248,7 +248,7 @@ FocusScope {
                         qsTr("Player: the time dialog, the chapter strip and the volume popup"),
                         qsTr("Home: the notices")
                     ]
-                    Text { required property string modelData; text: "•  " + modelData; color: Theme.textSoft; font.family: Theme.font; font.pixelSize: Theme.fontBody }
+                    Label { required property string modelData; text: "•  " + modelData; color: Theme.textSoft; role: "body" }
                 }
             }
 
@@ -473,7 +473,7 @@ FocusScope {
                         id: typeTile
                         required property var modelData
                         label: modelData[0] + " · " + modelData[1] + " px"
-                        Text { text: qsTr("The quick brown fox"); color: Theme.text; font.family: Theme.font; font.pixelSize: typeTile.modelData[1] }
+                        Text { text: qsTr("The quick brown fox"); color: Theme.text; font.family: Theme.font; font.pixelSize: typeTile.modelData[1] }   // own font: each size of the scale
                     }
                 }
             }
@@ -520,7 +520,7 @@ FocusScope {
         Item { width: 1; height: 1 }
         Repeater {
             model: grid.looks
-            Text { required property var modelData; text: modelData.t; color: Theme.textFaint; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
+            Label { required property var modelData; text: modelData.t; color: Theme.textFaint; role: "caption" }
         }
         Repeater {
             model: page.buttonTones.length * (grid.looks.length + 1)
@@ -532,7 +532,7 @@ FocusScope {
                 sourceComponent: col < 0 ? toneLabel : toneButton
                 Component {
                     id: toneLabel
-                    Text { text: cell.tone.t; color: Theme.textSoft; font.family: Theme.font; font.pixelSize: Theme.fontBody }
+                    Label { text: cell.tone.t; color: Theme.textSoft; role: "body" }
                 }
                 Component {
                     id: toneButton
@@ -604,7 +604,7 @@ FocusScope {
         default property alias body: holder.data
         spacing: Theme.gap(10)
         Item { id: holder; width: childrenRect.width; height: childrenRect.height }
-        Text { text: tile.label; color: Theme.textFaint; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
+        Label { text: tile.label; color: Theme.textFaint; role: "caption" }
     }
 
     // A component's title, its "Start here" mark and why, and its states.
@@ -618,22 +618,22 @@ FocusScope {
         spacing: Theme.gap(20)
         Row {
             spacing: Theme.pad(14)
-            Text { anchors.verticalCenter: parent.verticalCenter; text: sec.title; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: sec.title; color: Theme.text; role: "title"; font.weight: Font.DemiBold }
             Rectangle {
                 visible: sec.priority > 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: startText.implicitWidth + Theme.pad(20); height: Theme.even(startText.implicitHeight + Theme.pad(8)); radius: height / 2
                 color: Theme.accent
-                Text { id: startText; anchors.centerIn: parent; text: qsTr("Start here · %1").arg(sec.priority); color: Theme.accentText; font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
+                Label { id: startText; anchors.centerIn: parent; text: qsTr("Start here · %1").arg(sec.priority); color: Theme.accentText; role: "caption"; font.weight: Font.DemiBold; font.features: { "tnum": 1 } }
             }
         }
-        Text {
+        Label {
             visible: sec.why !== ""
             width: Math.min(sec.width, Theme.px(900))
             wrapMode: Text.Wrap
             lineHeight: 1.3
             text: sec.why
-            color: Theme.textDim; font.family: Theme.font; font.pixelSize: Theme.fontBody
+            color: Theme.textDim; role: "body"
         }
         Flow { id: flow; width: sec.width; spacing: Theme.space(28) }
     }

@@ -45,7 +45,7 @@ FocusScope {
                                         && featured[row.currentIndex].type === "more"
     readonly property var backdropCard: focusedCard || (onBrowseAll ? featured[row.currentIndex - 1] || null : null)
     readonly property var focusedCard: browsing
-        ? (gridItems && grid.currentIndex >= 0 ? gridItems.at(grid.currentIndex) || null : null)
+        ? (grid.cardAt(grid.currentIndex) || null)
         : (row.currentIndex >= 0 && featured[row.currentIndex] && featured[row.currentIndex].type !== "more"
            ? featured[row.currentIndex] : null)
 
@@ -79,6 +79,7 @@ FocusScope {
         if (!library.scanning) absentDrives = library.absentDrives()
         // Titles move as the row is re-ordered, so keep focus on the same title. Back from playback, focus the title just played.
         const keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
+        const was = row.currentIndex
         const f = library.featured(maxFeatured)
         if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all titles") })
         featured = f
@@ -95,8 +96,9 @@ FocusScope {
         if (at >= 0) app.lastPlayed = null
         for (let j = 0; at < 0 && keep !== "" && j < f.length; ++j)
             if (Theme.cardKey(f[j]) === keep) at = j
-        // The focused title left the row (watched through, or marked watched): start again from the first tile.
-        if (at < 0 && keep !== "") at = 0
+        // The focused title left the row (removed, watched through): the next one takes its place, or the last title when
+        // it was the last (not Browse all).
+        if (at < 0 && keep !== "") at = Math.max(0, Math.min(was, f.length - 2))
         row.currentIndex = at >= 0 ? at : Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
         // positionViewAtIndex ignores the row's margins, so the first tile goes back to the gutter by hand.
         if (at === 0) row.contentX = row.originX - row.leftMargin
@@ -114,10 +116,16 @@ FocusScope {
     // `fromTop`: the options changed, so the grid starts again from its first title (a library change keeps its place).
     function loadGrid(fromTop) {
         gridStale = false
+        const otherTab = gridCategory !== category
         gridCategory = category
         gridOptionsNow = settings.gridOptions(category)
         gridItems = library.gridList(category, gridOptionsNow)
-        Theme.syncViewKeys(grid, gridKeys, gridItems.keys)
+        if (!otherTab) Theme.syncViewKeys(grid, gridKeys, gridItems.keys)
+        // An empty tab keeps the last one's covers, hidden (CoverGrid): the next tab uses them again.
+        else if (gridItems.count > 0) {
+            Theme.replaceKeyList(gridKeys, gridItems.keys)
+            grid.currentIndex = 0
+        }
         if (fromTop === true) Theme.toStart(grid)
     }
     // A new title looked at in the featured row (focused or hovered) counts as discovered, as in the grid: its outline and shine go. The grid reads the library again when it is entered, so its covers lose them too.

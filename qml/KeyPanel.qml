@@ -28,9 +28,9 @@ Rectangle {
         Row {
             spacing: Theme.pad(10)
             Icon { name: "check"; color: Theme.good; size: Theme.px(24) }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: kp.label; color: Theme.good; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: kp.label; color: Theme.good; role: "body"; font.weight: Font.DemiBold }
         }
-        Text {
+        Text {   // own font: a key is read character by character
             width: parent.width
             elide: Text.ElideRight
             text: kp.masked(kp.secret)

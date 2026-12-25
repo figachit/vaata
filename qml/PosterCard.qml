@@ -77,9 +77,11 @@ Item {
     property real artSourceWidth: Theme.coverDecodeWidth(artWidth, Screen.devicePixelRatio)
     property bool loadAsync: true
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
-    readonly property string art: landscape ? (card.still || card.fanart || "") : (card.poster || "")
+    // Set to None by the user (card.none: 1 cover, 2 backdrop, 4 still): the plain placeholder, no stand-in.
+    readonly property bool chosenNone: ((card.none || 0) & (!landscape ? 1 : card.type === "episode" ? 4 : 2)) !== 0
+    readonly property string art: chosenNone ? "" : landscape ? (card.still || card.fanart || "") : (card.poster || "")
     // No picture, or it won't load: the title's other ones, blurred, stand in (a cover from the backdrop; a landscape card from the cover), then a frame of the video. The title stays on it.
-    readonly property var softArt: art === "" || img.status === Image.Error ? [landscape ? card.poster : card.fanart, card.frame] : []
+    readonly property var softArt: !chosenNone && (art === "" || img.status === Image.Error) ? [landscape ? card.poster : card.fanart, card.frame] : []
 
     width: artWidth
     height: artHeight + (showLabel ? Theme.px(48) : 0)
@@ -111,7 +113,7 @@ Item {
         Loader {
             id: soft
             anchors.fill: parent
-            active: root.art === "" || img.status === Image.Error
+            active: !root.chosenNone && (root.art === "" || img.status === Image.Error)
             readonly property bool ready: !!item && item.ready // qmllint disable missing-property
             sourceComponent: SoftArt {
                 sources: root.softArt
@@ -128,13 +130,13 @@ Item {
                 visible: soft.ready
                 color: Theme.highContrast ? "#a6000000" : "#59000000"
             }
-            Text {
+            Label {
                 anchors.fill: parent
                 anchors.margins: Theme.pad(12)
                 text: (root.landscape ? root.card.episodeTitle : "") || root.card.title || ""
+                textFormat: Text.PlainText
                 color: Theme.text
-                font.family: Theme.font
-                font.pixelSize: root.landscape ? Theme.fontTitle : Theme.fontBody
+                role: root.landscape ? "title" : "body"
                 font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
                 horizontalAlignment: Text.AlignHCenter

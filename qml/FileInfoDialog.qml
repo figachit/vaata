@@ -161,7 +161,7 @@ Dialog {
                         text: section.modelData.rows.length > 1
                               ? section.modelData.name + "  ·  " + section.modelData.rows.length : section.modelData.name
                         color: Theme.textFaint
-                        font.capitalization: Font.AllUppercase
+                        upper: true
                     }
                     Repeater {
                         model: section.modelData.rows

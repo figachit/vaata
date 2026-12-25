@@ -114,7 +114,9 @@ bool PhoneEntry::startOn(const QHostAddress &address, int timeoutMs)
     m_token = QString::fromLatin1(raw.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
     m_url = QStringLiteral("http://%1:%2/%3").arg(address.toString()).arg(m_server.serverPort()).arg(m_token);
     m_timeout.start(timeoutMs);
-    qInfo().noquote() << "phone entry:" << m_url;
+    // Whoever has the address can fill in the form, so it stays out of the log. scripts/setup-shots.sh needs it.
+    if (qEnvironmentVariableIsSet("VAATA_PHONE_DEBUG"))
+        qInfo().noquote() << "phone entry:" << m_url;
     emit urlChanged();
     return true;
 }

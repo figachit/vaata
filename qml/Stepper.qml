@@ -35,7 +35,7 @@ Rectangle {
         implicitHeight: implicitWidth
         background: Rectangle {
             radius: height / 2
-            color: seg.isPressed ? Theme.text : seg.look === "hover" ? Theme.fillSelected : "transparent"
+            color: seg.isPressed ? Theme.text : seg.look === "hover" ? Theme.fillSelected : Theme.clear
             Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
         }
         contentItem: Item {

@@ -40,4 +40,29 @@ TestCase {
         compare(l.font.weight, Font.Normal)
         verify(Qt.colorEqual(l.color, "red"))
     }
+
+    // Titles, file names and what is typed come from outside: "<b>" in one is shown, not read as formatting (an <img> would
+    // even be loaded).
+    readonly property string markup: "A <b>bold</b> name"
+    function test_textFromOutsideIsShownAsItIs_data() {
+        return [
+            { tag: "Label", type: "Label", set: { text: markup } },
+            { tag: "CapText", type: "CapText", set: { text: markup } },
+            { tag: "SettingRow", type: "SettingRow", set: { width: 380, label: markup, detail: markup } },
+            { tag: "Button", type: "Button", set: { text: markup } },
+            { tag: "PosterCard", type: "PosterCard", set: { card: { type: "movie", id: 1, title: markup } } },
+            { tag: "EmptyState", type: "EmptyState", set: { title: markup, message: markup } }
+        ]
+    }
+    function test_textFromOutsideIsShownAsItIs(d) {
+        const item = createTemporaryObject(Qt.createComponent("AppUnderTest", d.type), tc, d.set)
+        verify(item)
+        let seen = 0
+        const walk = function(i) {
+            if (i.text === markup && i.textFormat !== undefined) { ++seen; compare(i.textFormat, Text.PlainText) }
+            for (const c of i.children) walk(c)
+        }
+        walk(item)
+        verify(seen > 0)
+    }
 }

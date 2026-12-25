@@ -40,6 +40,30 @@ private slots:
             QVERIFY2(!credit(QLatin1String(name)).value("license").toString().isEmpty(), name);
     }
 
+    // Nothing personal leaves with a problem report, and what helps stays.
+    void reportsHideWhatIsPersonal()
+    {
+        const QString log = QStringLiteral("W Playback failed: no decoder /home/ann/Videos/My Film (2001)/My Film.mkv\n"
+                                           "I crop: \"/home/ann/Videos/Shows/A.mkv\"\n"
+                                           "I other /home/ann/Videos2/x\n"
+                                           "W GET https://api.example.org/3/movie?api_key=abc&ip=1.2.3.4 failed\n"
+                                           "I phone entry: http://192.168.1.5:4000/Zm9vYmFy\n"
+                                           "W sign in as filmfan with hunter22 for ann@example.org\n"
+                                           "I drive /run/media/ann/SDCARD\n"
+                                           "*** crashed, signal 11\n/app/bin/vaata(+0x1234)");
+        const QString out = About::redacted(log, "/home/ann", {"/home/ann/Videos", "/home/ann/Videos/Shows", "/"},
+                                            {"filmfan", "hunter22", "it"});
+        QCOMPARE(out,
+                 QStringLiteral("W Playback failed: no decoder [library file]\n"
+                                "I crop: \"[library file]\n"
+                                "I other ~/Videos2/x\n"
+                                "W GET https://api.example.org/[hidden] failed\n"
+                                "I phone entry: http://192.168.1.5:4000/[hidden]\n"
+                                "W sign in as [hidden] with [hidden] for [address]\n"
+                                "I drive /run/media/[user]/SDCARD\n"
+                                "*** crashed, signal 11\n/app/bin/vaata(+0x1234)"));
+    }
+
     // The bundled libraries' versions are written down in About.cpp: they must say what the manifest builds.
     void bundledVersionsMatchTheManifest()
     {

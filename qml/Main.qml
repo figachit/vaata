@@ -74,7 +74,33 @@ Window {
     function openSearch(text) { stack.push(searchComp, { initialText: text || "" }) }
     // rowId: a Settings row to open on, such as "tmdbKey".
     function openSettings(rowId) { stack.push(settingsComp, rowId ? { startRow: rowId } : {}) }
-    function openFolderPicker() { stack.push(folderComp) }
+    function openFolderPicker(props) { stack.push(folderComp, props || {}) }
+    function openBackupFolder() {
+        stack.push(folderComp, { title: qsTr("Back up"), hint: qsTr("Choose where to save the backup"), useText: qsTr("Save here"),
+                                 chosen: function(p) { backup.create(p) } })
+    }
+    function openBackupFile() {
+        stack.push(folderComp, { title: qsTr("Restore a backup"), hint: qsTr("Choose the folder your backup is in"), useText: "",
+                                 files: function(p) { return backup.filesIn(p) }, chosen: function(p) { backup.open(p) } })
+    }
+    // Here, not in Settings: a backup goes on when that page is closed.
+    Connections {
+        target: backup
+        function onCreated(path, error) { app.toast(error || qsTr("Backup saved: %1").arg(path.split("/").pop())) }
+        function onOpened(info) {
+            if (info.error) { app.toast(info.error); return }
+            const made = new Date(info.madeAt * 1000).toLocaleString(Qt.locale(), "d MMM yyyy, hh:mm")
+            app.confirm(qsTr("Restore this backup?"),
+                        (info.titles === 1 ? qsTr("From %1, with 1 title.").arg(made) : qsTr("From %1, with %2 titles.").arg(made).arg(info.titles)) + "\n"
+                        + qsTr("It replaces your library, watch history and settings. Your keys, account and videos stay as they are. %1 closes; open it again to finish.").arg(appName), [
+                { text: qsTr("Restore and close"), action: function() { backup.restore() } },
+                { text: qsTr("Cancel"), action: null } ])
+        }
+        function onStaged(error) {
+            if (error) app.toast(error)
+            else Qt.quit()
+        }
+    }
     function openSetup() { setupWizard.open() }
     function openIdentify(type, id, title, year) {
         stack.push(identifyComp, { type: type, itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
@@ -317,8 +343,6 @@ Window {
         }
     }
 
-    // Where RoundedImage's shared corner masks live (MaskPool).
-    Item { id: maskHolder; width: 0; height: 0; Component.onCompleted: MaskPool.holder = maskHolder }
     // Where the pictures already shown are held decoded (ArtKeeper).
     Item { id: artHolder; width: 0; height: 0; Component.onCompleted: ArtKeeper.holder = artHolder }
     Component { id: homeComp; Home {} }
@@ -349,6 +373,22 @@ Window {
         // Mouse press or touch: hide the button glyphs (KeyInjector marks the mouse in use).
         function onPointerPressed(pos) { sounds.input(); app.pointerPos = pos }
     }
+    // The screensaver, after the time set in Settings without input. Not over a playing video (that holds the inhibitor)
+    // or while another app or the Steam menu is in front. It doesn't keep the system from dimming or sleeping.
+    ScreenSaver {}
+    Timer {
+        id: idleTimer
+        interval: Math.max(1, settings.screenSaver) * 60000
+        running: settings.screenSaver > 0 && app.opened && Application.state === Qt.ApplicationActive && !inhibitor.active && !keyInjector.asleep
+        onTriggered: keyInjector.asleep = true
+    }
+    Connections {
+        target: keyInjector
+        function onKeyPressed() { if (idleTimer.running) idleTimer.restart() }
+        function onPointerMoved() { if (idleTimer.running) idleTimer.restart() }
+        function onPointerPressed() { if (idleTimer.running) idleTimer.restart() }
+    }
+    Connections { target: Application; function onStateChanged() { if (Application.state !== Qt.ApplicationActive) keyInjector.asleep = false } }
     Timer { id: cursorTimer; interval: 2500; onRunningChanged: keyInjector.hideCursor(!running) }
     Component.onCompleted: {
         keyInjector.hideCursor(true)

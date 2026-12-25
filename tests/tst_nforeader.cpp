@@ -23,6 +23,13 @@ class TstNfoReader : public QObject {
     }
 
 private slots:
+    // Most videos have none; a line in the log for each would bury what matters.
+    void noFileIsNoWarning()
+    {
+        QTest::failOnWarning();
+        QVERIFY(!NfoReader::read({}).valid);
+    }
+
     void movie()
     {
         const NfoData d = NfoReader::read(file("m/movie.nfo", R"(<?xml version="1.0" encoding="UTF-8"?>

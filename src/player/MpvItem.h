@@ -112,6 +112,7 @@ private:
     bool m_buffering = false;
     bool m_seeking = false;
     bool m_eof = false;
+    bool m_loaded = false; // the file's tracks are picked: from file-loaded until the next file starts or this one ends
     QVariantList m_tracks;
     QVariantList m_chapters;
     int m_chapter = -1;

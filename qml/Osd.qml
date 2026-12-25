@@ -56,7 +56,9 @@ FocusScope {
     signal volumeStep(int dir)
     signal volumeSet(real level)       // 0 to Theme.maxVolume, from the volume pop-up's bar
     signal hideRequested()
-    signal edgeRight()                 // ▶ past the last button (the Up next card is there)
+    signal edgeRight()                 // ▶ past the last button (the Up next card or Skip intro is there)
+    property bool cardAbove: false     // one of those two is up: ▲ from the seek bar goes to it
+    signal edgeUp()
     signal activity()
 
     opacity: shown ? 1 : 0
@@ -127,7 +129,7 @@ FocusScope {
             if (volumeFocused) osd.volumeStep(1)
             else if (zone === "chapters") lastButton.forceActiveFocus()
             else if (zone === "controls") focusZone("bar")
-            else if (zone === "bar") firstTime.forceActiveFocus()
+            else if (zone === "bar") { if (cardAbove) osd.edgeUp(); else firstTime.forceActiveFocus() }
             else if (zone === "times") focusZone("top")
             break
         case Qt.Key_Down:

@@ -20,13 +20,13 @@ scripts/fake-tmdb.py "$PORT" & sleep 0.5
 
 run() { # run SCRIPT LOG: the app on the temporary config
   (cd "$T" && env -u VAATA_TMDB_KEY HOME="$T/home" XDG_CONFIG_HOME="$T/cfg" XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" \
-     VAATA_TMDB_BASE="http://127.0.0.1:$PORT/3" QT_FORCE_STDERR_LOGGING=1 "$APP" --windowed --script "$1" >"$2" 2>&1)
+     VAATA_TMDB_BASE="http://127.0.0.1:$PORT/3" QT_FORCE_STDERR_LOGGING=1 VAATA_PHONE_DEBUG=1 "$APP" --windowed --script "$1" >"$2" 2>&1)
 }
 S() { echo "shot $PWD/$OUT/$1.png"; }
 # The phone: waits for the n-th address the app printed, then sends the form.
 phone() { # phone N tmdb-key opensubtitles-key delay
-  for _ in $(seq 100); do n=$(grep -c '^phone entry:' "$T/log1" 2>/dev/null) || n=0; [ "${n:-0}" -ge "$1" ] && break; sleep 0.2; done
-  url=$(grep '^phone entry:' "$T/log1" | sed -n "${1}p" | sed 's/^phone entry: //')
+  for _ in $(seq 100); do n=$(grep -c 'phone entry:' "$T/log1" 2>/dev/null) || n=0; [ "${n:-0}" -ge "$1" ] && break; sleep 0.2; done
+  url=$(grep 'phone entry:' "$T/log1" | sed -n "${1}p" | sed 's/.*phone entry: //')
   sleep "$4"; curl -s -o /dev/null --data-urlencode "tmdb=$2" --data-urlencode "os=$3" "$url"
 }
 ( phone 1 badkey "" 3; phone 2 goodkey "" 4; phone 3 "" subkey123 3 ) || true &
@@ -36,10 +36,10 @@ run "wait 2500; $(S 01-welcome); key Return; wait 1500; $(S 02-distance); key Do
 key Down; key Down; key Return; wait 400; $(S 03b-folders-ticked); key Down; key Down; key Return; wait 2000; $(S 04-tmdb-phone); \
 wait 4000; $(S 05-tmdb-refused); wait 5000; $(S 06-tmdb-works); key Return; wait 1500; $(S 07-subs-phone); \
 wait 6000; $(S 07b-subs-saved); key Return; wait 1500; $(S 08-done); key Return; wait 3000; $(S 09-home-after); quit" "$T/log1"
-wait "$PHONE" || true; grep -c "^phone entry:" "$T/log1" || true
+wait "$PHONE" || true; grep -c "phone entry:" "$T/log1" || true
 
 run "wait 2500; $(S 10-second-start-home); key F3; wait 1200; $(S 11-settings); \
-key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; wait 600; $(S 12-settings-about); \
+key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; wait 600; $(S 12-settings-about); \
 key Right; key Down; key Down; key Down; key Down; wait 400; $(S 13-run-setup-again-row); key Return; wait 1000; $(S 14-rerun-welcome); \
 key Return; wait 1500; $(S 15-rerun-distance); key Down; key Return; wait 1500; $(S 16-rerun-folders); \
 key Down; key Down; key Return; wait 1000; $(S 16b-rerun-browse); key Escape; wait 800; key Down; key Down; key Down; key Return; wait 1500; $(S 17-rerun-tmdb); \

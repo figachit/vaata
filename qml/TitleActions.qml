@@ -19,9 +19,7 @@ Item {   // (an Item only to hold the Connections below)
             // The title page's ⋯ button: only what the page has no button for
             // (play, watched, favorite and Identify are there already), and
             // the More… items directly, not one menu deeper.
-            const rest = []
-            if (d.matched)
-                rest.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
+            const rest = [{ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } }]
             app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)), null, { plain: true })
             return
         }
@@ -47,9 +45,9 @@ Item {   // (an Item only to hold the Connections below)
                 library.removeFromFeatured(type, id)
                 app.toast(qsTr("“%1” removed from featured. Playing it brings it back.").arg(d.title))
             } })
-        if (d.matched)
-            list.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
-        else
+        // Also unmatched: the user's own file, the folder's picture or None.
+        list.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
+        if (!d.matched)
             list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
         list.push({ text: qsTr("More…"), action: function() { actions.moreMenu(type, id, d) } })
         // Without Play the first row is no main action, so none is lit.
@@ -72,6 +70,10 @@ Item {   // (an Item only to hold the Connections below)
         list.push({ text: ep.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
                     action: function() { library.setWatched("episode", ep.id, !ep.watched) } })
         list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(ep.id) } })
+        // Its still (a film's part shows a frame of the film, nothing to pick).
+        if (ep.type !== "part")
+            list.push({ text: qsTr("Change artwork…"), action: function() {
+                app.openArtwork("still", ep.id, (ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : "")) } })
         // (A film's part is no episode: the film itself is the favourite.)
         if (ep.type !== "part")
             list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),

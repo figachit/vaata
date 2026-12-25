@@ -2,8 +2,10 @@
 #include "Library.h"
 #include "LibraryInternal.h"
 #include <QCollator>
+#include <QRandomGenerator>
 
 #include "AppSettings.h"
+#include "DiscInfo.h"
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
@@ -27,10 +29,23 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <utility>
 
 using namespace LibraryInternal;
 
 namespace {
+// The pictures set to None by the user (art_locked, with no file): 1 the cover, 2 the backdrop, 4 an episode's still. They
+// show the plain placeholder, never a stand-in made from the other pictures or a video frame.
+int noneOf(const QVariantMap &r)
+{
+    const int locked = r.value("art_locked").toInt();
+    int none = 0;
+    for (const auto &[bit, column] : {std::pair{1, "poster"}, std::pair{2, "fanart"}, std::pair{4, "still"}})
+        if ((locked & bit) && r.value(column).toString().isEmpty())
+            none |= bit;
+    return none;
+}
+
 // A grid's collection: everything, the favorites, or a section (movies, shows, other).
 bool matchesCollection(const QVariantMap &card, const QString &what)
 {
@@ -190,7 +205,8 @@ QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
         {"year", year},
         // With no cover and no backdrop, a frame of the video is the backdrop; the cover is a blurred copy of it (the UI does that).
         {"poster", poster},
-        {"fanart", fanart.isEmpty() && poster.isEmpty() ? frameUrl(r) : fanart},
+        {"fanart", fanart.isEmpty() && poster.isEmpty() && !(noneOf(r) & 2) ? frameUrl(r) : fanart},
+        {"none", noneOf(r)},
         // For when the pictures above fail to load: the frame, and whether one can still be taken (frameItem is its video).
         {"frame", frameUrl(r)},
         {"framePending", frameWanted(r)},
@@ -244,7 +260,8 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"year", displayYear(r)},
         {"poster", poster},
         // A show has no file of its own: its first episode's picture stands in when it has no artwork.
-        {"fanart", fanart.isEmpty() && poster.isEmpty() ? epPicture : fanart},
+        {"fanart", fanart.isEmpty() && poster.isEmpty() && !(noneOf(r) & 2) ? epPicture : fanart},
+        {"none", noneOf(r)},
         {"frame", epPicture},
         {"framePending", frameWanted(ep) && epStill.isEmpty()},
         {"frameItem", ep.value("id")},
@@ -282,12 +299,15 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
     QString code = season > 0 ? QStringLiteral("S%1:E%2").arg(season).arg(episode) : tr("Special %1").arg(episode);
     if (episodeEnd > episode)
         code += QStringLiteral("-%1").arg(episodeEnd);
+    if (const int part = r.value("part").toInt(); part > 0) // one episode over files: "S1:E1a", "S1:E1b"
+        code += QChar('a' + part - 1);
     QString epTitle = r.value("title").toString();
     if (epTitle.isEmpty())
         epTitle = r.value("guess_title").toString();
     if (epTitle.isEmpty())
         epTitle = tr("Episode %1").arg(episode);
     const QString still = artOf("items", r, "still");
+    const int none = (noneOf(show) & 3) | (noneOf(r) & 4);
     return {
         {"id", r.value("id")},
         {"type", "episode"},
@@ -301,9 +321,10 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"year", r.value("year").toInt()},
         {"poster", artOf("shows", show, "poster")},
         // TMDB or local still, else a frame from the video. "-" when none is possible.
-        {"still", still.isEmpty() ? frameUrl(r) : still},
+        {"still", still.isEmpty() && !(none & 4) ? frameUrl(r) : still},
         // No still: a frame is taken when the tile is shown (PosterCard asks for it with frameItem).
-        {"framePending", still.isEmpty() && frameWanted(r)},
+        {"framePending", still.isEmpty() && !(none & 4) && frameWanted(r)},
+        {"none", none},
         {"frameItem", r.value("id")},
         {"fanart", artOf("shows", show, "fanart")},
         {"logo", artOf("shows", show, "logo")},
@@ -326,17 +347,21 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
 QVariantMap Library::nextEpisodeRow(int showId)
 {
     return m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 AND season>0 AND "
-                    "(season*10000+episode) > (SELECT COALESCE(MAX(season*10000+episode), 0) FROM items "
-                    "WHERE show_id=? AND watched=1 AND season>0) ORDER BY season, episode LIMIT 1",
+                    "((season*10000+episode)*10+part) > (SELECT COALESCE(MAX((season*10000+episode)*10+part), 0) FROM items "
+                    "WHERE show_id=? AND watched=1 AND season>0) ORDER BY season, episode, part LIMIT 1",
                     {showId, showId});
 }
+
+// A show nobody has watched for this long was given up. New episodes still bring it back, as recently added.
+constexpr qint64 kNextUpDays = 183;
 
 QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
 {
     QList<QPair<qint64, QVariantMap>> out;
     const QVariantList shows
-        = m_db.rows("SELECT show_id, MAX(last_played) AS lp FROM items WHERE kind='episode' AND missing=0 AND last_played>0 "
-                    "GROUP BY show_id ORDER BY lp DESC LIMIT 20");
+        = m_db.rows("SELECT show_id, MAX(last_played) AS lp FROM items WHERE kind='episode' AND missing=0 AND last_played>? "
+                    "GROUP BY show_id ORDER BY lp DESC LIMIT 20",
+                    {QDateTime::currentSecsSinceEpoch() - kNextUpDays * 86400});
     for (const QVariant &v : shows) {
         const int showId = v.toMap().value("show_id").toInt();
         if (excludeShows.contains(showId))
@@ -364,6 +389,25 @@ QVariantList Library::featured(int max)
     for (const auto &p : std::as_const(row.tiles))
         out.append(p.second);
     return out.mid(0, max);
+}
+
+QStringList Library::screenSaverBackdrops(int max)
+{
+    const QString backdrop = QStringLiteral("(COALESCE(fanart, '')<>'' OR COALESCE(fanart_path, '')<>'')");
+    QVariantList rows
+        = m_db.rows("SELECT *, 'items' AS tbl FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND part<2 AND " + backdrop
+                        + " ORDER BY RANDOM() LIMIT ?",
+                    {max});
+    rows += m_db.rows("SELECT *, 'shows' AS tbl FROM shows WHERE hidden=0 AND " + backdrop
+                          + " AND EXISTS(SELECT 1 FROM items WHERE show_id=shows.id AND missing=0) ORDER BY RANDOM() LIMIT ?",
+                      {max});
+    std::shuffle(rows.begin(), rows.end(), *QRandomGenerator::global());
+    QStringList out;
+    for (const QVariant &v : rows.mid(0, max)) {
+        const QVariantMap r = v.toMap();
+        out.append(artOf(r.value("tbl").toString(), r, "fanart"));
+    }
+    return out;
 }
 
 // Reads rows until max tiles are made. A SQL LIMIT could leave the row short: parts and episodes share a tile.
@@ -487,7 +531,7 @@ const QHash<int, QList<int>> &Library::partGroups()
                                        "WHERE kind='movie' AND part>0 AND missing=0")) {
         const QVariantMap r = v.toMap();
         const int tmdb = r.value("tmdb_id").toInt();
-        const QString key = QFileInfo(r.value("path").toString()).absolutePath() + QLatin1Char('#')
+        const QString key = DiscInfo::filmFolder(r.value("path").toString()) + QLatin1Char('#')
             + (tmdb > 0 ? QStringLiteral("t%1").arg(tmdb)
                         : FilenameParser::normalized(r.value("guess_title").toString()) + QLatin1Char('#')
                        + r.value("guess_year").toString());
@@ -593,10 +637,12 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         // Other: in an Other folder, or unidentified and not named like a film (see looksLikeHomeVideo). A movie the user made is not Other.
         const bool homeVideo = r.value("tmdb_id").toInt() <= 0 && !r.value("locked").toBool()
             && r.value("kind_lock").toString().isEmpty() && [&]() {
+                   if (r.value("length_check").toInt() == 2) // too short for the film it is named like
+                       return looksLikeHomeVideo(r);
                    const QString key = r.value("path").toString() + '|' + r.value("guess_year").toString();
                    auto it = m_homeVideo.find(key);
                    if (it == m_homeVideo.end())
-                       it = m_homeVideo.insert(key, looksLikeHomeVideo(r));
+                       it = m_homeVideo.insert(key, looksLikeHomeVideo(r) && !inMoviesFolder(r.value("path").toString()));
                    return *it;
                }();
         const QString where = section(r, homeVideo || inOtherRoot(r.value("path").toString(), other) ? "other" : "movies");
@@ -793,7 +839,7 @@ QVariantList Library::seasonTabs(int showId, const QVariantMap &show)
     QMap<int, QVariantList> bySeason;
     QVariantList favorites;
     for (const QVariant &v :
-         m_db.rows("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season, episode, path", {showId})) {
+         m_db.rows("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season, episode, part, path", {showId})) {
         const QVariantMap card = episodeCard(v.toMap(), show);
         bySeason[v.toMap().value("season").toInt()].append(card);
         if (v.toMap().value("favorite").toBool())
@@ -844,10 +890,10 @@ QVariantMap Library::episodeToPlay(int episodeId, int showId)
         target = nextEpisodeRow(showId);
     if (target.isEmpty())
         target = m_db.row(
-            "SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 ORDER BY season=0, season, episode LIMIT 1",
+            "SELECT * FROM items WHERE show_id=? AND missing=0 AND watched=0 ORDER BY season=0, season, episode, part LIMIT 1",
             {showId});
     if (target.isEmpty())
-        target
-            = m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season=0, season, episode LIMIT 1", {showId});
+        target = m_db.row("SELECT * FROM items WHERE show_id=? AND missing=0 ORDER BY season=0, season, episode, part LIMIT 1",
+                          {showId});
     return target;
 }

@@ -15,7 +15,6 @@ Modal {
     property var facets: ({ genres: [], decades: [] })
     property Item returnFocus: null
     readonly property string page: pages.page
-    signal closed()
 
     readonly property var sorts: [
         { k: "title", t: qsTr("Name") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Recently added") },
@@ -49,7 +48,6 @@ Modal {
     function close() {
         shown = false
         if (returnFocus) returnFocus.forceActiveFocus()
-        closed()
     }
     function setOpt(key, value) {
         let o = Object.assign({}, opts)

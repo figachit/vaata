@@ -66,7 +66,8 @@ QList<QPair<QString, int>> Library::matchQueries(const QString &title, int year,
     return q;
 }
 
-void Library::searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done)
+void Library::searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done,
+                          const QSet<int> &skip)
 {
     if (queries.isEmpty()) {
         done(0);
@@ -74,15 +75,15 @@ void Library::searchChain(bool tv, QList<QPair<QString, int>> queries, int known
     }
     const auto [title, year] = queries.takeFirst();
     ++m_metaPending;
-    auto handle = [this, tv, queries, knownYear, done, title = title, year = year](bool ok, const QJsonObject &json) {
+    auto handle = [this, tv, queries, knownYear, done, skip, title = title, year = year](bool ok, const QJsonObject &json) {
         const QJsonArray results = json.value("results").toArray();
         if (!ok)
             done(-1);
-        else if (const auto [match, sure] = bestMatch(results, title, knownYear > 0 ? knownYear : year, tv);
+        else if (const auto [match, sure] = bestMatch(results, title, knownYear > 0 ? knownYear : year, tv, skip);
                  sure >= MatchScore::kAccept)
             done(match.value("id").toInt());
         else
-            searchChain(tv, queries, knownYear, done);
+            searchChain(tv, queries, knownYear, done, skip);
         metaTaskDone();
     };
     if (tv)
@@ -115,6 +116,8 @@ void Library::verifyTmdbKey(bool retryUnmatched)
             m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
             identifyUnmatched();
         }
+        if (status == 200)
+            checkOldMatches(); // a scan that ended before the key was known skipped it
     });
 }
 
@@ -140,9 +143,12 @@ void Library::identifyUnmatched()
 void Library::reidentifyAll()
 {
     // One reset and one pass for the whole library, not one per title.
-    const QString shows = QStringLiteral("(SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0)");
+    // Not what was set by hand without a match: kept in Other ("Not a film") or renamed, they keep their name and stay out of TMDB.
+    const QString shows
+        = QStringLiteral("(SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0 AND show_id NOT IN "
+                         "(SELECT id FROM shows WHERE locked=1 AND tmdb_id=0))");
     m_db.transaction();
-    m_db.write(QLatin1String(kResetMovieSql) + "WHERE kind='movie' AND missing=0");
+    m_db.write(QLatin1String(kResetMovieSql) + "WHERE kind='movie' AND missing=0 AND NOT (locked=1 AND tmdb_id=0)");
     m_db.write(QLatin1String(kResetShowSql) + "WHERE id IN " + shows);
     m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE show_id IN " + shows);
     m_db.write("DELETE FROM seasons WHERE show_id IN " + shows);
@@ -402,6 +408,7 @@ QVariantList Library::convertToMovies(int showId, int tmdbId)
     m_db.write("DELETE FROM shows WHERE id=?", {showId});
     if (!commitOrReport())
         return {};
+    dropOwnCopies(QStringLiteral("shows"), {showId});
     for (const QVariant &id : std::as_const(ids))
         processMovie(id.toInt());
     scheduleMetaStatus();

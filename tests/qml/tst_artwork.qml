@@ -57,8 +57,10 @@ TestCase {
     function test_noneWhileLoading() {
         opened()
         verify(page.waiting)
+        keyClick(Qt.Key_Right)
         keyClick(Qt.Key_Right)   // the placeholders are not tiles to pick
-        compare(covers().currentIndex, 0)
+        compare(covers().currentIndex, 1)
+        keyClick(Qt.Key_Left)
         keyClick(Qt.Key_Return)
         verify(noneChosen("poster"), library.calls.join(", "))
         keyClick(Qt.Key_Down)
@@ -69,8 +71,8 @@ TestCase {
         opened()
         app.lastToast = ""
         library.artworkOptionsReady({ error: "No connection" })
-        compare(covers().count, 1)
-        // Said once, as an event; the rows keep only None, with nothing beside it.
+        compare(covers().count, 2)
+        // Said once, as an event; the rows keep only None and Choose a file, with nothing beside them.
         compare(app.lastToast, "Couldn't load artwork. No connection")
         verify(!findText(page, "No connection"))
         keyClick(Qt.Key_Return)
@@ -79,7 +81,7 @@ TestCase {
     function test_noneWhenNothingFound() {
         opened()
         library.artworkOptionsReady({ posters: [], backdrops: images(3, "b"), currentPoster: "", currentBackdrop: "" })
-        compare(covers().count, 1)
+        compare(covers().count, 2)
         verify(!findText(page, "No covers found."))   // the heading's count, 0, says it
         page.forceActiveFocus()
         keyClick(Qt.Key_PageUp)
@@ -114,12 +116,89 @@ TestCase {
         keyClick(Qt.Key_Up)
         verify(page.coversFocused)
     }
+    // A on the picture already in use changes nothing.
+    function test_inUseAgainDoesNothing() {
+        library.custom = false
+        page = createTemporaryObject(pageComp, tc)
+        page.forceActiveFocus()
+        library.artworkOptionsReady({ posters: images(3, "p"), backdrops: [], currentPoster: "/p1.jpg", currentBackdrop: "" })
+        tryVerify(function() { return page.loaded && page.coversFocused })
+        wait(50)
+        library.calls = []
+        covers().currentIndex = 3
+        keyClick(Qt.Key_Return)
+        compare(library.calls.length, 0, library.calls.join(", "))
+        verify(!page.defaultButton.visible)
+    }
     function test_choosingShowsIt() {
         open(false)
+        keyClick(Qt.Key_Right)
         keyClick(Qt.Key_Right)
         keyClick(Qt.Key_Return)
         verify(library.calls.indexOf("setArtwork movie 5 poster /p0.jpg") >= 0, library.calls.join(", "))
         verify(page.defaultButton.visible)
+    }
+    // The user's own copy and the picture next to the video come after Choose a file, named under them; picking one uses
+    // the file as it is. TMDB's pictures carry only their size.
+    function test_filesOfYourOwn() {
+        opened()
+        library.artworkOptionsReady({ posters: images(2, "p"), backdrops: [], folder: "/films/Heat",
+                                      ownPoster: { path: "/data/mine.jpg", url: "", width: 1000, height: 1500 },
+                                      folderPoster: { path: "/films/Heat/poster.jpg", url: "", width: 600, height: 900 },
+                                      currentPoster: "/films/Heat/poster.jpg", currentBackdrop: "" })
+        compare(covers().count, 6)
+        verify(findText(page, "Your file"))
+        verify(findText(page, "1000 × 1500"))
+        verify(findText(page, "From folder · "))
+        verify(findText(page, "In use"))
+        verify(findText(page, "2000 × 3000"))
+        verify(!findText(page, "TMDB"))
+        page.forceActiveFocus()
+        keyClick(Qt.Key_PageUp)
+        covers().currentIndex = 2
+        keyClick(Qt.Key_Return)
+        verify(library.calls.indexOf("useArtworkFile movie 5 poster /data/mine.jpg") >= 0, library.calls.join(", "))
+        verify(page.defaultButton.visible)
+    }
+    // An episode has one row, its stills.
+    Component { id: stillComp; ArtworkPicker { width: tc.width; height: tc.height; type: "still"; itemId: 7; title: "S01E01" } }
+    function test_episodeStills() {
+        page = createTemporaryObject(stillComp, tc)
+        page.forceActiveFocus()
+        library.artworkOptionsReady({ posters: [], backdrops: images(2, "b"), folder: "/tv/Sev", currentPoster: "", currentBackdrop: "" })
+        tryVerify(function() { return page.loaded })
+        verify(!page.coversFocused)
+        verify(findText(page, "Stills"))
+        verify(!findText(page, "Covers"))
+        keyClick(Qt.Key_Left)
+        keyClick(Qt.Key_Left)
+        keyClick(Qt.Key_Left)
+        keyClick(Qt.Key_Right)
+        keyClick(Qt.Key_Return)
+        compare(app.pickerTitle, "Choose a still")
+        // Without TMDB (not identified, offline) the file in use is still marked.
+        library.artworkOptionsReady({ error: "Offline", folderBackdrop: { path: "/tv/Sev/e1-thumb.jpg", url: "", width: 1280, height: 720 },
+                                      currentBackdrop: "/tv/Sev/e1-thumb.jpg" })
+        verify(findText(page, "From folder · "))
+        verify(findText(page, "In use"))
+        library.artworkImported("fanart", "")
+        compare(app.lastToast, "Still changed")
+    }
+    // Choose a file opens the file browser in the title's folder; the copy comes back through artworkImported.
+    function test_chooseAFile() {
+        opened()
+        library.artworkOptionsReady({ posters: [], backdrops: [], folder: "/films/Heat", currentPoster: "", currentBackdrop: "" })
+        page.forceActiveFocus()
+        keyClick(Qt.Key_PageDown)
+        keyClick(Qt.Key_Right)
+        keyClick(Qt.Key_Return)
+        compare(app.pickerTitle, "Choose a backdrop")
+        compare(app.pickerPath, "/films/Heat")
+        library.artworkImported("fanart", "")
+        compare(app.lastToast, "Backdrop changed")
+        verify(page.defaultButton.visible)
+        library.artworkImported("fanart", "Couldn't use this picture.")
+        compare(app.lastToast, "Couldn't use this picture.")
     }
     // The covers row's list (the first sideways list on the page).
     function covers(item) {
@@ -198,8 +277,8 @@ TestCase {
     // The placeholders' shimmer redraws the window every frame: only while something is still loading.
     function arrive() {
         for (var i = 0; i < 20; ++i) {
-            library.artworkPreviewReady("p" + i, "file:///nowhere/p.jpg")
-            library.artworkPreviewReady("b" + i, "file:///nowhere/b.jpg")
+            library.artworkPreviewReady("p" + i, Qt.resolvedUrl("goldens/button.png"))
+            library.artworkPreviewReady("b" + i, Qt.resolvedUrl("goldens/checkbox.png"))
         }
     }
     function test_shimmerRunsWhilePending() {

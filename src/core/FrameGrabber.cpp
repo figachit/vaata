@@ -60,8 +60,8 @@ struct Decoder {
     }
 };
 
-// Decodes the first frame at or after a seek to `seconds`.
-QImage frameAt(Decoder &d, double seconds, int width)
+// Decodes the first frame at or after a seek to `seconds`. `raw`: as stored, also when interlaced.
+QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
 {
     const AVStream *st = d.fmt->streams[d.stream];
     // `seconds` counts from the start of the video; the stream's clock may not (TV recordings start hours in).
@@ -85,14 +85,20 @@ QImage frameAt(Decoder &d, double seconds, int width)
 
         const int w = width;
         const int h = std::max(2, int(std::lround(double(width) * d.frame->height / std::max(1, d.frame->width))) & ~1);
-        d.sws = sws_getCachedContext(d.sws, d.frame->width, d.frame->height, AVPixelFormat(d.frame->format), w, h,
-                                     AV_PIX_FMT_RGB24, SWS_BILINEAR, nullptr, nullptr, nullptr);
+        // An interlaced frame is two moments in alternate lines, which shows as a comb on whatever moves: take one of them.
+        const int step = !raw && (d.frame->flags & AV_FRAME_FLAG_INTERLACED) != 0 && d.frame->height >= 4 ? 2 : 1;
+        const int lines = d.frame->height / step;
+        int from[4];
+        for (int i = 0; i < 4; ++i)
+            from[i] = d.frame->linesize[i] * step;
+        d.sws = sws_getCachedContext(d.sws, d.frame->width, lines, AVPixelFormat(d.frame->format), w, h, AV_PIX_FMT_RGB24,
+                                     SWS_BILINEAR, nullptr, nullptr, nullptr);
         if (!d.sws)
             return {};
         QImage img(w, h, QImage::Format_RGB888);
         uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
         int stride[4] = {int(img.bytesPerLine()), 0, 0, 0};
-        sws_scale(d.sws, d.frame->data, d.frame->linesize, 0, d.frame->height, dst, stride);
+        sws_scale(d.sws, d.frame->data, from, 0, lines, dst, stride);
         av_frame_unref(d.frame);
         return img;
     }
@@ -188,7 +194,7 @@ QList<QImage> samples(const QString &videoPath, int count)
     QList<QImage> out;
     for (int i = 0; i < count; ++i) {
         const double at = 0.1 + 0.8 * i / std::max(1, count - 1);
-        const QImage img = frameAt(d, duration * at, par->width);
+        const QImage img = frameAt(d, duration * at, par->width, true);
         if (!img.isNull())
             out << img;
     }

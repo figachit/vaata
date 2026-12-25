@@ -109,6 +109,9 @@ QtObject {
     readonly property color scrim: highContrast ? "#EB0B0D11" : "#CC0B0D11"
 
     // Translucent white fills over the dark UI, by role.
+    // No fill, for a fill that fades: Qt mixes each channel on its own, so a wash of white fading to "transparent" (clear
+    // black) would turn grey on the way.
+    readonly property color clear: Qt.rgba(1, 1, 1, 0)
     readonly property color fillSubtle: Qt.rgba(1, 1, 1, 0.08)    // quiet resting tiles, row hover
     readonly property color fillControl: Qt.rgba(1, 1, 1, 0.10)   // resting buttons, tab hover
     readonly property color fillSelected: Qt.rgba(1, 1, 1, 0.16)  // selected while focus is elsewhere; hover
@@ -325,6 +328,14 @@ QtObject {
         model.clear()
         model.append(want.map(function(u) { return { uid: u } }))
     }
+    // Another tab's titles in the same grid: the rows are rewritten in place, so the covers on screen are given new titles
+    // instead of being made again, and the rest comes or goes in one step (a thousand single steps froze the slide).
+    function replaceKeyList(model, want) {
+        const both = Math.min(model.count, want.length)
+        for (let i = 0; i < both; ++i) model.setProperty(i, "uid", want[i])
+        if (model.count > both) model.remove(both, model.count - both)
+        else if (want.length > both) model.append(want.slice(both).map(function(u) { return { uid: u } }))
+    }
     function syncKeyList(model, want) {
         const have = []
         for (let i = 0; i < model.count; ++i) have.push(model.get(i).uid)
@@ -428,6 +439,17 @@ QtObject {
     function episodeFacts(ep) {
         if (!ep) return ""
         return [formatDate(ep.airDate), ep.runtime || ""].filter(function(s) { return s !== "" }).join(" · ")
+    }
+
+    // The same time in words, for a screen reader: "1 hour, 2 minutes, 3 seconds".
+    function spokenTime(sec) {
+        sec = Math.floor(sec > 0 ? sec : 0)
+        const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60
+        const parts = []
+        if (h > 0) parts.push((h === 1 ? qsTr("%1 hour") : qsTr("%1 hours")).arg(h))
+        if (m > 0) parts.push((m === 1 ? qsTr("%1 minute") : qsTr("%1 minutes")).arg(m))
+        if (s > 0 || parts.length === 0) parts.push((s === 1 ? qsTr("%1 second") : qsTr("%1 seconds")).arg(s))
+        return parts.join(", ")
     }
 
     function formatTime(sec) {

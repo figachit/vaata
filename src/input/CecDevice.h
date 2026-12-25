@@ -24,14 +24,17 @@ public:
     Q_INVOKABLE void start();
     Q_INVOKABLE void stop();
 
+    // One message from the bus. Public for the tests.
+    void handleMessage(const unsigned char *msg, int len);
+
 signals:
     void statusChanged();
+    void tvTurnedOff();
 
 private:
     void announceActiveSource();
     void onReadable();
     void onEvent();
-    void handleMessage(const unsigned char *msg, int len);
     void transmit(const QByteArray &bytes);
     void setStatus(const QString &s);
 

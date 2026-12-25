@@ -13,6 +13,11 @@ GridView {
     property bool shineActive: false
     readonly property CoverGridLayout layout: CoverGridLayout { span: grid.span }
     readonly property int columns: layout.columns
+    // How many titles there are. The model can hold more: Home leaves the covers of the last tab in place while an empty
+    // one shows, out of sight and reach.
+    readonly property int titles: !items ? 0 : items.count !== undefined ? items.count : items.length
+    contentItem.visible: titles > 0
+    interactive: titles > 0
     signal opened(var card)
     signal upFromTop()
 
@@ -21,7 +26,7 @@ GridView {
     width: layout.width
     cellWidth: layout.cellWidth
     cellHeight: layout.cellHeight
-    keyNavigationEnabled: true
+    keyNavigationEnabled: titles > 0
     // Only ever scroll vertically; a trackpad swipe could otherwise shift the
     // columns sideways.
     flickableDirection: Flickable.VerticalFlick
@@ -35,7 +40,7 @@ GridView {
 
     // The card at i: an array holds them, a CardList makes one when asked.
     // A CardList has a count; an array (or a C++ list, which isn't a JS Array) is indexed.
-    function cardAt(i) { return !items ? undefined : items.count !== undefined ? items.at(i) : items[i] }
+    function cardAt(i) { return i < 0 || i >= titles ? undefined : items.count !== undefined ? items.at(i) : items[i] }
     function activate(i) {
         let c = cardAt(i)
         if (!c) return
@@ -45,8 +50,8 @@ GridView {
 
     // Down into a shorter last row lands on its last item instead of doing nothing.
     Keys.onDownPressed: {
-        if (currentIndex + columns < count) moveCurrentIndexDown()
-        else if (Math.floor(currentIndex / columns) < Math.floor((count - 1) / columns)) currentIndex = count - 1
+        if (currentIndex + columns < titles) moveCurrentIndexDown()
+        else if (Math.floor(currentIndex / columns) < Math.floor((titles - 1) / columns)) currentIndex = titles - 1
     }
     Keys.onUpPressed: {
         if (currentIndex < columns) upFromTop()

@@ -6,7 +6,7 @@ FocusScope {
     id: catBar
     property var page                  // Home
     property ListView featuredRow
-    property GridView gridView
+    property CoverGrid gridView
     property Item emptyNotice          // the empty library notice
     property Item blurSource           // what the frosted bar blurs: the grid
     property EmptyState gridEmptyNotice   // an empty category
@@ -49,7 +49,7 @@ FocusScope {
             id: tabHold
             scope: tabsFocus
             onTap: {
-                if (catBar.gridView.count > 0) catBar.gridView.forceActiveFocus()
+                if (catBar.gridView.titles > 0) catBar.gridView.forceActiveFocus()
                 else if (catBar.page.browsing && catBar.gridEmptyNotice.actionText !== "") catBar.gridEmptyNotice.forceActiveFocus()   // as ▼
             }
             onHeld: catBar.page.openOptions(0)
@@ -130,7 +130,7 @@ FocusScope {
         else catBar.emptyNotice.forceActiveFocus()
     }
     Keys.onDownPressed: {
-        if (catBar.page.browsing && catBar.gridView.count > 0) catBar.gridView.forceActiveFocus()
+        if (catBar.page.browsing && catBar.gridView.titles > 0) catBar.gridView.forceActiveFocus()
         else if (catBar.page.browsing && catBar.gridEmptyNotice.actionText !== "") catBar.gridEmptyNotice.forceActiveFocus()
     }
     Keys.onPressed: (e) => {

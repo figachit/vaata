@@ -185,6 +185,9 @@ bool Database::migrate()
     // v12: when the title was removed from Home's featured row (seconds); a later play or arrival brings it back.
     if (version < 12 && !step(12, both("featured_off INT DEFAULT 0")))
         return false;
+    // v13: whether the file is long enough for the film it was matched to (LengthCheck).
+    if (version < 13 && !step(13, {"ALTER TABLE items ADD COLUMN length_check INT DEFAULT 0"}))
+        return false;
     return true;
 }
 

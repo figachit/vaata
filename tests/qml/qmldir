@@ -29,6 +29,7 @@ ScrollPane 1.0 ScrollPane.qml
 FocusList 1.0 FocusList.qml
 HoldMouseArea 1.0 HoldMouseArea.qml
 ArtworkPicker 1.0 ArtworkPicker.qml
+FolderPicker 1.0 FolderPicker.qml
 LibraryPage 1.0 LibraryPage.qml
 Shimmer 1.0 Shimmer.qml
 Fade 1.0 Fade.qml
@@ -36,7 +37,6 @@ FocusRing 1.0 FocusRing.qml
 Picture 1.0 Picture.qml
 PictureFailed 1.0 PictureFailed.qml
 RoundedImage 1.0 RoundedImage.qml
-singleton MaskPool 1.0 MaskPool.qml
 singleton ArtKeeper 1.0 ArtKeeper.qml
 CapText 1.0 CapText.qml
 Badge 1.0 Badge.qml
@@ -65,3 +65,7 @@ PosterCard 1.0 PosterCard.qml
 SoftArt 1.0 SoftArt.qml
 DotScreen 1.0 DotScreen.qml
 EdgeProgress 1.0 EdgeProgress.qml
+UpNextCard 1.0 UpNextCard.qml
+Scrim 1.0 Scrim.qml
+MpvItem 1.0 MpvItem.qml
+SeekBar 1.0 SeekBar.qml

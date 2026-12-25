@@ -9,6 +9,8 @@ Item {
     // Shade the left side, where Home's title and text sit over the art.
     // The title page keeps its text at the bottom and turns this off.
     property bool sideShade: true
+    // Shade the bottom, where a page has its text and rows.
+    property bool bottomShade: true
 
 
     // Focus direction (+1 forward, -1 back): the new picture comes in from that side, so going back plays the change in reverse.
@@ -67,7 +69,8 @@ Item {
         const src = c ? (c.fanart || c.still || "") : ""
         // Also when there is a picture: the dot screen stands in if it fails to load.
         const tint = c ? Theme.tint(c.title || "") : "transparent"
-        const alts = c ? [c.poster || "", c.frame || ""] : []
+        // A backdrop set to None (none & 2) gets no stand-in: the plain background.
+        const alts = c && !((c.none || 0) & 2) ? [c.poster || "", c.frame || ""] : []
         const waiting = !!c && c.framePending === true
         const front = root.flip ? b : a
         // The cover and frame are stand-ins, drawn only while there is no backdrop: another address of the same cover (a
@@ -190,6 +193,7 @@ Item {
     }
     Scrim {
         anchors.fill: parent
+        visible: root.bottomShade
         from: 0
         to: 1
         start: 0.45

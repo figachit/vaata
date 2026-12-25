@@ -23,7 +23,7 @@ Responsive first, then smooth, then light (`DESIGN.md`, Priorities, has the full
 - Nothing slow on the UI thread: files, big queries, decoding and parsing go to a worker (as `src/core` already does
   with `QtConcurrent`) and come back by a signal. Never touch a QML item or a `QObject` of the UI thread from a worker.
 - Proposing a feature or a dependency: say what it costs to run, to build and to maintain, and what it gives.
-- After a change on a screen or a hot path, check it for hitches (`profile` preset, `qt-qml-profiler` skill) when in doubt.
+- After a change on a screen or a hot path, run `scripts/bench.py`; to find the cause of a hitch, the `profile` preset and the `qt-qml-profiler` skill.
 
 ## Commands
 
@@ -33,7 +33,7 @@ Responsive first, then smooth, then light (`DESIGN.md`, Priorities, has the full
   `ci/Dockerfile` or `requirements-dev.txt`, and `scripts/ci-local.sh --push` publishes it for CI and pins its digest in the workflows (commit that change; login: see the script).
 - Lint: `scripts/lint.sh` (builds the `ci` preset in `build/ci` when needed, then deps, format, tidy, clazy, qml)
 - Test: `scripts/test.sh` (the Qt tests and the repo tests, on the same build)
-- Build a release: `scripts/build.sh <version>` (the Flatpak into `dist/`). Install on this device: `./build.sh install`.
+- Build a release: `scripts/build.sh <version>` (the Flatpak into `dist/`, started once to check it: `scripts/check-flatpak.sh`). Install on this device: `./build.sh install`.
 - Single checks: `scripts/check.sh deps|format|fix|tidy|clazy|qml|test|repo|coverage` (`build/dev` by default, `BUILD=`
   for another).
 
@@ -51,6 +51,12 @@ Run lint and tests before proposing a commit. Report failures; do not hide them.
   `cmake --preset dev && cmake --build --preset dev && ctest --preset dev` (builds in `build/dev`).
   Other presets: `ci` (-Werror, sanitizers, coverage, no QML cache), `asan` (ASan+UBSan), `tsan`, `coverage`, `profile` (perf/hotspot/heaptrack),
   `release`. ccache and mold are used when installed.
+- Layout: `scripts/layout-audit.py` walks the real screens at every interface size and lists text that is cut, squeezed or
+  drawn over other text, and the warnings the app logs on the way; run it after changing a screen. `tests/qml/tst_layout.qml` does the same for the gallery in CI.
+- Memory: `scripts/soak.py` uses the app for 20 minutes (`--minutes`) and fails when its memory keeps growing. Local only, by
+  hand: after a change to caches, pictures, the player or how pages are made and dropped.
+- Speed: `scripts/bench.py` times the busiest moments on 1000 titles (release build) and compares with this machine's
+  baseline: `--save` on `next` first, then run it on the change. Local only. All three need `kwin_wayland` and ffmpeg.
 - App test script: `vaata --windowed --script "wait 2000; key Down; key Return; shot /tmp/a.png; quit"`.
 
 ## Branches (strict)
@@ -138,6 +144,11 @@ Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that i
   with `// qmllint disable <category>`; for a clang-tidy false alarm, `// NOLINT(<check>): reason`.
 - No qmlformat: it can't keep the compact QML style below.
 
+- Tests: each `tests/qml/tst_*.qml` is a ctest of its own (`ctest -R qml_tst_button`), and a QML warning fails it: a test
+  that means to cause one calls `ignoreWarning()`. Break the code once to see a new test fail. A parser of outside input
+  gets a sample in `tests/tst_damagedinput.cpp`; work that could lose watch state when cut off, a case in
+  `tests/tst_interruptedscan.cpp`.
+
 ## Reviews with the Qt skills
 
 Use Qt's review skills from https://github.com/TheQtCompanyRnD/agent-skills (install the plugin, or clone the
@@ -178,13 +189,15 @@ check each finding against the code before fixing it (both report false alarms),
   (`Theme.ringRow`, `Theme.ringRowWidth`).
 - Fades: `Fade on opacity { duration: … }`, never a hand-made `Behavior on opacity` (`tests/repo/test_fades.py`). A fade
   keeps its time with Reduce motion; `Theme.move()` is for what travels.
+- A fill that fades to nothing ends at `Theme.clear`, not `"transparent"`: that is clear black and greys a light wash.
 - A tile or row that draws its own look takes clicks through `TapArea` and reads its `hovering`; with a hold for a
   menu, `HoldMouseArea` (built on it). Never `containsMouse && app.hoverAt(...)` by hand (`tests/repo/test_tap_areas.py`).
 - Scrolling content (text, a dialog body, a page): `ScrollPane` (`scrollBy(±1)` from the keys, `toTop()`/`toEnd()`),
   never a Flickable with its own clamping and glide.
 - A list whose view follows focus: `FocusList` (its own `preferredHighlightBegin`/`End`, `travel:` for the glide;
   `Theme.placeAt`/`toStart` to jump). The glide is cut with Reduce motion (`tests/repo/test_list_travel.py`).
-- Text: use `Label { role: … }` (see `DESIGN.md`, Typography), not a `Text` with its own font lines.
+- Text: use `Label { role: … }` (see `DESIGN.md`, Typography; `upper: true` for uppercase), not a `Text` with its own font
+  lines. A font of its own (a code, a glyph sized to its shape) is a `Text` marked `// own font: <why>` (`tests/repo/test_text.py`).
 - D-pad focus: put a screen's controls in a `FocusGroup` (it finds the neighbour by position) rather than chains of
   `KeyNavigation`, and don't mix the two in one group (see `DESIGN.md`, Every input).
 - Dialogs: build on `Dialog` (a confirmation goes through `app.confirm`), never lay out buttons in a dialog by hand.
@@ -194,10 +207,15 @@ check each finding against the code before fixing it (both report false alarms),
   `DESIGN.md`, Whole pixels.
 - Asked for design variants or options: make a preview page (an artifact) with the options, each in its real states
   and with a short note, so they can be compared and chosen. Don't only describe them in text.
+- UI changes: look at real screenshots of the changed screen before saying it is done, at Deck and TV size and at the
+  largest text size. Try extreme content in every field that shows data: very long text, one very long word, empty and
+  missing text, other scripts; zero, negative and very large numbers; missing, very old and future dates; zero and
+  very long times. Nothing may be cut without an ellipsis, overlap, show "NaN", "undefined" or "-1", or break the focus.
 
 ## Before you finish
 
 - [ ] Branch based on `next` (or `main` for an explicit hotfix)
 - [ ] `scripts/lint.sh` and `scripts/test.sh` pass
+- [ ] UI changes looked at on screenshots, with extreme content
 - [ ] Commit messages and PR title are Conventional Commits
 - [ ] PR description says what changed, why and how it was tested

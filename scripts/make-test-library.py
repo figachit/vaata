@@ -2,11 +2,13 @@
 """Make a dummy video library for trying the app by hand.
 
     scripts/make-test-library.py                  into testdata/library (ignored by git)
-    scripts/make-test-library.py --seconds 60     longer clips, e.g. to try resuming
+    scripts/make-test-library.py --seconds 60     longer sound and motion
     scripts/make-test-library.py --out DIR
 
 Every video is a generated test card with its own path, a running clock and its
-list of tracks drawn on it. The titles are real, so TMDB can match them. Needs
+list of tracks drawn on it. The titles are real, so TMDB can match them, and a film
+has its real length (after the first seconds, one frame in ten seconds: a two-hour
+file stays under 1 MB), as a file much shorter than its film isn't matched. Needs
 ffmpeg with libx264 and drawtext. A run replaces what the last one made.
 """
 
@@ -30,72 +32,82 @@ COMMENTARY = ("eng", "Commentary", 220)
 # Movies root. Path -> extra arguments of video().
 MOVIES = {
     # Several audio tracks, embedded subtitles and chapters.
-    "The Matrix (1999)/The Matrix (1999).mkv": dict(audio=[ENG, FRE, COMMENTARY], subs=[ENG, FRE], chapters=True),
-    "Your Name (2016) [Dual Audio]/Your.Name.2016.1080p.BluRay.mkv": dict(audio=[JPN, ENG], subs=[ENG]),
+    "The Matrix (1999)/The Matrix (1999).mkv": dict(minutes=136, audio=[ENG, FRE, COMMENTARY], subs=[ENG, FRE], chapters=True),
+    "Your Name (2016) [Dual Audio]/Your.Name.2016.1080p.BluRay.mkv": dict(minutes=106, audio=[JPN, ENG], subs=[ENG]),
     # The folder name is cleaner than the file name.
-    "Casino (1995)/casino.1080p.mkv": {},
+    "Casino (1995)/casino.1080p.mkv": dict(minutes=179),
     # Release-style names and numbers that are part of the title.
-    "Snatch.2000.1080p.BluRay.x264-GROUP.mkv": {},
-    "8.Mile.2002.2160p.UHD.mkv": {},
-    "Ms.45.1981.mkv": {},
-    "Klaus (2019).mkv": {},
-    "Miami.Vice.2006.WEB-DL.mp4": {},
-    "Mulholland.Drive.2001_by.Atropos.mkv": {},
+    "Snatch.2000.1080p.BluRay.x264-GROUP.mkv": dict(minutes=103),
+    "8.Mile.2002.2160p.UHD.mkv": dict(minutes=111),
+    "Ms.45.1981.mkv": dict(minutes=81),
+    "Klaus (2019).mkv": dict(minutes=97),
+    "Miami.Vice.2006.WEB-DL.mp4": dict(minutes=132),
+    "Mulholland.Drive.2001_by.Atropos.mkv": dict(minutes=147),
     # Cyrillic, transliterated and bracketed alternate titles.
-    "Брат (1997).mkv": dict(audio=[RUS], subs=[ENG]),
-    "12 stulev (1971).avi": dict(audio=[RUS]),
-    "Heart of a Dog [Собачье сердце] (1988).mkv": dict(audio=[RUS]),
+    "Брат (1997).mkv": dict(minutes=95, audio=[RUS], subs=[ENG]),
+    "12 stulev (1971).avi": dict(minutes=161, audio=[RUS]),
+    "Heart of a Dog [Собачье сердце] (1988).mkv": dict(minutes=136, audio=[RUS]),
     # One movie split over files.
-    "Das.Boot.1981.CD1.avi": {},
-    "Das.Boot.1981.CD2.avi": {},
-    "The Hateful Eight (2015)/The Hateful Eight - 1.mkv": {},
-    "The Hateful Eight (2015)/The Hateful Eight - 2.mkv": {},
+    "Das.Boot.1981.CD1.avi": dict(minutes=75),
+    "Das.Boot.1981.CD2.avi": dict(minutes=74),
+    "The Hateful Eight (2015)/The Hateful Eight - 1.mkv": dict(minutes=84),
+    "The Hateful Eight (2015)/The Hateful Eight - 2.mkv": dict(minutes=84),
     # Other containers.
-    "Frank (2014).m4v": {},
-    "Climax (2018).mov": {},
-    "Flow (2024).webm": {},
-    "Drive (2011).ts": {},
+    "Frank (2014).m4v": dict(minutes=95),
+    "Climax (2018).mov": dict(minutes=97),
+    "Flow (2024).webm": dict(minutes=85),
+    "Drive (2011).ts": dict(minutes=100),
     # Local metadata and subtitles next to the video (see sidecars()).
-    "Perfect Days (2023)/Perfect Days (2023).mp4": {},
-    "Oldboy (2003)/Oldboy (2003).mkv": {},
-    "Reservoir Dogs (1992)/Reservoir Dogs (1992).mkv": {},
-    "Once Upon a Time in Hollywood (2019)/Once Upon a Time in Hollywood (2019).mkv": {},
+    "Perfect Days (2023)/Perfect Days (2023).mp4": dict(minutes=124),
+    "Oldboy (2003)/Oldboy (2003).mkv": dict(minutes=120),
+    "Reservoir Dogs (1992)/Reservoir Dogs (1992).mkv": dict(minutes=99),
+    "Once Upon a Time in Hollywood (2019)/Once Upon a Time in Hollywood (2019).mkv": dict(minutes=162),
 }
+# Short clips named like long films: they belong in Other, unidentified.
+CLIPS = {
+    "Heat.mp4": dict(minutes=2),
+    "Alien.mp4": dict(minutes=3),
+}
+MOVIES.update(CLIPS)
+# As short, but a year and release tags say it is the film or a part of it.
+MOVIES["Aliens.1986.1080p.mkv"] = dict(minutes=20)
+# A name without a year: the film, and the short film (1984) rather than the feature of that name (2012).
+MOVIES.update({"Gilda.mkv": dict(minutes=110), "Frankenweenie.mkv": dict(minutes=29)})
 # Plainly named movies.
-MOVIES.update({f"{name}.mkv": {} for name in (
-    "A Bronx Tale (1993)",
-    "American Beauty (1999)",
-    "Apocalypto (2006)",
-    "Bad Santa (2003)",
-    "Blow Out (1981)",
-    "Bronson (2008)",
-    "City of God (2002)",
-    "Curdled (1996)",
-    "Death Proof (2007)",
-    "Fantastic Mr. Fox (2009)",
-    "Ferris Bueller's Day Off (1986)",
-    "Four Rooms (1995)",
-    "Funny Games (2007)",
-    "Gran Torino (2008)",
-    "Jurassic Park (1993)",
-    "Licorice Pizza (2021)",
-    "Lock, Stock and Two Smoking Barrels (1998)",
-    "Lost Highway (1997)",
-    "Mimic (1997)",
-    "My Cousin Vinny (1992)",
-    "PK (2014)",
-    "Revolver (2005)",
-    "RocknRolla (2008)",
-    "Rushmore (1998)",
-    "Sin City (2005)",
-    "Strange Darling (2023)",
-    "The Lord of the Rings The Fellowship of the Ring (2001)",
-    "The Lunchbox (2013)",
-    "The Man Who Wasn't There (2001)",
-    "The Mask (1994)",
-    "The Warriors (1979)",
-    "Thief (1981)",
-    "Up in Smoke (1978)",
+MOVIES.update({f"{name}.mkv": dict(minutes=minutes) for name, minutes in (
+    ("A Bronx Tale (1993)", 121),
+    ("American Beauty (1999)", 122),
+    ("Apocalypto (2006)", 138),
+    ("Bad Santa (2003)", 92),
+    ("Blow Out (1981)", 108),
+    ("Bronson (2008)", 92),
+    ("City of God (2002)", 129),
+    ("Curdled (1996)", 88),
+    ("Death Proof (2007)", 113),
+    ("Fantastic Mr. Fox (2009)", 87),
+    ("Ferris Bueller's Day Off (1986)", 103),
+    ("Four Rooms (1995)", 98),
+    ("Funny Games (2007)", 111),
+    ("Gran Torino (2008)", 116),
+    ("Jurassic Park (1993)", 127),
+    ("Licorice Pizza (2021)", 133),
+    ("Lock, Stock and Two Smoking Barrels (1998)", 105),
+    ("Lost Highway (1997)", 134),
+    ("Mimic (1997)", 105),
+    ("My Cousin Vinny (1992)", 119),
+    ("PK (2014)", 153),
+    ("Revolver (2005)", 111),
+    ("RocknRolla (2008)", 114),
+    ("Rushmore (1998)", 93),
+    ("Sin City (2005)", 124),
+    ("Strange Darling (2023)", 97),
+    ("The Lord of the Rings The Fellowship of the Ring (2001)", 179),
+    ("The Lunchbox (2013)", 104),
+    ("The Man Who Wasn't There (2001)", 116),
+    ("The Mask (1994)", 101),
+    ("The Warriors (1979)", 94),
+    ("Thief (1981)", 123),
+    ("Up in Smoke (1978)", 86),
 )})
 
 # TV root.
@@ -125,7 +137,7 @@ TV = {
 
 # A root of the "auto" kind: movies, series and home videos together.
 MIXED = {
-    "Green Book (2018).mkv": {},
+    "Green Book (2018).mkv": dict(minutes=130),
     "Dark/Season 1/Dark.S01E01.mkv": dict(audio=[("ger", "German", 550), ENG], subs=[ENG]),
     "Home Videos/Birthday party.mp4": {},
     "Home Videos/Trip to the sea.mp4": {},
@@ -140,17 +152,17 @@ def shaped(picture, note, **extra):
 
 # Framing root: shapes that don't match the screen, and black borders that are part of the video.
 FRAMING = {
-    "Rear Window (1954).mkv": shaped((480, 360), "4:3"),
-    "Django Unchained (2012).mkv": shaped((860, 360), "2.39:1, very wide"),
-    "Apocalypse Now (1979).mkv": shaped((848, 360), "2.35:1, wide"),
-    "Office Space (1999).mkv": shaped((666, 360), "1.85:1"),
-    "Moonrise Kingdom (2012).mkv": shaped((576, 360), "16:10, matches the Steam Deck"),
-    "Bound (1996).mkv": shaped((202, 360), "9:16, upright"),
-    "The Departed (2006).mkv": shaped((640, 268), "borders at top and bottom", frame=(640, 360)),
-    "Persepolis (2007).mkv": shaped((480, 360), "borders left and right", frame=(640, 360)),
-    "Miracle Mile (1988).mkv": shaped((480, 270), "borders on all four sides", frame=(640, 360)),
-    "After Hours (1985).mkv": shaped((640, 360), "mostly dark, no borders", scene="dark"),
-    "First Blood (1982).mkv": shaped((640, 360), "borders in the first half only", scene="changing"),
+    "Rear Window (1954).mkv": shaped((480, 360), "4:3", minutes=113),
+    "Django Unchained (2012).mkv": shaped((860, 360), "2.39:1, very wide", minutes=165),
+    "Apocalypse Now (1979).mkv": shaped((848, 360), "2.35:1, wide", minutes=147),
+    "Office Space (1999).mkv": shaped((666, 360), "1.85:1", minutes=90),
+    "Moonrise Kingdom (2012).mkv": shaped((576, 360), "16:10, matches the Steam Deck", minutes=94),
+    "Bound (1996).mkv": shaped((202, 360), "9:16, upright", minutes=105),
+    "The Departed (2006).mkv": shaped((640, 268), "borders at top and bottom", frame=(640, 360), minutes=151),
+    "Persepolis (2007).mkv": shaped((480, 360), "borders left and right", frame=(640, 360), minutes=95),
+    "Miracle Mile (1988).mkv": shaped((480, 270), "borders on all four sides", frame=(640, 360), minutes=88),
+    "After Hours (1985).mkv": shaped((640, 360), "mostly dark, no borders", scene="dark", minutes=97),
+    "First Blood (1982).mkv": shaped((640, 360), "borders in the first half only", scene="changing", minutes=93),
     # A series: the choice made on one episode should carry to the next.
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E01.mkv": shaped((480, 360), "4:3"),
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E02.mkv": shaped((480, 360), "borders left and right", frame=(640, 360)),
@@ -193,8 +205,11 @@ def clock(s):
 
 def video(
     path, label, tmp, seconds, audio=(ENG,), subs=(), chapters=False, codec=None,
-    picture=(640, 360), frame=None, note=None, scene=None,
+    picture=(640, 360), frame=None, note=None, scene=None, minutes=0,
 ):
+    """minutes: the length of the whole file. After `seconds` the card and its clock go on without sound, at one frame in
+    ten seconds, which adds next to nothing to its size."""
+    total = max(seconds, minutes * 60)
     path.parent.mkdir(parents=True, exist_ok=True)
     width, height = picture
     lines = [label, ""]
@@ -223,18 +238,22 @@ def video(
     ]
     if scene == "dark":
         # Black with a small bright patch for most of the clip, which must not be taken for the picture.
-        dark = f"enable='lt(t,{seconds * 0.6})'"
+        dark = f"enable='lt(t,{total * 0.6})'"
         draw += [
             f"drawbox=color=black:t=fill:{dark}",
             f"drawbox=x=iw/2-20:y=ih/2-20:w=40:h=40:color=white:t=fill:{dark}",
         ]
     if scene == "changing":
-        first = f"color=black:t=fill:enable='lt(t,{seconds / 2})'"
+        first = f"color=black:t=fill:enable='lt(t,{total / 2})'"
         draw += [f"drawbox=x=0:y=0:w=iw:h=46:{first}", f"drawbox=x=0:y=ih-46:w=iw:h=46:{first}"]
     if frame:
         draw.append(f"pad={frame[0]}:{frame[1]}:(ow-iw)/2:(oh-ih)/2:black")
     draw = ",".join(draw + ["setsar=1"])
-    args = ["-f", "lavfi", "-i", f"smptehdbars=size={width}x{height}:rate=24:duration={seconds}"]
+    bars = f"smptehdbars=size={width}x{height}"
+    source = f"{bars}:rate=24:duration={seconds}"
+    if total > seconds:
+        source += f"[card];{bars}:rate=1/10:duration={total - seconds}[rest];[card][rest]concat"
+    args = ["-f", "lavfi", "-i", source]
     for _, _, hz in audio:
         args += ["-f", "lavfi", "-i", f"sine=frequency={hz}:sample_rate=48000:duration={seconds}"]
     for i, (_, name, _) in enumerate(subs):
@@ -242,7 +261,7 @@ def video(
         args += ["-i", tmp / f"{i}.srt"]
     if chapters:
         meta = tmp / "chapters.txt"
-        step = seconds * 1000 // 3
+        step = total * 1000 // 3
         meta.write_text(
             ";FFMETADATA1\n"
             + "".join(
@@ -268,17 +287,33 @@ def video(
     elif ext == ".webm":
         args += ["-c:v", "libvpx-vp9", "-b:v", "300k", "-deadline", "realtime", "-c:a", "libopus"]
     else:
-        # A constant bit rate keeps each file over 64 KB, below which the app takes no content hash.
         # A keyframe every second, so a seek anywhere shows that part of the clip.
-        args += ["-c:v", "libx264", "-preset", "veryfast", "-g", "24", "-x264-params", "nal-hrd=cbr"]
-        args += ["-b:v", "300k", "-minrate", "300k", "-maxrate", "300k", "-bufsize", "300k", "-c:a", "aac"]
+        args += ["-c:v", "libx264", "-preset", "veryfast", "-g", "24", "-c:a", "aac"]
+        if total > seconds:
+            args += ["-crf", "30"]
+        else:
+            # A constant bit rate keeps each file over 64 KB, below which the app takes no content hash. (A long one is
+            # over it anyway, and would be filled up to hundreds of MB.)
+            args += ["-x264-params", "nal-hrd=cbr"]
+            args += ["-b:v", "300k", "-minrate", "300k", "-maxrate", "300k", "-bufsize", "300k"]
+    if total > seconds:
+        # AVI has one frame rate for the whole file: more frames, so fewer keyframes.
+        args += ["-r", "1", "-g", "240"] if ext == ".avi" else ["-fps_mode", "vfr"]
+        if ext in (".mp4", ".m4v", ".mov"):
+            args += ["-video_track_timescale", "24000"]
     if subs:
         args += ["-c:s", "mov_text" if ext in (".mp4", ".m4v", ".mov") else "srt"]
     ffmpeg(*args, path)
 
 
 def picture(path, size, color):
-    ffmpeg("-f", "lavfi", "-i", f"color={color}:size={size}", "-frames:v", "1", path)
+    """Artwork found next to the videos: soft colour with film grain, named after its file, so it looks like a picture
+    and can't be taken for one from TMDB."""
+    width = int(size.split("x")[0])
+    seed = sum(path.name.encode())
+    ffmpeg("-f", "lavfi", "-i", f"gradients=s={size}:c0={color}:c1=0x101418:n=2:seed={seed}:speed=0:d=1,format=yuv420p,noise=alls=8:allf=t",
+           "-vf", f"drawtext=font=monospace:fontcolor=white@0.85:fontsize={width // 24}:x=(w-tw)/2:y=h-th-{width // 12}"
+           f":text='{path.name}'", "-frames:v", "1", "-q:v", "4", path)
 
 
 def sidecar_files(movies, tv, seconds):
@@ -331,7 +366,7 @@ def discs(movies, tmp, seconds):
 def main():
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("--out", type=Path, default=REPO / "testdata" / "library")
-    cli.add_argument("--seconds", type=int, default=5, help="length of each clip (default 5)")
+    cli.add_argument("--seconds", type=int, default=5, help="how long each clip has sound and full motion (default 5)")
     opts = cli.parse_args()
     if opts.seconds < 1:
         cli.error("--seconds must be at least 1")

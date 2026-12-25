@@ -128,16 +128,20 @@ private slots:
     void imageLanguagesFollowTheMetadataLanguage()
     {
         m_tmdb.setLanguage("de-DE");
-        Answer a, b;
+        Answer a, b, c;
         m_tmdb.movie(1, into(a));
         m_tmdb.images(true, 5, into(b));
-        QTRY_VERIFY(a.done && b.done);
+        m_tmdb.episodeImages(5, 1, 2, into(c));
+        QTRY_VERIFY(a.done && b.done && c.done);
         const QUrlQuery q = queryOf(m_nam.requests.at(0));
         QCOMPARE(q.queryItemValue("language"), QStringLiteral("de-DE"));
         QCOMPARE(q.queryItemValue("include_image_language"), QStringLiteral("de,en,null")); // then English, then textless
         QCOMPARE(q.queryItemValue("include_video_language"), QStringLiteral("de,en,null"));
         QCOMPARE(m_nam.requests.at(1).url().path(), QStringLiteral("/3/tv/5/images"));
         QCOMPARE(queryOf(m_nam.requests.at(1)).queryItemValue("include_image_language"), QStringLiteral("de,en,null"));
+        // An episode's stills, which mostly have no language at all.
+        QCOMPARE(m_nam.requests.at(2).url().path(), QStringLiteral("/3/tv/5/season/1/episode/2/images"));
+        QCOMPARE(queryOf(m_nam.requests.at(2)).queryItemValue("include_image_language"), QStringLiteral("de,en,null"));
     }
 
     void failuresAreNotOk()

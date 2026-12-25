@@ -13,6 +13,9 @@
 // Thin wrapper around the SQLite connection used on the main thread.
 class Database {
 public:
+    // The schema's version: the number of the last step in migrate().
+    static constexpr int kVersion = 13;
+
     bool open(const QString &path);
 
     // Runs a statement with positional bindings. Returns the query, to read a long result row by row.

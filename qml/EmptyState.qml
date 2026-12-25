@@ -31,26 +31,25 @@ FocusScope {
             tone: root.error ? Theme.danger : Theme.accent
             size: root.compact ? Theme.px(72) : Theme.px(112)
         }
-        Text {
+        Label {
             width: parent.width
             visible: text !== ""
             horizontalAlignment: Text.AlignHCenter
             text: root.title
+            textFormat: Text.PlainText
             color: Theme.text
-            font.family: Theme.font
-            font.pixelSize: root.compact ? Theme.fontBody : Theme.fontTitle
-            font.letterSpacing: root.compact ? 0 : Theme.displaySpacing(Theme.fontTitle)
+            role: root.compact ? "body" : "title"
             font.weight: Font.DemiBold
             wrapMode: Text.Wrap
         }
-        Text {
+        Label {
             width: parent.width
             visible: text !== ""
             horizontalAlignment: Text.AlignHCenter
             text: root.message
+            textFormat: Text.PlainText
             color: Theme.textDim
-            font.family: Theme.font
-            font.pixelSize: root.compact ? Theme.fontCaption : Theme.fontBody
+            role: root.compact ? "caption" : "body"
             lineHeight: 1.15
             // Paths have no spaces to break at.
             wrapMode: Text.WrapAtWordBoundaryOrAnywhere

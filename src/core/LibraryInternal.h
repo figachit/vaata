@@ -3,6 +3,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPair>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
@@ -12,6 +13,9 @@
 
 // meta_state values (items, shows)
 enum MetaState { MetaPending = 0, MetaDone = 1, MetaUnmatched = 2 };
+
+// items.length_check: the file's length against the film's. Too short: a clip that shares a name with it.
+enum LengthCheck { LengthUnchecked = 0, LengthFits = 1, LengthTooShort = 2 };
 
 namespace LibraryInternal {
 
@@ -33,14 +37,15 @@ inline constexpr char kResetMovieSql[]
     = "UPDATE items SET title=NULL, overview=NULL, genres=NULL, rating=0, "
       "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
       "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
-      "runtime=0, year=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
+      "runtime=0, year=0, length_check=0, meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
 inline constexpr char kResetShowSql[]
     = "UPDATE shows SET title=NULL, overview=NULL, genres=NULL, rating=0, year=0, "
       "poster=CASE WHEN art_locked&1 THEN poster ELSE NULL END, fanart=CASE WHEN art_locked&2 THEN fanart ELSE NULL END, "
       "fanart_path=CASE WHEN art_locked&2 THEN fanart_path ELSE NULL END, logo=NULL, trailer=NULL, extras=0, "
       "meta_state=0, tmdb_id=CASE WHEN locked=1 THEN tmdb_id ELSE 0 END ";
 inline constexpr char kResetEpisodesSql[]
-    = "UPDATE items SET title=NULL, overview=NULL, still=NULL, rating=0, runtime=0, meta_state=0 ";
+    = "UPDATE items SET title=NULL, overview=NULL, still=CASE WHEN art_locked&4 THEN still END, rating=0, runtime=0, "
+      "meta_state=0 "; // a still picked by hand stays
 
 // Episode totals for show cards; add " WHERE ..." or " WHERE ... GROUP BY show_id".
 // A show's episodes as its picture of last resort needs them (the first one stands in).
@@ -87,8 +92,8 @@ QString yearOf(const QString &date);
 
 QStringList genreNames(const QJsonArray &genres);
 
-// Best search result for the file's title, with its MatchScore (0-100). Popularity only breaks ties.
-QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &title, int year, bool tv);
+// Best search result for the file's title, with its MatchScore (0-100). Popularity only breaks ties. skip: TMDB ids to pass over.
+QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &title, int year, bool tv, const QSet<int> &skip = {});
 
 // Named like a home video or clip (VID_20230514_181203.mp4): no year or release tags in the file name or its folder.
 bool looksLikeHomeVideo(const QVariantMap &r);

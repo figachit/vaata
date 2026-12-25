@@ -8,7 +8,7 @@ Pressable {
     property string label
     property string iconName
     property bool showLabel: iconName === ""
-    property real labelSize: Theme.fontBody
+    property string labelRole: "body"
     // The controller button that does the same (X deletes, Y types a space): drawn in the corner while hints show.
     property string shortcut
     property alias cur: key.selected
@@ -55,8 +55,7 @@ Pressable {
             visible: key.showLabel
             text: key.label
             color: key.ink
-            font.family: Theme.font
-            font.pixelSize: key.labelSize
+            role: key.labelRole
             font.weight: Font.DemiBold
         }
     }

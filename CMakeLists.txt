@@ -98,7 +98,9 @@ add_library(vaata_core STATIC
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
     src/core/BlackBorders.cpp
+    src/core/DiscInfo.cpp
     src/core/FileHash.cpp
+    src/core/Backup.cpp
     src/core/LegacyMigration.cpp
     src/core/MediaProbe.cpp
     src/core/MatchScore.cpp
@@ -121,8 +123,11 @@ add_library(vaata_app STATIC
     src/subs/OpenSubtitlesClient.cpp
     src/About.cpp
     src/ArtImageProvider.cpp
+    src/FrameMeter.cpp
+    src/LayoutAudit.cpp
     src/ScreenInhibitor.cpp
     src/ScriptRunner.cpp
+    src/SingleInstance.cpp
     src/SteamArtwork.cpp
     src/UiSounds.cpp
 )
@@ -144,7 +149,7 @@ if(NOT VAATA_QML_CACHEGEN)
     set(VAATA_NO_CACHEGEN NO_CACHEGEN)
 endif()
 
-set_source_files_properties(qml/Theme.qml qml/IconData.qml qml/MaskPool.qml qml/ArtKeeper.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Theme.qml qml/IconData.qml qml/ArtKeeper.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(vaata
     URI Vaata
     VERSION 1.0
@@ -153,7 +158,6 @@ qt_add_qml_module(vaata
         qml/Main.qml
         qml/Theme.qml
         qml/IconData.qml
-        qml/MaskPool.qml
         qml/ArtKeeper.qml
         qml/Home.qml
         qml/HomeNotices.qml
@@ -170,6 +174,7 @@ qt_add_qml_module(vaata
         qml/Osd.qml
         qml/VolumeToast.qml
         qml/UpNextCard.qml
+        qml/ScreenSaver.qml
         qml/PlaybackFailed.qml
         qml/ShowEndCard.qml
         qml/PlaybackOverlay.qml
@@ -264,11 +269,11 @@ qt_add_qml_module(vaata
         qml/TrailerPlayer.qml
 )
 
-# The dot screen's shader, compiled for every graphics API at build time.
+# The dot screen's and the rounded pictures' shaders, compiled for every graphics API at build time.
 qt_add_shaders(vaata "shaders"
     PREFIX "/shaders"
     BASE shaders
-    FILES shaders/dots.frag
+    FILES shaders/dots.frag shaders/rounded.frag
 )
 
 # Inter (SIL Open Font License, fonts/OFL.txt), https://rsms.me/inter/
@@ -307,27 +312,40 @@ string(TIMESTAMP VAATA_RELEASE_DATE "%Y-%m-%d" UTC)
 configure_file(packaging/io.github.figachit.Vaata.metainfo.xml.in io.github.figachit.Vaata.metainfo.xml @ONLY)
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.figachit.Vaata.metainfo.xml DESTINATION share/metainfo)
 install(FILES packaging/io.github.figachit.Vaata.svg DESTINATION share/icons/hicolor/scalable/apps)
-# A simpler mark for the smallest sizes (title bar, tray), where the wordmark would blur.
-foreach(s 16 22 24)
+# A simpler mark for the smallest sizes (title bar, tray), where the wordmark would blur. The larger ones are the SVG drawn
+# at each size (rsvg-convert -w N -h N): a desktop that picks the closest picture over the SVG (Plasma 5 with scaling) would
+# otherwise stretch the 24 px mark. The sizes are those qBittorrent ships, with 36, 72 and 96 for 48 px at 75, 150 and 200%.
+foreach(s 16 22 24 32 36 48 64 72 96 128 192 256 512)
     install(FILES packaging/icons/${s}x${s}/io.github.figachit.Vaata.png DESTINATION share/icons/hicolor/${s}x${s}/apps)
 endforeach()
 
 enable_testing()
-foreach(t tst_filenameparser tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
-        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_setup tst_qrcode tst_phoneentry tst_legacymigration)
+foreach(t tst_filenameparser tst_discinfo tst_scanner tst_library tst_matchscore tst_filehash tst_nforeader tst_database
+        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_setup tst_qrcode tst_phoneentry tst_legacymigration tst_backup tst_interruptedscan)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_core Qt6::Test)
     vaata_dev_options(${t})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
 # Tests of the app's own C++ (input, player helpers, subtitles).
-foreach(t tst_input tst_player tst_opensubtitles tst_artprovider tst_steamartwork)
+foreach(t tst_input tst_player tst_opensubtitles tst_artprovider tst_steamartwork tst_layoutaudit tst_framemeter tst_damagedinput)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_app Qt6::Test)
     vaata_dev_options(${t})
     add_test(NAME ${t} COMMAND ${t})
 endforeach()
-set_tests_properties(tst_artprovider PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+set_tests_properties(tst_artprovider tst_layoutaudit PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
+# On a bus of its own, not the desktop's. Without one (the CI image) the test skips itself.
+add_executable(tst_singleinstance tests/tst_singleinstance.cpp)
+target_link_libraries(tst_singleinstance PRIVATE vaata_app Qt6::Test)
+vaata_dev_options(tst_singleinstance)
+find_program(DBUS_RUN_SESSION dbus-run-session)
+if(DBUS_RUN_SESSION)
+    add_test(NAME tst_singleinstance COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:tst_singleinstance>)
+else()
+    add_test(NAME tst_singleinstance COMMAND tst_singleinstance)
+endif()
 
 # The versions and licenses shown in About, held to the Flatpak manifest.
 add_executable(tst_about tests/tst_about.cpp)
@@ -340,15 +358,24 @@ add_test(NAME tst_about COMMAND tst_about)
 # one module (AppUnderTest), because the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 foreach(f Theme HoldAction CaretBlink CoverGrid CoverGridLayout Icon IconData ButtonGlyph Pressable Spring Spinner FocusGroup Label Checkbox Menu EdgeMask FileInfoDialog DialogActions Dialog ListRow RowControl SettingRow Button IconButton Switch Stepper FormRow FormList HintBar Modal TitleActions TapArea ScrollPane FocusList HoldMouseArea OnScreenKeyboard KeyCap EntryField FieldAction
-        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage MaskPool ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView)
+        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard Scrim SeekBar)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/AppUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/AppUnderTest/qmldir COPYONLY)
-add_executable(tst_qml tests/tst_qml.cpp)
+configure_file(tests/qml/MpvItem.qml ${QMLTEST_DIR}/AppUnderTest/MpvItem.qml COPYONLY)
+add_executable(tst_qml tests/tst_qml.cpp src/LayoutAudit.cpp)
+target_include_directories(tst_qml PRIVATE src)
 target_link_libraries(tst_qml PRIVATE Qt6::QuickTest Qt6::Quick)
 target_compile_definitions(tst_qml PRIVATE
     VAATA_QMLTEST_DIR="${QMLTEST_DIR}" QUICK_TEST_SOURCE_DIR="${CMAKE_SOURCE_DIR}/tests/qml"
     VAATA_GOLDENS_DIR="${CMAKE_SOURCE_DIR}/tests/qml/goldens" VAATA_FONTS_DIR="${CMAKE_SOURCE_DIR}/fonts")
+qt_add_shaders(tst_qml "test_shaders" PREFIX "/shaders" BASE shaders FILES shaders/rounded.frag)
 vaata_dev_options(tst_qml)
-add_test(NAME tst_qml COMMAND tst_qml)
-set_tests_properties(tst_qml PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+# Each file is a test of its own, so ctest -j runs them side by side. A warning (a binding that fails, a missing picture) is a
+# failure: a test that means to cause one says so with ignoreWarning().
+file(GLOB VAATA_QML_TESTS CONFIGURE_DEPENDS tests/qml/tst_*.qml)
+foreach(f ${VAATA_QML_TESTS})
+    get_filename_component(t ${f} NAME_WE)
+    add_test(NAME qml_${t} COMMAND tst_qml -input ${f})
+    set_tests_properties(qml_${t} PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen FAIL_REGULAR_EXPRESSION "QWARN")
+endforeach()

@@ -29,8 +29,7 @@ Rectangle {
         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         text: root.text
         color: root.kind === "current" || root.kind === "new" ? Theme.accentText : Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fontCaption
+        role: "caption"
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }

@@ -17,3 +17,10 @@ body:
       label: Expected and actual behaviour
     validations:
       required: true
+  - type: textarea
+    attributes:
+      label: Problem report
+      description: >-
+        In Vaata, open Settings, About, Problem report and save it, then paste the file here. It hides names, folders and
+        keys, but read it before you post. If Vaata crashed, open it again first: the crash is in the report.
+      render: text

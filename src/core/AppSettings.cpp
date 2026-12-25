@@ -1,6 +1,7 @@
 #include "AppSettings.h"
 
 #include <QDir>
+#include <QFile>
 #include <QStandardPaths>
 
 AppSettings::AppSettings(QObject *parent)
@@ -30,6 +31,11 @@ AppSettings::AppSettings(QObject *parent)
             m_s.setValue("subs/lift", qBound(0, 100 - m_s.value("subs/pos").toInt() + 7, 50));
         m_s.remove("subs/pos");
     }
+    // It holds the OpenSubtitles password and the keys: for this user's eyes only. QSettings keeps the permissions of a file
+    // it writes again, but makes a new one readable by all, so the file must be there first.
+    m_s.sync();
+    if (!QFile::setPermissions(m_s.fileName(), QFile::ReadOwner | QFile::WriteOwner))
+        qWarning() << "Cannot make the settings file private";
 }
 
 QVariantList AppSettings::roots() const
@@ -74,6 +80,23 @@ QString AppSettings::effectiveTmdbKey() const
 {
     const QString k = tmdbKey().trimmed();
     return k.isEmpty() ? qEnvironmentVariable("VAATA_TMDB_KEY") : k;
+}
+
+QStringList AppSettings::secretKeys()
+{
+    return {QStringLiteral("metadata/tmdbKey"), QStringLiteral("opensubtitles/apiKey"), QStringLiteral("opensubtitles/user"),
+            QStringLiteral("opensubtitles/password")};
+}
+
+QStringList AppSettings::secrets() const
+{
+    QStringList out{effectiveTmdbKey()};
+    const QStringList keys = secretKeys();
+    for (const QString &key : keys)
+        out.append(m_s.value(key).toString().trimmed());
+    out.removeAll(QString());
+    out.removeDuplicates();
+    return out;
 }
 
 bool AppSettings::shouldRunSetup()

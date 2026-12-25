@@ -20,6 +20,8 @@ class KeyInjector : public QObject {
     // True while the mouse/touchscreen is the input in use (button glyphs
     // hide); the next key or controller press clears it.
     Q_PROPERTY(bool mouseActive READ mouseActive NOTIFY mouseActiveChanged)
+    // The screensaver is up. The first input ends it and does nothing else.
+    Q_PROPERTY(bool asleep READ asleep WRITE setAsleep NOTIFY asleepChanged)
 public:
     explicit KeyInjector(QObject *parent = nullptr);
 
@@ -50,6 +52,9 @@ public:
     Q_SIGNAL void inputModeChanged();
     bool mouseActive() const { return m_mouseActive; }
     Q_SIGNAL void mouseActiveChanged();
+    bool asleep() const { return m_asleep; }
+    void setAsleep(bool asleep);
+    Q_SIGNAL void asleepChanged();
     Q_INVOKABLE void noteMouse() { setMouseActive(true); }
     // Hides the mouse cursor (an application-wide override) or gives it back. Safe to repeat.
     Q_INVOKABLE void hideCursor(bool hide);
@@ -69,6 +74,8 @@ private:
     void setMouseActive(bool active);
     bool pointerEvent(QEvent *event);
     bool swallowed(int key);
+    bool m_asleep = false;
+    bool m_wakingClick = false; // the mouse button that ended the screensaver is still down
     bool m_mouseActive = false;
     bool m_spaceAsEnter = false; // a Space press went on as Enter and is still held
     QPointF m_lastPointer{-100, -100};

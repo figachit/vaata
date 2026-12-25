@@ -66,6 +66,7 @@ fi
 OUT="${1:-vaata.flatpak}"
 # Into a local repo, then one file that knows where to get the runtime.
 build --repo="$repo"
+scripts/check-flatpak.sh "$out"
 flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
     "$repo" "$OUT" io.github.figachit.Vaata
 

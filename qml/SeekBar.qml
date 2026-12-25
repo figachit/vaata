@@ -13,6 +13,18 @@ FocusScope {
     height: Theme.even(Theme.px(30))
     activeFocusOnTab: true
 
+    // For a screen reader: where playback is, in words, and a step either way as ◀▶ do (one press, then release to jump).
+    Accessible.role: Accessible.Slider
+    Accessible.name: qsTr("Seek")
+    Accessible.description: qsTr("%1 of %2").arg(Theme.spokenTime(barZone.bar.pos)).arg(Theme.spokenTime(barZone.bar.dur))
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: barZone.step(1)
+    Accessible.onDecreaseAction: barZone.step(-1)
+    function step(dir) {
+        barZone.overlay.seekKey(dir, false, 10)
+        barZone.overlay.seekRelease()
+    }
+
     Item {
         id: track
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }

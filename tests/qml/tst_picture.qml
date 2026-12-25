@@ -102,11 +102,13 @@ TestCase {
     Component { id: roundComp; RoundedImage { width: 100; height: 150 } }
     function failedLook(item) { const l = findChild(item, "failedLook"); return !!l && !!l.item && l.item.visible }
     function test_failedLook() {
+        ignoreWarning(/Cannot open: file:\/\/\/nonexistent/)
         const p = make({ source: "file:///nonexistent/picture.png" })
         tryCompare(p, "status", Image.Error)
         verify(failedLook(p))
         p.failedLook = false
         verify(!failedLook(p))
+        ignoreWarning(/Cannot open: file:\/\/\/nonexistent/)
         const r = createTemporaryObject(roundComp, tc, { source: "file:///nonexistent/picture.png" })
         tryCompare(r, "status", Image.Error)
         verify(failedLook(r))

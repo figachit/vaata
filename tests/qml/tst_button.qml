@@ -199,6 +199,33 @@ TestCase {
         keyInjector.mouseActive = false
     }
 
+    // Qt fades each channel on its own: from "transparent" (clear black) a white wash would pass through dark grey.
+    function test_quietFadesWithoutDarkening() {
+        make({ text: "Remove", quiet: true, previewState: "rest" })
+        btn.previewState = "hover"
+        wait(Theme.anim / 2)
+        const mid = btn.background.color
+        verify(mid.a > 0 && mid.a < Theme.fillStrong.a, "mid-fade, alpha " + mid.a)
+        verify(mid.r > 0.95 && mid.g > 0.95 && mid.b > 0.95, "still white: " + mid)
+    }
+
+    // The busy arc exists only on a busy button, and rests while the button is hidden (an animation that runs unseen
+    // keeps the window drawing).
+    function test_busyArcOnlyTurnsWhileSeen() {
+        make({ text: "Search" })
+        btn.icon.name = "search"
+        verify(!findChild(btn, "busyArc"))
+        btn.busy = true
+        const arc = findChild(btn, "busyArc")
+        verify(arc)
+        tryVerify(() => arc.rotation > 0)
+        btn.visible = false
+        wait(20)
+        const at = arc.rotation
+        wait(100)
+        compare(arc.rotation, at)
+    }
+
     // An icon colour too faint on the light focused pill is darkened until it reads.
     function test_iconColourReadsWhenFocused() {
         make({ text: "Watched", iconColor: Theme.good })

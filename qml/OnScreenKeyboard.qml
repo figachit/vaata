@@ -206,7 +206,7 @@ FocusScope {
                         iconName: kb.iconOf(modelData)
                         // Text keys; the Paste key has its name beside its icon.
                         showLabel: iconName === "" || modelData === "paste"
-                        labelSize: modelData === "paste" ? Theme.fontCaption : Theme.fontBody
+                        labelRole: modelData === "paste" ? "caption" : "body"
                         shortcut: ({ "⌫": "X", "space": "Y" })[modelData] || ""
                         onClicked: { kb.typing = false; kb.row = keyRow.r; kb.col = index; kb.forceActiveFocus(); kb.press(modelData) }
                     }

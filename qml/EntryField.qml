@@ -139,7 +139,7 @@ Item {
                 text: field.secret ? field.board.text.replace(/./g, "•") : field.board.text
                 onTextChanged: textArea.fit()
             }
-            Text {
+            Text {   // own font: the field's own, so the hint sits where typing will
                 anchors { left: parent.left; leftMargin: textArea.inset; right: parent.right; verticalCenter: parent.verticalCenter }
                 visible: field.board.text === "" && !field.caretOn
                 text: field.placeholder

@@ -11,6 +11,7 @@
 #include <QWindow>
 
 #include "ScriptRunner.h"
+#include "input/CecDevice.h"
 #include "input/InputMapping.h"
 #include "input/KeyInjector.h"
 #include "input/TouchpadGlide.h"
@@ -96,6 +97,22 @@ class TstInput : public QObject {
     }
 
 private slots:
+    // The TV says it is going off, to everyone (0x0f) or to us alone. An amplifier (5) doing so is not the TV.
+    void tvTurnedOff()
+    {
+        KeyInjector keys;
+        CecDevice cec(&keys);
+        QSignalSpy off(&cec, &CecDevice::tvTurnedOff);
+        const unsigned char amplifier[] = {0x5f, 0x36};
+        cec.handleMessage(amplifier, 2);
+        QCOMPARE(off.count(), 0);
+        const unsigned char toAll[] = {0x0f, 0x36};
+        const unsigned char toUs[] = {0x04, 0x36};
+        cec.handleMessage(toAll, 2);
+        cec.handleMessage(toUs, 2);
+        QCOMPARE(off.count(), 2);
+    }
+
     void init()
     {
         m_win = new KeyLog;
@@ -408,6 +425,33 @@ private slots:
         m_win->repeats = 0;
     }
 
+    // The input that ends the screensaver does nothing else: not its repeats, nor the same press through Steam's keyboard.
+    void screenSaverTakesTheFirstPress()
+    {
+        QSignalSpy pressed(m_keys, &KeyInjector::keyPressed);
+        const QList<QPair<int, bool>> none;
+        m_keys->setAsleep(true);
+        QKeyEvent held(QEvent::KeyPress, Qt::Key_Down, Qt::NoModifier, 116, 0, 0, QString(), true);
+        QCoreApplication::sendEvent(m_win, &held);
+        QVERIFY(m_keys->asleep()); // down since before it came up
+        m_keys->press(Qt::Key_Return, false, "gamepad", "pad");
+        QCOMPARE(drain(), none);
+        QVERIFY(!m_keys->asleep());
+        QKeyEvent twin(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, 36, 0, 0, QStringLiteral("\r"), false);
+        QCoreApplication::sendEvent(m_win, &twin);
+        QCOMPARE(drain(), none);
+        m_keys->release(Qt::Key_Return, "pad");
+        QKeyEvent twinUp(QEvent::KeyRelease, Qt::Key_Return, Qt::NoModifier, 36, 0, 0, QStringLiteral("\r"), false);
+        QCoreApplication::sendEvent(m_win, &twinUp);
+        drain();
+        const qsizetype before = pressed.count();
+        m_keys->press(Qt::Key_Down, false, "gamepad", "pad"); // the next one acts again
+        QCOMPARE(drain(), (QList<QPair<int, bool>>{{Qt::Key_Down, true}}));
+        QCOMPARE(pressed.count(), before + 1);
+        m_keys->release(Qt::Key_Down, "pad");
+        drain();
+    }
+
     void consumedHoldIgnoresRepeatsUntilRelease()
     {
         QKeyEvent first(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
@@ -429,6 +473,18 @@ private slots:
         QKeyEvent up2(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
         QCoreApplication::sendEvent(m_win, &up2);
         m_win->repeats = 0;
+    }
+
+    // loop ... repeat <n>: a step nobody knows is logged, so each time it runs shows.
+    void scriptRepeatsItsLoop()
+    {
+        QTest::failOnWarning();
+        for (int i = 0; i < 3; ++i)
+            QTest::ignoreMessage(QtWarningMsg, "script: unknown step ping");
+        QTest::ignoreMessage(QtWarningMsg, "script: unknown step after");
+        ScriptRunner runner({"loop", " ping", " repeat 3", " after"}, nullptr, nullptr);
+        runner.start();
+        QTest::qWait(12 * 250);
     }
 
     void scriptKeyNames()

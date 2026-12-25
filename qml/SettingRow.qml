@@ -35,7 +35,7 @@ ListRow {
           : detail !== "" ? Theme.even(Theme.controlH + Theme.pad(14) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount)))
           : Theme.controlH + Theme.pad(4)
 
-    Text {
+    Label {
         id: labelText
         anchors { left: parent.left; leftMargin: Theme.pad(14); right: control.left; rightMargin: Theme.pad(10)
                   top: parent.top; topMargin: root.detail !== "" ? Theme.pad(8) : 0
@@ -43,23 +43,22 @@ ListRow {
         verticalAlignment: root.header ? Text.AlignBottom : Text.AlignVCenter
         height: root.detail !== "" ? implicitHeight : undefined
         text: root.label
+        textFormat: Text.PlainText
         color: root.header ? Theme.textFaint : Theme.text
-        font.family: Theme.font
-        font.pixelSize: root.header ? Theme.fontCaption : Theme.fontBody
+        role: root.header ? "caption" : "body"
         font.weight: root.header ? Font.DemiBold : Font.Normal
-        font.capitalization: root.header ? Font.AllUppercase : Font.MixedCase
-        font.letterSpacing: root.header ? Theme.capsSpacing : 0
+        upper: root.header
         elide: Text.ElideMiddle
     }
-    Text {
+    Label {
         id: detailText
         visible: root.detail !== ""
         anchors { left: parent.left; leftMargin: Theme.pad(14); right: control.left; rightMargin: Theme.pad(10)
                   bottom: parent.bottom; bottomMargin: Theme.pad(8) }
         text: root.detail
+        textFormat: Text.PlainText
         color: root.current ? Theme.textDim : Theme.textFaint
-        font.family: Theme.font
-        font.pixelSize: Theme.fontCaption   // reading text: not smaller than 13 px
+        role: "caption"   // reading text: not smaller than 13 px
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight

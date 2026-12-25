@@ -50,8 +50,7 @@ Button {
                 text: pill.count
                 color: pill.news > 0 ? Theme.accentText : pill.solid ? Theme.text : Theme.bg   // 8.5:1 or better on each chip
                 Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
-                font.family: Theme.font
-                font.pixelSize: Theme.fontCaption
+                role: "caption"
                 font.weight: Font.DemiBold
                 font.features: { "tnum": 1 }
             }

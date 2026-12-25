@@ -35,7 +35,7 @@ NfoData read(const QString &nfoPath)
 {
     NfoData d;
     QFile f(nfoPath);
-    if (!f.open(QIODevice::ReadOnly))
+    if (nfoPath.isEmpty() || !f.open(QIODevice::ReadOnly)) // no .nfo is the usual case, not worth a warning
         return d;
     const QByteArray bytes = f.readAll();
 

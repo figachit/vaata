@@ -194,20 +194,17 @@ Modal {
         }
     }
 
-    component Title: Text {
+    component Title: Label {
         width: parent.width
         color: Theme.text
-        font.family: Theme.font
-        font.pixelSize: Theme.fs(36, 0.5)
-        font.letterSpacing: Theme.displaySpacing(Theme.fs(36, 0.5))
+        role: "page"
         font.weight: Font.Bold
         wrapMode: Text.Wrap
     }
-    component Body: Text {
+    component Body: Label {
         width: Math.min(parent.width, Theme.px(720))   // about 75 characters a line
         color: Theme.textDim
-        font.family: Theme.font
-        font.pixelSize: Theme.fs(19)
+        role: "body"
         lineHeight: 1.3                                 // light text on dark wants a little more air
         wrapMode: Text.Wrap
     }
@@ -255,7 +252,7 @@ Modal {
                     text: qsTr("Welcome").toUpperCase()
                     color: Theme.accent
                     font.weight: Font.DemiBold
-                    font.letterSpacing: Theme.px(3)
+                    upper: true
                 }
                 Title { text: qsTr("Let's set up your library") }
                 Body { text: qsTr("Four quick questions: where you watch, where your films are, and keys so we can fetch posters and subtitles. About two minutes. Everything can be changed later in Settings.") }
@@ -472,7 +469,7 @@ Modal {
                         anchors.verticalCenter: subsTitle.verticalCenter
                         width: optTag.implicitWidth + Theme.pad(20); height: optTag.implicitHeight + Theme.pad(8); radius: height / 2
                         color: "transparent"; border.width: Theme.even(Theme.px(2)); border.color: Theme.hairline
-                        Text { id: optTag; anchors.centerIn: parent; text: qsTr("Optional"); color: Theme.textDim; font.family: Theme.font; font.pixelSize: Theme.fontCaption; font.weight: Font.DemiBold }
+                        Label { id: optTag; anchors.centerIn: parent; text: qsTr("Optional"); color: Theme.textDim; role: "caption"; font.weight: Font.DemiBold }
                     }
                 }
                 Body { text: qsTr("Lets you search and download subtitles while a film plays. The key is free at opensubtitles.com, under API consumers. Skip it and you can still use subtitle files next to the video.") }
@@ -546,7 +543,7 @@ Modal {
                         text: qsTr("All set").toUpperCase()
                         color: Theme.good
                         font.weight: Font.DemiBold
-                        font.letterSpacing: Theme.px(3)
+                        upper: true
                     }
                 }
                 Title { text: qsTr("Your library is on its way") }
@@ -570,7 +567,7 @@ Modal {
                                 anchors.centerIn: parent
                                 spacing: Theme.pad(8)
                                 Icon { anchors.verticalCenter: parent.verticalCenter; name: chip.modelData.ok ? "check" : "close"; size: Theme.even(Theme.px(18)); color: chip.modelData.ok ? Theme.good : Theme.textFaint }
-                                Text { anchors.verticalCenter: parent.verticalCenter; text: chip.modelData.t; color: Theme.text; font.family: Theme.font; font.pixelSize: Theme.fontBody }
+                                Label { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: chip.modelData.t; color: Theme.text; role: "body" }
                             }
                         }
                     }

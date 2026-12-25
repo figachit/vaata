@@ -72,6 +72,10 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
     // Pause while the app is not the active one (Steam menu, another app). Play on when it returns.
     KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
+    // After a few episodes in a row with no input, ask before the next one starts by itself.
+    KZ_SETTING(bool, stillWatching, StillWatching, "playback/stillWatching", true)
+    // Minutes without input before the screensaver; 0 is off.
+    KZ_SETTING(int, screenSaver, ScreenSaver, "ui/screenSaver", 5)
     // Drives whose "not connected" notice was dismissed. It returns when the drive goes away again.
     KZ_SETTING(QStringList, dismissedDrives, DismissedDrives, "ui/dismissedDrives", QStringList())
     // Searches that led to a title, newest first (at most 6).
@@ -108,6 +112,12 @@ public:
 
     // TMDB key from settings, falling back to $VAATA_TMDB_KEY.
     QString effectiveTmdbKey() const;
+
+    // Where the keys and the OpenSubtitles account are kept. A new secret goes in this list: what is named here stays out of a
+    // problem report and a backup.
+    static QStringList secretKeys();
+    // Their values, the ones that are set.
+    QStringList secrets() const;
 
     // True on a fresh install: setup not done, no library folder, no TMDB key. An install that already has a folder or a key
     // (one that updated) is marked done instead, so the setup never opens over a working library.

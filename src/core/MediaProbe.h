@@ -10,4 +10,8 @@
 // Blocking; call it from a worker thread.
 namespace MediaProbe {
 QVariantMap probe(const QString &path);
+
+// Only the length, in seconds. 0: the file can't be read. -1: it doesn't say (DVD images, VOBs, transport streams: FFmpeg
+// can only guess from timestamps, which start over in the middle of a disc). Blocking; reads little more than the headers.
+double duration(const QString &path);
 } // namespace MediaProbe

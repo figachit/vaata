@@ -206,6 +206,208 @@ private slots:
         QCOMPARE(list[0].title, QString("Some Film"));
         QCOMPARE(list[0].year, 2004);
     }
+
+    // A DVD's files copied without their VIDEO_TS folder are one movie too.
+    void looseVobs()
+    {
+        QTemporaryDir tmp;
+        for (const char *f : {"VIDEO_TS.IFO", "VTS_01_0.VOB", "VTS_01_1.VOB", "VTS_01_2.VOB"})
+            touch(tmp.path(), QStringLiteral("Casino (1995)/") + QLatin1String(f));
+        touch(tmp.path(), "Mixed/VTS_01_1.VOB");
+        touch(tmp.path(), "Mixed/Holiday.mkv");
+        touch(tmp.path(), "VTS_01_1.VOB"); // loose in the library folder itself, which is never one movie
+        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "auto", {}});
+        QCOMPARE(list.size(), 4);
+        const ScanEntry *casino = find(list, "Casino (1995)");
+        QVERIFY(casino);
+        QCOMPARE(casino->title, QString("Casino"));
+        QCOMPARE(casino->year, 1995);
+        QVERIFY(find(list, "Holiday.mkv"));
+    }
+
+    // Discs that are only numbered are parts of the film their folder names.
+    void numberedDiscs()
+    {
+        QTemporaryDir tmp;
+        touch(tmp.path(), "Das Boot (1981)/Disc 1/VIDEO_TS/VTS_01_1.VOB");
+        touch(tmp.path(), "Das Boot (1981)/Disc 2/VIDEO_TS/VTS_01_1.VOB");
+        touch(tmp.path(), "Casino (1995)/DISC2.iso");
+        const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "auto", {}});
+        QCOMPARE(list.size(), 3);
+        for (const auto &[file, title, part] : QList<std::tuple<const char *, QString, int>>{
+                 {"Disc 1", "Das Boot", 1}, {"Disc 2", "Das Boot", 2}, {"DISC2.iso", "Casino", 2}}) {
+            const ScanEntry *e = find(list, file);
+            QVERIFY(e);
+            QCOMPARE(e->title, title);
+            QCOMPARE(e->part, part);
+        }
+    }
+
+    // A linked folder is scanned once: one leading back up doesn't repeat the library inside itself, and a folder that
+    // is in the library already keeps its real path. A link to somewhere else is followed.
+    void linkedFolders()
+    {
+        QTemporaryDir tmp;
+        QTemporaryDir other;
+        const QString r = tmp.path();
+        touch(r, "Lost/Season 1/Lost.S01E01.mkv");
+        touch(r, "Movies/Alien.1979.mkv");
+        touch(other.path(), "Heat.1995.mkv");
+        QVERIFY(QFile::link(r, r + "/Lost/loop"));
+        QVERIFY(QFile::link(r + "/Movies", r + "/A link"));
+        QVERIFY(QFile::link(other.path(), r + "/Elsewhere"));
+        QStringList folders;
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}}, &folders);
+        QCOMPARE(list.size(), 3);
+        QVERIFY(find(list, "/Lost/Season 1/Lost.S01E01.mkv"));
+        QVERIFY(find(list, "/Movies/Alien.1979.mkv"));
+        QVERIFY(find(list, "/Elsewhere/Heat.1995.mkv"));
+        folders.sort();
+        QCOMPARE(folders, (QStringList{r, r + "/Elsewhere", r + "/Lost", r + "/Lost/Season 1", r + "/Movies"}));
+    }
+
+    // Trailers and bonus clips go with their movie, unless their name is a title of its own.
+    void bonusClips()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        for (const char *f : {"Film (2010)/Film.2010.1080p.mkv", "Film (2010)/Film (2010)-trailer.mkv",
+                              "Film (2010)/Film-behindthescenes.mkv", "Heat (1995)/heat.mkv", "Heat (1995)/trailer.mkv",
+                              "The-Big-Short.mkv", "The-Big-Lebowski.mkv", "trailer.mkv", "Boat/trailer.mkv"})
+            touch(r, f);
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
+        QStringList got;
+        for (const ScanEntry &e : list)
+            got << e.path.mid(r.size() + 1);
+        got.sort();
+        QCOMPARE(got,
+                 (QStringList{"Boat/trailer.mkv", "Film (2010)/Film.2010.1080p.mkv", "Heat (1995)/heat.mkv",
+                              "The-Big-Lebowski.mkv", "The-Big-Short.mkv", "trailer.mkv"}));
+        // A movie removed from the library: its trailer doesn't take its place.
+        QVERIFY(Scanner::scanRoot({r + "/Heat (1995)/..", "auto", {r + "/Heat (1995)/heat.mkv"}}).size() == 5);
+    }
+
+    void ignoredFolders()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        for (const char *f : {"Heat (1995)/heat.mkv", "Heat (1995)/Proof/proof.mkv", "Heat (1995)/@eaDir/heat.mkv",
+                              "#recycle/Alien.1979.mkv", "Private/.nomedia", "Private/Clip.mkv", "Proof/Proof.2005.mkv"})
+            touch(r, f);
+        QStringList folders;
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}}, &folders);
+        QCOMPARE(list.size(), 2);
+        QVERIFY(find(list, "heat.mkv"));
+        QVERIFY(find(list, "Proof.2005.mkv"));
+        QVERIFY(folders.contains(r + "/Private")); // watched, so that taking .nomedia away is noticed
+    }
+
+    // The disc's folder is an episode when it is named like one.
+    void episodeDiscs()
+    {
+        QTemporaryDir tmp;
+        touch(tmp.path(), "Lost/Season 1/Lost.S01E03/BDMV/index.bdmv");
+        touch(tmp.path(), "Lost/Season 1/Disc 2/Lost.S01E04.mkv");
+        for (const char *kind : {"auto", "tv"}) {
+            const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), kind, {}});
+            QCOMPARE(list.size(), 2);
+            for (const ScanEntry &e : list) {
+                QCOMPARE(e.kind, ScanEntry::Episode);
+                QCOMPARE(e.showTitle, QString("Lost"));
+            }
+            QCOMPARE(find(list, "Lost.S01E03")->episode, 3);
+        }
+        QCOMPARE(Scanner::scanRoot({tmp.path(), "movies", {}}).first().kind, ScanEntry::Movie);
+    }
+
+    void letteredAndFolderParts()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        for (const char *f :
+             {"Heat (1995)/Heat (1995) part a.mkv", "Heat (1995)/Heat (1995) part b [1080p].mkv",
+              "Alien (1979)/Alien (1979)A.mkv", "Alien (1979)/Alien (1979)B.mkv", "Casino (1995)/Casino CD1/video.avi",
+              "Casino (1995)/Casino CD2/video.avi", "Brazil/CD1/x-a.avi", "Brazil/CD2/x-b.avi"})
+            touch(r, f);
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
+        QCOMPARE(list.size(), 8);
+        for (const auto &[file, title, part] :
+             QList<std::tuple<const char *, const char *, int>>{{"part a.mkv", "Heat", 1},
+                                                                {"part b [1080p].mkv", "Heat", 2},
+                                                                {")A.mkv", "Alien", 1},
+                                                                {")B.mkv", "Alien", 2},
+                                                                {"CD1/video.avi", "Casino", 1},
+                                                                {"CD2/video.avi", "Casino", 2},
+                                                                {"x-a.avi", "Brazil", 1},
+                                                                {"x-b.avi", "Brazil", 2}}) {
+            const ScanEntry *e = find(list, QString::fromLatin1(file));
+            QVERIFY2(e, file);
+            QCOMPARE(e->title, QString(title));
+            QCOMPARE(e->part, part);
+        }
+    }
+
+    // "Movies" and "TV Shows" folders decide where the names don't.
+    void kindFolders()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        const QList<std::pair<const char *, const char *>> cases{
+            {"Movies/Rocky Collection/01 Rocky.mkv", "Rocky"},
+            {"Movies/Rocky Collection/02 Rocky II.mkv", "Rocky II"},
+            {"Movies/Rocky Collection/03 Rocky III.mkv", "Rocky III"},
+            {"Movies/0-9/12 Angry Men.mkv", "12 Angry Men"}, // their own numbers
+            {"Movies/0-9/13 Hours.mkv", "13 Hours"},
+            {"Movies/0-9/21 Grams.mkv", "21 Grams"},
+            {"Movies/Alien/Alien - 1.mkv", "Alien"},
+            {"Movies/Alien/Alien - 2.mkv", "Alien - 2"},
+            {"Movies/Proof/Proof.2005.mkv", "Proof"},
+            {"Movies/Sherlock/Sherlock.S01E01.mkv", "Sherlock 1x1"}, // the name says it
+            {"TV Shows/Lost/Pilot.mkv", "Lost 1x2"},
+            {"TV Shows/Lost/Finale Part 2.mkv", "Lost 1x1"},
+            {"TV Shows/Firefly/Serenity.2005.mkv", "Serenity"},
+            {"TV Shows/Fargo.S01E02.mkv", "Fargo 1x2"}, // not the show "TV Shows"
+            {"TV Shows/Taxi.S01E03.mkv", "Taxi 1x3"},
+            {"TV Shows/Lost/Movies/Lost Film.mkv", "Lost Film"}, // the nearest one
+        };
+        for (const auto &[file, _] : cases)
+            touch(r, file);
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
+        QCOMPARE(list.size(), cases.size());
+        for (const auto &[file, want] : cases) {
+            const ScanEntry *e = find(list, QString::fromLatin1(file));
+            QVERIFY2(e, file);
+            const QString got = e->kind == ScanEntry::Movie
+                ? e->title
+                : QStringLiteral("%1 %2x%3").arg(e->showTitle).arg(e->season).arg(e->episode);
+            QCOMPARE(got, QString(want));
+        }
+        // The type the user set comes first.
+        QCOMPARE(find(Scanner::scanRoot({r, "movies", {}}), "Pilot.mkv")->kind, ScanEntry::Movie);
+        QCOMPARE(find(Scanner::scanRoot({r, "tv", {}}), "Alien - 2.mkv")->kind, ScanEntry::Episode);
+    }
+
+    // The number in a season folder's file names is the episode's, however many files are missing.
+    void bareNumbers()
+    {
+        QTemporaryDir tmp;
+        const QString r = tmp.path();
+        for (const char *f :
+             {"Lost/Season 1/03.mkv", "Lost/Season 2/05 - Orientation.mkv", "Lost/Season 3/301.mkv", "Lost/Season 3/304.mkv",
+              "24/Season 1/24 - Pilot.mkv", "24/Season 1/24 - Two.mkv", "24/Season 2/24 Hours.mkv"})
+            touch(r, f);
+        const QList<ScanEntry> list = Scanner::scanRoot({r, "auto", {}});
+        for (const auto &[file, n] : QList<std::pair<const char *, int>>{{"1/03.mkv", 3},
+                                                                         {"Orientation.mkv", 5},
+                                                                         {"301.mkv", 1},
+                                                                         {"304.mkv", 4},
+                                                                         {"Pilot.mkv", 1},
+                                                                         {"Two.mkv", 2},
+                                                                         {"24 Hours.mkv", 1}}) {
+            const ScanEntry *e = find(list, QString::fromLatin1(file));
+            QVERIFY2(e && e->episode == n, file);
+        }
+    }
 };
 
 QTEST_GUILESS_MAIN(TstScanner)

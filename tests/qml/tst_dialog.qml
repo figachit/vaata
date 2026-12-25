@@ -166,7 +166,7 @@ TestCase {
         const l = createTemporaryObject(actionsComp, tc, { actions: [{ text: "A long main action", action: function() {} }, { text: "Cancel", action: null }] })
         waitForRendering(l)
         const all = []
-        function walk(it) { for (let i = 0; i < it.children.length; ++i) { const c = it.children[i]; if (c.text === "A long main action" && c.look !== undefined && c.visible) all.push(c); walk(c) } }
+        function walk(it) { for (let i = 0; i < it.children.length; ++i) { const c = it.children[i]; if (c.text === "A long main action" && c.hint !== undefined && c.visible) all.push(c); walk(c) } }
         walk(l)
         compare(all.length, 1, "one visible copy of the longest label")
     }

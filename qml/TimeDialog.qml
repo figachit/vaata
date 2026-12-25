@@ -18,7 +18,7 @@ Dialog {
     property list<int> parts: [0, 0, 0]
     property string typed: ""
     signal accepted(real seconds)
-    signal closed()
+    signal finished()   // closed by any way (the popup has a closed() of its own, sent after its fade)
 
     readonly property int total: parts[0] * 3600 + parts[1] * 60 + parts[2]
     readonly property bool showHours: duration >= 3600
@@ -36,7 +36,7 @@ Dialog {
     onPicked: (act) => { if (act) act(); else close() }
     // Give up focus when closing, or the player's FocusScope would hand it
     // straight back to this (now hidden) dialog.
-    function close() { shown = false; focus = false; closed() }
+    function close() { shown = false; focus = false; finished() }
     function go() {
         const t = Math.min(total, Math.max(0, duration - 1))
         shown = false
@@ -81,11 +81,11 @@ Dialog {
                         id: fieldCol
                         readonly property bool cur: root.field === index && root.activeFocus
                         spacing: Theme.pad(2)
-                        Text {
+                        Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "▲"
                             color: (upMouse.hovering) || fieldCol.cur ? Theme.text : Theme.textFaint
-                            font.pixelSize: Theme.fontCaption
+                            role: "caption"
                             TapArea { id: upMouse; anchors { fill: parent; margins: -Theme.px(10) }
                                         onClicked: { root.field = index; root.step(index, 1) } }
                         }
@@ -107,11 +107,11 @@ Dialog {
                                 onWheel: (w) => { root.field = index; root.step(index, w.angleDelta.y > 0 ? 1 : -1) }
                             }
                         }
-                        Text {
+                        Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "▼"
                             color: (downMouse.hovering) || fieldCol.cur ? Theme.text : Theme.textFaint
-                            font.pixelSize: Theme.fontCaption
+                            role: "caption"
                             TapArea { id: downMouse; anchors { fill: parent; margins: -Theme.px(10) }
                                         onClicked: { root.field = index; root.step(index, -1) } }
                         }

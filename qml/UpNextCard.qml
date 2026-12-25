@@ -2,37 +2,61 @@ import QtQuick
 import QtQuick.Effects
 
 // Up next, over the end of an episode when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next one starts after a countdown.
+// With nobody there for a few episodes, it asks "Are you still watching?" instead and waits: A goes on, B leaves the player.
+// It takes the focus when it comes up, but not from the controls: A meant for Pause must not start the next episode. From the
+// seek bar ▲ leads here and ▼ back; ◀▶ go between it and the last button.
 Rectangle {
     id: nextCard
     property var playback      // the Player
     property MpvItem video         // its MpvItem
     property var controls      // its Osd
     function focusIn() { cardNext.forceActiveFocus() }
+    function takeFocus() {
+        if (visible && nextCard.playback.activeFocus && !nextCard.controls.activeFocus && !hasFocus) focusIn()
+    }
+    // The controls went, or a panel over the video closed: the focus is the card's again.
+    Connections {
+        target: nextCard.controls
+        function onShownChanged() { if (!nextCard.controls.shown) Qt.callLater(nextCard.takeFocus) }
+    }
     visible: nextCard.playback.started && nextCard.playback.hasNext && !nextCard.playback.nextDismissed && nextCard.playback.panel === "" && !nextCard.controls.chaptersOpen
-             && nextCard.video.position >= nextCard.playback.creditsStart
+             && (nextCard.video.position >= nextCard.playback.creditsStart || nextCard.playback.askAtEnd)
     anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.space(200) + (nextCard.controls.volumePopupShown ? Theme.space(96) : 0) : Theme.space(48)) + Theme.safeY }
     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
     width: Theme.px(440)
     // At least the still's 16:9; taller when a long title wraps.
-    height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48))
+    height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48)) + (asking ? strip.height : 0)
     radius: Theme.shape.md
     color: "#EE161A21"
 
     property int countdown: 15
+    // Kept while the card is up: moving between its buttons is input, but the question still needs its answer.
+    property bool asking: false
+    readonly property bool counting: visible && settings.autoplayNext && !asking
+    function decline() {
+        if (asking) nextCard.playback.exit()
+        else nextCard.playback.nextDismissed = true   // the card goes; the focus goes back to the player (onVisibleChanged)
+    }
     readonly property bool hasFocus: cardNext.activeFocus || cardCredits.activeFocus
     onVisibleChanged: {
         countdown = 15
-        // Do not leave focus on a hidden card.
-        if (!visible && hasFocus) nextCard.playback.showOsd("controls")
+        asking = visible && nextCard.playback.nobodyThere
+        if (visible) { Qt.callLater(takeFocus); return }
+        // Do not leave focus on a hidden card: back to the controls when they are up, else to the player's own keys.
+        const had = hasFocus
+        cardNext.focus = cardCredits.focus = false
+        if (!had) return
+        if (nextCard.controls.shown) nextCard.playback.showOsd("controls")
+        else nextCard.playback.forceActiveFocus()
     }
     // Back to the player's buttons (the card is above their right end).
     function leave() { nextCard.playback.showOsd("controls"); nextCard.controls.focusLastButton() }
     Timer {
-        running: nextCard.visible && settings.autoplayNext && !nextCard.video.paused
+        running: nextCard.counting && !nextCard.video.paused
         interval: 1000
         repeat: true
         // Once, not on every later tick.
-        onTriggered: if (--nextCard.countdown === 0) nextCard.playback.playNext()
+        onTriggered: if (--nextCard.countdown === 0) nextCard.playback.autoNext()
     }
     // Clicks on the card do not pause the video.
     MouseArea { anchors.fill: parent }
@@ -56,6 +80,24 @@ Rectangle {
         from: 0.15
         to: 0.9
         end: 0.55
+    }
+
+    // The question in a strip of its own, in the accent: in the title's place it read as the name of an episode.
+    Item {
+        id: strip
+        visible: nextCard.asking
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: question.height + 2 * Theme.pad(12)
+        clip: true   // cuts off the lower corners, so only the top ones are round
+        Rectangle { width: parent.width; height: parent.height + radius; radius: nextCard.radius; color: Theme.accent }
+        Label {
+            id: question
+            role: "title"
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.gap(20) }
+            text: qsTr("Are you still watching?")
+            color: Theme.accentText
+            wrapMode: Text.Wrap
+        }
     }
 
     readonly property bool newSeason: nextCard.playback.info.season > 0 && nextCard.playback.nextInfo.season > nextCard.playback.info.season
@@ -82,7 +124,7 @@ Rectangle {
                 return "<font color=\"" + Theme.accent + "\">" + Theme.escapeHtml(qsTr("Up next")) + "</font>"
                        + (ep ? "&nbsp;&nbsp;&nbsp;" + ep : "")
             }
-            font.capitalization: Font.AllUppercase
+            upper: true
             font.features: { "tnum": 1 }
             elide: Text.ElideRight
         }
@@ -102,29 +144,27 @@ Rectangle {
             spacing: Theme.pad(10)
             Button {
                 id: cardNext
-                // A plays it: the chosen-button look (the light pill), not amber, which would shout over the video. With focus in the card, only the focused button is lit.
-                selected: !nextCard.hasFocus
+                // Lit only while focused: with the seek bar focused, A is the seek bar's.
                 Keys.onRightPressed: cardCredits.forceActiveFocus()
                 Keys.onLeftPressed: nextCard.leave()
-                Keys.onDownPressed: nextCard.leave()
-                Keys.onUpPressed: {}
+                Keys.onDownPressed: nextCard.playback.showOsd("bar")
+                Keys.onUpPressed: nextCard.playback.showOsd("top")
                 icon.name: "play"
                 hint: "A"
                 hintOnDemand: true
-                text: qsTr("Next episode")
+                text: nextCard.asking ? qsTr("Keep watching") : qsTr("Next episode")
                 onActivated: nextCard.playback.playNext()
             }
             Button {
                 id: cardCredits
                 Keys.onLeftPressed: cardNext.forceActiveFocus()
                 Keys.onRightPressed: {}
-                Keys.onDownPressed: nextCard.leave()
-                Keys.onUpPressed: {}
+                Keys.onDownPressed: nextCard.playback.showOsd("bar")
+                Keys.onUpPressed: nextCard.playback.showOsd("top")
                 hint: "B"
                 hintOnDemand: true
-                text: qsTr("Watch credits")
-                // The card goes; if it had focus, the player's buttons take it (onVisibleChanged).
-                onActivated: nextCard.playback.nextDismissed = true
+                text: nextCard.asking ? qsTr("Stop") : qsTr("Watch credits")
+                onActivated: nextCard.decline()
             }
         }
     }
@@ -132,10 +172,10 @@ Rectangle {
     Item {
         id: drain
         anchors.fill: parent
-        visible: settings.autoplayNext
+        visible: nextCard.counting
         property real remaining: 1   // of the countdown, 1 → 0
         NumberAnimation on remaining {
-            running: nextCard.visible && settings.autoplayNext
+            running: nextCard.counting
             paused: running && nextCard.video.paused
             from: 1; to: 0; duration: 15000
         }

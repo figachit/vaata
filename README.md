@@ -74,6 +74,9 @@ Artwork lives in `steam/assets/` (`Capsule.png` 600×900, `Wide capsule.png` 920
 
 Start the app from Steam in Gaming Mode, or with `flatpak run io.github.figachit.Vaata`. It needs a free TMDB API key (add it in Settings) to match titles and fetch posters.
 
+To move to another device, or to be safe, use Settings, Backup: one file with your library, watch history and settings
+(keys and the OpenSubtitles account are left out). For a bug report, save Settings, About, Problem report.
+
 ## Caveats
 
 - A `.flatpak` bundle runs only on the CPU architecture it was built on (x86_64 for the Deck).

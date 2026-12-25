@@ -132,13 +132,15 @@ QStringList genreNames(const QJsonArray &genres)
     return out;
 }
 
-QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &title, int year, bool tv)
+QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &title, int year, bool tv, const QSet<int> &skip)
 {
     QJsonObject best;
     int bestScore = -1;
     double bestPopularity = -1;
     for (int i = 0; i < results.size(); ++i) {
         const QJsonObject r = results[i].toObject();
+        if (skip.contains(r.value("id").toInt()))
+            continue;
         const int s = MatchScore::score(title, year, r.value(tv ? "name" : "title").toString(),
                                         r.value(tv ? "original_name" : "original_title").toString(),
                                         yearOf(r.value(tv ? "first_air_date" : "release_date").toString()).toInt(), i);
@@ -149,7 +151,22 @@ QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &titl
             best = r;
         }
     }
-    return {best, bestScore};
+    if (bestScore >= MatchScore::kAccept || year <= 0)
+        return {best, bestScore};
+    // "Borat (2006)": the title without its subtitle, taken when exactly one title of that very year has it.
+    QJsonObject only;
+    for (const auto &v : results) {
+        const QJsonObject r = v.toObject();
+        if (skip.contains(r.value("id").toInt())
+            || yearOf(r.value(tv ? "first_air_date" : "release_date").toString()).toInt() != year
+            || !(MatchScore::isShortTitle(title, r.value(tv ? "name" : "title").toString())
+                 || MatchScore::isShortTitle(title, r.value(tv ? "original_name" : "original_title").toString())))
+            continue;
+        if (!only.isEmpty())
+            return {best, bestScore};
+        only = r;
+    }
+    return only.isEmpty() ? qMakePair(best, bestScore) : qMakePair(only, MatchScore::kAccept);
 }
 
 bool looksLikeHomeVideo(const QVariantMap &r)

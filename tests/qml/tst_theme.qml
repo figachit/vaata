@@ -87,6 +87,22 @@ TestCase {
     }
 
     // A filter or a sort starts the grid from its top, instantly; the move animation is back after.
+    // Another tab: the covers on screen are given the new titles, not made again.
+    function test_replaceKeyListKeepsTheRowsInPlace_data() {
+        return [{ tag: "fewer", want: ["x", "b"] }, { tag: "more", want: ["x", "a", "y", "c", "z"] }, { tag: "none", want: [] },
+                { tag: "as many", want: ["c", "b", "a"] }]
+    }
+    function test_replaceKeyListKeepsTheRowsInPlace(d) {
+        model.clear()
+        Theme.replaceKeyList(model, ["a", "b", "c"])
+        rows.clear()
+        Theme.replaceKeyList(model, d.want)
+        const got = []
+        for (let i = 0; i < model.count; ++i) got.push(model.get(i).uid)
+        compare(got, d.want)
+        verify(rows.count <= 1, "the rest comes or goes in one step")
+    }
+    SignalSpy { id: rows; target: model; signalName: "countChanged" }
     function test_toStartGoesToTheFirstTitleAtOnce() {
         Theme.toStart(scroller)
         compare(scroller.currentIndex, 0)

@@ -203,6 +203,10 @@ void CecDevice::handleMessage(const unsigned char *msg, int len)
         if (len >= 4 && ((msg[2] << 8) | msg[3]) == m_physAddr)
             announceActiveSource();
         break;
+    case CEC_MSG_STANDBY:
+        if (from == CEC_LOG_ADDR_TV) // an amplifier going off isn't the picture going off
+            emit tvTurnedOff();
+        break;
     default: break;
     }
 }

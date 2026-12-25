@@ -3,6 +3,7 @@
 #include "LibraryInternal.h"
 
 #include "AppSettings.h"
+#include "DiscInfo.h"
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
@@ -74,6 +75,7 @@ void Library::scheduleMetaStatus()
 struct LocalMeta {
     NfoData nfo;
     QString poster, fanart, thumb;
+    QString discTitle; // what the disc calls itself (DiscInfo)
     bool isDir = false;
 };
 
@@ -85,6 +87,7 @@ LocalMeta movieFiles(const QString &path)
     m.nfo = NfoReader::read(NfoReader::findMovieNfo(path));
     m.poster = NfoReader::findPoster(path, m.isDir);
     m.fanart = NfoReader::findFanart(path, m.isDir);
+    m.discTitle = DiscInfo::title(path);
     return m;
 }
 
@@ -214,7 +217,8 @@ void Library::processMovie(int id, const LocalMeta *local)
     int tmdbId = r.value("tmdb_id").toInt();
     const bool isDir = local ? local->isDir : QFileInfo(path).isDir();
 
-    if (!applyLocal("items", id, locked, locked ? LocalMeta() : local ? *local : movieFiles(path), tmdbId))
+    const LocalMeta files = locked ? LocalMeta() : local ? *local : movieFiles(path);
+    if (!applyLocal("items", id, locked, files, tmdbId))
         return;
 
     if (tmdbId > 0) {
@@ -230,13 +234,149 @@ void Library::processMovie(int id, const LocalMeta *local)
         if (!isRoot)
             raw << QFileInfo(parent).fileName();
     }
-    searchChain(false, matchQueries(r.value("guess_title").toString(), r.value("guess_year").toInt(), raw),
-                r.value("guess_year").toInt(), [this, id](int tmdbId) {
-                    if (tmdbId > 0)
-                        fetchMovie(id, tmdbId);
-                    else if (tmdbId == 0)
-                        m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
-                });
+    // Only a name with no year or release tags can be a clip's: anything else is a film, or a part of one, however short. The
+    // length says nothing about a part or a disc's folder either, and the user or an .nfo knows better.
+    const bool check = !locked && !files.nfo.valid && !isDir && r.value("part").toInt() == 0 && looksLikeHomeVideo(r);
+    const int year = r.value("guess_year").toInt();
+    QString title = r.value("guess_title").toString();
+    // A disc's own title comes after its file's name, or instead of it when that says nothing ("DISC1.iso").
+    if (!locked && (isDir || path.endsWith(QLatin1String(".iso"), Qt::CaseInsensitive))) {
+        raw.removeIf(DiscInfo::isGenericName);
+        if (!files.discTitle.isEmpty())
+            raw << files.discTitle;
+        if (DiscInfo::isGenericName(title))
+            title.clear();
+    }
+    searchFilm({id, locked, check ? path : QString(), matchQueries(title, year, raw), year, {}, 0});
+}
+
+bool Library::stillSearching(const FilmSearch &search)
+{
+    return m_db.scalar("SELECT COUNT(*) FROM items WHERE id=? AND kind='movie' AND meta_state=0 AND locked=? "
+                       "AND COALESCE(tmdb_id,0)<=0",
+                       {search.id, search.locked})
+               .toInt()
+        > 0;
+}
+
+void Library::searchFilm(const FilmSearch &search)
+{
+    const auto found = [this, search](int tmdbId) {
+        if (tmdbId < 0 || !stillSearching(search))
+            return; // no answer: the next scan tries again
+        if (tmdbId == 0) {
+            // Nothing of a film it was matched to before stays either.
+            m_db.write("UPDATE items SET meta_state=?, length_check=?, logo_path=NULL, directors=NULL, "
+                       "poster_path=CASE WHEN art_locked&1 THEN poster_path ELSE NULL END WHERE id=?",
+                       {MetaUnmatched, search.rejected.isEmpty() ? LengthUnchecked : LengthTooShort, search.id});
+            return;
+        }
+        ++m_metaPending;
+        m_tmdb.movie(tmdbId, [this, search, tmdbId](bool ok, const QJsonObject &details) {
+            if (!ok) {
+                if (stillSearching(search))
+                    applyMovie(search.id, tmdbId, false, details, false);
+                metaTaskDone();
+            } else if (search.file.isEmpty() || search.minutes > 0 || details.value("runtime").toInt() <= 0) {
+                filmFound(search, tmdbId, details);
+                metaTaskDone();
+            } else {
+                m_lengthJobs.append({search, tmdbId, details});
+                nextLength();
+            }
+        });
+    };
+    searchChain(false, search.queries, search.year, found, search.rejected);
+}
+
+void Library::nextLength()
+{
+    if (m_readingLength || m_playing || m_lengthJobs.isEmpty())
+        return;
+    m_readingLength = true;
+    const LengthCheckJob job = m_lengthJobs.takeFirst();
+    QtConcurrent::run(&m_framePool, [file = job.search.file]() {
+        return MediaProbe::duration(file);
+    }).then(this, [this, job](double seconds) {
+        FilmSearch search = job.search;
+        search.minutes = seconds / 60;
+        filmFound(search, job.tmdbId, job.details);
+        m_readingLength = false;
+        nextLength();
+        metaTaskDone();
+    });
+}
+
+void Library::filmFound(const FilmSearch &search, int tmdbId, const QJsonObject &details)
+{
+    if (!stillSearching(search))
+        return;
+    const int runtime = details.value("runtime").toInt();
+    // A stand-in must fit: TMDB has many little known films of any name, often without a length.
+    if (search.rejected.isEmpty() ? MatchScore::tooShort(search.minutes, runtime) : !MatchScore::fits(search.minutes, runtime)) {
+        FilmSearch next = search;
+        next.rejected.insert(tmdbId);
+        searchFilm(next);
+        return;
+    }
+    applyMovie(search.id, tmdbId, true, details, false);
+    // A file that couldn't be read (its drive just went) is checked by a later scan.
+    if (search.minutes != 0)
+        m_db.write("UPDATE items SET length_check=? WHERE id=?", {LengthFits, search.id});
+}
+
+void Library::checkOldMatches(int afterId)
+{
+    if (m_checkingLengths || m_playing || m_tmdbKeyStatus != QLatin1String("valid"))
+        return;
+    const QVariantList rows
+        = m_db.rows("SELECT id, path, guess_year, runtime FROM items WHERE kind='movie' AND missing=0 AND locked=0 "
+                    "AND part=0 AND tmdb_id>0 AND runtime>0 AND meta_state=1 AND length_check=0 AND id>? "
+                    "ORDER BY id LIMIT 20",
+                    {afterId});
+    if (rows.isEmpty())
+        return;
+    m_checkingLengths = true;
+    QtConcurrent::run(&m_framePool, [rows]() {
+        QList<QPair<int, LengthCheck>> out;
+        for (const QVariant &v : rows) {
+            const QVariantMap r = v.toMap();
+            const QString path = r.value("path").toString();
+            // As in processMovie: these are not checked.
+            const bool skip
+                = !looksLikeHomeVideo(r) || QFileInfo(path).isDir() || NfoReader::read(NfoReader::findMovieNfo(path)).valid;
+            const double minutes = skip ? -1 : MediaProbe::duration(path) / 60;
+            out.append({r.value("id").toInt(),
+                        MatchScore::tooShort(minutes, r.value("runtime").toInt()) ? LengthTooShort
+                            : minutes != 0                                        ? LengthFits
+                                                                                  : LengthUnchecked});
+        }
+        return out;
+    }).then(this, [this](const QList<QPair<int, LengthCheck>> &checked) {
+        bool again = false;
+        m_db.transaction();
+        for (const auto &[id, length] : checked) {
+            if (length == LengthTooShort) {
+                // Its poster and director too: the film that takes its place may have none to put over them.
+                m_db.write("UPDATE items SET directors=NULL, poster_path=CASE WHEN art_locked&1 THEN poster_path ELSE NULL END "
+                           "WHERE id=? AND locked=0",
+                           {id});
+                m_db.write(QLatin1String(kResetMovieSql) + "WHERE id=? AND locked=0", {id});
+                again = true;
+            } else if (length == LengthFits) {
+                m_db.writeQuiet("UPDATE items SET length_check=? WHERE id=?", {length, id});
+            }
+        }
+        m_checkingLengths = false;
+        if (!commitOrReport())
+            return;
+        if (again) {
+            startMetadata();
+            scheduleBackgroundChanged();
+        }
+        const int last = checked.last().first;
+        QTimer::singleShot(200, this, [this, last]() { checkOldMatches(last); });
+    });
 }
 
 void Library::localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *episodes)
@@ -252,7 +392,7 @@ void Library::localEpisodeMetadata(int showId, const QHash<int, LocalMeta> *epis
             m_db.write("UPDATE items SET title=?, overview=?, runtime=?, rating=? WHERE id=?",
                        {nfo.title, nfo.plot, nfo.runtime, nfo.rating, id});
         if (!files.thumb.isEmpty())
-            m_db.write("UPDATE items SET still=? WHERE id=?", {files.thumb, id});
+            m_db.write("UPDATE items SET still=? WHERE id=? AND (art_locked&4)=0", {files.thumb, id});
         if (!m_tmdb.isConfigured())
             m_db.write("UPDATE items SET meta_state=? WHERE id=?", {nfo.valid ? MetaDone : MetaUnmatched, id});
     }
@@ -322,48 +462,50 @@ void Library::fetchMovie(int id, int tmdbId, bool refresh)
     m_tmdb.movie(
         tmdbId,
         [this, id, tmdbId, refresh](bool ok, const QJsonObject &m) {
-            const QVariantMap r = m_db.row("SELECT path, locked, poster, poster_path, art_locked FROM items WHERE id=?", {id});
-            if (ok && !r.isEmpty()) {
-                const QString title = m.value("title").toString();
-                const int year = yearOf(m.value("release_date").toString()).toInt();
-                const QString genres = genreNames(m.value("genres").toArray()).join(", ");
-                if (!refresh) {
-                    m_db.write(
-                        "UPDATE items SET tmdb_id=?, title=COALESCE(NULLIF(title,''), ?), "
-                        "sort_title=CASE WHEN title IS NULL OR title='' THEN ? ELSE sort_title END, "
-                        "year=CASE WHEN year>0 THEN year ELSE ? END, overview=COALESCE(NULLIF(overview,''), ?), "
-                        "runtime=CASE WHEN runtime>0 THEN runtime ELSE ? END, rating=CASE WHEN rating>0 THEN rating ELSE ? END, "
-                        "genres=COALESCE(NULLIF(genres,''), ?), meta_state=? WHERE id=?",
-                        {tmdbId, title, sortKey(title), year, m.value("overview").toString(), m.value("runtime").toInt(),
-                         m.value("vote_average").toDouble(), genres, MetaDone, id});
-                } else if (r.value("locked").toBool()
-                           || !NfoReader::read(NfoReader::findMovieNfo(r.value("path").toString())).valid) {
-                    // A refresh takes TMDB's data, but an .nfo beside the film still wins.
-                    m_db.write(
-                        "UPDATE items SET title=COALESCE(NULLIF(?,''), title), "
-                        "sort_title=CASE WHEN ?='' THEN sort_title ELSE ? END, year=CASE WHEN ?>0 THEN ? ELSE year END, "
-                        "overview=COALESCE(NULLIF(?,''), overview), runtime=CASE WHEN ?>0 THEN ? ELSE runtime END, rating=?, "
-                        "genres=COALESCE(NULLIF(?,''), genres) WHERE id=?",
-                        {title, title, sortKey(title), year, year, m.value("overview").toString(), m.value("runtime").toInt(),
-                         m.value("runtime").toInt(), m.value("vote_average").toDouble(), genres, id});
-                }
-                if (const QString directors = creditNames(m, false); !directors.isEmpty())
-                    m_db.write("UPDATE items SET directors=? WHERE id=?", {directors, id});
-                const QString poster = m.value("poster_path").toString();
-                if (!(r.value("art_locked").toInt() & 1)
-                    && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
-                    setTmdbImage("items", id, "poster", poster);
-                applyExtras("items", id, m, refresh);
-                m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {QDateTime::currentSecsSinceEpoch(), id});
-                if (refresh)
-                    scheduleBackgroundChanged();
-            } else if (!refresh && tmdbNotFound(m)) {
-                // An id TMDB doesn't know (from an NFO): left for Identify, not looked up on every scan.
-                m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
-            }
+            applyMovie(id, tmdbId, ok, m, refresh);
             metaTaskDone();
         },
         refresh); // a refresh is asked for by an open page: ahead of the background lookups
+}
+
+void Library::applyMovie(int id, int tmdbId, bool ok, const QJsonObject &m, bool refresh)
+{
+    const QVariantMap r = m_db.row("SELECT path, locked, poster, poster_path, art_locked FROM items WHERE id=?", {id});
+    if (ok && !r.isEmpty()) {
+        const QString title = m.value("title").toString();
+        const int year = yearOf(m.value("release_date").toString()).toInt();
+        const QString genres = genreNames(m.value("genres").toArray()).join(", ");
+        if (!refresh) {
+            m_db.write("UPDATE items SET tmdb_id=?, title=COALESCE(NULLIF(title,''), ?), "
+                       "sort_title=CASE WHEN title IS NULL OR title='' THEN ? ELSE sort_title END, "
+                       "year=CASE WHEN year>0 THEN year ELSE ? END, overview=COALESCE(NULLIF(overview,''), ?), "
+                       "runtime=CASE WHEN runtime>0 THEN runtime ELSE ? END, rating=CASE WHEN rating>0 THEN rating ELSE ? END, "
+                       "genres=COALESCE(NULLIF(genres,''), ?), meta_state=? WHERE id=?",
+                       {tmdbId, title, sortKey(title), year, m.value("overview").toString(), m.value("runtime").toInt(),
+                        m.value("vote_average").toDouble(), genres, MetaDone, id});
+        } else if (r.value("locked").toBool() || !NfoReader::read(NfoReader::findMovieNfo(r.value("path").toString())).valid) {
+            // A refresh takes TMDB's data, but an .nfo beside the film still wins.
+            m_db.write("UPDATE items SET title=COALESCE(NULLIF(?,''), title), "
+                       "sort_title=CASE WHEN ?='' THEN sort_title ELSE ? END, year=CASE WHEN ?>0 THEN ? ELSE year END, "
+                       "overview=COALESCE(NULLIF(?,''), overview), runtime=CASE WHEN ?>0 THEN ? ELSE runtime END, rating=?, "
+                       "genres=COALESCE(NULLIF(?,''), genres) WHERE id=?",
+                       {title, title, sortKey(title), year, year, m.value("overview").toString(), m.value("runtime").toInt(),
+                        m.value("runtime").toInt(), m.value("vote_average").toDouble(), genres, id});
+        }
+        if (const QString directors = creditNames(m, false); !directors.isEmpty())
+            m_db.write("UPDATE items SET directors=? WHERE id=?", {directors, id});
+        const QString poster = m.value("poster_path").toString();
+        if (!(r.value("art_locked").toInt() & 1)
+            && wantsTmdbImage(r.value("poster").toString(), r.value("poster_path").toString(), poster))
+            setTmdbImage("items", id, "poster", poster);
+        applyExtras("items", id, m, refresh);
+        m_db.writeQuiet("UPDATE items SET refreshed_at=? WHERE id=?", {QDateTime::currentSecsSinceEpoch(), id});
+        if (refresh)
+            scheduleBackgroundChanged();
+    } else if (!refresh && tmdbNotFound(m)) {
+        // An id TMDB doesn't know (from an NFO): left for Identify, not looked up on every scan.
+        m_db.write("UPDATE items SET meta_state=? WHERE id=?", {MetaUnmatched, id});
+    }
 }
 
 void Library::fetchShow(int showId, int tmdbId, bool refresh)
@@ -450,7 +592,7 @@ void Library::applySeason(int showId, int season, const QJsonObject &js, bool re
     for (const auto &e : episodes)
         byNumber.insert(e.toObject().value("episode_number").toInt(), e.toObject());
 
-    const QVariantList eps = m_db.rows(QStringLiteral("SELECT id, path, episode, still, still_path FROM items "
+    const QVariantList eps = m_db.rows(QStringLiteral("SELECT id, path, episode, still, still_path, art_locked FROM items "
                                                       "WHERE show_id=? AND season=? AND ")
                                            + (refresh ? "missing=0" : "meta_state=0"),
                                        {showId, season});
@@ -479,7 +621,8 @@ void Library::applySeason(int showId, int season, const QJsonObject &js, bool re
                        {je.value("name").toString(), je.value("overview").toString(), airDate, je.value("runtime").toInt(),
                         je.value("runtime").toInt(), je.value("vote_average").toDouble(), je.value("id").toInt(), MetaDone, id});
         const QString still = je.value("still_path").toString();
-        if (wantsTmdbImage(e.value("still").toString(), e.value("still_path").toString(), still))
+        if (!(e.value("art_locked").toInt() & 4)
+            && wantsTmdbImage(e.value("still").toString(), e.value("still_path").toString(), still))
             setTmdbImage("items", id, "still", still);
     }
     if (!commitOrReport())

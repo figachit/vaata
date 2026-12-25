@@ -1,13 +1,20 @@
 #include "About.h"
 
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QGuiApplication>
+#include <QRegularExpression>
+#include <QSaveFile>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QStandardPaths>
+#include <QSysInfo>
 #include <QVariantMap>
 
+#include <algorithm>
 #include <csignal>
 #include <execinfo.h>
 #include <fcntl.h>
@@ -21,6 +28,8 @@
 extern "C" {
 #include <libavutil/avutil.h>
 }
+
+#include "core/AppSettings.h"
 
 namespace {
 
@@ -68,6 +77,19 @@ QByteArray tailOf(const QString &path, int maxBytes)
     if (f.size() > maxBytes)
         f.seek(f.size() - maxBytes);
     return f.readAll();
+}
+
+// The device's own system: inside the Flatpak, Qt only sees the runtime's.
+QString systemName()
+{
+    QFile f(QStringLiteral("/run/host/os-release"));
+    if (f.open(QIODevice::ReadOnly)) {
+        static const QRegularExpression name(QStringLiteral("^PRETTY_NAME=\"?([^\"\\n]+)"), QRegularExpression::MultilineOption);
+        const QRegularExpressionMatch m = name.match(QString::fromUtf8(f.readAll()));
+        if (m.hasMatch())
+            return m.captured(1);
+    }
+    return QSysInfo::prettyProductName();
 }
 
 QString askMpv()
@@ -208,4 +230,73 @@ QString About::logTail(bool previous, int maxBytes) const
 bool About::lastRunEndedBadly() const
 {
     return g_badEnd;
+}
+
+QString About::redacted(QString text, const QString &home, QStringList roots, const QStringList &secrets)
+{
+    for (const QString &secret : secrets)
+        if (secret.size() >= 4) // a shorter one would blank half the text
+            text.replace(secret, QStringLiteral("[hidden]"));
+    // A folder inside another one goes first. File names have spaces, so the rest of the line goes too.
+    std::sort(roots.begin(), roots.end(), [](const QString &a, const QString &b) { return a.size() > b.size(); });
+    for (const QString &root : std::as_const(roots)) {
+        for (qsizetype at = 0; root.size() > 1 && (at = text.indexOf(root, at)) >= 0; ++at) {
+            const qsizetype after = at + root.size();
+            // "/Videos2" is not in "/Videos".
+            if (after < text.size() && !QStringLiteral("/\"' \n").contains(text.at(after)))
+                continue;
+            const qsizetype end = text.indexOf(u'\n', after);
+            text.replace(at, (end < 0 ? text.size() : end) - at, QStringLiteral("[library file]"));
+        }
+    }
+    static const QRegularExpression link(QStringLiteral("(https?://[^/\\s\"']+)[^\\s\"']+"));
+    static const QRegularExpression email(QStringLiteral("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+"));
+    static const QRegularExpression drive(QStringLiteral("/(run/media|media)/[^/\\s]+"));
+    text.replace(link, QStringLiteral("\\1/[hidden]"));
+    text.replace(email, QStringLiteral("[address]"));
+    text.replace(drive, QStringLiteral("/\\1/[user]"));
+    if (home.size() > 1)
+        text.replace(home, QStringLiteral("~"));
+    return text;
+}
+
+QString About::report() const
+{
+    constexpr int kLogBytes = 20000;
+    const bool gaming = qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY");
+    QString text = QStringLiteral("%1 %2\nSystem: %3, %4 (%5)\nQt %6, mpv %7, FFmpeg %8, SDL %9\n")
+                       .arg(QCoreApplication::applicationName(), QCoreApplication::applicationVersion(), systemName(),
+                            gaming ? QStringLiteral("Gaming Mode") : QStringLiteral("desktop"), QGuiApplication::platformName(),
+                            qtVersion(), mpvVersion(), ffmpegVersion(), sdlVersion());
+    if (lastRunEndedBadly())
+        text += QStringLiteral("\n--- The run before, which ended badly ---\n") + logTail(true, kLogBytes) + u'\n';
+    text += QStringLiteral("\n--- This run ---\n") + logTail(false, kLogBytes) + u'\n';
+
+    QStringList roots, secrets;
+    if (m_settings) {
+        const QVariantList all = m_settings->roots();
+        for (const QVariant &r : all)
+            roots.append(r.toMap().value("path").toString());
+        secrets = m_settings->secrets();
+    }
+    return redacted(text, QDir::homePath(), roots, secrets);
+}
+
+QString About::saveReport(const QString &text) const
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+    QDir().mkpath(dir);
+    QString path = dir + QStringLiteral("/vaata-report-")
+        + QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd-HHmmss")) + QStringLiteral(".txt");
+    QSaveFile f(path);
+    if (!f.open(QIODevice::WriteOnly) || f.write(text.toUtf8()) < 0 || !f.commit()) {
+        qWarning() << "Cannot save the report:" << f.errorString();
+        return {};
+    }
+    return path;
+}
+
+void About::copyReport(const QString &text) const
+{
+    QGuiApplication::clipboard()->setText(text);
 }

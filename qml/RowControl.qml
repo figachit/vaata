@@ -58,13 +58,13 @@ Row {
         maxValueWidth: ctl.maxWidth - chrome
         onStep: (dir) => ctl.step(dir)
     }
-    Text {
+    Label {
         id: statusMark
         visible: ctl.kind === "value" && ["valid", "invalid", "offline", "error"].indexOf(ctl.status) >= 0
         anchors.verticalCenter: parent.verticalCenter
         text: ctl.status === "valid" ? "✓" : "✕"
         color: ctl.status === "valid" ? Theme.good : Theme.danger
-        font.pixelSize: Theme.fontBody
+        role: "body"
         font.weight: Font.DemiBold
     }
     Label {

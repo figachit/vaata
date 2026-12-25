@@ -347,10 +347,10 @@ from scale, outline, glow and colour; the app uses scale (in whole pixels), outl
 
 `Badge`: one size and shape (22 px pill, 12 px semi-bold, tabular figures, 6 px from the edge), four kinds.
 
-- **Current** (accent, dark text): the one in use. "In use" on artwork.
+- **Current** (accent, dark text): the one in use.
 - **New** (amber): arrived since you last looked. The word or the "+" says which kind of new.
 - **Favorite:** red circle with a white ♥.
-- **Neutral** (`bg` at 80%, hairline edge, white text): information. An image's size.
+- **Neutral** (`bg` at 80%, hairline edge, white text): information.
 
 Placement by meaning: state at the top right, the heart always in the very corner, other state to its left. Facts
 at the bottom right. Progress bar along the bottom. The top left stays empty, since posters often put their own
@@ -490,6 +490,16 @@ replaces one, edit its line. Newest changes are in the commit history.
 - Logs, the display details and the component gallery live in a Developer section of Settings, hidden by default. Tapping the version in About seven times turns it on (Android's way); "Turn off developer mode" in that section hides it again.
 - Part of a film (audio, subtitle and delay) carries over when you go to the next or previous part; it is matched by language and title.
 
+### One app at a time
+
+- **Opening the app again brings the open window to the front**; there is no setting for it, as two copies would share one
+  library and one log.
+
+### Saved credentials
+
+- **Keys and the OpenSubtitles password stay in the settings file, readable by its owner only**, not in the system keychain:
+  a keychain can ask for a password of its own.
+
 ### Trailers
 
 - **Trailer subtitles and quality come from YouTube only**: Subtitles lists Off, the manual captions and the video's own
@@ -520,7 +530,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 ### Other
 
 - **A file nothing identified plays straight away (A) from Other**, with a frame of the video as its cover; its menu
-  (hold A) has Identify and File info. An identified title keeps its page, also when it was moved to Other.
+  (hold A) has Identify, Change artwork (your own file, the folder's picture or None) and File info. An identified title keeps its page, also when it was moved to Other.
   Phone videos have nothing for a page to show.
 
 ### Motion
@@ -628,6 +638,20 @@ replaces one, edit its line. Newest changes are in the commit history.
   Back`, as text pills, each item in its own words. Nothing for other controls. Right-click stays Back.
 - **Holding a season tab** opens a dialog with that season's actions.
 - **Use default** is a visible button on the artwork screen, shown only when there is a default to go back to.
+- **The artwork screen has no badges on its pictures.** Two centred caption lines under each (as under covers): its size
+  first, then "Your file" (a picture the user chose) or "From folder" (the one next to the video), and "In use" in the
+  accent. TMDB's pictures carry their size alone, so the word isn't repeated on most of the row. Chosen from a preview
+  page over a folder icon, a top-right badge and group headings.
+- **"Choose a file" is a tile in each row**, right after None, and stays after a file is chosen; the app keeps one copy
+  of the user's own per cover and per backdrop, scaled down to what it shows. Use default deletes it.
+- **An episode's still is changed the same way** ("Change artwork…" in its menu): one "Stills" row. Season covers are not pickable yet.
+- **Every text is one of the type roles**, no sizes of a screen's own: the setup wizard's heading is `page` (was 36 px)
+  and its text `body` (was 19 px); Identify's result titles are `body` (was 18 px), their facts and plot `caption`
+  (was 14 px). Small uppercase headings use `upper` (1 px spacing).
+- **A show's page keeps the show's backdrop** whichever episode is focused: a still is soft at full screen and may give
+  the episode away, and its tile already shows it.
+- **None means the plain placeholder**: a cover, backdrop or still set to None shows the tinted tile (or the plain
+  background), never a blurred stand-in from the other pictures or a frame of the video.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
   confirmation), another ◀ goes back to the categories.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
@@ -702,9 +726,21 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ### Words
 
+- **TMDB and IMDb ids in file names (`{tmdb-949}`) are not read**: not needed.
 - **Identify** stays the name of the action (not "Fix match"). Results say "matched".
 - **Technical names kept** where a row states a measurement or a setting: Bitrate, Track, External, Forced,
   Unknown, Downloaded, Delay, "Back 30 s", Accent color, and the Keyboard and Clear buttons.
+- **The TV turning off pauses the video** (HDMI-CEC), under "Pause when away". It stays paused when the TV comes back.
+- **A folder called "Movies" or "TV Shows" decides between movie and episode when the file names don't** (user's idea). It
+  breaks ties only: a clear name and the type set in Settings win. It adds nothing to the TMDB score.
+- **Autoplay asks "Are you still watching?"** after 3 episodes in a row with no input (Settings, on by default). Not by
+  time: one episode may be very long. The Up next card asks, during the credits and without a countdown, so there is one
+  prompt and not two. The question is a strip in the accent colour on top of the card: it should grab attention, and in the
+  title's place it read as the name of an episode. The next one never starts until someone answers. Stop and B leave the player.
+- **Resuming goes back 3 seconds**, to pick up the scene; there is no setting for it.
+- **A show not watched for half a year leaves next up**; it stays in the library, and new episodes bring it back.
+- **The screensaver is one setting for on and delay** (Off, 2, 5, 10, 30 minutes; 5 by default, on every screen, as those an
+  OLED needs it for won't look for it). It shows backdrops only, no titles or time. The input that ends it does nothing else. It never starts over a playing video.
 - **HDMI-CEC** keeps its name in messages, with a plain explanation next to it.
 - **One name per idea:** Series, drive, Close on error dialogs, "Resume 29:33". The quit dialog asks only
   "Quit Vaata?".
@@ -754,7 +790,10 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Numbered steps** use tabular figures (`tnum`), so the text after each number lines up. Body copy is
   held to about 75 characters a line.
 - **A refused replacement keeps the old key**: after "Use a different key", a key TMDB refuses is undone and a line
-  says the working one is kept. In the folder browser B goes up one level, like the "Up one level" row.
+  says the working one is kept.
+- **In the file browser B goes back the way you came**, like a browser's Back, and closes where the browser opened, so
+  leaving takes one press when you haven't moved. Going up is the "Up one level" row. Chosen over B always closing and
+  over a separate close button.
 - **OpenSubtitles asks for the API key only.** The account (username, password) stays in Settings: the app works
   without it, so first run does not ask for a password.
 - **In Settings, the key dialogs (TMDB and OpenSubtitles) have a "Use my phone" button** under the field, on its own line,

@@ -21,14 +21,30 @@ TestCase {
         compare(library.calls, ["requestFrame 5"])
     }
     function test_aPosterAsksForNothing() {
+        ignoreWarning(/Invalid image provider: image:\/\/art/)   // the app's own, not here
         createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 5, title: "Heat", poster: "image://art/items/5/poster/w342/p.jpg",
                                                       framePending: true, frameItem: 5 } })
         compare(library.calls, [])
     }
     function test_episodeWithoutStillAsksInARow() {
-        createTemporaryObject(cardComp, tc, { landscape: true, card: { type: "episode", id: 8, title: "Dark", fanart: "file:///x.jpg",
+        createTemporaryObject(cardComp, tc, { landscape: true, card: { type: "episode", id: 8, title: "Dark", fanart: Qt.resolvedUrl("goldens/button.png"),
                                                                        framePending: true, frameItem: 8 } })
         compare(library.calls, ["requestFrame 8"])
+    }
+    // A picture set to None by the user: the plain placeholder, no blurred stand-in from the other pictures.
+    function test_chosenNoneHasNoStandIn() {
+        const cover = createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 5, title: "Heat", none: 1,
+                                                                    fanart: Qt.resolvedUrl("goldens/button.png") } })
+        verify(cover.chosenNone)
+        compare(cover.softArt, [])
+        const still = createTemporaryObject(cardComp, tc, { landscape: true, card: { type: "episode", id: 8, title: "Dark", none: 4,
+                                                                                     fanart: Qt.resolvedUrl("goldens/button.png") } })
+        compare(still.art, "")
+        compare(still.softArt, [])
+        const other = createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 6, title: "Up", none: 2,
+                                                                    fanart: Qt.resolvedUrl("goldens/button.png") } })
+        verify(!other.chosenNone)   // only the backdrop is None: the cover still borrows it
+        compare(other.softArt.length, 2)
     }
     function test_takenAlreadyAsksForNothing() {
         createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 5, title: "Party", framePending: false, frameItem: 5 } })

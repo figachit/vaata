@@ -1,5 +1,7 @@
 #include "ScriptRunner.h"
 
+#include "FrameMeter.h"
+#include "LayoutAudit.h"
 #include "input/KeyInjector.h"
 
 #include <QCoreApplication>
@@ -18,6 +20,7 @@ constexpr QLatin1String kHolder("script");
 ScriptRunner::ScriptRunner(const QStringList &steps, KeyInjector *keys, QQmlApplicationEngine *engine)
     : QObject(engine)
     , m_steps(steps)
+    , m_meter(new FrameMeter(this))
     , m_keys(keys)
     , m_engine(engine)
 {
@@ -81,6 +84,31 @@ ScriptRunner::ScriptRunner(const QStringList &steps, KeyInjector *keys, QQmlAppl
          [this](const QString &arg) {
              if (QQuickWindow *w = window())
                  w->grabWindow().save(arg);
+         }},
+        {"measure",
+         [this](const QString &) {
+             if (QQuickWindow *w = window())
+                 m_meter->start(w);
+         }},
+        {"measured", [this](const QString &arg) { qInfo().noquote() << "bench" << m_meter->stop(arg); }},
+        {"loop",
+         [this](const QString &) {
+             m_loopStart = m_index;
+             m_rounds = 0;
+         }},
+        {"repeat",
+         [this](const QString &arg) {
+             if (++m_rounds < arg.toInt())
+                 m_index = m_loopStart;
+         }},
+        {"audit",
+         [this](const QString &arg) {
+             if (QQuickWindow *w = window()) {
+                 const QStringList found = LayoutAudit::run(w->contentItem());
+                 for (const QString &line : found)
+                     qWarning().noquote() << "audit" << arg + ':' << line;
+                 qInfo().noquote() << "audit" << arg + ':' << found.size() << "found";
+             }
          }},
     };
 }

@@ -72,6 +72,7 @@ PlaybackOverlay {
         itemId = id
         info = library.playInfo(id)
         nextDismissed = false
+        askAtEnd = false
         restored = false
         started = false
         finished = false
@@ -150,6 +151,18 @@ PlaybackOverlay {
         if (info.part > 0) carry = describeTracks()
         load(info.prevId, 0)
     }
+    // Episodes that started by themselves since the last input. During the third in a row with nobody touching the controls,
+    // Up next asks instead of counting down: autoplay would run all night and mark everything watched.
+    property int unattended: 0
+    readonly property bool nobodyThere: settings.stillWatching && settings.autoplayNext && info.kind === "episode" && unattended >= 2
+    property bool askAtEnd: false   // the episode ended with nobody there: Up next stays over its last frame
+    Connections {
+        target: keyInjector
+        function onKeyPressed() { player.unattended = 0 }
+        function onPointerMoved() { player.unattended = 0 }
+        function onPointerPressed() { player.unattended = 0 }
+    }
+    function autoNext() { ++unattended; playNext() }
     function playNext() {
         if (!hasNext) return
         nextCard.countdown = 15   // the old file's time is still shown until the next one loads
@@ -248,6 +261,10 @@ PlaybackOverlay {
         tapPending = false
         osd.endPreview(false)
     }
+    function focusCard() {
+        if (nextCard.visible) nextCard.focusIn()
+        else if (skipIntro.visible) skipIntro.forceActiveFocus()
+    }
     function nextChapter() {
         if (mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)
             mpv.setProp("chapter", mpv.chapter + 1)
@@ -280,7 +297,7 @@ PlaybackOverlay {
         mpv.setProp("slang", settings.subtitleLanguages)
         mpv.setProp("alang", settings.audioLanguages)
         applyAudio()
-        load(itemId, startPosition)
+        load(itemId, Math.max(0, startPosition - 3))   // a little earlier, to pick up the scene
     }
     Component.onDestruction: {
         // exit() has saved already: after mpv.stop() the position reads 0.
@@ -301,6 +318,11 @@ PlaybackOverlay {
             console.log("player: crop found", id, crop)
             if (id === player.itemId && player.fill && crop !== "") mpv.setProp("video-crop", crop)
         }
+    }
+    Connections {
+        target: cec
+        // It stays paused when the TV comes back: nobody may be watching yet.
+        function onTvTurnedOff() { if (settings.pauseWhenAway && player.failure === "") mpv.paused = true }
     }
     Connections {
         target: Application
@@ -354,17 +376,23 @@ PlaybackOverlay {
             else player.restartOsdTimer()
         }
         onEofChanged: {
-            if (!eof) return
+            if (!eof) { player.askAtEnd = false; return }
             player.save()
             // "Watch credits" only postpones: with autoplay on, the next
             // episode still starts when this one ends.
-            if (player.hasNext && settings.autoplayNext) player.playNext()
+            if (player.hasNext && settings.autoplayNext && (nextCard.asking || player.nobodyThere)) {
+                player.panel = ""
+                player.askAtEnd = true
+                // mpv pauses at the end, which brings up the controls: the question goes first.
+                Qt.callLater(function() { player.hideOsd(); if (nextCard.visible) nextCard.focusIn() })
+            } else if (player.hasNext && settings.autoplayNext) player.autoNext()
             else if (player.info.kind === "episode" && !player.hasNext) player.finish()
             else exitTimer.start()
         }
         onEndFile: (reason) => {
             if (reason.indexOf("error") === 0) {
                 console.warn("Playback failed:", reason, player.info.path)
+                mpv.stop()   // the sound may go on without the picture
                 // Why, so the card can say what to do: the drive went, the
                 // file moved, or the file itself won't play.
                 let f = library.fileState(player.itemId)
@@ -402,7 +430,7 @@ PlaybackOverlay {
     // Paused indicator
     Rectangle {
         anchors.centerIn: parent
-        visible: mpv.paused && player.panel === "" && !loadingLogo.visible && !player.finished
+        visible: mpv.paused && !player.askAtEnd && player.panel === "" && !loadingLogo.visible && !player.finished
         width: Theme.px(88); height: width; radius: width / 2
         color: Theme.dimVideo
         Icon { anchors.centerIn: parent; name: "pause"; size: Theme.px(40); color: "white" }
@@ -424,8 +452,11 @@ PlaybackOverlay {
         muted: app.muted
         onActivity: player.restartOsdTimer()
         onHideRequested: player.hideOsd()
-        // The Up next card sits to the right, above the buttons: ▶ goes on into it.
-        onEdgeRight: if (nextCard.visible) nextCard.focusIn()
+        // The Up next card and Skip intro sit to the right, above the seek bar: ▲ from it, and ▶ past the last button, go there.
+        cardAbove: nextCard.visible || skipIntro.visible
+        onEdgeRight: player.focusCard()
+        onEdgeUp: player.focusCard()
+        onShownChanged: if (!shown) skipIntro.focus = false   // A still skips; ◀▶ seek again
         onSeekKey: (dir, autoRepeat, step) => player.seekKey(dir, autoRepeat, step)
         onSeekRelease: player.seekRelease()
         videoPath: player.info.path || ""
@@ -479,6 +510,15 @@ PlaybackOverlay {
         text: qsTr("Skip intro")
         tone: "accent"
         onActivated: player.nextChapter()
+        Keys.onDownPressed: player.showOsd("bar")
+        Keys.onUpPressed: player.showOsd("top")
+        Keys.onLeftPressed: { player.showOsd("controls"); osd.focusLastButton() }
+        Keys.onRightPressed: {}
+        onVisibleChanged: {
+            const had = activeFocus
+            if (!visible) focus = false
+            if (!visible && had) player.showOsd("bar")
+        }
     }
 
     // Up next: appears when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next episode starts by itself after a countdown.
@@ -532,7 +572,7 @@ ShowEndCard {
         id: timeDialogComp
         TimeDialog {
             onAccepted: (t) => { mpv.seek(t, true); player.closePanel() }
-            onClosed: player.closePanel()
+            onFinished: player.closePanel()
         }
     }
 
@@ -599,7 +639,7 @@ ShowEndCard {
         }
         if (nextCard.visible) {
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { player.playNext(); e.accepted = true; return }
-            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { player.nextDismissed = true; e.accepted = true; return }
+            if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { nextCard.decline(); e.accepted = true; return }
         }
         if (skipIntro.visible && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) {
             player.nextChapter(); e.accepted = true; return

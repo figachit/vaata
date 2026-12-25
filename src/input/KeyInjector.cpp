@@ -5,6 +5,7 @@
 #include <QMouseEvent>
 #include <QTouchEvent>
 #include <QWindow>
+#include <utility>
 
 namespace {
 constexpr int kRepeatDelayMs = 380;
@@ -27,6 +28,15 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     if (event->type() != QEvent::KeyPress && event->type() != QEvent::KeyRelease)
         return QObject::eventFilter(obj, event);
     auto *ke = static_cast<QKeyEvent *>(event);
+    if (m_asleep && event->type() == QEvent::KeyPress && obj->isWindowType()) {
+        // A key that was already down when it came up doesn't end it. The press is spent, with its repeats and with the
+        // same press read again through Steam's keyboard.
+        if (!ke->isAutoRepeat()) {
+            m_swallow.insert(ke->key(), m_clock.elapsed());
+            setAsleep(false);
+        }
+        return true;
+    }
     if (event->type() == QEvent::KeyPress && !ke->isAutoRepeat() && obj->isWindowType())
         emit keyPressed(ke->key());
     // Our synthetic events carry no native scan code; real keyboards do.
@@ -70,6 +80,14 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     return false;
 }
 
+void KeyInjector::setAsleep(bool asleep)
+{
+    if (asleep == m_asleep)
+        return;
+    m_asleep = asleep;
+    emit asleepChanged();
+}
+
 // True when the event was a pointer event (it is never swallowed: the items still get it).
 void KeyInjector::hideCursor(bool hide)
 {
@@ -91,24 +109,28 @@ bool KeyInjector::pointerEvent(QEvent *event)
         if (qAbs(p.x() - m_lastPointer.x()) + qAbs(p.y() - m_lastPointer.y()) < 3)
             return true;
         m_lastPointer = p;
+        setAsleep(false);
         setMouseActive(true);
         emit pointerMoved(p);
         return true;
     }
     case QEvent::MouseButtonPress: {
         const QPointF p = static_cast<QMouseEvent *>(event)->scenePosition();
+        m_wakingClick = m_asleep;
+        setAsleep(false);
         setMouseActive(true);
         emit pointerPressed(p);
         return true;
     }
     case QEvent::MouseButtonRelease: {
         const Qt::MouseButton b = static_cast<QMouseEvent *>(event)->button();
-        if (b == Qt::RightButton || b == Qt::BackButton)
+        if (!std::exchange(m_wakingClick, false) && (b == Qt::RightButton || b == Qt::BackButton))
             tap(Qt::Key_Escape);
         return true;
     }
     case QEvent::TouchBegin: {
         const auto *t = static_cast<QTouchEvent *>(event);
+        setAsleep(false);
         setMouseActive(true);
         emit pointerPressed(t->points().isEmpty() ? QPointF() : t->points().first().scenePosition());
         return true;

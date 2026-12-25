@@ -55,6 +55,8 @@ public:
     // --- Browsing ---------------------------------------------------------
     // Home row, most recent first.
     Q_INVOKABLE QVariantList featured(int max);
+    // Backdrops of the titles in the library, in random order.
+    Q_INVOKABLE QStringList screenSaverBackdrops(int max);
     // what: all, movies, shows or other (folders set to Other).
     Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort);
     Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
@@ -143,7 +145,9 @@ public:
     // Retries unmatched titles, e.g. after the key changed.
     Q_INVOKABLE void verifyTmdbKey(bool retryUnmatched = false);
 
-    // Answers artworkOptionsReady with {posters, backdrops}, each {thumb, path}. Newest request only.
+    // Answers artworkOptionsReady with {posters, backdrops}, each {thumb, path}, the pictures next to the video
+    // (folderPoster, folderBackdrop) and the user's own copies (ownPoster, ownBackdrop), each {path, width, height}, and
+    // `folder`, where to start looking for a file. Newest request only.
     Q_INVOKABLE void artworkOptions(const QString &type, int id);
     Q_INVOKABLE void cancelArtworkOptions();
     // The widest a cover shows, in device pixels. When that needs a bigger (or allows a smaller) TMDB poster, the posters are fetched again.
@@ -167,6 +171,11 @@ public:
     // title's (urgent) ahead of it, so its page opens with them.
     Q_INVOKABLE void prefetchArt(const QStringList &urls, bool urgent = false);
     // kind "poster" or "fanart"; path is TMDB's image path.
+    // Copies a picture file into the app's own folder, scaled down to what the app shows, and uses it. Answers
+    // artworkImported.
+    Q_INVOKABLE void importArtwork(const QString &type, int id, const QString &kind, const QString &file);
+    // Uses a picture file as it is: one next to the video, or the user's own copy.
+    Q_INVOKABLE void useArtworkFile(const QString &type, int id, const QString &kind, const QString &file);
     Q_INVOKABLE void setArtwork(const QString &type, int id, const QString &kind, const QString &path);
     Q_INVOKABLE void resetArtwork(const QString &type, int id);
     // Whether the cover or backdrop was picked by hand ("None" too), so there is a default to go back to.
@@ -195,6 +204,8 @@ public:
     // --- Library management ---
     Q_INVOKABLE void rescan();
     Q_INVOKABLE QVariantList listDirs(const QString &path);
+    // The pictures in a folder (JPG, PNG, WebP), as [{name, path}].
+    Q_INVOKABLE QVariantList listImages(const QString &folder);
     Q_INVOKABLE QVariantList quickLocations();
 
 signals:
@@ -206,6 +217,10 @@ signals:
     void playingChanged();
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
+    // error is "" when the picture was copied and is in use.
+    void artworkImported(const QString &kind, const QString &error);
+    // resetArtwork is done: the pictures on disk are known again.
+    void artworkReset();
     // `source` is the kept file's URL, or the original one when saving failed.
     void artworkPreviewReady(const QString &thumbUrl, const QString &source);
     // failed: TMDB gave no answer (offline, a server error), so the empty list is not "no matches".
@@ -223,6 +238,8 @@ signals:
     void cropFound(int itemId, const QString &crop);
 
 private:
+    // artworkOptions, once the pictures on disk are known.
+    void artworkOptionsFromTmdb(const QString &table, int row, bool still, int generation, const QVariantMap &local);
     void applyScan(const QList<ScanEntry> &entries);
     void loadScanState(ScanState &st, const QList<ScanEntry> &entries);
     void keepUserKind(ScanEntry &e, const ScanState &st);
@@ -237,6 +254,7 @@ private:
     void refreshDetails(const QString &type, int id, bool always);
     void scheduleBackgroundChanged();
     static constexpr int kChangeDelayMs = 400;
+    static constexpr int kMaxWatchedFolders = 2000;
     static constexpr int kBackgroundChangeDelayMs = 3000;
     void updateWatcher();
 
@@ -249,11 +267,31 @@ private:
     bool applyLocal(const QString &table, int id, bool locked, const LocalMeta &files, int &tmdbId);
     // refresh=true overwrites with TMDB's current data. Otherwise only empty fields are filled.
     void fetchMovie(int id, int tmdbId, bool refresh = false);
+    // TMDB's answer for a movie, written to its row.
+    void applyMovie(int id, int tmdbId, bool ok, const QJsonObject &details, bool refresh);
+    // A movie's search for its film by name.
+    struct FilmSearch {
+        int id = 0;
+        bool locked = false; // when it started
+        QString file; // its length is held against the film's; empty: not checked
+        QList<QPair<QString, int>> queries;
+        int year = 0;
+        QSet<int> rejected; // films the file is too short for
+        double minutes = 0; // the file's length, once read
+    };
+    // A file too short for the film goes on to the next film of that name.
+    void searchFilm(const FilmSearch &search);
+    void filmFound(const FilmSearch &search, int tmdbId, const QJsonObject &details);
+    // False once the user has named the title, matched it or made it an episode: a late answer changes nothing.
+    bool stillSearching(const FilmSearch &search);
+    // Reads the lengths of the files whose film is known, one at a time and not while a film plays.
+    void nextLength();
     // Queries tried in turn: with and without the year, alternate titles, parsed names, transliterations.
     QList<QPair<QString, int>> matchQueries(const QString &title, int year, const QStringList &rawNames) const;
     // The first query to score MatchScore::kAccept wins. knownYear still counts for a year off by one.
-    // done(id): 0 for none, -1 for an error.
-    void searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done);
+    // done(id): 0 for none, -1 for an error. skip: films already turned down.
+    void searchChain(bool tv, QList<QPair<QString, int>> queries, int knownYear, const std::function<void(int)> &done,
+                     const QSet<int> &skip = {});
     void runIdentifySearch(const QString &kind, QList<QPair<QString, int>> queries, int generation);
     void fetchShow(int showId, int tmdbId, bool refresh = false);
     void fetchSeasons(int showId, int tmdbId, bool refresh = false);
@@ -277,6 +315,8 @@ private:
     void fetchExtras();
     void resizeBackdrops();
     void hashNext();
+    // Films matched before their files' lengths were looked at, a batch at a time. A wrong one is looked up again.
+    void checkOldMatches(int afterId = 0);
     void metaTaskDone();
     void scheduleMetaStatus();
     // Rolls back and tells the user on failure.
@@ -304,6 +344,7 @@ private:
     QStringList otherRoots() const;
     mutable QStringList m_otherRoots;
     mutable bool m_otherRootsRead = false;
+    bool inMoviesFolder(const QString &path) const;
     bool inOtherRoot(const QString &path, const QStringList &roots) const;
 
     AppSettings *m_settings;
@@ -319,7 +360,12 @@ private:
     int m_artworkGeneration = 0;
     ImageCache m_images;
     ImageCache m_previews;
-    QFutureWatcher<QList<ScanEntry>> m_scanWatcher;
+    struct ScanResult {
+        QList<ScanEntry> entries;
+        QStringList folders;
+    };
+    QFutureWatcher<ScanResult> m_scanWatcher;
+    QStringList m_scannedFolders; // what the last scan looked in: watched for changes
     QFileSystemWatcher m_fsWatcher;
     QTimer m_rescanTimer;
     QTimer m_changeTimer;
@@ -370,12 +416,14 @@ private:
         QHash<int, QList<int>> groups;
         quint64 writes = ~quint64(0);
     } m_parts;
+    void dropOwnCopies(const QString &table, const QList<int> &rows, const QString &kind = {});
     int m_metaPending = 0;
     QString m_tmdbKeyStatus = "none";
     int m_verifySerial = 0;
     // One file at a time.
     QString m_framesDir;
     QString m_imagesDir;
+    QString m_artworkDir; // pictures the user chose, kept with the library (not a cache)
     QString m_previewsDir;
     QThreadPool m_framePool;
     QFutureWatcher<bool> m_frameWatcher;
@@ -388,6 +436,14 @@ private:
     QSet<QString> m_chapterPending;
     QSet<QString> m_extrasPending; // "table:id" with a TMDB request in flight
     bool m_hashing = false;
+    bool m_checkingLengths = false;
+    struct LengthCheckJob {
+        FilmSearch search;
+        int tmdbId;
+        QJsonObject details;
+    };
+    QList<LengthCheckJob> m_lengthJobs;
+    bool m_readingLength = false;
     bool m_metaAgain = false; // startMetadata() came in while a pass ran
     bool m_localLookup = false;
     bool m_detailsRunning = false; // updateDetails() started and its lookups have not all answered

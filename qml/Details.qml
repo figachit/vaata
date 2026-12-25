@@ -169,14 +169,13 @@ LibraryPage {
     ListModel { id: episodeKeys }
 
     // --- Backdrop ---
-    // The show's (or movie's) backdrop. Moving through episodes shows the focused episode's still, cross-faded. Episodes without a still keep the show's backdrop.
+    // The show's (or movie's) backdrop, whichever episode is focused: stills are small and may give the episode away; its
+    // tile shows it.
     ImmersiveBackdrop {
         id: hero
         anchors.fill: parent
         sideShade: false
-        card: page.focusedEpisode && page.focusedEpisode.still
-              ? { still: page.focusedEpisode.still, title: page.d.title || "" }
-              : (page.d.id !== undefined ? page.d : null)
+        card: page.d.id !== undefined ? page.d : null
     }
     // Art fades to dark at the bottom, where the info sits. No shade from the left. A show's info sits higher, above the season tabs and episodes, so its fade reaches higher and is solid sooner.
     Scrim {

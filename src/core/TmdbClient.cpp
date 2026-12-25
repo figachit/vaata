@@ -51,6 +51,15 @@ void TmdbClient::images(bool tv, int id, Callback cb, bool urgent)
     get(QStringLiteral("/%1/%2/images").arg(tv ? "tv" : "movie").arg(id), q, std::move(cb), urgent);
 }
 
+void TmdbClient::episodeImages(int tvId, int season, int episode, Callback cb, bool urgent)
+{
+    // Most stills have no language: without "null" here, the language every request carries would filter them all out.
+    const QString lang = m_lang.section('-', 0, 0);
+    QUrlQuery q;
+    q.addQueryItem("include_image_language", lang == "en" ? "en,null" : lang + ",en,null");
+    get(QStringLiteral("/tv/%1/season/%2/episode/%3/images").arg(tvId).arg(season).arg(episode), q, std::move(cb), urgent);
+}
+
 void TmdbClient::genres(bool tv, Callback cb, bool urgent)
 {
     get(QStringLiteral("/genre/%1/list").arg(tv ? "tv" : "movie"), {}, std::move(cb), urgent);

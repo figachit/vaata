@@ -76,7 +76,7 @@ Item {
         id: gridEmpty
         anchors.centerIn: parent
         anchors.verticalCenterOffset: gridSection.bar.height / 2
-        visible: grid.count === 0 && !gridSection.page.switching
+        visible: grid.titles === 0 && !gridSection.page.switching
         readonly property var opts: gridSection.page.gridOptionsNow
         readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
         readonly property bool narrowed: !!(opts.genres && opts.genres.length) || !!(opts.decades && opts.decades.length)   // by genre or decade

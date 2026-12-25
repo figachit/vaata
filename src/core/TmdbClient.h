@@ -33,6 +33,8 @@ public:
     void season(int tvId, int season, Callback cb, bool urgent = false);
     // All posters and backdrops: textless ones, the metadata language and English.
     void images(bool tv, int id, Callback cb, bool urgent = false);
+    // One episode's stills: {"stills": [...]}, as images() gives backdrops.
+    void episodeImages(int tvId, int season, int episode, Callback cb, bool urgent = false);
     // The genre list (id and name, in the metadata language) that search results refer to by number.
     void genres(bool tv, Callback cb, bool urgent = false);
 

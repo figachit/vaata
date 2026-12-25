@@ -11,12 +11,15 @@
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickAsyncImageProvider>
+#include <QQuickItem>
 #include <QThreadPool>
 #include <QVariantMap>
 #include <QWindow>
 #include <QtQuickTest>
 #include <algorithm>
 #include <cstdlib>
+
+#include "LayoutAudit.h"
 
 namespace {
 // `app`: HoldAction writes holdKeyAt; the controls ask where the pointer really is (hoverAt) and whether hints show.
@@ -31,6 +34,10 @@ class AppStub : public QObject {
     Q_PROPERTY(bool pointerShown MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(bool hoverAll MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(QString lastToast MEMBER m_lastToast NOTIFY changed)
+    Q_PROPERTY(int backs MEMBER m_backs NOTIFY changed) // app.back() calls
+    // The title and start folder of the last file browser opened.
+    Q_PROPERTY(QString pickerTitle MEMBER m_pickerTitle NOTIFY changed)
+    Q_PROPERTY(QString pickerPath MEMBER m_pickerPath NOTIFY changed)
     Q_PROPERTY(QString confirmTitle MEMBER m_confirmTitle NOTIFY changed)
     Q_PROPERTY(QString confirmMessage MEMBER m_confirmMessage NOTIFY changed)
     Q_PROPERTY(QJSValue confirmChoices READ confirmChoices NOTIFY changed)
@@ -48,7 +55,17 @@ public:
         emit changed();
     }
     Q_INVOKABLE void steamKeyboardShown(bool) { }
-    Q_INVOKABLE void back() { }
+    Q_INVOKABLE void back()
+    {
+        ++m_backs;
+        emit changed();
+    }
+    Q_INVOKABLE void openFolderPicker(const QVariantMap &props)
+    {
+        m_pickerTitle = props.value("title").toString();
+        m_pickerPath = props.value("path").toString();
+        emit changed();
+    }
     // The last dialog asked for.
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
                              const QJSValue & = {})
@@ -62,7 +79,8 @@ signals:
     void changed();
 
 private:
-    QString m_lastToast;
+    QString m_lastToast, m_pickerTitle, m_pickerPath;
+    int m_backs = 0;
     double m_holdKeyAt = 0;
     bool m_hintsShown = false;
     bool m_builtinKeyboard = false;
@@ -93,6 +111,18 @@ public:
         m_custom = true;
         record(QStringLiteral("setArtwork %1 %2 %3 %4").arg(type).arg(id).arg(kind, path));
     }
+    Q_INVOKABLE void useArtworkFile(const QString &type, int id, const QString &kind, const QString &file)
+    {
+        record(QStringLiteral("useArtworkFile %1 %2 %3 %4").arg(type).arg(id).arg(kind, file));
+    }
+    Q_INVOKABLE void importArtwork(const QString &, int, const QString &, const QString &) { }
+    Q_INVOKABLE QVariantList listImages(const QString &) { return {}; }
+    // Every folder holds "a" and "b"; Home is the one place.
+    Q_INVOKABLE QVariantList listDirs(const QString &path)
+    {
+        return {QVariantMap{{"name", "a"}, {"path", path + "/a"}}, QVariantMap{{"name", "b"}, {"path", path + "/b"}}};
+    }
+    Q_INVOKABLE QVariantList quickLocations() { return {QVariantMap{{"icon", "home"}, {"name", "Home"}, {"path", "/home/u"}}}; }
     Q_INVOKABLE void resetArtwork(const QString &type, int id)
     {
         m_custom = false;
@@ -117,6 +147,8 @@ signals:
     void changed();
     void fileInfoReady(int itemId, const QVariantMap &info);
     void artworkOptionsReady(const QVariantMap &options);
+    void artworkImported(const QString &kind, const QString &error);
+    void artworkReset();
     void artworkPreviewReady(const QString &thumbUrl, const QString &source);
     void revisionChanged();
 
@@ -217,6 +249,7 @@ class SettingsStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(int coverColumns MEMBER m_columns NOTIFY changed)
     Q_PROPERTY(bool coverTitles MEMBER m_titles NOTIFY changed)
+    Q_PROPERTY(bool autoplayNext MEMBER m_autoplayNext NOTIFY changed)
 public:
     using QObject::QObject;
     // Sort and filter's saved options, per category, as the real settings keep them.
@@ -235,6 +268,7 @@ private:
     QVariantMap m_grid;
     int m_columns = 0;
     bool m_titles = true;
+    bool m_autoplayNext = false;
 };
 
 // `golden`: compares a grabbed picture with tests/qml/goldens/<name>.png (tst_golden.qml). A pixel is off when a channel
@@ -341,6 +375,14 @@ public:
     QQuickImageResponse *requestImageResponse(const QString &, const QSize &size) override { return new SlowResponse(size); }
 };
 
+// `audit`: LayoutAudit, for the items of a test.
+class AuditStub : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE QStringList run(QQuickItem *root) const { return LayoutAudit::run(root); }
+};
+
 class Setup : public QObject {
     Q_OBJECT
 public slots:
@@ -355,6 +397,7 @@ public slots:
             if (QFontDatabase::addApplicationFont(path) < 0)
                 qFatal("tst_qml: could not load the font %s", qPrintable(path));
         }
+        engine->rootContext()->setContextProperty(QStringLiteral("audit"), new AuditStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("golden"), new GoldenStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("app"), new AppStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("launchedFromSteam"), false);

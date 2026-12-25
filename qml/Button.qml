@@ -87,13 +87,13 @@ Pressable {
     background: Rectangle {
         radius: height / 2
         color: root.checkedLook && !root.solid ? Theme.checkedFill(root.look, root.tone)
-             : root.look === "disabled" ? (root.quiet ? "transparent" : Qt.rgba(1, 1, 1, 0.05))
+             : root.look === "disabled" ? (root.quiet ? Theme.clear : Qt.rgba(1, 1, 1, 0.05))
              : root.look === "pressed" ? root.roles.pressed
              : root.look === "focus" ? root.roles.container
              : root.look === "pointerPressed" ? (root.danger ? root.roles.container : Theme.fillStrong)
              : root.look === "hover" ? Theme.fillStrong
              : root.look === "clickFocus" ? Theme.fillSelected
-             : root.quiet ? "transparent"
+             : root.quiet ? Theme.clear
              : root.tone === "accent" ? Theme.fillSelected : root.restFill
         Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     }
@@ -148,25 +148,30 @@ Pressable {
             anchors.verticalCenter: parent.verticalCenter
         }
         // Busy: a turning arc where the icon is. It turns with Reduce motion too, as it says that work goes on.
-        Shape {
-            visible: root.busy && !root.hintShown
-            width: root.iconSize; height: root.iconSize
+        // Made only for a busy button: most never are.
+        Loader {
+            active: root.busy && !root.hintShown
+            visible: active
             anchors.verticalCenter: parent.verticalCenter
-            preferredRendererType: Shape.CurveRenderer
-            NumberAnimation on rotation { running: root.busy; from: 0; to: 360; duration: Theme.dur.spin; loops: Animation.Infinite }
-            ShapePath {
-                fillColor: "transparent"
-                strokeColor: root.fgNow
-                strokeWidth: Math.max(2, Math.round(root.iconSize / 10))
-                capStyle: ShapePath.RoundCap
-                PathAngleArc { centerX: root.iconSize / 2; centerY: root.iconSize / 2; radiusX: root.iconSize * 0.38; radiusY: root.iconSize * 0.38; startAngle: 0; sweepAngle: 270 }
+            sourceComponent: Shape {
+                objectName: "busyArc"
+                implicitWidth: root.iconSize; implicitHeight: root.iconSize
+                preferredRendererType: Shape.CurveRenderer
+                NumberAnimation on rotation { running: root.visible; from: 0; to: 360; duration: Theme.dur.spin; loops: Animation.Infinite }
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: root.fgNow
+                    strokeWidth: Math.max(2, Math.round(root.iconSize / 10))
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc { centerX: root.iconSize / 2; centerY: root.iconSize / 2; radiusX: root.iconSize * 0.38; radiusY: root.iconSize * 0.38; startAngle: 0; sweepAngle: 270 }
+                }
             }
         }
-        Text {
+        Label {
             visible: !root.hintShown && !root.busy && root.icon.name !== "" && !iconItem.has(root.icon.name)
             text: root.icon.name
             color: root.fgNow
-            font.pixelSize: Theme.fontBody
+            role: "body"
             anchors.verticalCenter: parent.verticalCenter
         }
         CapText {
@@ -176,11 +181,9 @@ Pressable {
             Fade on opacity { enabled: root.revealLabel; duration: Theme.dur.enterQuick }
             text: root.text
             color: root.fgNow
-            font.family: Theme.font
-            font.pixelSize: Theme.fontBody
+            role: "body"
             font.weight: root.caps ? Font.Bold : Font.DemiBold
-            font.capitalization: root.caps ? Font.AllUppercase : Font.MixedCase
-            font.letterSpacing: root.caps ? Theme.capsSpacing : 0
+            upper: root.caps
             anchors.verticalCenter: parent.verticalCenter
         }
         Loader {

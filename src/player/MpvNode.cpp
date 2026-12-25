@@ -172,4 +172,18 @@ QString trackName(const QString &lang, const QString &title)
     return name + QStringLiteral(" \u2013 ") + t;
 }
 
+bool videoDropped(const QVariantList &tracks)
+{
+    bool video = false;
+    for (const QVariant &v : tracks) {
+        const QVariantMap t = v.toMap();
+        if (t.value("type").toString() != QLatin1String("video") || t.value("image").toBool() || t.value("albumart").toBool())
+            continue;
+        if (t.value("selected").toBool())
+            return false;
+        video = true;
+    }
+    return video;
+}
+
 } // namespace MpvNode

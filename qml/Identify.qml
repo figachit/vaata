@@ -159,14 +159,13 @@ LibraryPage {
                 border.width: cur ? Theme.ringRowWidth : 0
                 border.color: Theme.ringRow
                 color: cur ? Theme.fillRow : (nameMouse.hovering) ? Theme.fillRowHover : "transparent"
-                Text {
+                Label {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
                     textFormat: Text.PlainText   // names and text from outside, shown as they are
                     color: parent.cur ? Theme.text : Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fs(14)
+                    role: "caption"
                     elide: Text.ElideMiddle
                 }
                 TapArea { id: nameMouse; anchors.fill: parent
@@ -325,29 +324,27 @@ LibraryPage {
                 Item {
                     width: parent.width
                     height: titleText.implicitHeight
-                    Text {
+                    Label {
                         id: titleText
                         width: Math.min(implicitWidth, parent.width - yearText.width - Theme.pad(8))
                         text: row.title
                         textFormat: Text.PlainText   // names and text from outside, shown as they are
                         color: Theme.text
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fs(18)
+                        role: "body"
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
-                    Text {
+                    Label {
                         id: yearText
                         anchors { left: titleText.right; leftMargin: Theme.pad(8); baseline: titleText.baseline }
                         visible: row.year > 0
                         text: "(" + row.year + ")"
                         color: Theme.textDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fs(18)
+                        role: "body"
                     }
                 }
                 // One line of facts: the rating, genres, and the director when known.
-                Text {
+                Label {
                     width: parent.width
                     visible: text !== ""
                     textFormat: Text.StyledText
@@ -360,17 +357,15 @@ LibraryPage {
                         return p.join("  ·  ")
                     }
                     color: Theme.textDim
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fs(14)
+                    role: "caption"
                     elide: Text.ElideRight
                 }
-                Text {
+                Label {
                     width: parent.width
                     text: row.overview
                     textFormat: Text.PlainText   // names and text from outside, shown as they are
                     color: Theme.textSoft
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fs(14)
+                    role: "caption"
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
                     elide: Text.ElideRight

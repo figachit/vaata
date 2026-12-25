@@ -57,7 +57,7 @@ LibraryPage {
         const i = list.indexOf(cur) + dir
         return i >= 0 && i < list.length ? list[i] : null
     }
-    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), experimentRows(), aboutRows(), developerRows())
+    readonly property var rows: [].concat(libraryRows(), metadataRows(), playbackRows(), subtitleRows(), appearanceRows(), inputRows(), experimentRows(), backupRows(), aboutRows(), developerRows())
     function libraryRows() {
         let r = []
         r.push({ header: true, label: qsTr("Library folders"), icon: "grid" })
@@ -109,7 +109,7 @@ LibraryPage {
                      library.identifyUnmatched(); app.toast(qsTr("Looking up unmatched titles…"))
                  } })
         r.push({ label: qsTr("Refresh all titles"),
-                 detail: qsTr("Get info for every title again. Titles you matched by hand stay as they are."),
+                 detail: qsTr("Match every title again, then download its info. Titles you matched or named by hand stay as they are."),
                  action: function() {
                      if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a TMDB API key above first")); return }
                      app.confirm(qsTr("Refresh all titles?"), qsTr("This downloads descriptions and artwork again. It can take a few minutes."), [
@@ -118,6 +118,7 @@ LibraryPage {
                  } })
         // Ratings, descriptions, credits and artwork again, keeping every match (quicker than re-identifying, which matches again).
         r.push({ label: qsTr("Update title info"),
+                 detail: qsTr("Download ratings, descriptions and artwork again. Every title keeps its match."),
                  action: function() {
                      if (library.tmdbKeyStatus !== "valid") { app.toast(qsTr("Add a TMDB API key above first")); return }
                      library.updateDetails(); app.toast(qsTr("Updating title info…"))
@@ -152,11 +153,14 @@ LibraryPage {
                  action: function() { editor.edit(qsTr("Audio languages"), settings.audioLanguages, function(v) { settings.audioLanguages = v.replace(/\s+/g, "") }) } })
         r.push({ label: qsTr("Autoplay next episode"), defaultText: qsTr("On"), changed: function() { return settings.autoplayNext !== true }, reset: function() { settings.autoplayNext = true }, toggle: function() { return settings.autoplayNext },
                  action: function() { settings.autoplayNext = !settings.autoplayNext } })
+        r.push({ label: qsTr("Ask if you're still watching"), defaultText: qsTr("On"), changed: function() { return settings.stillWatching !== true }, reset: function() { settings.stillWatching = true }, toggle: function() { return settings.stillWatching },
+                 detail: qsTr("After 3 episodes in a row without a button press."),
+                 action: function() { settings.stillWatching = !settings.stillWatching } })
         r.push({ label: qsTr("Skip intros automatically"), defaultText: qsTr("Off"), changed: function() { return settings.skipIntro !== false }, reset: function() { settings.skipIntro = false }, toggle: function() { return settings.skipIntro },
                  detail: qsTr("Works when the video marks where the intro ends."),
                  action: function() { settings.skipIntro = !settings.skipIntro } })
         r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, reset: function() { settings.pauseWhenAway = true }, toggle: function() { return settings.pauseWhenAway },
-                 detail: qsTr("Pauses when you open the Steam menu or another app. Resumes when you return."),
+                 detail: qsTr("Pauses when you open the Steam menu or another app. Resumes when you return. Also pauses when the TV turns off."),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
         // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
         r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, reset: function() { settings.subFont = "dejavu" }, adjustable: true,
@@ -232,6 +236,8 @@ LibraryPage {
                  action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
         return r
     }
+    readonly property var screenSaverTimes: [0, 2, 5, 10, 30]   // minutes, 0 is off
+    function screenSaverText(n) { return n > 0 ? qsTr("%1 minutes").arg(n) : qsTr("Off") }
     function appearanceRows() {
         let r = []
         r.push({ header: true, label: qsTr("Appearance"), icon: "sliders" })
@@ -305,6 +311,17 @@ LibraryPage {
             r.push({ label: qsTr("Fullscreen"), defaultText: qsTr("On"), changed: function() { return app.visibility !== Window.FullScreen }, reset: function() { if (app.visibility !== Window.FullScreen) app.toggleFullScreen() }, toggle: function() { return app.visibility === Window.FullScreen },
                      detail: qsTr("Turn off to use a movable window. F11 switches it anywhere."),
                      action: function() { app.toggleFullScreen() } })
+        r.push({ label: qsTr("Screensaver"), defaultText: page.screenSaverText(5), changed: function() { return settings.screenSaver !== 5 }, reset: function() { settings.screenSaver = 5 }, adjustable: true,
+                 value: function() { return page.screenSaverText(settings.screenSaver) },
+                 detail: qsTr("Shows pictures from your library after this long without a button press. Never while a video plays."),
+                 options: function() { return page.screenSaverTimes.map(page.screenSaverText) },
+                 choose: function(i) { settings.screenSaver = page.screenSaverTimes[i] },
+                 adjust: function(dir) {
+                     const n = page.stepKey(page.screenSaverTimes, settings.screenSaver, dir)
+                     if (n === null) return false
+                     settings.screenSaver = n
+                     return true
+                 } })
         r.push({ label: qsTr("Interface sounds"), defaultText: qsTr("On"), changed: function() { return settings.uiSounds !== true }, reset: function() { settings.uiSounds = true }, toggle: function() { return settings.uiSounds },
                  detail: qsTr("Soft sounds when you move, choose, or get a notice. In the player, only while paused."),
                  action: function() { settings.uiSounds = !settings.uiSounds } })
@@ -344,6 +361,17 @@ LibraryPage {
                  } })
         return r
     }
+    function backupRows() {
+        let r = []
+        r.push({ header: true, label: qsTr("Backup"), icon: "drive" })
+        r.push({ label: qsTr("Back up now"), value: function() { return backup.busy ? qsTr("Working…") : "" },
+                 detail: qsTr("Your library, watch history and settings in one file. Keys and your account are left out."),
+                 action: function() { if (!backup.busy) app.openBackupFolder() } })
+        r.push({ label: qsTr("Restore a backup"), value: function() { return "" },
+                 detail: qsTr("Replaces what is here with what is in the file. You are asked first."),
+                 action: function() { if (!backup.busy) app.openBackupFile() } })
+        return r
+    }
     function aboutRows() {
         let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
@@ -352,6 +380,8 @@ LibraryPage {
         r.push({ label: "FFmpeg", value: function() { return about.ffmpegVersion() } })
         r.push({ label: qsTr("Run setup again"), value: function() { return "" }, detail: qsTr("The first-run questions: how you watch, folders and keys. Nothing is removed."),
                  action: function() { app.openSetup() } })
+        r.push({ label: qsTr("Problem report"), value: function() { return about.lastRunEndedBadly() ? qsTr("Last run crashed") : "" },
+                 detail: qsTr("What to send with a bug report. You see it first; nothing is sent."), action: function() { logDialog.open(true) } })
         r.push({ label: qsTr("Licenses and credits"), value: function() { return "" }, action: function() { creditsDialog.open() } })
         return r
     }
@@ -361,7 +391,7 @@ LibraryPage {
         if (!settings.developerMode) return r
         r.push({ header: true, label: qsTr("Developer"), icon: "flask", note: qsTr("For finding out why something fails") })
         r.push({ label: qsTr("Logs"), value: function() { return about.lastRunEndedBadly() ? qsTr("Last run crashed") : "" },
-                 detail: qsTr("What the app did, to find out why something failed."), action: function() { logDialog.open() } })
+                 detail: qsTr("What the app did, to find out why something failed."), action: function() { logDialog.open(false) } })
         // What the app saw of the screen, for working out why a TV looks wrong.
         r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + Theme.textScale.toFixed(1) },
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
@@ -479,7 +509,7 @@ LibraryPage {
                     radius: Theme.radius
                     border.width: navRow.lit ? Theme.ringRowWidth : 0
                     border.color: Theme.ringRow
-                    color: navRow.lit ? Theme.fillRow : navRow.sel ? Theme.fillRowSelected : navRow.hovered && app.hoverAt(navRow) ? Theme.fillRowHover : "transparent"
+                    color: navRow.lit ? Theme.fillRow : navRow.sel ? Theme.fillRowSelected : navRow.hovered && app.hoverAt(navRow) ? Theme.fillRowHover : Theme.clear
                     Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
                 Row {

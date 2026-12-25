@@ -3,6 +3,7 @@
 #include "LibraryInternal.h"
 
 #include "AppSettings.h"
+#include "DiscInfo.h"
 #include "FileHash.h"
 #include "FilenameParser.h"
 #include "FrameGrabber.h"
@@ -71,14 +72,23 @@ QVariantMap Library::removalInfo(const QString &type, int id)
             files << m_db.scalar("SELECT path FROM items WHERE id=?", {pid}).toString();
         const QString path = files.first();
         // A movie in its own folder is removed with the folder, unless that folder holds other videos.
-        const QString parent = QDir::cleanPath(QFileInfo(path).absolutePath());
-        const bool isRoot = isLibraryRoot(parent);
+        QString parent = QDir::cleanPath(QFileInfo(path).absolutePath());
+        // Parts in CD1/, CD2/: the folder that holds them all.
+        const QString last = QDir::cleanPath(QFileInfo(files.last()).absolutePath());
+        if (last != parent && !isLibraryRoot(parent) && !isLibraryRoot(last))
+            parent = QDir::cleanPath(DiscInfo::filmFolder(path));
+        const bool isRoot = isLibraryRoot(parent)
+            || !FilenameParser::kindOfFolder(QFileInfo(parent).fileName()).isEmpty(); // "Movies" stays, also when empty
         bool others = false;
         if (!isRoot && !QFileInfo(path).isDir()) {
+            QStringList names; // the film's own, to tell its trailer from another video
+            for (const QString &f : std::as_const(files))
+                names << QFileInfo(f).fileName();
             QDirIterator it(parent, QDir::Files, QDirIterator::Subdirectories);
             while (it.hasNext() && !others) {
                 const QString f = it.next();
-                others = !files.contains(f) && FilenameParser::isVideoFile(f);
+                others = !files.contains(f) && FilenameParser::isVideoFile(f)
+                    && !FilenameParser::isBonusClip(it.fileName(), names + QStringList{it.fileName()}, true);
             }
         }
         if (!isRoot && !others && !QFileInfo(path).isDir())
@@ -155,12 +165,23 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles)
     }
 
     if (type == "movie") {
-        m_db.write("DELETE FROM items WHERE id IN (" + partList(id) + ")");
+        const QStringList parts = partList(id).split(u',');
+        m_db.write("DELETE FROM items WHERE id IN (" + parts.join(u',') + ")");
+        QList<int> gone;
+        for (const QString &part : parts)
+            gone << part.toInt();
+        dropOwnCopies(QStringLiteral("items"), gone);
     } else {
         const int showId = showIdOf(type, id);
+        const QVariantList episodes = m_db.rows("SELECT id FROM items WHERE show_id=?", {showId});
         m_db.write("DELETE FROM items WHERE show_id=?", {showId});
         m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
         m_db.write("DELETE FROM shows WHERE id=?", {showId});
+        QList<int> gone;
+        for (const QVariant &e : episodes)
+            gone << e.toMap().value("id").toInt();
+        dropOwnCopies(QStringLiteral("items"), gone);
+        dropOwnCopies(QStringLiteral("shows"), {showId});
     }
     scheduleChanged();
     return true;
@@ -187,6 +208,17 @@ QVariantList Library::listDirs(const QString &path)
             continue;
         out.append(QVariantMap{{"name", fi.fileName()}, {"path", fi.absoluteFilePath()}});
     }
+    return out;
+}
+
+QVariantList Library::listImages(const QString &folder)
+{
+    QVariantList out;
+    const auto files = QDir(folder).entryInfoList({"*.jpg", "*.jpeg", "*.png", "*.webp"}, QDir::Files | QDir::Readable,
+                                                  QDir::Name | QDir::IgnoreCase);
+    for (const QFileInfo &fi : files)
+        if (!fi.fileName().startsWith('.'))
+            out.append(QVariantMap{{"name", fi.fileName()}, {"path", fi.absoluteFilePath()}});
     return out;
 }
 

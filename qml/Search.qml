@@ -139,14 +139,13 @@ LibraryPage {
                 clip: true
                 // The searches, then Clear (the empty entry) to forget them: the TV is shared.
                 model: settings.recentSearches.length > 0 ? settings.recentSearches.concat([""]) : []
-                header: Text {
+                header: Label {
                     width: implicitWidth + Theme.px(12)
                     height: Theme.controlH - Theme.pad(8)
                     verticalAlignment: Text.AlignVCenter
                     text: qsTr("Recent")
                     color: Theme.textFaint
-                    font.family: Theme.font
-                    font.pixelSize: Theme.fontCaption
+                    role: "caption"
                 }
                 delegate: Button {
                     required property string modelData

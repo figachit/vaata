@@ -44,6 +44,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     if (!m_db.open(dataDir + "/library.sqlite"))
         m_status = tr("Couldn't open your library. Check that its folder is available, then restart.");
 
+    m_artworkDir = dataDir + "/artwork";
     m_framesDir = cacheDir + "/frames";
     QDir().mkpath(m_framesDir);
     m_framePool.setMaxThreadCount(1);
@@ -79,8 +80,10 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     connect(&m_rescanTimer, &QTimer::timeout, this, &Library::rescan);
     connect(&m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, [this]() { m_rescanTimer.start(); });
 
-    connect(&m_scanWatcher, &QFutureWatcher<QList<ScanEntry>>::finished, this, [this]() {
-        applyScan(m_scanWatcher.result());
+    connect(&m_scanWatcher, &QFutureWatcher<ScanResult>::finished, this, [this]() {
+        const ScanResult result = m_scanWatcher.result();
+        m_scannedFolders = result.folders;
+        applyScan(result.entries);
         // Titles may have gone, with their artwork.
         cleanCache();
         m_scanning = false;
@@ -158,15 +161,16 @@ void Library::updateWatcher()
         if (!QFileInfo(r.path).isDir()) {
             if (const QString up = LibraryInternal::mountParent(r.path, mountBases); !up.isEmpty())
                 dirs << up;
-            continue;
         }
-        dirs << r.path;
-        const auto subs = QDir(r.path).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
-        for (const QString &s : subs)
-            dirs << QDir(r.path).filePath(s);
     }
+    // Every folder the scan looked in: a new episode lands two or three folders deep. Those nearest the top come first,
+    // as they matter most when there are too many to watch.
+    QStringList scanned = m_scannedFolders;
+    std::stable_sort(scanned.begin(), scanned.end(),
+                     [](const QString &a, const QString &b) { return a.count(u'/') < b.count(u'/'); });
+    dirs += scanned;
     if (!dirs.isEmpty())
-        m_fsWatcher.addPaths(dirs.mid(0, 2000));
+        m_fsWatcher.addPaths(dirs.mid(0, kMaxWatchedFolders));
 }
 
 void Library::setPlaying(bool p)
@@ -178,6 +182,8 @@ void Library::setPlaying(bool p)
     if (!p) {
         QTimer::singleShot(3000, this, &Library::nextFrame);
         QTimer::singleShot(4000, this, &Library::hashNext);
+        nextLength();
+        checkOldMatches();
     }
 }
 
@@ -225,6 +231,16 @@ QStringList Library::otherRoots() const
     }
     m_otherRootsRead = true;
     return m_otherRoots;
+}
+
+// Somewhere under a folder called "Movies", up to the library folder.
+bool Library::inMoviesFolder(const QString &path) const
+{
+    for (QString d = QFileInfo(path).absolutePath();; d = QFileInfo(d).absolutePath()) {
+        const QString kind = FilenameParser::kindOfFolder(QFileInfo(d).fileName());
+        if (!kind.isEmpty() || isLibraryRoot(d) || d == QFileInfo(d).absolutePath())
+            return kind == QLatin1String("movies");
+    }
 }
 
 bool Library::inOtherRoot(const QString &path, const QStringList &roots) const

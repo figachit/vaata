@@ -51,11 +51,12 @@ void Library::rescan()
         }
     }
     m_scanWatcher.setFuture(QtConcurrent::run([roots, knownPaths, knownSizes]() {
-        QList<ScanEntry> entries = Scanner::scan(roots);
-        for (ScanEntry &e : entries)
+        ScanResult result;
+        result.entries = Scanner::scan(roots, &result.folders);
+        for (ScanEntry &e : result.entries)
             if (e.size > 0 && !knownPaths.contains(e.path) && knownSizes.contains(e.size))
                 e.hash = FileHash::of(e.path);
-        return entries;
+        return result;
     }));
 }
 
@@ -247,10 +248,22 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
     if (!same)
         m_db.write(
             "UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, "
-            "fhash=CASE WHEN size=? AND mtime=? THEN fhash ELSE NULL END, size=?, mtime=?, "
-            "part=?, guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
+            "fhash=CASE WHEN size=? AND mtime=? THEN fhash ELSE NULL END, "
+            "size=?, mtime=?, part=?, guess_title=CASE WHEN locked=1 THEN guess_title ELSE ? END, "
             "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
             {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.size, e.mtime, e.part, e.title, e.year, it->id});
+    // Read as an episode before and a movie now, or the other way round: what was found for it doesn't apply.
+    if (it->kind != kind && !it->locked)
+        m_db.write(QLatin1String(kResetMovieSql) + "WHERE id=?", {it->id});
+    // Its number is read differently now: the old number's title and picture are another episode's.
+    else if (showId && it->showId && !it->locked && (it->season != e.season || it->episode != e.episode))
+        m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE id=?", {it->id});
+    // The name of a loose episode's show is read differently now: keepMovedShows() keeps the show's match and choices.
+    if (showId && it->showId && showId != it->showId)
+        st.movedFromShow.insert(it->id, it->showId);
+    // A clip too short for its film that has grown (a download) or been renamed is looked up again.
+    if (it->size != e.size || it->mtime != e.mtime || it->guessTitle != e.title || it->guessYear != e.year)
+        m_db.write("UPDATE items SET meta_state=0, length_check=0 WHERE id=? AND length_check=2 AND locked=0", {it->id});
 }
 
 // Not seen in this scan means missing, and the watch state stays. Titles of a drive that went away are counted.
@@ -292,9 +305,17 @@ void Library::keepMovedShows(const ScanState &st)
         if (!allMoved || oldId == 0
             || m_db.scalar("SELECT COUNT(*) FROM items WHERE show_id=? AND missing=0", {oldId}).toInt() > 0)
             continue;
+        // Not a show but the "TV Shows" folder itself, taken for one by an earlier version: what was found for it is wrong.
+        const QVariantMap old = showRow(oldId);
+        if (!old.value("locked").toBool()
+            && !FilenameParser::kindOfFolder(QFileInfo(old.value("dir").toString()).fileName()).isEmpty()) {
+            m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE show_id=?", {newId});
+            continue;
+        }
         const QVariantMap n = showRow(newId);
         m_db.write("UPDATE items SET show_id=? WHERE show_id=?", {oldId, newId});
         m_db.write("DELETE FROM shows WHERE id=?", {newId});
+        dropOwnCopies(QStringLiteral("shows"), {newId});
         m_db.write("UPDATE shows SET key=?, dir=? WHERE id=?", {n.value("key"), n.value("dir"), oldId});
     }
 }
@@ -310,12 +331,13 @@ void Library::finishScan(const ScanState &st)
     updateWatcher();
     scheduleChanged();
     startMetadata();
+    checkOldMatches();
     QTimer::singleShot(20000, this, &Library::hashNext);
     resizeBackdrops();
     fetchExtras();
 
     // Titles unmatched before get another try: the matching rules improved.
-    constexpr int kMatcherVersion = 2;
+    constexpr int kMatcherVersion = 5;
     if (m_settings->matcherVersion() < kMatcherVersion && m_tmdb.isConfigured()) {
         m_settings->setMatcherVersion(kMatcherVersion);
         identifyUnmatched();

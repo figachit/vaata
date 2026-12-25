@@ -61,7 +61,7 @@ Rectangle {
     // The letter's own ink is centred, on whole pixels: centring the text's box (advance and line height) left a letter
     // like A off centre.
     TextMetrics { id: ink; font: glyphText.font; text: root.label }
-    Text {
+    Text {   // own font: sized to the key's shape, not a text role
         id: glyphText
         // A circle's letter leaves its odd half pixel on the right (chosen for the A); a key's label (Enter, F10) is
         // measured a little narrow at its left edge, so it rounds up, or it would sit a pixel left.

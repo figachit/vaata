@@ -125,3 +125,20 @@ QVariantMap MediaProbe::probe(const QString &path)
     avformat_close_input(&ctx);
     return out;
 }
+
+double MediaProbe::duration(const QString &path)
+{
+    AVFormatContext *ctx = nullptr;
+    if (avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, nullptr) < 0)
+        return 0;
+    double seconds = ctx->duration > 0 ? double(ctx->duration) / AV_TIME_BASE : -1;
+    if (seconds < 0) {
+        // Some containers (AVI) give it per stream.
+        ctx->max_analyze_duration = 2 * AV_TIME_BASE;
+        if (avformat_find_stream_info(ctx, nullptr) >= 0 && ctx->duration > 0
+            && ctx->duration_estimation_method == AVFMT_DURATION_FROM_STREAM)
+            seconds = double(ctx->duration) / AV_TIME_BASE;
+    }
+    avformat_close_input(&ctx);
+    return seconds;
+}

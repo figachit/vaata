@@ -1,11 +1,20 @@
 import QtQuick
 
-// Pick a library folder with the D-pad. A opens a folder, "Use this folder"
-// adds it, B goes up a level (or closes at the top). Every row has an icon in one fixed column, so the labels line up.
+// Pick a folder or a file with the D-pad: a library folder, unless the page that opens it says otherwise. A opens a folder,
+// the top row picks the one on show, B goes back to the folder you came from (and closes where it started). Every row has an icon in one fixed column, so
+// the labels line up.
 LibraryPage {
     id: page
     backKeys: false   // its own Back handling, below
     property string path: ""
+    property string title: qsTr("Add a library folder")
+    property string hint: qsTr("Choose a folder")
+    property string useText: qsTr("Add this folder")   // "" when only a file will do
+    property var files: null   // function(folder), giving the files to show: [{name, path}]
+    property string fileIcon: "restart"
+    property var chosen: function(p) {
+        app.toast(settings.addRoot(p, "auto") ? qsTr("Added %1 to the library").arg(p) : qsTr("%1 is already in your library").arg(p))
+    }
     readonly property var entries: {
         const out = []
         if (path === "") {
@@ -13,14 +22,27 @@ LibraryPage {
             for (let i = 0; i < q.length; ++i) out.push({ kind: "dir", group: "places", icon: q[i].icon, name: q[i].name, path: q[i].path, detail: q[i].path })
             return out
         }
-        out.push({ kind: "use", group: "actions", icon: "check", name: qsTr("Add this folder"), path: path })
+        if (useText !== "") out.push({ kind: "use", group: "actions", icon: "check", name: useText, path: path })
         if (path !== "/")
             out.push({ kind: "up", group: "actions", icon: "arrowUp", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
+        // Folders first, then files, as file managers list them.
         const d = library.listDirs(path)
         for (let j = 0; j < d.length; ++j) out.push({ kind: "dir", group: "folders", icon: "folder", name: d[j].name, path: d[j].path })
+        for (const f of files ? files(path) : []) out.push({ kind: "use", group: "files", icon: fileIcon, name: f.name, path: f.path })
         return out
     }
-    function open(p) { path = p; list.currentIndex = 0 }
+    // The folders opened on the way here, so B goes back along them (like a browser) and closes at the start.
+    property var trail: []
+    function open(p) { trail = trail.concat([path]); path = p; list.currentIndex = 0 }
+    function goBack() {
+        if (trail.length === 0) { app.back(); return }
+        const left = path
+        path = trail[trail.length - 1]
+        trail = trail.slice(0, -1)
+        // On the folder just left, when it is in this list.
+        const i = entries.findIndex(function(e) { return e.path === left && e.kind === "dir" })
+        list.currentIndex = Math.max(0, i)
+    }
 
     Column {
         id: head
@@ -29,11 +51,11 @@ LibraryPage {
         spacing: Theme.pad(6)
         Label {
             role: "page"
-            text: qsTr("Add a library folder")
+            text: page.title
         }
         Label {
             role: "body"
-            text: page.path === "" ? qsTr("Choose a folder") : page.path
+            text: page.path === "" ? page.hint : page.path
             color: Theme.textDim
         }
     }
@@ -48,13 +70,13 @@ LibraryPage {
         model: page.entries
         preferredHighlightBegin: height * 0.3
         preferredHighlightEnd: height * 0.7
-        // A thin line sets the folders apart from the two actions above them.
+        // A thin line sets the folders apart from the actions above them, and the files from the folders.
         section.property: "group"
         section.criteria: ViewSection.FullString
         section.delegate: Item {
             required property string section
             width: list.width
-            height: section === "folders" ? Theme.px(14) : 0
+            height: section === "folders" || section === "files" ? Theme.px(14) : 0
             Rectangle { visible: parent.height > 0; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) } height: 1; color: Theme.hairline }
         }
         delegate: Rectangle {
@@ -80,13 +102,13 @@ LibraryPage {
                 anchors.verticalCenter: parent.verticalCenter
                 name: row.modelData.icon
                 size: Theme.px(24)
-                color: row.modelData.kind === "use" ? Theme.accent : row.current ? Theme.text : Theme.textDim
+                color: row.modelData.kind === "use" && row.modelData.group === "actions" ? Theme.accent : row.current ? Theme.text : Theme.textDim
             }
             Label {
                 role: "body"
                 anchors { left: glyph.right; leftMargin: Theme.pad(14); right: tail.left; rightMargin: Theme.pad(10); verticalCenter: parent.verticalCenter }
                 text: row.modelData.name
-                color: row.modelData.kind === "use" ? Theme.accent : Theme.text
+                color: row.modelData.kind === "use" && row.modelData.group === "actions" ? Theme.accent : Theme.text
                 elide: Text.ElideMiddle
             }
             // The path of a place, and a chevron on whatever opens.
@@ -117,8 +139,7 @@ LibraryPage {
             const e = page.entries[currentIndex]
             if (!e) return
             if (e.kind === "use") {
-                app.toast(settings.addRoot(e.path, "auto") ? qsTr("Added %1 to the library").arg(e.path)
-                                                          : qsTr("%1 is already in your library").arg(e.path))
+                page.chosen(e.path)
                 app.back()
             } else {
                 page.open(e.path)
@@ -129,18 +150,12 @@ LibraryPage {
     HintBar {
         id: hints
         anchors { left: parent.left; leftMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: Theme.gap(16) }
-        hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Up (or Back at the top)") }]
+        hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => { if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true } }
     Keys.onEscapePressed: (e) => {
         if (e.isAutoRepeat) return
-        if (path === "") app.back()
-        else {
-            // Back to the list of places at a place or at "/" (above Home via
-            // Up one level), so B always gets out in the end.
-            const quick = library.quickLocations().map(function(q) { return q.path })
-            open(quick.indexOf(path) >= 0 || path === "/" ? "" : (path.substring(0, path.lastIndexOf("/")) || "/"))
-        }
+        page.goBack()
     }
 }

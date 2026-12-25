@@ -1,7 +1,9 @@
 import QtQuick
 
-// Choose a cover (poster) or backdrop among the ones TMDB has for a title.
-// Two titled rows that scroll sideways: covers, then backdrops.
+// Choose a cover (poster) or backdrop: none, a picture file of your own, the one next to the video, or one of TMDB's.
+// An episode (type "still") has one row, its still.
+// Two titled rows that scroll sideways: covers, then backdrops. Under each picture its size, and where it came from
+// when it is not TMDB's.
 //   ◀▶ move along a row, ▲▼ (or LB/RB) switch rows, A (or a click) uses the
 //   image, X (or "Use default", shown once artwork was picked by hand) goes
 //   back to the default, B leaves.
@@ -10,12 +12,17 @@ LibraryPage {
     backKeys: false   // its own Back handling, below
     property string type: "movie"
     property int itemId: 0
+    readonly property bool still: type === "still"
+    // Where focus lands: the covers, or for an episode its one row.
+    readonly property Item firstRow: still ? backdropRow : coverRow
     property string title
     property var posters: []
     property var backdrops: []
     property string status: qsTr("Loading artwork…")
     property bool failed: false
-    // In use: a TMDB path, "none", or "" (unknown, e.g. a local poster.jpg).
+    // The pictures on disk (folderPoster, ownPoster, ... and `folder`), from artworkOptionsReady.
+    property var files: ({})
+    // In use: a TMDB path, a picture file's path, "none", or "" (unknown).
     property string currentPoster: ""
     property string currentBackdrop: ""
     readonly property bool loaded: status === ""
@@ -33,15 +40,20 @@ LibraryPage {
         from: 0.001; to: 1; duration: Theme.dur.pulse; loops: Animation.Infinite
     }
 
-    // A row's tiles: a "None" tile first, then TMDB's images. None needs nothing from TMDB, so it is there from the
-    // start, also when the list fails or is empty.
+    // A row's tiles: "None" and "Choose a file" first, then the user's own copy and the picture next to the video, then
+    // TMDB's. The first two need nothing, so they are there from the start, also when the list fails or is empty.
     function itemsFor(kind) {
-        return [{ path: "", none: true }].concat(loaded ? (kind === 0 ? posters : backdrops) : [])
+        const own = kind === 0 ? files.ownPoster : files.ownBackdrop
+        const folder = kind === 0 ? files.folderPoster : files.folderBackdrop
+        const out = [{ path: "", none: true }, { add: true }]
+        if (own && own.path) out.push(Object.assign({ source: "own" }, own))
+        if (folder && folder.path) out.push(Object.assign({ source: "folder" }, folder))
+        return out.concat(loaded ? (kind === 0 ? posters : backdrops) : [])
     }
     function currentFor(kind) { return kind === 0 ? currentPoster : currentBackdrop }
     function inUse(kind, it) {
         const cur = currentFor(kind)
-        return !!it && (it.none ? cur === "none" : it.path === cur)
+        return !!it && !it.add && (it.none ? cur === "none" : it.path === cur)
     }
     // Each row starts on the image in use.
     function focusCurrent() {
@@ -53,17 +65,19 @@ LibraryPage {
     Component.onCompleted: {
         custom = library.hasCustomArtwork(type, itemId)
         library.artworkOptions(type, itemId)
-        coverRow.forceActiveFocus()
+        firstRow.forceActiveFocus()
     }
     Connections {
         target: library
         function onArtworkOptionsReady(o) {
+            page.files = o
+            // Also without TMDB's list: a picture file in use is marked.
+            page.currentPoster = o.currentPoster || ""
+            page.currentBackdrop = o.currentBackdrop || ""
             // Said once, as the event it is; the rows keep None, which needs nothing from TMDB.
             if (o.error) { page.status = o.error; page.failed = true; app.toast(qsTr("Couldn't load artwork. %1").arg(o.error)); return }
             page.posters = o.posters || []
             page.backdrops = o.backdrops || []
-            page.currentPoster = o.currentPoster || ""
-            page.currentBackdrop = o.currentBackdrop || ""
             page.status = ""
             Qt.callLater(page.focusCurrent)
             // Land on a row that has something to choose.
@@ -71,14 +85,37 @@ LibraryPage {
         }
     }
 
+    Connections {
+        target: library
+        // Refreshes the "in use" marks once the default is back.
+        function onArtworkReset() { library.artworkOptions(page.type, page.itemId) }
+        function onArtworkImported(kind, error) {
+            if (error) { app.toast(error); return }
+            page.custom = true
+            app.toast(kind === "poster" ? qsTr("Cover changed") : page.still ? qsTr("Still changed") : qsTr("Backdrop changed"))
+            // Shows the copy in its row, in use.
+            library.artworkOptions(page.type, page.itemId)
+        }
+    }
+
+    // Any picture file, through the app's own file browser; the app keeps a copy (Library::importArtwork).
+    function pickFile(kind) {
+        app.openFolderPicker({ title: kind === 0 ? qsTr("Choose a cover") : still ? qsTr("Choose a still") : qsTr("Choose a backdrop"), hint: qsTr("Choose a picture"),
+                               useText: "", fileIcon: "image", path: files.folder || "",
+                               files: function(p) { return library.listImages(p) },
+                               chosen: function(p) { library.importArtwork(page.type, page.itemId, kind === 0 ? "poster" : "fanart", p) } })
+    }
     function choose(kind, it) {
-        if (!it) return
-        library.setArtwork(type, itemId, kind === 0 ? "poster" : "fanart", it.path)
+        // The one in use already: nothing to change (and no "Use default" to offer for it).
+        if (!it || inUse(kind, it)) return
+        if (it.add) { pickFile(kind); return }
+        if (it.source) library.useArtworkFile(type, itemId, kind === 0 ? "poster" : "fanart", it.path)
+        else library.setArtwork(type, itemId, kind === 0 ? "poster" : "fanart", it.path)
         custom = true
         if (kind === 0) currentPoster = it.none ? "none" : it.path
         else currentBackdrop = it.none ? "none" : it.path
-        app.toast(it.none ? (kind === 0 ? qsTr("Cover removed") : qsTr("Backdrop removed"))
-                          : (kind === 0 ? qsTr("Cover changed") : qsTr("Backdrop changed")))
+        app.toast(it.none ? (kind === 0 ? qsTr("Cover removed") : still ? qsTr("Still removed") : qsTr("Backdrop removed"))
+                          : (kind === 0 ? qsTr("Cover changed") : still ? qsTr("Still changed") : qsTr("Backdrop changed")))
     }
     function resetDefault() {
         library.resetArtwork(type, itemId)
@@ -86,10 +123,8 @@ LibraryPage {
         currentPoster = ""
         currentBackdrop = ""
         // The button goes: its focus too.
-        if (defaultBtn.activeFocus) coverRow.forceActiveFocus()
+        if (defaultBtn.activeFocus) firstRow.forceActiveFocus()
         custom = false
-        // Refreshes the "in use" marks.
-        library.artworkOptions(type, itemId)
     }
 
     // --- One titled, sideways-scrolling row -----------------------------------
@@ -100,8 +135,13 @@ LibraryPage {
         property real thumbW
         property real thumbH
         readonly property var items: page.itemsFor(kind)
-        readonly property int imageCount: kind === 0 ? page.posters.length : page.backdrops.length
+        readonly property int imageCount: items.length - 2   // all but None and Choose a file
+        // Two caption lines under each picture: its size, then where it came from and whether it is in use.
+        readonly property real captionH: rowRoot.captionGap + 2 * lineProbe.height + Theme.px(1)
+        // Clear of the focused picture, which grows 8 px on each side.
+        readonly property real captionGap: Theme.pad(12) + Theme.px(8)
         width: parent ? parent.width : 0
+        Label { id: lineProbe; role: "caption"; visible: false; text: "0" }
         height: label.height + Theme.px(14) + list.height
 
         // Opens on the image in use, centred where the row's ends allow, so nothing moves until you navigate.
@@ -111,7 +151,7 @@ LibraryPage {
             Theme.placeAt(list, i, thumbW, items.length, (list.width - thumbW) / 2)
         }
 
-        // Row title, with the number of images TMDB has.
+        // Row title, with the number of pictures.
         Row {
             id: label
             x: Theme.gutter
@@ -137,8 +177,8 @@ LibraryPage {
             id: list
             anchors { top: label.bottom; topMargin: Theme.pad(14) }
             width: parent.width
-            // Room for the focused tile's zoom and ring.
-            height: rowRoot.thumbH + Theme.px(20)
+            // Room for the focused tile's zoom and ring, and the captions.
+            height: rowRoot.thumbH + Theme.px(20) + rowRoot.captionH
             orientation: ListView.Horizontal
             spacing: Theme.gap(20)
             leftMargin: Theme.gutter
@@ -155,30 +195,34 @@ LibraryPage {
             travel: Theme.dur.cursorWide
                         flickableDirection: Flickable.HorizontalFlick
             cacheBuffer: Theme.px(800)
-            // Placeholders fill the row after None until TMDB's list arrives.
-            model: page.waiting ? 1 + Math.ceil(width / (rowRoot.thumbW + spacing)) : rowRoot.items.length
-            // The placeholders are not tiles to pick: the keys stay on None until the list is in.
-            Keys.onRightPressed: (e) => { e.accepted = page.waiting }
+            // Placeholders fill the row after the tiles there are until TMDB's list arrives.
+            model: page.waiting ? rowRoot.items.length + Math.ceil(width / (rowRoot.thumbW + spacing)) : rowRoot.items.length
+            // The placeholders are not tiles to pick: the keys stop at the last real tile until the list is in.
+            Keys.onRightPressed: (e) => { e.accepted = page.waiting && currentIndex >= rowRoot.items.length - 1 }
 
             delegate: Item {
                 id: cell
                 required property int index
                 readonly property var item: rowRoot.items[index]
-                // The thumbnail kept on disk: empty until saved, which is when the shimmer shows.
-                property string local: cell.item && !cell.item.none ? library.previewFor(cell.item.thumb) : ""
-                onItemChanged: local = cell.item && !cell.item.none ? library.previewFor(cell.item.thumb) : ""
+                // The picture file, or TMDB's thumbnail kept on disk: empty until saved, which is when the shimmer shows.
+                function sourceOf(it) { return !it || it.none || it.add ? "" : it.url || library.previewFor(it.thumb) }
+                property string local: sourceOf(cell.item)
+                onItemChanged: local = sourceOf(cell.item)
                 Connections {
                     target: library
                     function onArtworkPreviewReady(thumb, source) { if (cell.item && cell.item.thumb === thumb) cell.local = source }
                 }
                 readonly property bool isNone: !!cell.item && cell.item.none === true
+                readonly property bool isAdd: !!cell.item && cell.item.add === true
+                readonly property bool used: page.inUse(rowRoot.kind, cell.item)
                 readonly property bool focused: ListView.isCurrentItem && list.activeFocus && !!cell.item
                 width: rowRoot.thumbW
                 height: list.height
 
                 Rectangle {
                     id: thumbFrame
-                    anchors.centerIn: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Theme.px(10)
                     width: rowRoot.thumbW
                     height: rowRoot.thumbH
                     radius: Theme.coverRadius
@@ -191,7 +235,7 @@ LibraryPage {
                         failedLook: false   // its own icon (below)
                         id: thumbImage
                         anchors.fill: parent
-                        visible: !!cell.item && !cell.item.none
+                        visible: !!cell.item && !cell.isNone && !cell.isAdd
                         source: cell.local
                         sourceWidth: Theme.coverDecodeWidth(rowRoot.thumbW, 1)
                         asynchronous: true
@@ -201,7 +245,7 @@ LibraryPage {
                     Shimmer {
                         anchors.fill: parent
                         phase: page.shimmerPhase
-                        readonly property bool pending: !cell.isNone && (page.waiting
+                        readonly property bool pending: !cell.isNone && !cell.isAdd && (page.waiting
                             || (thumbImage.visible && (cell.local === "" || (thumbImage.status !== Image.Ready && thumbImage.status !== Image.Error))))
                         opacity: pending ? 1 : 0
                         visible: opacity > 0
@@ -224,16 +268,16 @@ LibraryPage {
                         size: Theme.px(32)
                         color: Theme.textDim
                     }
-                    // "None": no cover/backdrop (the title card / dot screen shows).
+                    // "None": no cover/backdrop (the title card / dot screen shows). "Choose a file": any picture.
                     Column {
-                        visible: !!cell.item && cell.item.none === true
+                        visible: cell.isNone || cell.isAdd
                         anchors.centerIn: parent
                         spacing: Theme.pad(8)
-                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "close"; size: Theme.px(32); color: Theme.textDim }
+                        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: cell.isAdd ? "image" : "close"; size: Theme.px(32); color: Theme.textDim }
                         Label {
                             role: "body"
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: qsTr("None")
+                            text: cell.isAdd ? qsTr("Choose a file") : qsTr("None")
                             color: Theme.textDim
                             font.weight: Font.DemiBold
                         }
@@ -245,21 +289,7 @@ LibraryPage {
                         color: "transparent"
                         border.width: Theme.px(3)
                         border.color: Theme.accent
-                        visible: page.inUse(rowRoot.kind, cell.item) && !cell.focused
-                    }
-                    // State at the top right, facts at the bottom right (see Badge).
-                    Badge {
-                        kind: "current"
-                        text: qsTr("In use")
-                        shown: page.inUse(rowRoot.kind, cell.item)
-                        anchors { top: parent.top; right: parent.right; margins: Theme.pad(6) }
-                    }
-                    // Full size of the image on TMDB, e.g. 3840 × 2160.
-                    Badge {
-                        kind: "neutral"
-                        text: cell.item ? cell.item.width + " × " + cell.item.height : ""
-                        shown: !!cell.item && cell.item.width > 0
-                        anchors { right: parent.right; bottom: parent.bottom; margins: Theme.pad(6) }
+                        visible: cell.used && !cell.focused
                     }
                     // Focus ring.
                     FocusRing {
@@ -270,6 +300,42 @@ LibraryPage {
                         id: thumbMouse
                         anchors.fill: parent
                         onClicked: { if (!cell.item) return; list.currentIndex = cell.index; rowRoot.forceActiveFocus(); page.choose(rowRoot.kind, cell.item) }
+                    }
+                }
+                // Under the picture, still while it lifts: its size (e.g. 3840 × 2160), then where it came from when not
+                // TMDB, and "In use". Two lines on every tile, so the row lines up.
+                Column {
+                    anchors { top: thumbFrame.bottom; topMargin: rowRoot.captionGap; horizontalCenter: parent.horizontalCenter }
+                    width: rowRoot.thumbW
+                    spacing: Theme.px(1)
+                    visible: !cell.isAdd
+                    Label {
+                        role: "caption"
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        text: cell.item && cell.item.width > 0 ? cell.item.width + " × " + cell.item.height : " "
+                        color: cell.focused ? Theme.text : Theme.textDim
+                        // Always bold; focus only changes the colour (no width jump), as under the covers.
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                        elide: Text.ElideRight
+                    }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        Label {
+                            role: "caption"
+                            readonly property string from: !cell.item ? "" : cell.item.source === "own" ? qsTr("Your file")
+                                                         : cell.item.source === "folder" ? qsTr("From folder") : ""
+                            text: from + (from && cell.used ? " · " : "") || " "
+                            color: Theme.textFaint
+                        }
+                        Label {
+                            role: "caption"
+                            visible: cell.used
+                            text: qsTr("In use")
+                            color: Theme.accent
+                            font.weight: Font.DemiBold
+                        }
                     }
                 }
             }
@@ -296,7 +362,7 @@ LibraryPage {
         visible: page.custom
         text: qsTr("Use default")
         onActivated: page.resetDefault()
-        Keys.onDownPressed: coverRow.forceActiveFocus()
+        Keys.onDownPressed: page.firstRow.forceActiveFocus()
     }
 
     Column {
@@ -306,6 +372,7 @@ LibraryPage {
         ArtRow {
             id: coverRow
             kind: 0
+            visible: !page.still
             heading: qsTr("Covers")
             thumbW: Theme.px(160)
             thumbH: Theme.px(240)
@@ -315,10 +382,10 @@ LibraryPage {
         ArtRow {
             id: backdropRow
             kind: 1
-            heading: qsTr("Backdrops")
+            heading: page.still ? qsTr("Stills") : qsTr("Backdrops")
             thumbW: Theme.px(336)
             thumbH: Theme.px(189)
-            Keys.onUpPressed: coverRow.forceActiveFocus()
+            Keys.onUpPressed: if (!page.still) coverRow.forceActiveFocus(); else if (page.custom) defaultBtn.forceActiveFocus()
         }
     }
 
@@ -333,7 +400,7 @@ LibraryPage {
 
     Keys.onPressed: (e) => {
         switch (e.key) {
-        case Qt.Key_PageUp: coverRow.forceActiveFocus(); break
+        case Qt.Key_PageUp: page.firstRow.forceActiveFocus(); break
         case Qt.Key_PageDown: backdropRow.forceActiveFocus(); break
         case Qt.Key_F2: if (!e.isAutoRepeat) page.resetDefault(); break
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace: if (!e.isAutoRepeat) app.back(); break

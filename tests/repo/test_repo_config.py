@@ -78,3 +78,10 @@ class RepoConfigTest(unittest.TestCase):
     def test_pr_template_cannot_trigger_major(self):
         text = (ROOT / ".github/pull_request_template.md").read_text()
         self.assertNotRegex(text, r"(?m)^\s*BREAKING[ -]CHANGE")
+
+    def test_flatpak_sources_are_pinned_to_commits(self):
+        # A tag can be moved to other code later; with a commit too, flatpak-builder refuses it.
+        sources = (ROOT / "io.github.figachit.Vaata.yml").read_text().split("- type: git\n")[1:]
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertRegex(source, r"\A +url: \S+\n +tag: \S+\n +commit: [0-9a-f]{40}\n")

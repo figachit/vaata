@@ -19,7 +19,7 @@ struct ScanEntry {
     QString hash; // FileHash, filled by Library only when it may help match a moved file
     QString title; // movie title, or episode title guess
     int year = 0;
-    int part = 0; // a movie split over files: its part number (1, 2, …), else 0
+    int part = 0; // a movie or an episode split over files: its part number (1, 2, …), else 0
     // Episodes only
     QString showKey; // stable grouping key (show folder path or root#title)
     QString showTitle;
@@ -32,6 +32,7 @@ struct ScanEntry {
 
 // Walks library roots on a worker thread. Pure filesystem logic, no DB.
 namespace Scanner {
-QList<ScanEntry> scan(const QList<LibraryRoot> &roots);
-QList<ScanEntry> scanRoot(const LibraryRoot &root);
+// `folders` collects the folders looked in, for the caller to watch.
+QList<ScanEntry> scan(const QList<LibraryRoot> &roots, QStringList *folders = nullptr);
+QList<ScanEntry> scanRoot(const LibraryRoot &root, QStringList *folders = nullptr);
 } // namespace Scanner

@@ -103,9 +103,15 @@ QVariantMap Library::playInfo(int itemId)
     return out;
 }
 
+// Where an episode comes in its show, as the queries below count it. Halves of one episode ("S01E01a") follow each other.
+static int episodeOrder(const QVariantMap &r)
+{
+    return (r.value("season").toInt() * 10000 + r.value("episode").toInt()) * 10 + r.value("part").toInt();
+}
+
 int Library::nextEpisode(int itemId)
 {
-    const QVariantMap r = m_db.row("SELECT show_id, season, episode, kind FROM items WHERE id=?", {itemId});
+    const QVariantMap r = m_db.row("SELECT show_id, season, episode, part, kind FROM items WHERE id=?", {itemId});
     if (r.value("kind") == "movie") {
         // A film in parts: the next part, as the next episode would be.
         const QList<int> parts = filmParts(itemId);
@@ -115,15 +121,15 @@ int Library::nextEpisode(int itemId)
     if (r.value("kind") != "episode")
         return -1;
     const QVariant next
-        = m_db.scalar("SELECT id FROM items WHERE show_id=? AND missing=0 AND season>0 AND (season*10000+episode) > ? "
-                      "ORDER BY season, episode LIMIT 1",
-                      {r.value("show_id"), r.value("season").toInt() * 10000 + r.value("episode").toInt()});
+        = m_db.scalar("SELECT id FROM items WHERE show_id=? AND missing=0 AND season>0 AND ((season*10000+episode)*10+part) > ? "
+                      "ORDER BY season, episode, part LIMIT 1",
+                      {r.value("show_id"), episodeOrder(r)});
     return next.isValid() ? next.toInt() : -1;
 }
 
 int Library::prevEpisode(int itemId)
 {
-    const QVariantMap r = m_db.row("SELECT show_id, season, episode, kind FROM items WHERE id=?", {itemId});
+    const QVariantMap r = m_db.row("SELECT show_id, season, episode, part, kind FROM items WHERE id=?", {itemId});
     if (r.value("kind") == "movie") {
         const QList<int> parts = filmParts(itemId);
         const qsizetype i = parts.indexOf(itemId);
@@ -135,9 +141,9 @@ int Library::prevEpisode(int itemId)
     if (r.value("season").toInt() <= 0)
         return -1;
     const QVariant prev
-        = m_db.scalar("SELECT id FROM items WHERE show_id=? AND missing=0 AND season>0 AND (season*10000+episode) < ? "
-                      "ORDER BY season DESC, episode DESC LIMIT 1",
-                      {r.value("show_id"), r.value("season").toInt() * 10000 + r.value("episode").toInt()});
+        = m_db.scalar("SELECT id FROM items WHERE show_id=? AND missing=0 AND season>0 AND ((season*10000+episode)*10+part) < ? "
+                      "ORDER BY season DESC, episode DESC, part DESC LIMIT 1",
+                      {r.value("show_id"), episodeOrder(r)});
     return prev.isValid() ? prev.toInt() : -1;
 }
 
