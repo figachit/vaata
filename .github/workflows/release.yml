@@ -24,18 +24,19 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # Exactly what package-lock.json names, without install scripts, and before any step that has the token.
+      - run: npm ci --ignore-scripts --prefix .github/release
       - id: v
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npx -y -p semantic-release@25 -p @semantic-release/exec@7 \
-            -p conventional-changelog-conventionalcommits@9 semantic-release --dry-run
+          .github/release/node_modules/.bin/semantic-release --dry-run
           if [ -f .release-version ]; then echo "version=$(cat .release-version)" >> "$GITHUB_OUTPUT"; fi
   publish:   # no toolchain
     needs: version
@@ -45,17 +46,18 @@ jobs:
       contents: write
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+      # Exactly what package-lock.json names, without install scripts, and before any step that has the token.
+      - run: npm ci --ignore-scripts --prefix .github/release
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npx -y -p semantic-release@25 -p @semantic-release/exec@7 \
-            -p conventional-changelog-conventionalcommits@9 semantic-release
+          .github/release/node_modules/.bin/semantic-release
   back-merge-reminder:   # no toolchain
     needs: publish
     if: github.ref == 'refs/heads/main'

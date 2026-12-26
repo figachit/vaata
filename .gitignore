@@ -24,3 +24,5 @@ dist/
 # The Flatpak manifest with the release version, written by build.sh.
 .flatpak-version.yml
 __pycache__/
+# The release tools (.github/release), installed in CI.
+node_modules/

@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "The release tools of .github/workflows/release.yml, installed with npm ci so that a run uses exactly these.",
+  "dependencies": {
+    "@semantic-release/exec": "^7.0.0",
+    "conventional-changelog-conventionalcommits": "^9.0.0",
+    "semantic-release": "^25.0.0"
+  }
+}

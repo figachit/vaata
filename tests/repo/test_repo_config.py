@@ -24,13 +24,27 @@ class RepoConfigTest(unittest.TestCase):
         for f in files:
             self.assertNotRegex(f.read_text(), r"pull_request_target|issue_comment|workflow_run", f.name)
 
-    def test_release_tools_are_pinned(self):
+    def test_release_tools_are_locked(self):
+        # The release jobs can write to the repository: they run exactly what the lock file names, never the newest.
         text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-        packages = re.findall(r"-p (\S+)", text)
+        self.assertNotRegex(text, r"\bnpx\b|npm (install|i)\b")
+        self.assertEqual(text.count("npm ci --ignore-scripts --prefix .github/release"), 2)
+        wanted = json.loads((ROOT / ".github/release/package.json").read_text())["dependencies"]
+        locked = json.loads((ROOT / ".github/release/package-lock.json").read_text())["packages"]
+        self.assertEqual(locked[""]["dependencies"], wanted)
         # Preset 10 needs a newer changelog writer than semantic-release 25 ships.
-        self.assertEqual(sorted(set(packages)), ["@semantic-release/exec@7",
-                         "conventional-changelog-conventionalcommits@9", "semantic-release@25"])
-        self.assertEqual(len(packages), 6)
+        self.assertEqual({name: locked[f"node_modules/{name}"]["version"].split(".")[0] for name in wanted},
+                         {"@semantic-release/exec": "7", "conventional-changelog-conventionalcommits": "9",
+                          "semantic-release": "25"})
+        for name, package in locked.items():
+            if name and not package.get("inBundle"):
+                self.assertIn("integrity", package, name)
+
+    def test_actions_are_pinned_to_commits(self):
+        # A tag can be moved to other code later. Dependabot raises the commit and the version behind it.
+        for f in [*WORKFLOWS.glob("*.yml"), *(ROOT / ".github/actions").glob("*/action.yml")]:
+            for action in re.findall(r"uses: +(?!\./)(.+)", f.read_text(encoding="utf-8")):
+                self.assertRegex(action, r"^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$", f.name)
 
     def test_os_list_is_a_repo_variable(self):
         # The app is Linux only: Ubuntu by default, more with the FULL_TEST_OS variable.
