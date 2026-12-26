@@ -117,10 +117,9 @@ Conventional Commit, because each one reaches `main`; the `guard` check enforces
 - Terminal: `gh workflow run release.yml --ref next`
 - Browser: **Actions** -> **release** -> **Run workflow** -> branch `next`
 
-The run tests on every configured system, calculates the version, then creates the tag
-and the GitHub release with its notes. No files are attached yet: build the Flatpak
-for a release with `scripts/build.sh <version>` (it writes `dist/`) and attach it by
-hand if needed.
+The run tests on every configured system, calculates the version, builds the Flatpak
+(`scripts/build.sh`, which also starts it once), then creates the tag and the GitHub
+release with its notes and the file.
 
 ### If a release run fails
 

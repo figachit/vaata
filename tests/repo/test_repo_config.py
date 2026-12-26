@@ -38,6 +38,13 @@ class RepoConfigTest(unittest.TestCase):
             if name and not package.get("inBundle"):
                 self.assertIn("integrity", package, name)
 
+    def test_code_is_built_without_the_token(self):
+        text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        build = re.search(r"(?s)\n  build:.*?(?=\n  [a-z-]+:)", text).group()
+        self.assertNotRegex(build, r"secrets\.|permissions:|: write")
+        self.assertRegex(text, r"(?m)^permissions:\n  contents: read$")
+        self.assertRegex(text, r"publish:[^\n]*\n    needs: \[version, build\]")
+
     def test_actions_are_pinned_to_commits(self):
         # A tag can be moved to other code later.
         for f in [*WORKFLOWS.glob("*.yml"), *(ROOT / ".github/actions").glob("*/action.yml")]:
