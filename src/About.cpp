@@ -179,7 +179,7 @@ QVariantList About::credits() const
         credit("libplacebo", "7.387.0", "LGPL-2.1-or-later"),
         credit("libdvdread", "7.1.1", "GPL-2.0-or-later"),
         credit("libdvdnav", "7.0.0", "GPL-2.0-or-later"),
-        credit("libbluray", "1.5.1", "LGPL-2.1-or-later"),
+        credit("libbluray", "1.5.2", "LGPL-2.1-or-later"),
         credit("libudfread", "1.2.0", "LGPL-2.1-or-later"),
         credit("uchardet", "0.0.8", "MPL-1.1"),
         credit("libXpresent", "1.0.2", "HPND"),
