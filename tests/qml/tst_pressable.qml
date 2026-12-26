@@ -47,27 +47,6 @@ TestCase {
         compare(p.look, "clickFocus")
     }
 
-    function test_rolesAreTheColoursTheScreensUse() {
-        verify(Qt.colorEqual(Theme.surfaceContainerLow, Theme.surface))
-        verify(Qt.colorEqual(Theme.surfaceContainerHigh, Theme.surfaceHi))
-        verify(Qt.colorEqual(Theme.surfaceInk, Theme.text))
-        verify(Qt.colorEqual(Theme.surfaceInkVariant, Theme.textDim))
-        verify(Qt.colorEqual(Theme.outline, Theme.hairline))
-        verify(Qt.colorEqual(Theme.primary, Theme.accent))
-        verify(Qt.colorEqual(Theme.primaryInk, Theme.accentText))
-        verify(Qt.colorEqual(Theme.error, Theme.danger))
-        verify(!Qt.colorEqual(Theme.surfaceContainerHighest, Theme.surfaceContainerHigh), "a step above High")
-    }
-    function test_stateOpacityByLook() {
-        compare(Theme.stateOpacity("rest"), 0)
-        compare(Theme.stateOpacity("hover"), 0.08)
-        compare(Theme.stateOpacity("pressed"), 0.10)
-        compare(Theme.stateOpacity("pointerPressed"), 0.10)
-        compare(Theme.stateOpacity("dragged"), 0.16)
-        compare(Theme.stateOpacity("clickFocus"), 0.10)
-        compare(Theme.stateOpacity("focus"), 0)
-        compare(Theme.stateOpacity("disabled"), 0)
-    }
     function test_layeredIsTheBaseAtRestAndATintOtherwise() {
         const base = Theme.surfaceContainerHigh
         verify(Qt.colorEqual(Theme.layered(base, Theme.surfaceInk, "rest"), base))

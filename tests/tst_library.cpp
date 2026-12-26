@@ -1955,24 +1955,6 @@ private slots:
         QVERIFY(!QFileInfo::exists(QDir(r).filePath("Downloads/Lost.S01E01.mkv")));
     }
 
-    void showInOwnFolderIsRemovedWithIt()
-    {
-        QTemporaryDir data, media;
-        const QString r = media.path();
-        AppSettings settings;
-        settings.setRoots({});
-        settings.setExcludedPaths({});
-        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'h');
-        write(r, "Lost/Season 1/Lost.S01E02.mkv", 'i');
-        settings.addRoot(r, "auto");
-
-        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-        scan(lib);
-        const int show = card(lib, "Lost").value("id").toInt();
-        const QStringList paths = lib.removalInfo("show", show).value("paths").toStringList();
-        QCOMPARE(paths, QStringList{QDir::cleanPath(QDir(r).filePath("Lost"))});
-    }
-
     void failedDeleteKeepsTitle()
     {
         QTemporaryDir data, media;

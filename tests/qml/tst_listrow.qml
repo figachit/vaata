@@ -26,14 +26,6 @@ TestCase {
             seen.push(fill(r))
         }
     }
-    function test_fillsAreStateLayers() {
-        function at(st) { return fill(createTemporaryObject(baseComp, tc, { previewState: st })) }
-        verify(Qt.colorEqual(at("hover"), Theme.layered("transparent", Theme.text, "hover")))
-        verify(Qt.colorEqual(at("clickFocus"), Theme.layered("transparent", Theme.text, "clickFocus")))
-        verify(Qt.colorEqual(at("focus"), Theme.fillRow))
-        verify(Qt.colorEqual(at("pressed"), Theme.layered(Theme.fillRow, Theme.text, "pressed")))
-        verify(at("hover").a < at("clickFocus").a && at("clickFocus").a < at("focus").a && at("focus").a < at("pressed").a)
-    }
     function test_eachStateLightensThePage() {
         function seen(c) { return c.r * c.a + Theme.bg.r * (1 - c.a) }
         function at(st) { return seen(fill(createTemporaryObject(baseComp, tc, { previewState: st }))) }

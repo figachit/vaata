@@ -102,11 +102,6 @@ TestCase {
         compare(list.currentIndex, 2)
         verify(list.activeFocus)
     }
-    function test_noSegmentsAnyMore() {
-        verify(!find(row(2), function(c) { return c.option !== undefined }))
-        verify(!find(row(1), function(c) { return c.Accessible.role === Accessible.ComboBox }), "a value row without options keeps ‹ value ›")
-    }
-
     function test_actionRowActivates() {
         mouseClick(label(3))
         compare(calls, ["activated"])

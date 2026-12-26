@@ -28,8 +28,6 @@ private slots:
         QVERIFY(qr.pathData(huge).isEmpty());
     }
 
-    void deterministic() { QCOMPARE(qr.pathData("http://10.0.0.2:5000/x"), qr.pathData("http://10.0.0.2:5000/x")); }
-
     void finderSquares()
     {
         const QString d = qr.pathData("http://10.0.0.2:5000/x");

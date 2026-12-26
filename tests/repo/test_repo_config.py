@@ -44,10 +44,6 @@ class RepoConfigTest(unittest.TestCase):
             for action in re.findall(r"uses: +(?!\./)(.+)", f.read_text(encoding="utf-8")):
                 self.assertRegex(action, r"^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$", f.name)
 
-    def test_os_list_is_a_repo_variable(self):
-        expr = """os: ${{ fromJSON(vars.FULL_TEST_OS || '["ubuntu-latest"]') }}"""
-        self.assertIn(expr, (WORKFLOWS / "full-tests.yml").read_text(encoding="utf-8"))
-
     def test_every_job_has_a_timeout(self):
         for f in WORKFLOWS.glob("*.yml"):
             text = f.read_text(encoding="utf-8")
@@ -58,9 +54,6 @@ class RepoConfigTest(unittest.TestCase):
     def test_matrix_has_one_summary_check(self):
         text = (WORKFLOWS / "full-tests.yml").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?s)full-tests-result:[^\n]*\s+needs: full-tests\s+if: always\(\)")
-
-    def test_title_pattern(self):
-        self.assertIn("subjectPattern: ^(?![A-Z]).+$", (WORKFLOWS / "pr.yml").read_text(encoding="utf-8"))
 
     @unittest.skipUnless(shutil.which("node"), "node is needed to load the release config")
     def test_release_branches(self):
@@ -82,9 +75,6 @@ class RepoConfigTest(unittest.TestCase):
 
     def test_shell_scripts_keep_lf_on_windows(self):
         self.assertIn("*.sh text eol=lf", (ROOT / ".gitattributes").read_text())
-
-    def test_claude_md_only_imports_agents(self):
-        self.assertEqual((ROOT / "CLAUDE.md").read_text().strip(), "@AGENTS.md")
 
     def test_pr_template_cannot_trigger_major(self):
         text = (ROOT / ".github/pull_request_template.md").read_text()

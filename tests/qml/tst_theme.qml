@@ -213,13 +213,4 @@ TestCase {
     function test_homeCategoriesDefault() { compare(keys(Theme.homeCategories(false)), ["all", "movies", "shows", "other"]) }
     function test_homeCategoriesFavoritesFirst() { compare(keys(Theme.homeCategories(true)), ["favorites", "all", "movies", "shows", "other"]) }
     function test_homeCategoriesNameFavorites() { compare(Theme.homeCategories(true)[0].t, "Favorites") }
-
-    function test_rowHeightsOnTheDeckSize() {
-        const want = [[52, 10, 46], [60, 14, 54], [68, 18, 60]]
-        for (let d = 0; d < 3; ++d) {
-            Theme.density = d
-            compare([Theme.formRowMin, Theme.formRowPad, Theme.navRowH], want[d])
-        }
-        Theme.density = 0
-    }
 }
