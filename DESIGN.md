@@ -843,6 +843,7 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **In the file browser B goes back the way you came**, like a browser's Back, and closes where the browser opened, so
   leaving takes one press when you haven't moved. Going up is the "Up one level" row. Chosen over B always closing and
   over a separate close button.
+- **Downloaded subtitles never replace a file**: beside "Movie.en.srt" the next one is "Movie.en.2.srt".
 - **OpenSubtitles asks for the API key only.** The account (username, password) stays in Settings: the app works
   without it, so first run does not ask for a password.
 - **In Settings, the key dialogs (TMDB and OpenSubtitles) have a "Use my phone" button** under the field, on its own line,

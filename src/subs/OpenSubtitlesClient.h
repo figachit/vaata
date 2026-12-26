@@ -36,6 +36,9 @@ public:
     Q_INVOKABLE void search(const QString &videoPath, const QString &title, int season, int episode);
     Q_INVOKABLE void download(int fileId, const QString &videoPath, const QString &language);
 
+    // How long the file's download may go without receiving anything.
+    void setDownloadTimeoutMs(int ms) { m_downloadTimeoutMs = ms; }
+
     // OpenSubtitles "moviehash": size + 64-bit sums of the first and last 64 KiB.
     static QString fileHash(const QString &path);
 
@@ -74,6 +77,7 @@ private:
     // still replaces it, as with the real service.
     QString m_baseUrl = qEnvironmentVariable("VAATA_OS_BASE", QStringLiteral("https://api.opensubtitles.com/api/v1"));
     bool m_busy = false;
+    int m_downloadTimeoutMs = 20000;
     QString m_keyStatus = "none";
     QString m_loginStatus = "none";
     int m_verifySerial = 0;
