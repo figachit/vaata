@@ -10,14 +10,19 @@
 #include <QQmlEngine>
 #include <QQuickAsyncImageProvider>
 #include <QQuickItem>
+#include <QSettings>
+#include <QTemporaryDir>
 #include <QThreadPool>
 #include <QVariantMap>
 #include <QWindow>
 #include <QtQuickTest>
 #include <algorithm>
 #include <cstdlib>
+#include <memory>
 
 #include "LayoutAudit.h"
+#include "core/AppSettings.h"
+#include "core/JoinedFilm.h"
 
 namespace {
 // hoverAll: the pointer is over whatever asks.
@@ -32,10 +37,16 @@ class AppStub : public QObject {
     Q_PROPERTY(bool hoverAll MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(QString lastToast MEMBER m_lastToast NOTIFY changed)
     Q_PROPERTY(int backs MEMBER m_backs NOTIFY changed)
+    Q_PROPERTY(QStringList opened MEMBER m_opened NOTIFY changed)
     Q_PROPERTY(QString pickerTitle MEMBER m_pickerTitle NOTIFY changed)
     Q_PROPERTY(QString pickerPath MEMBER m_pickerPath NOTIFY changed)
     Q_PROPERTY(QString confirmTitle MEMBER m_confirmTitle NOTIFY changed)
     Q_PROPERTY(QString confirmMessage MEMBER m_confirmMessage NOTIFY changed)
+    Q_PROPERTY(double volume MEMBER m_volume NOTIFY changed)
+    Q_PROPERTY(bool muted MEMBER m_muted NOTIFY changed)
+    Q_PROPERTY(bool showRemaining MEMBER m_showRemaining NOTIFY changed)
+    Q_PROPERTY(bool volumeButton MEMBER m_volumeButton NOTIFY changed)
+    Q_PROPERTY(QObject *playbackOwner MEMBER m_playbackOwner NOTIFY changed)
     Q_PROPERTY(QJSValue confirmChoices READ confirmChoices NOTIFY changed)
 public:
     using QObject::QObject;
@@ -50,6 +61,21 @@ public:
         emit changed();
     }
     Q_INVOKABLE void steamKeyboardShown(bool) { }
+    Q_INVOKABLE void toggleFullScreen() { }
+    Q_INVOKABLE void startPlayer(int id, double position) { open(QStringLiteral("player %1 %2").arg(id).arg(position)); }
+    Q_INVOKABLE void openArtwork(const QString &type, int id, const QString &title)
+    {
+        open(QStringLiteral("artwork %1 %2 %3").arg(type).arg(id).arg(title));
+    }
+    Q_INVOKABLE void openIdentify(const QString &type, int id, const QString &title, int year)
+    {
+        open(QStringLiteral("identify %1 %2 %3 %4").arg(type).arg(id).arg(title).arg(year));
+    }
+    Q_INVOKABLE void openFileInfoLoading(const QString &title) { open("loading " + title); }
+    Q_INVOKABLE void openFileInfo(const QString &title, const QVariantMap &info)
+    {
+        open(QStringLiteral("info %1 %2").arg(title, info.value("size").toString()));
+    }
     Q_INVOKABLE void back()
     {
         ++m_backs;
@@ -74,7 +100,18 @@ signals:
     void changed();
 
 private:
+    void open(const QString &what)
+    {
+        m_opened.append(what);
+        emit changed();
+    }
+    QStringList m_opened;
     QString m_lastToast, m_pickerTitle, m_pickerPath;
+    double m_volume = 100;
+    bool m_muted = false;
+    bool m_showRemaining = true;
+    bool m_volumeButton = true;
+    QObject *m_playbackOwner = nullptr;
     int m_backs = 0;
     double m_holdKeyAt = 0;
     bool m_hintsShown = false;
@@ -120,6 +157,31 @@ public:
         m_custom = false;
         record(QStringLiteral("resetArtwork %1 %2").arg(type).arg(id));
     }
+    Q_PROPERTY(bool playing MEMBER m_playing NOTIFY changed)
+    Q_INVOKABLE bool saveProgress(int id, double position, double duration)
+    {
+        record(QStringLiteral("saveProgress %1 %2 %3").arg(id).arg(position).arg(duration));
+        return true;
+    }
+    Q_INVOKABLE void saveTrackPrefs(int id, const QString &sid, const QString &aid, double delay, const QString &file)
+    {
+        record(QStringLiteral("saveTrackPrefs %1 %2 %3 %4 %5").arg(id).arg(sid, aid).arg(delay).arg(file));
+    }
+    Q_INVOKABLE void recordSession(int id, double, bool completed)
+    {
+        record(QStringLiteral("recordSession %1 %2").arg(id).arg(completed ? "true" : "false"));
+    }
+    Q_INVOKABLE void requestSegments(int id) { record(QStringLiteral("requestSegments %1").arg(id)); }
+    Q_INVOKABLE void requestJoined(int id) { record(QStringLiteral("requestJoined %1").arg(id)); }
+    Q_INVOKABLE void requestCrop(int id) { record(QStringLiteral("requestCrop %1").arg(id)); }
+    Q_INVOKABLE void setFill(int id, bool fill) { record(QStringLiteral("setFill %1 %2").arg(id).arg(fill ? "true" : "false")); }
+    Q_INVOKABLE void rescan() { record(QStringLiteral("rescan")); }
+    Q_INVOKABLE QVariantMap fileState(int id) const { return m_answers.value(key("file", "item", id)).toMap(); }
+    Q_INVOKABLE QString chapterThumb(const QString &, double) const { return {}; }
+    Q_INVOKABLE QString sameTrack(const QVariantList &files, const QString &type, int from, int to, const QString &id) const
+    {
+        return JoinedFilm::sameTrack(files, type, from, to, id);
+    }
     Q_PROPERTY(QVariantMap facets MEMBER m_facets NOTIFY changed)
     Q_INVOKABLE QVariantMap gridFacets(const QString &) const { return m_facets; }
     // A C++ list, as the real search() gives: to QML it is not a JS array.
@@ -153,6 +215,16 @@ public:
         record(QStringLiteral("removeTitle %1 %2 %3 %4").arg(type).arg(id).arg(files ? "true" : "false", confirmed.join(',')));
         return true;
     }
+    Q_INVOKABLE void setWatched(const QString &type, int id, bool watched)
+    {
+        record(QStringLiteral("setWatched %1 %2 %3").arg(type).arg(id).arg(watched ? "true" : "false"));
+    }
+    Q_INVOKABLE void toggleFavorite(const QString &type, int id)
+    {
+        record(QStringLiteral("toggleFavorite %1 %2").arg(type).arg(id));
+    }
+    Q_INVOKABLE void toggleEpisodeFavorite(int id) { record(QStringLiteral("toggleEpisodeFavorite %1").arg(id)); }
+    Q_INVOKABLE void requestFileInfo(int id) { record(QStringLiteral("requestFileInfo %1").arg(id)); }
     Q_INVOKABLE void refreshTitle(const QString &type, int id) { record(QStringLiteral("refreshTitle %1 %2").arg(type).arg(id)); }
 signals:
     void changed();
@@ -163,6 +235,10 @@ signals:
     void artworkPreviewReady(const QString &thumbUrl, const QString &source);
     void revisionChanged();
     void frameTaken(int itemId, const QString &url);
+    void segmentsFound(int itemId, const QVariantMap &found);
+    void joinedReady(int itemId, const QVariantMap &film);
+    void cropFound(int itemId, const QString &crop);
+    void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
 
 private:
     void record(const QString &call)
@@ -177,6 +253,7 @@ private:
     QVariantMap m_answers;
     QStringList m_calls;
     bool m_custom = false;
+    bool m_playing = false;
     QString m_tmdbKeyStatus = QStringLiteral("valid");
     QVariantMap m_facets;
 };
@@ -218,6 +295,7 @@ public:
     }
 signals:
     void changed();
+    void keyPressed(int key);
     void pointerPressed(const QPointF &pos);
     void pointerMoved(const QPointF &pos);
 
@@ -240,6 +318,7 @@ private:
 class SoundsStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList played MEMBER m_played CONSTANT)
+    Q_PROPERTY(bool suppressed MEMBER m_suppressed)
 public:
     using QObject::QObject;
     Q_INVOKABLE void input() { ++m_inputs; }
@@ -253,36 +332,65 @@ public:
 
 private:
     int m_inputs = 0;
+    bool m_suppressed = false;
     QStringList m_played;
 };
 
-class SettingsStub : public QObject {
+class CecStub : public QObject {
     Q_OBJECT
-    Q_PROPERTY(int coverColumns MEMBER m_columns NOTIFY changed)
-    Q_PROPERTY(bool coverTitles MEMBER m_titles NOTIFY changed)
-    Q_PROPERTY(bool autoplayNext MEMBER m_autoplayNext NOTIFY changed)
-    Q_PROPERTY(bool skipIntro MEMBER m_skipIntro NOTIFY changed)
-    Q_PROPERTY(bool findIntros MEMBER m_findIntros NOTIFY changed)
 public:
     using QObject::QObject;
-    Q_INVOKABLE QVariantMap gridOptions(const QString &category) const { return m_grid.value(category).toMap(); }
-    Q_INVOKABLE void setGridOptions(const QString &category, const QVariantMap &options)
-    {
-        m_grid.insert(category, options);
-        emit gridOptionsChanged();
-    }
-    Q_INVOKABLE void forgetGridOptions() { m_grid.clear(); }
 signals:
-    void changed();
-    void gridOptionsChanged();
+    void tvTurnedOff();
+};
+
+class InhibitorStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool active MEMBER m_active)
+public:
+    using QObject::QObject;
 
 private:
-    QVariantMap m_grid;
-    int m_columns = 0;
-    bool m_titles = true;
-    bool m_autoplayNext = false;
-    bool m_skipIntro = false;
-    bool m_findIntros = true;
+    bool m_active = false;
+};
+
+class SubtitleServiceStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool configured MEMBER m_configured NOTIFY changed)
+    Q_PROPERTY(bool busy MEMBER m_busy NOTIFY changed)
+    Q_PROPERTY(QStringList calls MEMBER m_calls NOTIFY changed)
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void search(const QString &path, const QString &title, int season, int episode)
+    {
+        m_calls.append(QStringLiteral("search %1 %2 %3 %4").arg(path, title).arg(season).arg(episode));
+    }
+    Q_INVOKABLE void download(int id, const QString &path, const QString &language)
+    {
+        m_calls.append(QStringLiteral("download %1 %2 %3").arg(id).arg(path, language));
+    }
+signals:
+    void changed();
+    void results(const QVariantList &items);
+    void downloaded(const QString &path);
+    void error(const QString &message);
+
+private:
+    bool m_configured = true;
+    bool m_busy = false;
+    QStringList m_calls;
+};
+
+class SettingsStub : public AppSettings {
+    Q_OBJECT
+public:
+    SettingsStub() { reset(); }
+    Q_INVOKABLE void forgetGridOptions() { QSettings().remove(QStringLiteral("grid")); }
+    Q_INVOKABLE void reset()
+    {
+        QSettings().clear();
+        setAutoplayNext(false);
+    }
 };
 
 // A pixel is off when a channel differs by more than 40. The average catches a faint fill over a wide area.
@@ -390,7 +498,16 @@ public:
 
 class Setup : public QObject {
     Q_OBJECT
+    QTemporaryDir m_config;
+    std::unique_ptr<SettingsStub> m_settings;
+
 public slots:
+    void applicationAvailable()
+    {
+        QCoreApplication::setOrganizationName(QStringLiteral("vaata-tests"));
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_config.path());
+        m_settings = std::make_unique<SettingsStub>();
+    }
     void qmlEngineAvailable(QQmlEngine *engine)
     {
         engine->addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
@@ -407,9 +524,12 @@ public slots:
         engine->rootContext()->setContextProperty(QStringLiteral("launchedFromSteam"), false);
         engine->rootContext()->setContextProperty(QStringLiteral("sounds"), new SoundsStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("library"), new LibraryStub(engine));
-        engine->rootContext()->setContextProperty(QStringLiteral("settings"), new SettingsStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("settings"), m_settings.get());
         engine->rootContext()->setContextProperty(QStringLiteral("keyInjector"), new KeyInjectorStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("gamepad"), new GamepadStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("cec"), new CecStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("inhibitor"), new InhibitorStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("opensubs"), new SubtitleServiceStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("keySender"), new KeySenderStub(engine));
     }
 };

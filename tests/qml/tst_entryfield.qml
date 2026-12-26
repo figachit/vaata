@@ -57,6 +57,21 @@ TestCase {
         kb.insert("bye")
         compare(kb.text, "bye big world")
     }
+    function test_copyCutAndPaste() {
+        kb.typing = true
+        kb.selAnchor = 0; kb.cursor = 5
+        keyClick(Qt.Key_C, Qt.ControlModifier)
+        compare(kb.text, "hello big world")
+        keyClick(Qt.Key_End)
+        keyClick(Qt.Key_V, Qt.ControlModifier)
+        compare(kb.text, "hello big worldhello")
+        kb.selAnchor = 6; kb.cursor = 10
+        keyClick(Qt.Key_X, Qt.ControlModifier)
+        compare(kb.text, "hello worldhello")
+        kb.selectAll()
+        kb.press("paste")
+        compare(kb.text, "big", "spaces around it are cut")
+    }
     function test_ctrlAAndShiftArrows() {
         kb.typing = true
         keyClick(Qt.Key_A, Qt.ControlModifier)
