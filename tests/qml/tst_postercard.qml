@@ -20,8 +20,7 @@ TestCase {
         compare(library.calls, ["requestFrame 5"])
     }
     function test_aPosterAsksForNothing() {
-        ignoreWarning(/Invalid image provider: image:\/\/art/)   // the app's own, not here
-        createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 5, title: "Heat", poster: "image://art/items/5/poster/w342/p.jpg",
+        createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 5, title: "Heat", poster: Qt.resolvedUrl("goldens/button.png"),
                                                       framePending: true, frameItem: 5 } })
         compare(library.calls, [])
     }
