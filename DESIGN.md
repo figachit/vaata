@@ -550,7 +550,11 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ### Trailers
 
-- **Trailer subtitles and quality come from YouTube only**: Subtitles lists Off, the manual captions and the video's own
+- **Trailers come from YouTube, and from Vimeo when there is no other**: Vimeo's robot check often refuses the app, and it
+  doesn't pose as a browser to get past it. A trailer that can't play says why (not in your country, no longer available,
+  refused, only on its website).
+- **No JavaScript runtime or browser engine for trailers** as long as yt-dlp works without one.
+- **Trailer subtitles and quality are what the site offers**: Subtitles lists Off, the manual captions and the video's own
   language automatic caption (no machine translations), and shows only if captions exist. Quality lists Auto and the
   heights found (up to 1080p, no AV1); a pick lasts for that trailer only.
 

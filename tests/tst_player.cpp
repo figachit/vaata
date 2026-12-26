@@ -168,15 +168,56 @@ private slots:
         QCOMPARE(q[0].toMap().value("url").toString(), QStringLiteral("https://hls"));
     }
 
+    void trailerErrorsSayWhy_data()
+    {
+        QTest::addColumn<QString>("said");
+        QTest::addColumn<QString>("shown");
+        const QString country = QStringLiteral("This trailer isn't available in your country.");
+        const QString gone = QStringLiteral("This trailer is no longer available.");
+        const QString elsewhere = QStringLiteral("This trailer can only be watched on its website.");
+        const QString refused = QStringLiteral("The video site refused this trailer. Try again later.");
+        const QString connection = QStringLiteral("Couldn't load the trailer. Check your connection and try again.");
+        QTest::newRow("country") << "ERROR: [youtube] x: The uploader has not made this video available in your country\n"
+                                    "This video is available in Australia, New Zealand."
+                                 << country;
+        QTest::newRow("country, longer") << "ERROR: [youtube] x: Video unavailable. The uploader has not made this video "
+                                            "available in your country"
+                                         << country;
+        QTest::newRow("unavailable") << "ERROR: [youtube] x: Video unavailable. This video is not available" << gone;
+        QTest::newRow("private") << "ERROR: [youtube] x: Private video. Sign in if you've been granted access" << gone;
+        QTest::newRow("vimeo, gone") << "ERROR: [vimeo] 1: Unable to download webpage: HTTP Error 404: Not Found" << gone;
+        QTest::newRow("age") << "ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate" << elsewhere;
+        QTest::newRow("vimeo, embed only") << "ERROR: [vimeo] 1: Cannot download embed-only video without embedding URL"
+                                           << elsewhere;
+        QTest::newRow("robot check") << "ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot" << refused;
+        QTest::newRow("vimeo, robot check") << "ERROR: [vimeo] 1: Unable to download webpage: HTTP Error 401: Unauthorized"
+                                            << refused;
+        QTest::newRow("offline") << "ERROR: [youtube] x: Unable to download API page: Failed to resolve 'www.youtube.com'"
+                                 << connection;
+        QTest::newRow("nothing") << "" << connection;
+    }
+    void trailerErrorsSayWhy()
+    {
+        QFETCH(const QString, said);
+        QFETCH(const QString, shown);
+        QCOMPARE(TrailerResolver::errorFrom(said), shown);
+    }
+
     void trailersAskYtDlpRight_data()
     {
+        QTest::addColumn<QString>("key");
         QTest::addColumn<QByteArray>("wants");
-        QTest::newRow("no user settings") << QByteArray("[ \"$1\" = --ignore-config ] && [ -n \"$YTDLP_NO_PLUGINS\" ]");
-        QTest::newRow("HLS first") << QByteArray(
-            "case \"$*\" in *'-f bv*'*'[protocol^=m3u8]+ba[protocol^=m3u8]/bv*'*) ;; *) false ;; esac");
+        QTest::newRow("no user settings") << "abc" << QByteArray("[ \"$1\" = --ignore-config ] && [ -n \"$YTDLP_NO_PLUGINS\" ]");
+        QTest::newRow("HLS first")
+            << "abc" << QByteArray("case \"$*\" in *'-f bv*'*'[protocol^=m3u8]+ba[protocol^=m3u8]/bv*'*) ;; *) false ;; esac");
+        QTest::newRow("youtube") << "abc"
+                                 << QByteArray("case \"$*\" in *' https://www.youtube.com/watch?v=abc') ;; *) false ;; esac");
+        QTest::newRow("vimeo") << "vimeo:123"
+                               << QByteArray("case \"$*\" in *' https://player.vimeo.com/video/123') ;; *) false ;; esac");
     }
     void trailersAskYtDlpRight()
     {
+        QFETCH(const QString, key);
         QFETCH(const QByteArray, wants);
         QTemporaryDir bin;
         QFile fake(bin.filePath("yt-dlp"));
@@ -189,7 +230,7 @@ private slots:
         const auto restore = qScopeGuard([&path]() { qputenv("PATH", path); });
         TrailerResolver trailers;
         QSignalSpy spy(&trailers, &TrailerResolver::resolved);
-        trailers.resolve("abc");
+        trailers.resolve(key);
         QVERIFY(spy.wait(10000));
         QCOMPARE(spy.first().at(1).toString(), QStringLiteral("https://v"));
     }

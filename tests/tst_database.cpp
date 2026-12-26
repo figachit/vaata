@@ -6,7 +6,7 @@
 
 class TstDatabase : public QObject {
     Q_OBJECT
-    static constexpr int kLatest = 16; // the last step(N) in Database::migrate()
+    static constexpr int kLatest = 17; // the last step(N) in Database::migrate()
     QTemporaryDir m_dir;
 
     QString path(const char *name) const { return m_dir.filePath(QLatin1String(name)); }
@@ -68,6 +68,25 @@ private slots:
         QVERIFY(db.open(path("v15.db")));
         QCOMPARE(db.scalar("PRAGMA user_version").toInt(), kLatest);
         QCOMPARE(db.scalar("SELECT position FROM items WHERE watched=1 AND quality_checked=0 AND video_width=0").toInt(), 42);
+    }
+
+    void titlesWithoutATrailerAreAskedAgain()
+    {
+        {
+            Database db;
+            QVERIFY(db.open(path("v16.db")));
+            db.write(
+                "INSERT INTO items(path, kind, tmdb_id, extras, trailer, watched) VALUES('/none.mkv', 'movie', 1, 2, NULL, 1)");
+            db.write(
+                "INSERT INTO items(path, kind, tmdb_id, extras, trailer, watched) VALUES('/has.mkv', 'movie', 2, 2, 'abc', 1)");
+            db.exec("PRAGMA user_version = 16");
+        }
+        QSqlDatabase::removeDatabase(QStringLiteral("vaata"));
+        Database db;
+        QVERIFY(db.open(path("v16.db")));
+        QCOMPARE(db.scalar("SELECT extras FROM items WHERE path='/none.mkv'").toInt(), 0);
+        QCOMPARE(db.scalar("SELECT extras FROM items WHERE path='/has.mkv'").toInt(), 2);
+        QCOMPARE(db.scalar("SELECT COUNT(*) FROM items WHERE watched=1").toInt(), 2);
     }
 
     void writesCountOnlyChanges()

@@ -158,7 +158,7 @@ Window {
         stack.push(playerComp, { itemId: itemId, startPosition: position })
     }
     property var lastPlayed: null
-    function openTrailer(key, title, logo) { stack.push(trailerComp, { youtubeKey: key, title: title, logo: logo || "" }) }
+    function openTrailer(key, title, logo) { stack.push(trailerComp, { trailerKey: key, title: title, logo: logo || "" }) }
     function openHidden() { stack.push(hiddenComp) }
     function openRemoved() { stack.push(removedComp) }
     function openGallery() { stack.push(galleryComp) }

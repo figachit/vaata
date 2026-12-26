@@ -12,7 +12,8 @@ class TrailerResolver : public QObject {
 public:
     explicit TrailerResolver(QObject *parent = nullptr);
 
-    Q_INVOKABLE void resolve(const QString &youtubeKey);
+    // A YouTube key, or "vimeo:<id>".
+    Q_INVOKABLE void resolve(const QString &key);
     Q_INVOKABLE void cancel();
 
     struct Streams {
@@ -23,6 +24,7 @@ public:
     // Without the machine translations: too many to pick from.
     static QVariantList captionsFrom(const QJsonObject &info);
     static QVariantList qualitiesFrom(const QJsonObject &info);
+    static QString errorFrom(const QString &ytDlpOutput);
 
 signals:
     void detailsResolved(const QString &key, const QVariantList &captions, const QVariantList &qualities, int height);

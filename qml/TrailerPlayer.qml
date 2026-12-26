@@ -9,7 +9,7 @@ PlaybackOverlay {
     awake: !mpv.paused && error === ""
     onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
     Binding { target: sounds; property: "suppressed"; value: true }
-    property string youtubeKey
+    property string trailerKey
     property string title
     property string logo
     property string error: ""
@@ -49,7 +49,7 @@ PlaybackOverlay {
 
 
     Component.onCompleted: {
-        trailers.resolve(youtubeKey)
+        trailers.resolve(trailerKey)
     }
     // The next page may have taken over.
     Component.onDestruction: {
@@ -59,7 +59,7 @@ PlaybackOverlay {
     Connections {
         target: trailers
         function onResolved(key, video, audio, userAgent, error) {
-            if (key !== page.youtubeKey) return
+            if (key !== page.trailerKey) return
             if (error !== "") { page.error = error; return }
             if (userAgent !== "") mpv.setProp("user-agent", userAgent)
             mpv.setProp("audio-files", audio !== "" ? [audio] : [])
@@ -68,7 +68,7 @@ PlaybackOverlay {
             loadTimeout.start()
         }
         function onDetailsResolved(key, caps, sizes, height) {
-            if (key !== page.youtubeKey) return
+            if (key !== page.trailerKey) return
             page.captions = caps
             page.qualities = sizes
             page.autoHeight = height

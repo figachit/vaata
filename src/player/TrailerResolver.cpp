@@ -10,6 +10,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantMap>
+#include <algorithm>
 
 namespace {
 QString ytDlp()
@@ -120,6 +121,25 @@ QVariantList TrailerResolver::qualitiesFrom(const QJsonObject &info)
     return out;
 }
 
+QString TrailerResolver::errorFrom(const QString &ytDlpOutput)
+{
+    const auto says = [&ytDlpOutput](std::initializer_list<const char *> parts) {
+        return std::any_of(parts.begin(), parts.end(), [&ytDlpOutput](const char *part) {
+            return ytDlpOutput.contains(QLatin1String(part), Qt::CaseInsensitive);
+        });
+    };
+    // The order matters: "Video unavailable" also starts the one about the country.
+    if (says({"in your country", "geo restriction"}))
+        return tr("This trailer isn't available in your country.");
+    if (says({"not a bot", "HTTP Error 401", "HTTP Error 403"}))
+        return tr("The video site refused this trailer. Try again later.");
+    if (says({"confirm your age", "embed-only", "privacy settings", "logged-in"}))
+        return tr("This trailer can only be watched on its website.");
+    if (says({"unavailable", "not available", "private video", "removed", "terminated", "404: Not Found"}))
+        return tr("This trailer is no longer available.");
+    return tr("Couldn't load the trailer. Check your connection and try again.");
+}
+
 void TrailerResolver::cancel()
 {
     if (m_proc) {
@@ -143,8 +163,9 @@ void TrailerResolver::resolve(const QString &key)
         p->deleteLater();
         const QJsonObject info = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
         if (status != QProcess::NormalExit || code != 0 || info.isEmpty()) {
-            qWarning() << "No trailer:" << QString::fromUtf8(p->readAllStandardError()).trimmed().right(500);
-            emit resolved(key, {}, {}, {}, tr("Couldn't load the trailer. Check your connection and try again."));
+            const QString said = QString::fromUtf8(p->readAllStandardError()).trimmed().right(500);
+            qWarning() << "No trailer:" << said;
+            emit resolved(key, {}, {}, {}, errorFrom(said));
             return;
         }
         const Streams s = streamsFrom(info);
@@ -170,7 +191,9 @@ void TrailerResolver::resolve(const QString &key)
     // HLS first: YouTube often refuses (403) the picture or the sound as one file.
     const QString formats = QStringLiteral("bv*[height<=1080][vcodec!^=av01][protocol^=m3u8]+ba[protocol^=m3u8]/"
                                            "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b");
-    p->start(
-        exe,
-        {"--ignore-config", "--no-playlist", "--no-warnings", "-j", "-f", formats, "https://www.youtube.com/watch?v=" + key});
+    // Vimeo's own page asks for a login, its player doesn't.
+    const QString vimeo = QStringLiteral("vimeo:");
+    const QString url = key.startsWith(vimeo) ? "https://player.vimeo.com/video/" + key.mid(vimeo.size())
+                                              : "https://www.youtube.com/watch?v=" + key;
+    p->start(exe, {"--ignore-config", "--no-playlist", "--no-warnings", "-j", "-f", formats, url});
 }
