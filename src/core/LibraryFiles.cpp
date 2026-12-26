@@ -56,6 +56,75 @@ QStringList sidecars(const QString &video)
     return out;
 }
 
+// Whether a file that is not a video may go with the videos named `bases`: named after one of them, or of a kind that only
+// media managers, players and systems put there. Anything else may be the user's (a document, a photo).
+bool goesWithVideos(const QFileInfo &file, const QStringList &bases)
+{
+    const QString name = file.fileName(), lower = name.toLower();
+    if (std::any_of(bases.cbegin(), bases.cend(),
+                    [&](const QString &b) { return name.startsWith(b + '.') || name.startsWith(b + '-'); }))
+        return true;
+    static const QSet<QString> system{".ds_store", ".directory", "thumbs.db", "desktop.ini"};
+    static const QSet<QString> kinds{"nfo", "srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "smi", "tbn", "sfv", "srr", "srs"};
+    static const QSet<QString> pictures{"jpg", "jpeg", "png", "webp"}, pictureFolders{".actors", "extrafanart", "extrathumbs"};
+    static const QRegularExpression artwork(QStringLiteral(
+        "^(?:season[\\w-]*-|movie-)?(?:poster|folder|cover|fanart|backdrop|background|banner|logo|clearlogo|clearart|"
+        "landscape|thumb|disc|discart|keyart)\\d*$"));
+    if (system.contains(lower) || lower.startsWith(QLatin1String("._")) || lower == QLatin1String("theme.mp3")
+        || kinds.contains(file.suffix().toLower()))
+        return true;
+    return pictures.contains(file.suffix().toLower())
+        && (artwork.match(file.completeBaseName().toLower()).hasMatch()
+            || pictureFolders.contains(file.dir().dirName().toLower()));
+}
+
+// Whether a folder holds a file that is not these videos' own, hidden ones too. Other videos are the caller's to look for.
+bool holdsOtherFiles(const QString &folder, const QStringList &videos)
+{
+    QStringList bases;
+    for (const QString &v : videos)
+        bases << QFileInfo(v).completeBaseName();
+    QDirIterator it(folder, QDir::Files | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        const QFileInfo f = it.fileInfo();
+        if ((f.isHidden() || !FilenameParser::isVideoFile(f.fileName())) && !goesWithVideos(f, bases))
+            return true;
+    }
+    return false;
+}
+
+// What to delete for a disc: its folder, or when that holds anything else only the disc's own folders or files. (Of loose
+// files one for each name: the others are its sidecars.)
+QStringList discPaths(const QString &folder)
+{
+    const QDir dir(folder);
+    QStringList parts, bases{dir.dirName()};
+    for (const char *name : {"AUDIO_TS", "BDMV", "CERTIFICATE", "VIDEO_TS"})
+        if (dir.exists(name))
+            parts << dir.filePath(name);
+    QMap<QString, QString> loose;
+    if (!dir.exists("VIDEO_TS") && !dir.exists("BDMV"))
+        for (const QFileInfo &f : dir.entryInfoList({"VIDEO_TS.*", "VTS_*.*"}, QDir::Files, QDir::Name)) {
+            const QString kind = f.suffix().toLower();
+            if (kind == QLatin1String("vob") || (!loose.contains(f.completeBaseName()) && (kind == "ifo" || kind == "bup")))
+                loose[f.completeBaseName()] = f.absoluteFilePath();
+        }
+    bases << loose.keys();
+    QDirIterator it(folder, QDir::Files | QDir::Hidden | QDir::System, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QString path = it.next();
+        const QFileInfo f = it.fileInfo();
+        if (std::any_of(parts.cbegin(), parts.cend(), [&](const QString &p) { return path.startsWith(p + '/'); })
+            || goesWithVideos(f, bases)
+            || (FilenameParser::isVideoFile(f.fileName())
+                && FilenameParser::isBonusClip(f.fileName(), {dir.dirName(), f.fileName()}, true)))
+            continue;
+        return parts + loose.values();
+    }
+    return {folder};
+}
+
 } // namespace
 
 void Library::requestFileInfo(int itemId)
@@ -72,8 +141,8 @@ void Library::requestFileInfo(int itemId)
 }
 
 // What goes with these copies: a copy in a folder of its own takes the folder, unless that holds another video than the ones
-// that go.
-QStringList Library::moviePaths(const QList<Copy> &copies)
+// that go. To delete, it must hold nothing else at all: a video in "Documents" does not take the documents along.
+QStringList Library::moviePaths(const QList<Copy> &copies, bool deleting)
 {
     QStringList all; // the files of every copy that goes
     QList<QStringList> perCopy;
@@ -107,10 +176,13 @@ QStringList Library::moviePaths(const QList<Copy> &copies)
                     && !FilenameParser::isBonusClip(it.fileName(), names + QStringList{it.fileName()}, true);
             }
         }
+        if (deleting && !isRoot && !others)
+            others = holdsOtherFiles(parent, files);
         if (!isRoot && !others && !QFileInfo(path).isDir())
             paths << parent;
         else
-            paths << files;
+            for (const QString &f : files)
+                paths << (deleting && QFileInfo(f).isDir() ? discPaths(f) : QStringList{f});
     }
     paths.removeDuplicates();
     // Links after what they lead to: deleting through a link first would leave it behind.
@@ -123,7 +195,7 @@ QStringList Library::moviePaths(const QList<Copy> &copies)
     return paths;
 }
 
-QVariantMap Library::removalInfo(const QString &type, int id)
+QVariantMap Library::removalInfo(const QString &type, int id, bool deleting)
 {
     QStringList paths;
     int versions = 1, away = 0;
@@ -139,7 +211,7 @@ QVariantMap Library::removalInfo(const QString &type, int id)
         versions = int(copies.size());
         if (versions > 1)
             choices = versionTiles(copies, {});
-        paths = moviePaths(copies);
+        paths = moviePaths(copies, deleting);
         // The same file by another path (a link in a second library folder): it would go with this one.
         if (type == "version") {
             QSet<QString> going;
@@ -179,13 +251,13 @@ QVariantMap Library::removalInfo(const QString &type, int id)
                 folderIsOwn = !FilenameParser::isVideoFile(f) || own.contains(f);
             }
         }
-        if (folderIsOwn) {
+        QStringList files(own.cbegin(), own.cend());
+        files.sort();
+        if (folderIsOwn && !(deleting && holdsOtherFiles(dir, files)))
             paths << dir;
-        } else {
-            QStringList files(own.cbegin(), own.cend());
-            files.sort();
-            paths << files;
-        }
+        else
+            for (const QString &f : std::as_const(files))
+                paths << (deleting && QFileInfo(f).isDir() ? discPaths(f) : QStringList{f});
     }
     paths.removeAll(QString());
     int files = 0;
@@ -247,7 +319,7 @@ void Library::keepMarks(const QList<int> &going)
 
 bool Library::removeTitle(const QString &type, int id, bool deleteFiles, const QStringList &confirmed)
 {
-    const QVariantMap info = removalInfo(type, id);
+    const QVariantMap info = removalInfo(type, id, deleteFiles);
     QStringList paths = info.value("paths").toStringList();
     // A copy found, a drive back or a video put in the folder while the question was open: nobody said yes to that.
     if (deleteFiles && (confirmed != paths || info.value("linked").toBool())) {

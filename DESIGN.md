@@ -521,6 +521,8 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Watched, favorite, category and chosen artwork are the movie's**, on every file, also on a drive that is away.
 - **Deleting from Home asks which version**, or all; Remove takes the whole movie out and keeps the files. A single version
   is hidden, removed or identified from its own tile.
+- **Deleting takes the folder only when everything in it is the title's own**: its videos, subtitles, artwork and .nfo. With
+  any other file in it (a document, a photo) only the title's files go: a video in "Documents" must not take the documents.
 - **It is a switch in Experiments**, on by default; off, every file is its own title.
 
 ### Name and logo

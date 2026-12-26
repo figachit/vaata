@@ -523,6 +523,124 @@ private slots:
         QCOMPARE(ids(c.movies()), QList<int>{uhd});
     }
 
+    // The only video in a folder does not make the folder the movie's: what else is in there stays.
+    void deleteKeepsOtherFiles_data()
+    {
+        QTest::addColumn<QString>("other");
+        QTest::newRow("a document") << "taxes.pdf";
+        QTest::newRow("a photo") << "IMG_0042.jpg";
+        QTest::newRow("a hidden file") << ".notes";
+        QTest::newRow("in a folder") << "Work/plan.odt";
+    }
+    void deleteKeepsOtherFiles()
+    {
+        QFETCH(QString, other);
+        Case c;
+        c.add("Documents/Heat.1995.mkv", 300);
+        c.add("Documents/Heat.1995.en.srt", 1);
+        c.add("Documents/" + other, 2);
+        c.scan();
+        const int heat = c.match("Documents/Heat.1995.mkv", 949);
+        const QVariantMap info = c.lib->removalInfo("movie", heat);
+        QCOMPARE(info.value("paths").toStringList(), QStringList{c.path("Documents/Heat.1995.mkv")});
+        QCOMPARE(info.value("files").toInt(), 2);
+        QVERIFY(c.erase("movie", heat));
+        QVERIFY(QFileInfo::exists(c.path("Documents/" + other)));
+        QVERIFY(!QFileInfo::exists(c.path("Documents/Heat.1995.mkv")));
+        QVERIFY(!QFileInfo::exists(c.path("Documents/Heat.1995.en.srt")));
+        QVERIFY(c.movies().isEmpty());
+    }
+
+    // What media managers and systems put beside a movie does not keep its folder.
+    void deleteTakesWhatBelongsToTheMovie()
+    {
+        Case c;
+        c.add("Heat (1995)/Heat.1995.mkv", 300);
+        for (const char *f : {"poster.jpg", "fanart1.jpg", "movie.nfo", "Heat.1995-thumb.jpg", "Heat (1995)-trailer.mkv",
+                              "Subs/2_English.srt", "extrafanart/a1b2.jpg", ".DS_Store", "._Heat.1995.mkv"})
+            c.add(QStringLiteral("Heat (1995)/") + f, 1);
+        c.scan();
+        const int heat = c.match("Heat (1995)/Heat.1995.mkv", 949);
+        QCOMPARE(c.lib->removalInfo("movie", heat).value("paths").toStringList(), QStringList{c.path("Heat (1995)")});
+        QVERIFY(c.erase("movie", heat));
+        QVERIFY(!QFileInfo::exists(c.path("Heat (1995)")));
+    }
+
+    // A disc is a folder in a folder, or loose files in one: the rest of that folder is not the disc's.
+    void deleteDiscKeepsOtherFiles_data()
+    {
+        QTest::addColumn<QStringList>("disc");
+        QTest::addColumn<QStringList>("paths");
+        QTest::newRow("DVD") << QStringList{"VIDEO_TS/VIDEO_TS.IFO", "VIDEO_TS/VTS_01_1.VOB", "AUDIO_TS/a"}
+                             << QStringList{"AUDIO_TS", "VIDEO_TS"};
+        QTest::newRow("Blu-ray") << QStringList{"BDMV/index.bdmv", "BDMV/STREAM/00001.m2ts", "CERTIFICATE/id.bdmv"}
+                                 << QStringList{"BDMV", "CERTIFICATE"};
+        QTest::newRow("loose DVD") << QStringList{"VIDEO_TS.IFO", "VIDEO_TS.BUP", "VTS_01_0.IFO", "VTS_01_0.VOB", "VTS_01_1.VOB"}
+                                   << QStringList{"VIDEO_TS.BUP", "VTS_01_0.VOB", "VTS_01_1.VOB"};
+    }
+    void deleteDiscKeepsOtherFiles()
+    {
+        QFETCH(QStringList, disc);
+        QFETCH(QStringList, paths);
+        for (const bool shared : {true, false}) {
+            Case c;
+            for (int i = 0; i < disc.size(); ++i)
+                c.add("Heat (1995)/" + disc.at(i), 10 + i);
+            c.add("Heat (1995)/poster.jpg", 1);
+            if (shared)
+                c.add("Heat (1995)/letter.odt", 2);
+            c.scan();
+            const int heat = c.match("Heat (1995)", 949);
+            QVERIFY(heat > 0);
+            const QVariantMap info = c.lib->removalInfo("movie", heat);
+            QStringList want;
+            for (const QString &p : std::as_const(paths))
+                want << c.path("Heat (1995)/" + p);
+            QCOMPARE(info.value("paths").toStringList(), shared ? want : QStringList{c.path("Heat (1995)")});
+            QCOMPARE(info.value("files").toInt(), int(disc.size()) + (shared ? 0 : 1));
+            QVERIFY(c.erase("movie", heat));
+            QCOMPARE(QFileInfo::exists(c.path("Heat (1995)")), shared);
+            if (shared)
+                QCOMPARE(QDir(c.path("Heat (1995)")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                         (QStringList{"letter.odt", "poster.jpg"}));
+            QVERIFY(c.movies().isEmpty());
+        }
+    }
+
+    void deleteShowKeepsOtherFiles()
+    {
+        for (const bool shared : {true, false}) {
+            Case c;
+            c.add("Lost/Season 1/Lost.S01E01.mkv", 300);
+            c.add("Lost/Season 1/Lost.S01E02.mkv", 310);
+            c.add("Lost/tvshow.nfo", 1);
+            c.add("Lost/season01-poster.jpg", 2);
+            if (shared)
+                c.add("Lost/contract.pdf", 3);
+            c.scan();
+            const int show = c.sql("SELECT id FROM shows WHERE key<>'none'").toInt();
+            const QStringList paths = c.lib->removalInfo("show", show).value("paths").toStringList();
+            QCOMPARE(paths,
+                     shared ? (QStringList{c.path("Lost/Season 1/Lost.S01E01.mkv"), c.path("Lost/Season 1/Lost.S01E02.mkv")})
+                            : QStringList{c.path("Lost")});
+            QVERIFY(c.erase("show", show));
+            QCOMPARE(QFileInfo::exists(c.path("Lost/contract.pdf")), shared);
+            QVERIFY(!QFileInfo::exists(c.path("Lost/Season 1/Lost.S01E01.mkv")));
+        }
+    }
+
+    // Removing keeps every file, so there the folder may stand for the title: a new episode must not bring the show back.
+    void removeStillTakesTheFolder()
+    {
+        Case c;
+        c.add("Lost/Season 1/Lost.S01E01.mkv", 300);
+        c.add("Lost/contract.pdf", 3);
+        c.scan();
+        QVERIFY(c.lib->removeTitle("show", c.sql("SELECT id FROM shows WHERE key<>'none'").toInt(), false));
+        QCOMPARE(c.settings.excludedPaths(), QStringList{c.path("Lost")});
+        QVERIFY(QFileInfo::exists(c.path("Lost/Season 1/Lost.S01E01.mkv")));
+    }
+
     // A copy on a drive that isn't connected can't be deleted, and isn't forgotten.
     void deleteWithOneAway()
     {

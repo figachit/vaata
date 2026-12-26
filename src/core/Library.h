@@ -119,7 +119,8 @@ public:
     // linked: another version is the same file by another path, so this one can't be deleted alone, choices: the versions, as
     // on the movie's page, with the hidden ones}.
     // type: "movie" is every copy of it, "version" the one with this file.
-    Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id);
+    // deleting: the paths to delete; else the ones scans skip, a folder also when it holds files that are not the title's.
+    Q_INVOKABLE QVariantMap removalInfo(const QString &type, int id, bool deleting = true);
     // Black borders inside the video, measured in the background; answers with cropFound.
     Q_INVOKABLE void requestCrop(int itemId);
     // An episode's intro and credits, found by comparing its sound with its neighbours' (IntroFinder) and kept; answers
@@ -485,7 +486,7 @@ private:
     // One copy turns out to be another movie: what it only had through the others stays with them.
     void leaveMovie(int id);
     QString artRows(const QString &type, int row);
-    QStringList moviePaths(const QList<Copy> &copies);
+    QStringList moviePaths(const QList<Copy> &copies, bool deleting);
     void keepMarks(const QList<int> &going);
     void forgetItems(const QList<int> &items);
     // How many movies these files are, without the ones that have another copy here.
