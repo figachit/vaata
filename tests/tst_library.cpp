@@ -726,6 +726,95 @@ private slots:
         QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
     }
 
+    void seasonWatchedAndEpisodeFavorite()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "Show/Season 1/Show.S01E01.mkv", 'a');
+        write(r, "Show/Season 1/Show.S01E02.mkv", 'b');
+        write(r, "Show/Season 2/Show.S02E01.mkv", 'c');
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const int show = card(lib, "Show").value("id").toInt();
+        const int first = lib.details("show", show).value("playId").toInt(), second = lib.nextEpisode(first);
+        const auto states = [](const QString &column) {
+            QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+            q.exec(QStringLiteral("SELECT %1 FROM items ORDER BY season, episode").arg(column));
+            QStringList out;
+            while (q.next())
+                out << q.value(0).toString();
+            return out.join(' ');
+        };
+        lib.saveProgress(first, 1000, 1000);
+        lib.saveProgress(second, 300, 1000);
+        const QString played = states("watched_via").section(' ', 0, 0);
+        QVERIFY(!played.isEmpty() && played != "mark");
+
+        lib.setSeasonWatched(show, 1, true);
+        QCOMPARE(states("watched"), QStringLiteral("1 1 0"));
+        QCOMPARE(states("CAST(position AS INT)"), QStringLiteral("0 0 0"));
+        QCOMPARE(states("watched_via"), played + QStringLiteral(" mark "));
+        QCOMPARE(states("last_played>0"), QStringLiteral("1 1 0"));
+        lib.setSeasonWatched(show, 1, false);
+        QCOMPARE(states("watched"), QStringLiteral("0 0 0"));
+        QCOMPARE(states("watched_via"), QStringLiteral("  "));
+
+        lib.toggleEpisodeFavorite(second);
+        QCOMPARE(states("favorite"), QStringLiteral("0 1 0"));
+        lib.toggleEpisodeFavorite(second);
+        QCOMPARE(states("favorite"), QStringLiteral("0 0 0"));
+    }
+
+    void trackChoicesAreKept()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat.1995.mkv", 'h');
+        write(media.path(), "Alien.1979.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        const auto choices = [](Library &lib, const char *title) {
+            const QVariantMap info = lib.playInfo(card(lib, title).value("id").toInt());
+            return QVariantList{info.value("sid"), info.value("aid"), info.value("subDelay"), info.value("subFile")};
+        };
+        const QVariantList heat{"3", "2", -0.5, "/subs/Heat.en.srt"}, untouched{QString(), QString(), 0.0, QString()};
+        {
+            Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+            scan(lib);
+            lib.saveTrackPrefs(card(lib, "Heat").value("id").toInt(), "3", "2", -0.5, "/subs/Heat.en.srt");
+        }
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        QCOMPARE(choices(lib, "Heat"), heat);
+        QCOMPARE(choices(lib, "Alien"), untouched);
+    }
+
+    void removedTitleComesBack()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat.1995.mkv", 'h');
+        write(media.path(), "Alien.1979.mkv", 'a');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QVERIFY(lib.removeTitle("movie", card(lib, "Heat").value("id").toInt(), false));
+        QVERIFY(lib.removeTitle("movie", card(lib, "Alien").value("id").toInt(), false));
+        scan(lib);
+        QVERIFY(lib.browse("all", "title").isEmpty());
+        lib.restorePath(media.filePath("Heat.1995.mkv"));
+        QTRY_VERIFY(!card(lib, "Heat").isEmpty());
+        QVERIFY(card(lib, "Alien").isEmpty());
+        QCOMPARE(settings.excludedPaths(), QStringList{media.filePath("Alien.1979.mkv")});
+        settings.setExcludedPaths({});
+    }
+
     void episodesNeighbours()
     {
         QTemporaryDir data, media;

@@ -41,6 +41,30 @@ private slots:
         }
     }
 
+    void foldersAreChangedAndRemoved()
+    {
+        AppSettings s;
+        QVERIFY(s.addRoot("/m/a/", "auto"));
+        QVERIFY(!s.addRoot("/m/a", "movies"));
+        QVERIFY(s.addRoot("/m/b", "auto"));
+        const auto folders = [&s]() {
+            QStringList out;
+            const QVariantList roots = s.roots();
+            for (const QVariant &v : roots)
+                out << v.toMap().value("path").toString() + ' ' + v.toMap().value("kind").toString();
+            return out;
+        };
+        s.setRootKind(1, "shows");
+        QCOMPARE(folders(), (QStringList{"/m/a auto", "/m/b shows"}));
+        for (const int outside : {-1, 2}) {
+            s.setRootKind(outside, "movies");
+            s.removeRoot(outside);
+        }
+        QCOMPARE(folders(), (QStringList{"/m/a auto", "/m/b shows"}));
+        s.removeRoot(1);
+        QCOMPARE(folders(), QStringList{"/m/a auto"});
+    }
+
     void everySecretIsListed()
     {
         static const QRegularExpression secret(QStringLiteral("(Key|User|Password|Token|Secret)$"));

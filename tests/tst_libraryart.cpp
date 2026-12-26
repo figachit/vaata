@@ -374,6 +374,33 @@ private slots:
         QCOMPARE(r.value("refreshed_at").toInt(), 0);
     }
 
+    void clearedCacheKeepsYourOwn()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat (1995).mkv", 'h');
+        settings.addRoot(media.path(), "auto");
+        const QString cache = data.path() + "/cache", own = data.path() + "/data/artwork/items-1-fanart-1.jpg";
+        Library lib(&settings, data.path() + "/data", cache);
+        scan(lib);
+        const QStringList cached{cache + "/images/w342/a.img", cache + "/frames/1.jpg", cache + "/previews/b.jpg"};
+        for (const QString &file : cached + QStringList{own})
+            writeText(QFileInfo(file).path(), QFileInfo(file).fileName(), "x");
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec(QStringLiteral("UPDATE items SET poster='%1', fanart='%2'").arg(cached.first(), own)));
+        lib.clearCache();
+        for (const QString &file : cached)
+            QVERIFY2(!QFile::exists(file), qPrintable(file));
+        QVERIFY(QFile::exists(own));
+        QVERIFY(QFile::exists(media.filePath("Heat (1995).mkv")));
+        QVERIFY(q.exec("SELECT poster, fanart FROM items") && q.next());
+        QVERIFY(q.value(0).isNull());
+        QCOMPARE(q.value(1).toString(), own);
+        QTRY_COMPARE(lib.cacheBytes(), qint64(0));
+    }
+
     void screenSaverBackdrops()
     {
         QTemporaryDir data, media;

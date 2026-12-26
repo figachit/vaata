@@ -15,6 +15,25 @@
 #include "core/Library.h"
 #include "core/LibraryInternal.h"
 
+namespace {
+void showDark(FakeTmdb &tmdb, const QByteArray &name, const QByteArray &overview, const QByteArray &episode,
+              const QByteArray &art)
+{
+    tmdb.found.insert("/3/search/tv", R"({"results":[{"id":70523,"name":"Dark","first_air_date":"2017-12-01"}]})");
+    tmdb.found.insert("/3/tv/70523",
+                      R"({"id":70523,"name":")" + name + R"(","first_air_date":"2017-12-01","overview":")" + overview
+                          + R"(","vote_average":8.4,"status":"Returning Series","genres":[{"name":"Drama"},{"name":"Mystery"}],
+                             "created_by":[{"name":"Jantje Friese"}],"poster_path":"/show)"
+                          + art + R"(.jpg"})");
+    tmdb.found.insert("/3/tv/70523/season/1",
+                      R"({"name":"Season One","overview":"Winden.","poster_path":"/season)" + art + R"(.jpg","episodes":[
+                             {"id":11,"episode_number":1,"name":")"
+                          + episode + R"(","overview":"A boy is gone.","air_date":"2017-12-01","runtime":51,"vote_average":8.1,
+                              "still_path":"/still)"
+                          + art + R"(.jpg"},{"id":12,"episode_number":2,"name":"Lies","air_date":"2018-01-05"}]})");
+}
+} // namespace
+
 class TstLibraryIdentify : public QObject {
     Q_OBJECT
     QTemporaryDir m_images;
@@ -262,6 +281,78 @@ private slots:
         QCOMPARE(t.run().value("title").toString(), QStringLiteral("Ghost in the Shell"));
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), 9323);
         QCOMPARE(t.sql("SELECT watched FROM items").toInt(), 1);
+    }
+
+    void showDetailsComeFromTmdb()
+    {
+        LengthCase t;
+        showDark(t.tmdb, "Dark", "Four families.", "Secrets", "1");
+        for (const char *file :
+             {"Season 1/Dark.S01E01.mkv", "Season 1/Dark.S01E02.mkv", "Season 1/Dark.S01E09.mkv", "Specials/Dark.S00E01.mkv"})
+            write(t.media.path(), QStringLiteral("Dark/") + QLatin1String(file), file[14]);
+        t.run();
+        QCOMPARE(t.sql("SELECT tmdb_id||'|'||title||'|'||year||'|'||overview||'|'||rating||'|'||genres||'|'||creators||'|'||"
+                       "poster_path||'|'||ongoing||'|'||meta_state FROM shows")
+                     .toString(),
+                 QStringLiteral("70523|Dark|2017|Four families.|8.4|Drama, Mystery|Jantje Friese|/show1.jpg|1|1"));
+        QCOMPARE(t.sql("SELECT title||'|'||overview||'|'||poster_path FROM seasons WHERE season=1").toString(),
+                 QStringLiteral("Season One|Winden.|/season1.jpg"));
+        QCOMPARE(t.sql("SELECT tmdb_id||'|'||title||'|'||overview||'|'||air_date||'|'||year||'|'||runtime||'|'||rating||'|'||"
+                       "still_path||'|'||meta_state FROM items WHERE season=1 AND episode=1")
+                     .toString(),
+                 QStringLiteral("11|Secrets|A boy is gone.|2017-12-01|2017|51|8.1|/still1.jpg|1"));
+        QCOMPARE(t.sql("SELECT title||'|'||year FROM items WHERE episode=2").toString(), QStringLiteral("Lies|2018"));
+        // TMDB knows neither, so neither is asked for on every start.
+        QCOMPARE(t.sql("SELECT meta_state FROM items WHERE episode=9").toInt(), 2);
+        QCOMPARE(t.sql("SELECT meta_state FROM items WHERE season=0").toInt(), 2);
+        t.tmdb.asked.clear();
+        t.run();
+        QCOMPARE(t.tmdb.asked, QStringList());
+    }
+
+    void refreshedShowKeepsWhatIsYours_data()
+    {
+        QTest::addColumn<bool>("all");
+        QTest::newRow("one title") << false;
+        QTest::newRow("all titles") << true;
+    }
+    void refreshedShowKeepsWhatIsYours()
+    {
+        QFETCH(const bool, all);
+        LengthCase t;
+        showDark(t.tmdb, "Dark", "Old.", "Secrets", "1");
+        write(t.media.path(), "Dark/Season 1/Dark.S01E01.mkv", 'a');
+        write(t.media.path(), "Dark/Season 1/Dark.S01E02.mkv", 'b');
+        writeText(t.media.path(), "Dark/Season 1/Dark.S01E02.nfo", "<episodedetails><title>Mine</title></episodedetails>");
+        t.run();
+        t.sql("UPDATE items SET watched=1, art_locked=4 WHERE episode=1");
+        showDark(t.tmdb, "Dark (new)", "New.", "Secrets (new)", "2");
+        t.run([all](Library &lib) {
+            if (all)
+                lib.updateDetails();
+            else
+                lib.refreshTitle("show", lib.browse("all", "title").value(0).toMap().value("id").toInt());
+        });
+        QCOMPARE(t.sql("SELECT title||'|'||overview||'|'||poster_path FROM shows").toString(),
+                 QStringLiteral("Dark (new)|New.|/show2.jpg"));
+        QCOMPARE(t.sql("SELECT poster_path FROM seasons").toString(), QStringLiteral("/season2.jpg"));
+        QCOMPARE(t.sql("SELECT title||'|'||watched||'|'||still_path FROM items WHERE episode=1").toString(),
+                 QStringLiteral("Secrets (new)|1|/still1.jpg"));
+        QCOMPARE(t.sql("SELECT title FROM items WHERE episode=2").toString(), QStringLiteral("Mine"));
+    }
+
+    void unknownShowIsFoundLater()
+    {
+        LengthCase t;
+        write(t.media.path(), "Dark/Season 1/Dark.S01E01.mkv", 'a');
+        t.tmdb.found.insert("/3/search/tv", R"({"results":[]})");
+        int unmatched = -1;
+        t.run([&unmatched](Library &lib) { unmatched = lib.unmatchedCount(); });
+        QCOMPARE(unmatched, 1);
+        showDark(t.tmdb, "Dark", "Four families.", "Secrets", "1");
+        t.run([](Library &lib) { lib.identifyUnmatched(); });
+        QCOMPARE(t.sql("SELECT overview FROM shows").toString(), QStringLiteral("Four families."));
+        QCOMPARE(t.sql("SELECT title FROM items").toString(), QStringLiteral("Secrets"));
     }
 
     void renamedLooseShowKeepsItsChoices()
