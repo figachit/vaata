@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential cmake ninja-build pkg-config git curl ca-certificates ccache mold \
         python3 python3-pip python3-venv nodejs \
         libmpv-dev libavformat-dev libavcodec-dev libswscale-dev libavutil-dev \
-        libgl-dev libegl-dev libxkbcommon-dev libfontconfig1 libdbus-1-3 libglib2.0-0t64 libxcb-cursor0 \
+        libgl-dev libegl-dev libxkbcommon-dev libfontconfig1 libdbus-1-3 dbus-daemon libglib2.0-0t64 libxcb-cursor0 \
         clazy \
     && rm -rf /var/lib/apt/lists/*
 

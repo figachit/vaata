@@ -6,7 +6,6 @@
 
 #include "SingleInstance.h"
 
-// Needs a session bus; the CI image has none.
 class TstSingleInstance : public QObject {
     Q_OBJECT
 
@@ -20,11 +19,7 @@ class TstSingleInstance : public QObject {
     }
 
 private slots:
-    void initTestCase()
-    {
-        if (!QDBusConnection::sessionBus().isConnected())
-            QSKIP("no session bus");
-    }
+    void initTestCase() { QVERIFY2(QDBusConnection::sessionBus().isConnected(), "needs dbus-run-session or a session bus"); }
 
     void theSecondHandsOver()
     {

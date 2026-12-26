@@ -15,6 +15,7 @@
 #include <memory>
 
 #include "FakeTmdb.h"
+#include "Permissions.h"
 #include "core/AppSettings.h"
 #include "core/Database.h"
 #include "core/FileHash.h"
@@ -1988,9 +1989,9 @@ private slots:
         const int id = card(lib, "Alien").value("id").toInt();
         lib.setWatched("movie", id, true);
         const QString dir = QDir(r).filePath("Films");
+        obeyPermissions();
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);
-        if (QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly))
-            QSKIP("running as root: permissions are not enforced");
+        QVERIFY(!QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly));
         const bool removed = lib.removeTitle("movie", id, true, lib.removalInfo("movie", id).value("paths").toStringList());
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QVERIFY(!removed);

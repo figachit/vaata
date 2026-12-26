@@ -91,8 +91,7 @@ private slots:
         Backup from(a.data, a.cache, a.conf), to(b.data, b.cache, b.conf);
         QSignalSpy created(&from, &Backup::created), opened(&to, &Backup::opened), staged(&to, &Backup::staged);
         from.create(tmp.path());
-        QVERIFY(from.busy());
-        QVERIFY(created.wait());
+        QTRY_COMPARE(created.size(), 1);
         QCOMPARE(created[0][1].toString(), QString());
         const QString file = created[0][0].toString();
         QCOMPARE(from.filesIn(tmp.path()).size(), 1);
@@ -103,13 +102,13 @@ private slots:
         }
 
         to.open(file);
-        QVERIFY(opened.wait());
+        QTRY_COMPARE(opened.size(), 1);
         const QVariantMap info = opened[0][0].toMap();
         QCOMPARE(info.value("error").toString(), QString());
         QCOMPARE(info.value("titles").toInt(), 1);
         QVERIFY(info.value("madeAt").toLongLong() > 0);
         to.restore();
-        QVERIFY(staged.wait());
+        QTRY_COMPARE(staged.size(), 1);
         QCOMPARE(staged[0][0].toString(), QString());
         QCOMPARE(b.titles(), QStringList{"Mine|0|" + b.cache + "/images/Mine.jpg"});
 
@@ -184,7 +183,7 @@ private slots:
         Backup b(a.data, a.cache, a.conf);
         QSignalSpy opened(&b, &Backup::opened);
         b.open(file);
-        QVERIFY(opened.wait());
+        QTRY_COMPARE(opened.size(), 1);
         QVERIFY(QFile::exists(a.data + "/restore.part"));
         QVERIFY(!Backup::applyStaged(a.data, a.cache, a.conf));
         QVERIFY(!QFile::exists(a.data + "/restore.part"));
@@ -225,7 +224,7 @@ private slots:
         Backup b(a.data, a.cache, a.conf);
         QSignalSpy opened(&b, &Backup::opened);
         b.open(file);
-        QVERIFY(opened.wait());
+        QTRY_COMPARE(opened.size(), 1);
         QVERIFY(!opened[0][0].toMap().value("error").toString().isEmpty());
         QVERIFY(!QFile::exists(a.data + "/restore.part"));
     }
