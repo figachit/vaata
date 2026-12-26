@@ -1,13 +1,9 @@
 import QtQuick
 
-// Sort and filter options for one home category, kept per category: a modal over the grid, like the title menu (hold A).
-// ▲▼ choose a row, ◀▶ (or A) change it in place; every change applies at once. Genre and Decade take several picks: A
-// opens a page of the ones the library has, sliding in from the right as the player's audio tracks do (a SidePanel
-// inside the card). B goes back, then closes.
 Modal {
     id: panel
     accessibleName: qsTr("Sort and filter")
-    cardWidth: Theme.px(420)   // as wide as the player's side panels, the widest value (Unwatched first) with room to spare
+    cardWidth: Theme.px(420)
     cardHeight: pages.height
     property string category
     property string categoryName
@@ -33,7 +29,6 @@ Modal {
         return qsTr("All")
     }
 
-    // row: 0 sort, 2 Show (Filter / X opens here)
     function show(cat, name, row, from) {
         category = cat
         categoryName = name
@@ -42,7 +37,7 @@ Modal {
         returnFocus = from || null
         pages.resetPages()
         shown = true
-        rootList.focusRow((row || 0) + 1)   // (the category's name is the first row)
+        rootList.focusRow((row || 0) + 1)
     }
     onDismissed: close()
     function close() {
@@ -56,7 +51,6 @@ Modal {
         opts = o
         settings.setGridOptions(category, o)
     }
-    // A pick on or off in the list of Genre or Decade.
     function togglePick(key, value) {
         const now = (opts[key] || []).slice()
         const at = now.indexOf(value)
@@ -74,7 +68,6 @@ Modal {
         }
         return ""
     }
-    // What the row says: nothing picked is "Any", one or two are named, more are counted.
     function genreText() {
         const g = pickedGenres
         return g.length === 0 ? qsTr("Any") : g.length <= 2 ? g.join(", ") : qsTr("%1 genres").arg(g.length)
@@ -90,7 +83,7 @@ Modal {
         case "show": {
             const from = showFilter   // read before hideWatched goes: it may be what shows "Unwatched"
             let o = Object.assign({}, opts)
-            delete o.hideWatched   // the older on/off filter, now one of these
+            delete o.hideWatched
             opts = o
             setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], from, d))
             break
@@ -102,7 +95,6 @@ Modal {
         { id: "category", kind: "header", label: panel.categoryName },
         { id: "sort", label: qsTr("Sort by"), adjustable: true, value: function() { return (panel.sorts.filter(function(x) { return x.k === panel.sort })[0] || panel.sorts[0]).t } },
         { id: "reverse", label: qsTr("Order"), adjustable: true, value: function() { return panel.orderText() } },
-        // Which titles: all, or only unwatched / watched / favorites (X opens here).
         { id: "show", label: qsTr("Show"), adjustable: true, value: function() { return panel.showName(panel.showFilter) } },
         { id: "genre", label: qsTr("Genre"), chevron: panel.facets.genres.length > 0,
           detail: panel.facets.genres.length === 0 ? qsTr("No genres yet. They come from TMDB.") : "",
@@ -119,7 +111,7 @@ Modal {
             return { id: "d:" + d.decade, label: d.decade + "s", selected: function() { return panel.pickedDecades.indexOf(d.decade) >= 0 } }
         }))
 
-    // keep: coming back down from the title keeps the row you left, not the selected one
+    // keep: from the title, back to the row you left, not the selected one.
     function focusPage(keep) {
         if (!shown) return
         if (pages.page === "genres") keep ? genreList.forceActiveFocus() : genreList.focusStart()
@@ -132,7 +124,6 @@ Modal {
         inline: true
         open: panel.shown
         title: qsTr("Sort and filter")
-        // The hints take room only while they show (they're on demand).
         hintRoom: boxHints.shown ? boxHints.height + Theme.px(12) : 0
         bodyHeight: pageHeight + hintRoom
         onPageChanged: Qt.callLater(panel.focusPage)
@@ -196,6 +187,6 @@ Modal {
         if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat && !pages.pop()) close() }
         else if (e.key === Qt.Key_F1 || e.key === Qt.Key_F2) close()
         else app.keyMissed(e)
-        e.accepted = true   // keep keys inside the panel
+        e.accepted = true
     }
 }

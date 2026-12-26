@@ -1,4 +1,3 @@
-// Core: set-up, change notices, and the lookups every part uses.
 #include "Library.h"
 #include "LibraryInternal.h"
 #include "core/AppInfo.h"
@@ -53,14 +52,13 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     connect(&m_frameWatcher, &QFutureWatcher<bool>::finished, this, [this]() {
         const bool ok = m_frameWatcher.result();
         m_localUrls.clear();
-        // Not quiet: cards show the frame, so their cache must be rebuilt.
+        // Not quiet: cards show the frame.
         const QString frame = ok ? m_frameFile : QStringLiteral("-");
         const int taken = m_frameId;
         m_db.write("UPDATE items SET frame=? WHERE id=?", {frame, taken});
         m_frameId = 0;
-        emit frameTaken(taken, frameUrl({{"frame", frame}})); // a tile waiting for it shows it now
-        // Each refresh rebuilds every card: one when the stills the screen asked for are all taken. Asked after nextFrame,
-        // which drops stale requests (a title that has its frame or is gone): idle after that means the last one is done.
+        emit frameTaken(taken, frameUrl({{"frame", frame}}));
+        // One refresh for all the stills: each rebuilds every card.
         nextFrame();
         if (m_frameId == 0)
             scheduleChanged();
@@ -88,7 +86,6 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
         const ScanResult result = m_scanWatcher.result();
         m_scannedFolders = result.folders;
         applyScan(result.entries);
-        // Titles may have gone, with their artwork.
         cleanCache();
         m_scanning = false;
         emit scanningChanged();
@@ -101,7 +98,7 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     connect(m_settings, &AppSettings::rootsChanged, this, [this]() { m_otherRootsRead = false; });
     connect(m_settings, &AppSettings::rootsChanged, this, &Library::rescan);
     connect(m_settings, &AppSettings::joinPartsChanged, this, [this]() {
-        forgetCards(); // a film's card says how many parts it has only when they are apart
+        forgetCards();
         scheduleChanged();
     });
     connect(m_settings, &AppSettings::groupVersionsChanged, this, [this]() {
@@ -109,7 +106,6 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
         nextQuality();
     });
     connect(m_settings, &AppSettings::tmdbKeyChanged, this, [this]() {
-        // A new key (or none) from now on.
         m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
         verifyTmdbKey(true);
         emit statusChanged();
@@ -123,7 +119,6 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
     m_tmdb.setLanguage(m_settings->metadataLanguage());
 
-    // Downloaded data is kept whole quietly: missing files are repaired soon after start. Details refresh when a page opens (refreshIfOld).
     QTimer::singleShot(5000, this, [this]() {
         repairImages();
         cleanCache();
@@ -132,10 +127,10 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
 
 Library::~Library()
 {
-    m_stopping = true; // an intro analysis takes seconds: it ends early
+    m_stopping = true;
     for (const auto &cancel : std::as_const(m_segmentJobs))
         *cancel = true;
-    // Background work ends before the watchers do: a scan still running would hand its result to a deleted watcher. The thread pool members wait on their own.
+    // Before the watchers go: a running scan would hand its result to a deleted one.
     m_scanWatcher.waitForFinished();
     m_frameWatcher.waitForFinished();
     const auto watchers = findChildren<QFutureWatcherBase *>(Qt::FindDirectChildrenOnly);
@@ -151,14 +146,13 @@ void Library::setStatus(const QString &s)
     emit statusChanged();
 }
 
-// Something the user did: the screen refreshes soon, even in the middle of a background wait.
 void Library::scheduleChanged()
 {
     if (!m_changeTimer.isActive() || m_changeTimer.remainingTime() > kChangeDelayMs)
         m_changeTimer.start(kChangeDelayMs);
 }
 
-// Slow background work (metadata, art, stills) writes once per title. Each refresh rebuilds every card, so batch them.
+// Each refresh rebuilds every card, so batch them.
 void Library::scheduleBackgroundChanged()
 {
     if (!m_changeTimer.isActive())
@@ -170,7 +164,6 @@ void Library::updateWatcher()
     if (!m_fsWatcher.directories().isEmpty())
         m_fsWatcher.removePaths(m_fsWatcher.directories());
     QStringList dirs;
-    // An unplugged removable drive: watch where it mounts, so plugging it back in is noticed.
     static const QStringList mountBases{QStringLiteral("/run/media"), QStringLiteral("/media"), QStringLiteral("/mnt")};
     for (const LibraryRoot &r : m_settings->libraryRoots()) {
         if (!QFileInfo(r.path).isDir()) {
@@ -178,8 +171,7 @@ void Library::updateWatcher()
                 dirs << up;
         }
     }
-    // Every folder the scan looked in: a new episode lands two or three folders deep. Those nearest the top come first,
-    // as they matter most when there are too many to watch.
+    // Nearest the top first: there may be too many to watch.
     QStringList scanned = m_scannedFolders;
     std::stable_sort(scanned.begin(), scanned.end(),
                      [](const QString &a, const QString &b) { return a.count(u'/') < b.count(u'/'); });
@@ -211,9 +203,6 @@ bool Library::commitOrReport()
     return false;
 }
 
-// --- Cards & browsing ---
-
-// A library folder itself, not one inside it.
 bool Library::isLibraryRoot(const QString &dir) const
 {
     const QString clean = QDir::cleanPath(dir);
@@ -223,7 +212,6 @@ bool Library::isLibraryRoot(const QString &dir) const
     return false;
 }
 
-// The show a title belongs to.
 int Library::showIdOf(const QString &type, int id)
 {
     return type == QLatin1String("show") ? id : m_db.scalar("SELECT show_id FROM items WHERE id=?", {id}).toInt();
@@ -236,7 +224,6 @@ QVariantMap Library::showRow(int id)
 
 QStringList Library::otherRoots() const
 {
-    // Read for every card list. Changes only when the folders do.
     if (m_otherRootsRead)
         return m_otherRoots;
     m_otherRoots.clear();
@@ -249,7 +236,6 @@ QStringList Library::otherRoots() const
     return m_otherRoots;
 }
 
-// Somewhere under a folder called "Movies", up to the library folder.
 bool Library::inMoviesFolder(const QString &path) const
 {
     for (QString d = QFileInfo(path).absolutePath();; d = QFileInfo(d).absolutePath()) {

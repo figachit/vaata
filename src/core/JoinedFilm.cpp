@@ -11,7 +11,7 @@
 
 namespace {
 
-// The next n bytes as they are, so a name may hold ; and ,.
+// By length, so a name may hold ; and ,.
 QString quoted(const QString &text)
 {
     return QLatin1Char('%') + QString::number(text.toUtf8().size()) + QLatin1Char('%') + text;
@@ -31,7 +31,6 @@ QList<QVariantMap> ofType(const QVariant &file, const QString &type)
     return out;
 }
 
-// How many of mpv's tracks of a type are the files' own. The ones after them are subtitle files.
 qsizetype ownTracks(const QVariantList &files, const QString &type)
 {
     qsizetype most = 0;
@@ -90,7 +89,7 @@ QVariantList tracksOf(const QVariantList &tracks, const QVariantList &files, int
         if (type != QLatin1String("video") && n <= ownTracks(files, type)) {
             const QList<QVariantMap> theirs = ofType(files.value(at), type);
             if (n > theirs.size())
-                continue; // silent in this file
+                continue;
             const QVariantMap &own = theirs.at(n - 1);
             for (auto it = own.cbegin(); it != own.cend(); ++it)
                 t[it.key()] = it.value();
@@ -109,12 +108,11 @@ bool canJoin(const QString &path)
 
 QList<Subtitles> subtitles(const QStringList &parts)
 {
-    // The folders mpv is told to look in for a single video (MpvItem, sub-file-paths). Only text formats: joined, mpv
-    // refuses the others (.sub, .idx), and with them the whole film.
+    // As MpvItem's sub-file-paths. Joined, mpv refuses .sub and .idx, and the whole film with them.
     static const QStringList folders{".", "subs", "Subs", "subtitles", "Subtitles", "Sub", "sub"};
     static const QStringList filters{"*.srt", "*.ass", "*.ssa", "*.vtt"};
     static const QRegularExpression language(QStringLiteral("^[a-zA-Z]{2,3}$"));
-    QMap<QString, QStringList> bySuffix; // ".en.srt" -> a file per part
+    QMap<QString, QStringList> bySuffix;
     for (qsizetype i = 0; i < parts.size(); ++i) {
         const QFileInfo part(parts.at(i));
         const QString base = part.completeBaseName() + QLatin1Char('.');
@@ -152,7 +150,7 @@ QString url(const QList<Part> &parts, const QList<Subtitles> &subtitles, const Q
         QString meta = QStringLiteral("!track_meta");
         if (!s.language.isEmpty())
             meta += QStringLiteral(",lang=") + quoted(s.language);
-        else // no language setting would pick it; mpv shows such a file by default beside a single video
+        else // mpv shows such a file by default beside a single video
             meta += QStringLiteral(",flags=default");
         if (!s.title.isEmpty())
             meta += QStringLiteral(",title=") + quoted(s.title);

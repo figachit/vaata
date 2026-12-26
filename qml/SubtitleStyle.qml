@@ -1,39 +1,33 @@
 import QtQuick
 import Vaata
 
-// How subtitles look, from the Subtitles settings: for the player and for a trailer's captions. It sets mpv's options
-// now and again whenever one of the settings changes.
 QtObject {
     id: root
     property MpvItem mpv
 
-    // Plain-text subtitles (SRT): the chosen font, a thin soft outline with a light shadow, and the chosen line height. Styled (ASS) subtitles keep their look.
-    //
-    // libass sizes lines by the font's own line box, which differs per font. The box is worked out from the wanted letter size, so every font shows at the same size and line height.
+    // libass sizes lines by the font's own line box, so the box is worked out from the wanted letter size.
     readonly property var fonts: ({
         dejavu: { family: "DejaVu Sans", box: 1.164 },
-        sans: { family: "sans-serif", box: 1.164 },   // whatever the system's sans is (DejaVu Sans in the Flatpak)
+        sans: { family: "sans-serif", box: 1.164 },   // the system's sans (DejaVu Sans in the Flatpak)
         inter: { family: "Inter Medium", box: 1.210 },
         serif: { family: "Liberation Serif", box: 1.107 },
         mono: { family: "DejaVu Sans Mono", box: 1.164 },
     })
-    readonly property real em: 29   // letter size at 720 lines, scaled to the picture
+    readonly property real em: 29   // letter size at 720 lines
     function apply() {
         if (!mpv) return
         let f = fonts[settings.subFont] || fonts.dejavu
         mpv.setProp("sub-font", f.family)
         mpv.setProp("sub-font-size", em * f.box)
-        // libass adds this between line boxes, in the same 720-line units,
-        // and doesn't scale it with sub-scale, so it's scaled here.
+        // libass doesn't scale this with sub-scale.
         mpv.setProp("sub-line-spacing", (settings.subLeading - f.box) * em * settings.subScale)
         mpv.setProp("sub-blur", 0.25)
         mpv.setProp("sub-border-color", "#E6000000")
         mpv.setProp("sub-shadow-color", "#80000000")
-        // No margin of its own: the Position setting is the height above the bottom edge (0 is the edge itself, also on a TV).
         mpv.setProp("sub-margin-y", 0)
         mpv.setProp("sub-scale", settings.subScale)
         mpv.setProp("sub-pos", 100 - settings.subLift)
-        // "strip" drops the file's own positions and styles, so these settings apply to every subtitle.
+        // "strip" drops the file's own positions and styles.
         mpv.setProp("sub-ass-override", settings.subStandardPlacement ? "strip" : "scale")
         mpv.setProp("sub-color", settings.subColor)
         if (settings.subBackground === 1) {

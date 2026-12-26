@@ -1,4 +1,3 @@
-"""Guards on repository configuration that GitHub would otherwise only check late."""
 import json
 import re
 import shutil
@@ -11,7 +10,6 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 
 
 def node(script):
-    """Run script with the release config loaded as `cfg` and return its JSON output."""
     result = subprocess.run([shutil.which("node"), "-e", 'const cfg = require("./release.config.cjs");' + script],
                             cwd=ROOT, capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
@@ -25,7 +23,7 @@ class RepoConfigTest(unittest.TestCase):
             self.assertNotRegex(f.read_text(), r"pull_request_target|issue_comment|workflow_run", f.name)
 
     def test_release_tools_are_locked(self):
-        # The release jobs can write to the repository: they run exactly what the lock file names, never the newest.
+        # These jobs can write to the repository, so never the newest.
         text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
         self.assertNotRegex(text, r"\bnpx\b|npm (install|i)\b")
         self.assertEqual(text.count("npm ci --ignore-scripts --prefix .github/release"), 2)
@@ -41,13 +39,12 @@ class RepoConfigTest(unittest.TestCase):
                 self.assertIn("integrity", package, name)
 
     def test_actions_are_pinned_to_commits(self):
-        # A tag can be moved to other code later. Dependabot raises the commit and the version behind it.
+        # A tag can be moved to other code later.
         for f in [*WORKFLOWS.glob("*.yml"), *(ROOT / ".github/actions").glob("*/action.yml")]:
             for action in re.findall(r"uses: +(?!\./)(.+)", f.read_text(encoding="utf-8")):
                 self.assertRegex(action, r"^[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$", f.name)
 
     def test_os_list_is_a_repo_variable(self):
-        # The app is Linux only: Ubuntu by default, more with the FULL_TEST_OS variable.
         expr = """os: ${{ fromJSON(vars.FULL_TEST_OS || '["ubuntu-latest"]') }}"""
         self.assertIn(expr, (WORKFLOWS / "full-tests.yml").read_text(encoding="utf-8"))
 
@@ -94,7 +91,7 @@ class RepoConfigTest(unittest.TestCase):
         self.assertNotRegex(text, r"(?m)^\s*BREAKING[ -]CHANGE")
 
     def test_flatpak_sources_are_pinned_to_commits(self):
-        # A tag can be moved to other code later; with a commit too, flatpak-builder refuses it.
+        # A tag can be moved to other code; with a commit too, flatpak-builder refuses it.
         sources = (ROOT / "io.github.figachit.Vaata.yml").read_text().split("- type: git\n")[1:]
         self.assertTrue(sources)
         for source in sources:

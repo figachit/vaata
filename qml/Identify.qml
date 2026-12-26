@@ -1,27 +1,24 @@
 import QtQuick
 
-// Fix a wrong or missing match: type a title (optionally ending in a year),
-// search TMDB and pick a result, or just save the typed title. Two panels: the input on the left, the results on the right.
 LibraryPage {
     id: page
     property string type: "movie"
-    property bool onlyVersion: false   // of a movie in several versions, just this file
+    property bool onlyVersion: false
     readonly property string target: onlyVersion ? "version" : type
     property int itemId: 0
     property string initialQuery: ""
     property var results: []
     property bool searching: false
-    property bool searchFailed: false   // the last search got no answer from TMDB
-    property bool searched: false        // a search has answered (for "no matches")
+    property bool searchFailed: false
+    property bool searched: false
     property string searchedFor: ""
-    // Covers still arriving: while there are any, one clock drives every cover's shimmer (see Shimmer), so they sweep together. Flat with Reduce motion.
     property int loadingCovers: 0
     property real shimmerPhase: 0
     NumberAnimation on shimmerPhase {
         running: page.visible && page.loadingCovers > 0 && !Theme.reduceMotion
         from: 0.001; to: 1; duration: Theme.dur.pulse; loops: Animation.Infinite
     }
-    // The rows. A ListModel, so a director that arrives later changes its row without resetting the list.
+    // A ListModel, so a director that arrives later doesn't reset the list.
     ListModel { id: resultModel }
     function setResults(list) {
         results = list
@@ -30,13 +27,10 @@ LibraryPage {
             resultModel.append({ tmdbId: list[i].tmdbId, title: list[i].title, year: list[i].year, overview: list[i].overview,
                                  poster: list[i].poster, rating: list[i].rating || 0, genres: list[i].genres || "", director: "" })
     }
-    // What to look for. A show can be searched as a movie: picking a result
-    // then makes its files movies (a film in parts, say).
+    // A show can be searched as a movie: its files become movies.
     property string searchAs: type === "movie" ? "movie" : "show"
     onSearchAsChanged: { setResults([]); searched = false; if (kb.text.trim() !== "") search() }
-    // Original file / folder names, in case the cleaned-up title lost something.
     readonly property list<string> origins: library.sourceNames(type, itemId)
-    // Puts one of the names in the field; searching is the Search button's.
     function useOrigin(name) {
         kb.text = name
         kb.typing = true
@@ -48,7 +42,6 @@ LibraryPage {
         return m && m[1].length > 0 ? { title: m[1].trim(), year: parseInt(m[2]) } : { title: kb.text.trim(), year: 0 }
     }
 
-    // Uses the typed text as the title (no TMDB match).
     function saveTitle() {
         if ((page.parsed.title || "").trim() === "") {
             app.toast(qsTr("Type a title first"))
@@ -58,7 +51,6 @@ LibraryPage {
         app.toast(qsTr("Title saved"))
         app.back()
     }
-    // A film only: it goes back to a plain video named after its file, in Other.
     function keepPlain() {
         library.unmatchMovie(page.itemId)
         app.toast(qsTr("Kept as a plain video"))
@@ -92,10 +84,9 @@ LibraryPage {
         }
     }
     Component.onCompleted: { kb.text = initialQuery; kb.forceActiveFocus() }
-    // An answer that comes after the page is gone is for nobody (or for the next Identify page).
+    // An answer after the page is gone is for nobody.
     Component.onDestruction: library.cancelIdentifySearch()
 
-    // What ☰ (and Enter after typing) does: look the title up online, or, with no TMDB key, just keep the typed title.
     function submit() { library.metadataOnline ? search() : saveTitle() }
     function focusType() { (page.searchAs === "movie" ? asMovie : asShow).forceActiveFocus() }
     function focusAboveField() {
@@ -104,15 +95,13 @@ LibraryPage {
     }
     function focusButtons() { (searchBtn.visible ? searchBtn : typedBtn).forceActiveFocus() }
 
-    // Two panels: what you type on the left, what TMDB found on the right.
     Column {
         id: left
         x: Theme.gutter
-        y: Theme.edgeTop   // below a TV's cropped edge
+        y: Theme.edgeTop
         width: kb.width
         spacing: Theme.gap(14)
 
-        // The title, and what to search as right beside it. A show can be searched as a movie (it may be one film in parts), and a movie as a series (episodes taken for films).
         Row {
             spacing: Theme.gap(18)
             Label {
@@ -142,10 +131,8 @@ LibraryPage {
                 }
             }
         }
-        // The file's and its folder's own names, as plain text: A puts one in the field, in case the cleaned-up title lost something.
         ListView {
             id: nameList
-            // Wider than the panel by the highlight's padding on each side, so the text lines up with the title.
             x: -Theme.pad(10)
             width: left.width + 2 * Theme.pad(10)
             height: contentHeight
@@ -165,7 +152,7 @@ LibraryPage {
                     anchors { fill: parent; leftMargin: Theme.pad(10); rightMargin: Theme.pad(10) }
                     verticalAlignment: Text.AlignVCenter
                     text: modelData
-                    textFormat: Text.PlainText   // names and text from outside, shown as they are
+                    textFormat: Text.PlainText
                     color: parent.cur ? Theme.text : Theme.textDim
                     role: "caption"
                     elide: Text.ElideMiddle
@@ -191,14 +178,12 @@ LibraryPage {
         OnScreenKeyboard {
             id: kb
             focus: true
-            wrapRight: false   // ▶ from the last key goes to the results
+            wrapRight: false
             onDone: page.submit()
             onExitUp: if (shown) field.button.forceActiveFocus(); else page.focusAboveField()
             onExitDown: page.focusButtons()
-            // Hidden keys: EntryField moves ▶ on through its buttons, and from the last one to the results. Shown: the keyboard button is above the keys, the buttons below them.
             onExitRight: if (shown && resultList.count > 0) resultList.forceActiveFocus()
         }
-        // Search, and the quieter way out: keep the typed title as it is. The buttons are as wide as the field.
         Button {
             id: searchBtn
             visible: library.metadataOnline
@@ -215,7 +200,6 @@ LibraryPage {
         Button {
             id: typedBtn
             width: left.width
-            // With no TMDB key this is the only action: lit like the main one.
             tone: library.metadataOnline ? "neutral" : "accent"
             text: qsTr("Use “%1” as title").arg(page.parsed.title)
             onActivated: page.saveTitle()
@@ -223,7 +207,6 @@ LibraryPage {
             Keys.onDownPressed: if (plainBtn.visible) plainBtn.forceActiveFocus()
             Keys.onRightPressed: if (resultList.count > 0) resultList.forceActiveFocus()
         }
-        // The way back for a wrong match: not a film at all (a home video).
         Button {
             id: plainBtn
             visible: page.type === "movie"
@@ -247,7 +230,7 @@ LibraryPage {
     Label {
         id: countText
         role: "body"
-        anchors { left: left.right; leftMargin: Theme.space(32) + Theme.px(10); top: parent.top; topMargin: Theme.edgeTop }  // the covers' left edge
+        anchors { left: left.right; leftMargin: Theme.space(32) + Theme.px(10); top: parent.top; topMargin: Theme.edgeTop }
         visible: resultList.count > 0
         text: resultList.count === 1 ? qsTr("1 result for “%1”").arg(page.searchedFor) : qsTr("%1 results for “%2”").arg(resultList.count).arg(page.searchedFor)
         color: Theme.textDim
@@ -255,7 +238,6 @@ LibraryPage {
     EdgeMask { id: resultEdges; view: resultList; vertical: true; fade: Theme.px(40) }
     FocusList {
         id: resultList
-        // Rows fade out at the edge where more is hidden, as in the panels (nothing where all fits); the current row stays clear of the fade.
         layer.enabled: resultEdges.active
         layer.effect: resultEdges.effect
         preferredHighlightBegin: resultEdges.fade
@@ -264,7 +246,6 @@ LibraryPage {
         clip: true
         spacing: Theme.pad(6)
         model: resultModel
-        // The first rows asked for their director with the search; the others do when the focus reaches them.
         onCurrentIndexChanged: if (currentIndex >= 0 && currentIndex < count) library.loadIdentifyDirector(resultModel.get(currentIndex).tmdbId)
         delegate: Rectangle {
             id: row
@@ -288,7 +269,6 @@ LibraryPage {
                 id: cover
                 x: Theme.px(10); anchors.verticalCenter: parent.verticalCenter
                 width: Theme.px(80); height: Theme.px(120)
-                // Until the picture has arrived: the shimmer. Without one, or when it failed: the icon.
                 readonly property bool pending: row.poster !== "" && !thumb.shown && thumb.status !== Image.Error
                 readonly property bool missing: row.poster === "" || thumb.status === Image.Error
                 onPendingChanged: page.loadingCovers += pending ? 1 : -1
@@ -297,7 +277,7 @@ LibraryPage {
                 Rectangle { anchors.fill: parent; radius: Theme.coverRadius; color: Theme.surfaceHi }
                 Picture {
                     id: thumb
-                    failedLook: false   // its own icon (below)
+                    failedLook: false
                     anchors.fill: parent
                     decodeWidth: width * 2
                     source: row.poster
@@ -330,7 +310,7 @@ LibraryPage {
                         id: titleText
                         width: Math.min(implicitWidth, parent.width - yearText.width - Theme.pad(8))
                         text: row.title
-                        textFormat: Text.PlainText   // names and text from outside, shown as they are
+                        textFormat: Text.PlainText
                         color: Theme.text
                         role: "body"
                         font.weight: Font.DemiBold
@@ -345,7 +325,6 @@ LibraryPage {
                         role: "body"
                     }
                 }
-                // One line of facts: the rating, genres, and the director when known.
                 Label {
                     width: parent.width
                     visible: text !== ""
@@ -365,7 +344,7 @@ LibraryPage {
                 Label {
                     width: parent.width
                     text: row.overview
-                    textFormat: Text.PlainText   // names and text from outside, shown as they are
+                    textFormat: Text.PlainText   // not saved: the library error says why
                     color: Theme.textSoft
                     role: "caption"
                     wrapMode: Text.Wrap
@@ -383,16 +362,14 @@ LibraryPage {
         const r = results[i]
         if (!r) return
         if (type !== "movie" && searchAs === "movie") {
-            // The show becomes movies matched to this film; its page is gone.
             const n = library.convertToMovies(itemId, r.tmdbId).length
-            if (n === 0) return   // not saved: the library error says why
+            if (n === 0) return
             sounds.play("success")
             app.toast(n === 1 ? qsTr("“%1” is now a movie").arg(r.title) : qsTr("“%1” split into %2 movies").arg(r.title).arg(n))
             app.backPast("show", itemId)
             return
         }
         if (type === "movie" && searchAs === "show") {
-            // The movie (and the others in its folder) become this series.
             const showId = library.convertToShow(itemId, r.tmdbId)
             if (showId <= 0) return
             sounds.play("success")
@@ -407,7 +384,6 @@ LibraryPage {
         app.back()
     }
 
-    // Waiting for TMDB: a magnifier breathes in the results panel, as the player's logo does while a file opens (opacity 1 to 0.25 and back, 1.4 s each way; held at half with Reduce motion).
     Column {
         anchors.centerIn: resultList
         visible: page.searching
@@ -440,8 +416,6 @@ LibraryPage {
         text: qsTr("Edit the title, then choose Search.")
         color: Theme.textFaint
     }
-    // A search that found nothing: say so (or that TMDB couldn't be
-    // reached), instead of the same prompt as before searching.
     EmptyState {
         anchors.centerIn: resultList
         width: Math.min(resultList.width, Theme.px(460))

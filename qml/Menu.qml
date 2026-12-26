@@ -1,10 +1,6 @@
 import QtQuick
 import QtQuick.Templates as T
 
-// A short list of actions that pops out under the control that opened it (above, when there is no room): `items` are
-// [{text, action, danger, checked}]. ▲ ▼ move, A or Enter pick, Space picks once on release, B or Escape close; a click
-// picks. Picking says `picked(action)` and calls the action when it is a function. On close the focus goes back to
-// what had it, so the controller carries on from the opener.
 T.Popup {
     id: root
     property var items: []
@@ -32,7 +28,7 @@ T.Popup {
     focus: true
     closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutside
     padding: Theme.pad(6)
-    // As wide as the longest item (measured bold, as a checked one is drawn), at least the anchor, in whole even pixels.
+    // Measured bold, as a checked one is drawn.
     property Item measure: Item {
         visible: false
         Repeater { id: measured; model: root.items; Label { required property var modelData; text: String(modelData.text); font.weight: Font.DemiBold } }
@@ -44,7 +40,6 @@ T.Popup {
     }
     width: Theme.even(Math.max(anchor ? anchor.width : 0, widest + 2 * Theme.pad(14) + Theme.px(28) + 2 * padding))
     height: list.contentHeight + 2 * padding
-    // Under the anchor, left edges level; above it when the list would pass the window's bottom edge.
     function place() {
         if (!anchor || !parent) return
         const a = anchor.mapToItem(parent, 0, 0)
@@ -111,7 +106,7 @@ T.Popup {
                 }
             }
         }
-        // The list takes every key while it is open: nothing leaks to the page under it.
+        // The list takes every key: nothing leaks to the page under it.
         Keys.onPressed: (e) => {
             e.accepted = true
             switch (e.key) {

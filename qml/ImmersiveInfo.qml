@@ -1,15 +1,12 @@
 import QtQuick
 
-// The immersive list's text above its row: the focused tile's title (or
-// logo) and facts, or on the Browse all tile what it opens.
 Item {
     id: info
-    property var page            // Home: counts, focusedCard, infoCard, infoIn, onBrowseAll
+    property var page
     property ListView featuredRow
-    property bool swapping: false   // the words are being swapped for a new tile's
+    property bool swapping: false
     height: Math.max(browseAll.implicitHeight, titleInfo.implicitHeight)
 
-    // Browse all: what the tile opens.
     Column {
         id: browseAll
         anchors.bottom: parent.bottom
@@ -36,9 +33,6 @@ Item {
         }
     }
 
-    // Title info for the focused tile. It changes when the new
-    // backdrop arrives, not when focus moves: the old words fade out
-    // quickly, the new ones rise in with the picture.
     Column {
         id: titleInfo
         anchors.bottom: parent.bottom
@@ -64,8 +58,6 @@ Item {
                 const first = c.type === "episode" ? c.code + " · " + c.episodeTitle : (c.runtimeText || "")
                 return Theme.metaLine(first, c.rating, c.genres)
             }
-            // Plain text colour; the accent is kept for the rating
-            // (and for actions and progress elsewhere).
             textFormat: Text.StyledText
             elide: Text.ElideRight
         }

@@ -5,7 +5,6 @@
 
 #include "SteamArtwork.h"
 
-// Artwork in Steam's folder follows the build, unless the user put their own there.
 class TstSteamArtwork : public QObject {
     Q_OBJECT
 
@@ -29,8 +28,8 @@ private slots:
         QSettings s(tmp.path() + "/s.conf", QSettings::IniFormat);
         const QString dest = tmp.path() + "/1_hero.png";
         QVERIFY(SteamArtwork::syncFile(dest, "v1", s));
-        QVERIFY(!SteamArtwork::syncFile(dest, "v1", s)); // already current
-        QVERIFY(SteamArtwork::syncFile(dest, "v2", s)); // a new build
+        QVERIFY(!SteamArtwork::syncFile(dest, "v1", s));
+        QVERIFY(SteamArtwork::syncFile(dest, "v2", s));
         QCOMPARE(read(dest), QByteArray("v2"));
     }
 

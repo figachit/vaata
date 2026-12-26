@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// One key of the on-screen keyboard, in every state: rest, hover (the real pointer only), pressed, focused (the key the
-// D-pad is on), and "on" (Shift while it is active), which sits on top of the others.
 TestCase {
     id: tc
     name: "KeyCap"
@@ -53,7 +51,7 @@ TestCase {
         const k = createTemporaryObject(keyComp, tc)
         app.hoverAll = false
         mouseMove(k, 50, 30)
-        compare(k.look, "rest")   // Qt's hover alone is not enough: a tap on the Deck leaves it on
+        compare(k.look, "rest")   // a tap on the Deck leaves Qt's hover on
         mouseMove(other, 2, 2)
         app.hoverAll = true
         mouseMove(k, 50, 30)

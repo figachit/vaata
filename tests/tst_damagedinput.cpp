@@ -1,5 +1,4 @@
-// What comes from outside (file names, .nfo files, the answers of OpenSubtitles) may be cut short or damaged. The parsers
-// must neither crash nor hang on it: CI runs this under ASan and UBSan. Seeded, so a failure repeats.
+// Seeded, so a failure repeats.
 #include <QFile>
 #include <QRandomGenerator>
 #include <QTemporaryDir>
@@ -11,7 +10,7 @@
 #include "subs/OpenSubtitlesClient.h"
 
 namespace {
-constexpr int kDamaged = 5000; // damaged copies of each sample
+constexpr int kDamaged = 5000;
 
 const QByteArray kNfo = R"(<?xml version="1.0" encoding="UTF-8"?>
 <movie><title>Heat &amp;
@@ -33,14 +32,12 @@ QByteArray damaged(QByteArray bytes, QRandomGenerator &rng)
         case 0: bytes[at] = char(rng.bounded(256)); break;
         case 1: bytes.remove(at, rng.bounded(1, 9)); break;
         case 2: bytes.insert(at, pieces.at(rng.bounded(int(pieces.size())))); break;
-        default: // a part twice
-            bytes.insert(at, bytes.mid(rng.bounded(int(bytes.size())), 20));
+        default: bytes.insert(at, bytes.mid(rng.bounded(int(bytes.size())), 20));
         }
     }
     return bytes;
 }
 
-// Every cut of the sample, then damaged copies of it.
 template <typename Check> void tryAll(const QByteArray &sample, Check check)
 {
     for (int end = 0; end <= sample.size(); ++end)
@@ -87,7 +84,7 @@ private slots:
 
     void subtitleAnswers()
     {
-        QCOMPARE(OpenSubtitlesClient::parseResults(kSubtitles).size(), 1); // the sample itself is good
+        QCOMPARE(OpenSubtitlesClient::parseResults(kSubtitles).size(), 1);
         tryAll(kSubtitles, [](const QByteArray &bytes) {
             const QVariantList found = OpenSubtitlesClient::parseResults(bytes);
             for (const QVariant &v : found)
@@ -95,12 +92,11 @@ private slots:
         });
     }
 
-    // A video's sound for the intro finder: a short WAV, cut and damaged. Fewer copies than the text samples, as each
-    // one is opened and decoded by FFmpeg.
+    // Fewer copies: FFmpeg opens and decodes each one.
     void soundFiles()
     {
         QByteArray samples;
-        for (int i = 0; i < 4000; ++i) // half a second at 8 kHz, a falling saw
+        for (int i = 0; i < 4000; ++i)
             samples.append(char(i & 0xff)).append(char((i >> 3) & 0x7f));
         auto le = [](quint32 v, int bytes) {
             QByteArray b;

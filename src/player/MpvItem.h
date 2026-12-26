@@ -8,9 +8,6 @@
 struct mpv_handle;
 struct mpv_render_context;
 
-// Video surface backed by libmpv's OpenGL render API. Common properties are
-// observed and exposed as Qt properties; everything else goes through
-// setProp/command.
 class MpvItem : public QQuickFramebufferObject {
     Q_OBJECT
     QML_ELEMENT
@@ -18,12 +15,9 @@ class MpvItem : public QQuickFramebufferObject {
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(bool buffering READ buffering NOTIFY bufferingChanged)
-    // True from a seek until playback can go on at the new spot.
     Q_PROPERTY(bool seeking READ seeking NOTIFY seekingChanged)
     Q_PROPERTY(bool eof READ eof NOTIFY eofChanged)
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY tracksChanged)
-    // A film split over files, joined: each file's own tracks (empty when they are alike) and which file plays, so that
-    // `tracks` names what is heard now.
     Q_PROPERTY(QVariantList fileTracks MEMBER m_fileTracks WRITE setFileTracks NOTIFY tracksChanged)
     Q_PROPERTY(int fileIndex MEMBER m_fileIndex WRITE setFileIndex NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
@@ -56,7 +50,6 @@ public:
     double subDelay() const { return m_subDelay; }
     double speed() const { return m_speed; }
 
-    // Starts playback; `start` in seconds (0 = beginning).
     Q_INVOKABLE void loadFile(const QString &path, double start);
     Q_INVOKABLE void command(const QVariantList &args);
     Q_INVOKABLE void setProp(const QString &name, const QVariant &value);
@@ -64,13 +57,12 @@ public:
     Q_INVOKABLE void togglePause() { setPaused(!m_paused); }
     Q_INVOKABLE void stop();
 
-    // "eng" / "en" -> "English"
     Q_INVOKABLE static QString languageName(const QString &code);
     Q_INVOKABLE static QString trackName(const QString &lang, const QString &title);
 
     mpv_handle *handle() const { return m_mpv; }
     mpv_render_context *renderContext() const { return m_gl; }
-    // Called on the render thread once the OpenGL render context exists.
+    // On the render thread.
     void setRenderContext(mpv_render_context *ctx);
 
 signals:
@@ -109,8 +101,7 @@ private:
     double m_pendingStart = 0;
 
     double m_position = 0;
-    // time-pos comes with every frame; QML hears about it a few times a
-    // second (and at once after a jump), which is plenty for the controls.
+    // time-pos comes with every frame; a few times a second is enough.
     double m_emittedPosition = -1;
     QElapsedTimer m_positionClock;
     double m_duration = 0;
@@ -118,7 +109,7 @@ private:
     bool m_buffering = false;
     bool m_seeking = false;
     bool m_eof = false;
-    bool m_loaded = false; // the file's tracks are picked: from file-loaded until the next file starts or this one ends
+    bool m_loaded = false;
     QVariantList m_tracks;
     QVariantList m_fileTracks;
     int m_fileIndex = 0;

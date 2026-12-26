@@ -8,7 +8,7 @@
 
 namespace {
 
-// Where the old app kept things inside its folder (Qt's standard paths for organization "kinazala", application "Kinazala").
+// Qt's paths for organization "kinazala", application "Kinazala".
 constexpr QLatin1StringView kOldId("org.kinazala.Kinazala");
 constexpr QLatin1StringView kOldData("/data/kinazala/Kinazala");
 constexpr QLatin1StringView kOldCache("/cache/kinazala/Kinazala");
@@ -31,7 +31,7 @@ bool copyTree(const QString &from, const QString &to)
     return ok;
 }
 
-// The library stores the cached pictures by absolute path, inside the old cache: point them into the new one.
+// The library stores absolute picture paths.
 void repoint(Database &db, const QString &oldCache, const QString &newCache)
 {
     const QVariantList tables = db.rows("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
@@ -71,7 +71,6 @@ bool run(const QString &oldRoot, const QString &dataDir, const QString &cacheDir
     if (QFile::exists(dataDir + '/' + kLibrary) || !QFile::exists(oldData + '/' + kLibrary))
         return false;
 
-    // Pictures first (the library names them), then the library in a side folder, so it shows up in dataDir only whole.
     copyTree(oldRoot + kOldCache, cacheDir);
     const QString part = dataDir + QStringLiteral("/.migrating");
     QDir(part).removeRecursively();

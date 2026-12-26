@@ -1,4 +1,3 @@
-"""scripts/affected_cpp.py: a changed header reaches the .cpp files that include it, through other headers too."""
 import importlib.util
 import tempfile
 import unittest
@@ -14,7 +13,7 @@ class AffectedCppTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             (root / "a.h").write_text("")
-            (root / "b.h").write_text('#include "core/a.h"\n')  # a path form: matched by file name
+            (root / "b.h").write_text('#include "core/a.h"\n')
             (root / "uses_b.cpp").write_text('#include "b.h"\n')
             (root / "uses_a.cpp").write_text('#include "a.h"\n')
             (root / "alone.cpp").write_text('#include <vector>\n#include "other.h"\n')

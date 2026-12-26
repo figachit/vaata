@@ -17,10 +17,9 @@
 #include "input/TouchpadGlide.h"
 
 namespace {
-// A window that records the key events KeyInjector posts to it.
 class KeyLog : public QWindow {
 public:
-    QList<QPair<int, bool>> events; // key, pressed (auto-repeats included)
+    QList<QPair<int, bool>> events;
     int repeats = 0;
 
 protected:
@@ -32,15 +31,13 @@ protected:
     void keyReleaseEvent(QKeyEvent *e) override { events.append({e->key(), false}); }
 };
 
-// A window with a long list that keeps its current row in range, and touchpad scrolls sent to it as the system sends
-// them: begin, moves 10 ms apart, end.
 class ScrollView {
 public:
     QQuickWindow window;
     QQuickItem *list = nullptr;
     quint64 clock = 1000;
 
-    // The list is made without an owner (the window only shows it), so it is deleted here, before the engine goes.
+    // Made without an owner, so deleted before the engine goes.
     ~ScrollView() { delete list; }
 
     bool open()
@@ -83,8 +80,6 @@ private:
 };
 } // namespace
 
-// Controller and remote input turned into keys: the mappings, and
-// KeyInjector's holders, repeat and duplicate filter.
 class TstInput : public QObject {
     Q_OBJECT
     KeyLog *m_win = nullptr;
@@ -97,7 +92,7 @@ class TstInput : public QObject {
     }
 
 private slots:
-    // The TV says it is going off, to everyone (0x0f) or to us alone. An amplifier (5) doing so is not the TV.
+    // 0x0f: everyone. 5: an amplifier, not the TV.
     void tvTurnedOff()
     {
         KeyInjector keys;
@@ -146,10 +141,9 @@ private slots:
     {
         using namespace InputMapping;
         QCOMPARE(stickKey(0, 0, Qt::Key_Left, Qt::Key_Right), 0);
-        QCOMPARE(stickKey(kStickThreshold, 0, Qt::Key_Left, Qt::Key_Right), 0); // must pass it
+        QCOMPARE(stickKey(kStickThreshold, 0, Qt::Key_Left, Qt::Key_Right), 0);
         QCOMPARE(stickKey(kStickThreshold + 1, 0, Qt::Key_Left, Qt::Key_Right), int(Qt::Key_Right));
         QCOMPARE(stickKey(-kStickThreshold - 1, 0, Qt::Key_Left, Qt::Key_Right), int(Qt::Key_Left));
-        // Held: stays down until the smaller release threshold.
         QCOMPARE(stickKey(kStickRelease + 1, Qt::Key_Right, Qt::Key_Left, Qt::Key_Right), int(Qt::Key_Right));
         QCOMPARE(stickKey(kStickRelease, Qt::Key_Right, Qt::Key_Left, Qt::Key_Right), 0);
         QCOMPARE(triggerKey(kTriggerThreshold, Qt::Key_AudioForward), 0);
@@ -166,7 +160,6 @@ private slots:
         QVERIFY2(qAbs(v.y() + 2000) < 200, qPrintable(QString::number(v.y())));
     }
 
-    // Fingers resting before they lift, or barely moving: no glide.
     void glideNeedsMotion()
     {
         GlideSpeed speed;
@@ -188,7 +181,6 @@ private slots:
         QCOMPARE(speed.at(1085), QPointF(8000, -8000));
     }
 
-    // Qt stops a touchpad scroll dead when the fingers lift; the view must go on, slow down, and stay where it stops.
     void touchpadScrollGlides()
     {
         TouchpadGlide glide;
@@ -219,7 +211,6 @@ private slots:
         QCOMPARE(view.y(), lifted);
     }
 
-    // A system that glides by itself keeps doing so alone.
     void systemMomentumIsLeftAlone()
     {
         TouchpadGlide glide;
@@ -260,7 +251,6 @@ private slots:
         }
     }
 
-    // Clicking a gliding view catches it, as without the glide: it opens nothing.
     void clickThatStopsTheGlideOpensNothing()
     {
         TouchpadGlide glide;
@@ -274,7 +264,6 @@ private slots:
         QCOMPARE(view.list->property("clicks").toInt(), 0);
     }
 
-    // The end of a scroll may come twice, the second after the glide has started.
     void lateSecondEndKeepsTheGlide()
     {
         TouchpadGlide glide;
@@ -288,10 +277,6 @@ private slots:
         QVERIFY2(view.y() > then + 50, qPrintable(QString::number(view.y() - then)));
     }
 
-    // The pointer, read from the window's events before any item sees them, so it works under a dialog too: any move,
-    // click or touch marks the mouse in use and says where the pointer is; a right click or the mouse's Back button is B.
-    // The cursor hides at rest as an application override, not as an item over the window: an item there takes the hover
-    // from everything under it (grid covers, tabs, season tabs).
     void cursorHidesAndComesBack()
     {
         QVERIFY(!QGuiApplication::overrideCursor());
@@ -313,7 +298,6 @@ private slots:
         QMouseEvent move(QEvent::MouseMove, QPointF(30, 40), QPointF(30, 40), Qt::NoButton, Qt::NoButton, Qt::NoModifier);
         QCoreApplication::sendEvent(m_win, &move);
         QCOMPARE(m_keys->mouseActive(), true);
-        // Main.qml shows the cursor and tracks hover from this.
         QCOMPARE(moved.size(), 1);
         QCOMPARE(moved.first().first().toPointF(), QPointF(30, 40));
 
@@ -331,14 +315,11 @@ private slots:
                  (QList<QPair<int, bool>>{
                      {Qt::Key_Escape, true}, {Qt::Key_Escape, false}, {Qt::Key_Escape, true}, {Qt::Key_Escape, false}}));
 
-        // A key brings the keyboard back.
         m_keys->press(Qt::Key_Down, false, "gamepad", "pad");
         m_keys->release(Qt::Key_Down, "pad");
         QCOMPARE(m_keys->mouseActive(), false);
     }
 
-    // A Space no item took goes on as Enter: its press, its repeats and its release. A release whose press an item took
-    // stays a Space.
     void spaceGoesOnAsEnter()
     {
         m_keys->spaceAsEnter(false, false);
@@ -364,12 +345,11 @@ private slots:
 
     void twoHoldersOneKey()
     {
-        // The D-pad and the stick both on Up: one press, released when both let go.
         m_keys->press(Qt::Key_Up, false, "gamepad", "pad");
         m_keys->press(Qt::Key_Up, false, "gamepad", "stick");
         m_keys->release(Qt::Key_Up, "pad");
         QCOMPARE(drain(), (QList<QPair<int, bool>>{{Qt::Key_Up, true}}));
-        m_keys->release(Qt::Key_Up, "pad"); // not held by pad any more: nothing
+        m_keys->release(Qt::Key_Up, "pad");
         QCOMPARE(drain(), (QList<QPair<int, bool>>{}));
         m_keys->release(Qt::Key_Up, "stick");
         QCOMPARE(drain(), (QList<QPair<int, bool>>{{Qt::Key_Up, false}}));
@@ -377,7 +357,6 @@ private slots:
 
     void releaseAllOnlyOwnKeys()
     {
-        // The remote going away leaves the gamepad's key held.
         m_keys->press(Qt::Key_Down, false, "gamepad", "pad");
         m_keys->press(Qt::Key_Return, false, "remote", "remote");
         drain();
@@ -395,13 +374,11 @@ private slots:
         drain();
         const int after = m_win->repeats;
         QTest::qWait(300);
-        QCOMPARE(m_win->repeats, after); // no repeat after the release
+        QCOMPARE(m_win->repeats, after);
     }
 
     void keyboardDuplicateDropped()
     {
-        // Steam's desktop layout: the keyboard key arrives first, then the
-        // same button through the controller; only one press goes through.
         QKeyEvent real(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier, 9, 0, 0);
         QCoreApplication::sendEvent(m_win, &real);
         m_keys->press(Qt::Key_Escape, false, "gamepad", "pad");
@@ -413,7 +390,6 @@ private slots:
 
     void keyboardRepeatWithoutFlagIsMarked()
     {
-        // Some keyboards (Steam's) send a held key's repeats as plain presses: they must reach the items as repeats.
         QKeyEvent first(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
         QKeyEvent again(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
         QCoreApplication::sendEvent(m_win, &first);
@@ -425,7 +401,6 @@ private slots:
         m_win->repeats = 0;
     }
 
-    // The input that ends the screensaver does nothing else: not its repeats, nor the same press through Steam's keyboard.
     void screenSaverTakesTheFirstPress()
     {
         QSignalSpy pressed(m_keys, &KeyInjector::keyPressed);
@@ -433,7 +408,7 @@ private slots:
         m_keys->setAsleep(true);
         QKeyEvent held(QEvent::KeyPress, Qt::Key_Down, Qt::NoModifier, 116, 0, 0, QString(), true);
         QCoreApplication::sendEvent(m_win, &held);
-        QVERIFY(m_keys->asleep()); // down since before it came up
+        QVERIFY(m_keys->asleep());
         m_keys->press(Qt::Key_Return, false, "gamepad", "pad");
         QCOMPARE(drain(), none);
         QVERIFY(!m_keys->asleep());
@@ -445,7 +420,7 @@ private slots:
         QCoreApplication::sendEvent(m_win, &twinUp);
         drain();
         const qsizetype before = pressed.count();
-        m_keys->press(Qt::Key_Down, false, "gamepad", "pad"); // the next one acts again
+        m_keys->press(Qt::Key_Down, false, "gamepad", "pad");
         QCOMPARE(drain(), (QList<QPair<int, bool>>{{Qt::Key_Down, true}}));
         QCOMPARE(pressed.count(), before + 1);
         m_keys->release(Qt::Key_Down, "pad");
@@ -458,15 +433,14 @@ private slots:
         QCoreApplication::sendEvent(m_win, &first);
         drain();
         m_win->repeats = 0;
-        m_keys->consumeHeld(); // the hold did its action
+        m_keys->consumeHeld();
         QKeyEvent rep(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), true);
         QCoreApplication::sendEvent(m_win, &rep);
         QKeyEvent rep2(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
         QCoreApplication::sendEvent(m_win, &rep2);
-        QCOMPARE(drain(), (QList<QPair<int, bool>>{})); // nothing reaches the items
+        QCOMPARE(drain(), (QList<QPair<int, bool>>{}));
         QKeyEvent up(QEvent::KeyRelease, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
         QCoreApplication::sendEvent(m_win, &up);
-        // After the release the key is its own again.
         QKeyEvent again(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, 65, 0, 0, QStringLiteral(" "), false);
         QCoreApplication::sendEvent(m_win, &again);
         QVERIFY(!drain().isEmpty());
@@ -475,7 +449,7 @@ private slots:
         m_win->repeats = 0;
     }
 
-    // loop ... repeat <n>: a step nobody knows is logged, so each time it runs shows.
+    // An unknown step is logged each time it runs.
     void scriptRepeatsItsLoop()
     {
         QTest::failOnWarning();

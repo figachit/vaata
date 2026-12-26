@@ -6,23 +6,17 @@ build-dir/
 *.user
 .flatpak-build/
 build-lint/
-# made by scripts/make-test-library.py
 testdata/
 
-# secrets (repo-standard): the whole .env family, only an example file may be committed
 .env
 .env.*
 !.env.example
 
-# Local working specs and plans, and the setup screenshots scripts/setup-shots.sh makes.
 docs/superpowers/
 docs/setup-screens/
 
-# Release builds (scripts/build.sh) and the version semantic-release computes in CI.
 dist/
 .release-version
-# The Flatpak manifest with the release version, written by build.sh.
 .flatpak-version.yml
 __pycache__/
-# The release tools (.github/release), installed in CI.
 node_modules/

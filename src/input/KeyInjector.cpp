@@ -29,8 +29,7 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
         return QObject::eventFilter(obj, event);
     auto *ke = static_cast<QKeyEvent *>(event);
     if (m_asleep && event->type() == QEvent::KeyPress && obj->isWindowType()) {
-        // A key that was already down when it came up doesn't end it. The press is spent, with its repeats and with the
-        // same press read again through Steam's keyboard.
+        // A key already held doesn't end it. The press that does is spent, with its repeats and Steam's copy of it.
         if (!ke->isAutoRepeat()) {
             m_swallow.insert(ke->key(), m_clock.elapsed());
             setAsleep(false);
@@ -39,11 +38,10 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     }
     if (event->type() == QEvent::KeyPress && !ke->isAutoRepeat() && obj->isWindowType())
         emit keyPressed(ke->key());
-    // Our synthetic events carry no native scan code; real keyboards do.
+    // Only real keyboards send a scan code.
     if (ke->nativeScanCode() == 0)
         return QObject::eventFilter(obj, event);
-    // Decide once, when the event reaches the window; a swallowed event never
-    // gets forwarded to the items.
+    // Decided at the window, so a swallowed event never reaches the items.
     if (!obj->isWindowType())
         return QObject::eventFilter(obj, event);
 
@@ -51,7 +49,7 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
     if (event->type() == QEvent::KeyRelease) {
         if (!ke->isAutoRepeat()) {
             m_realDown.remove(key);
-            m_swallow.remove(key); // (the release itself goes on)
+            m_swallow.remove(key);
         }
         return !ke->isAutoRepeat() ? m_droppedReal.remove(key) : m_droppedReal.contains(key);
     }
@@ -60,13 +58,11 @@ bool KeyInjector::eventFilter(QObject *obj, QEvent *event)
         return true;
     if (ke->isAutoRepeat())
         return m_droppedReal.contains(key);
-    // A press of a key that is still down is a repeat, even where the platform does not say so (Steam's keyboard):
-    // pass it on flagged, so a held Space or Enter acts once. (A release is always seen within a second or so; a longer
-    // gap means one was lost.)
+    // Steam's keyboard doesn't mark repeats. A longer gap means a lost release.
     if (m_realDown.contains(key) && now - m_realDown.value(key) < kStaleDownMs) {
         m_realDown.insert(key, now);
         if (m_droppedReal.contains(key))
-            return true; // (the gamepad's own repeat timer is the one that counts)
+            return true;
         QCoreApplication::postEvent(obj, new QKeyEvent(QEvent::KeyPress, key, ke->modifiers(), ke->text(), true, ke->count()));
         return true;
     }
@@ -88,7 +84,6 @@ void KeyInjector::setAsleep(bool asleep)
     emit asleepChanged();
 }
 
-// True when the event was a pointer event (it is never swallowed: the items still get it).
 void KeyInjector::hideCursor(bool hide)
 {
     if (hide == m_cursorHidden)
@@ -105,7 +100,7 @@ bool KeyInjector::pointerEvent(QEvent *event)
     switch (event->type()) {
     case QEvent::MouseMove: {
         const QPointF p = static_cast<QMouseEvent *>(event)->scenePosition();
-        // Qt also sends moves when content slides under a resting cursor: only real movement counts.
+        // Qt also sends moves when content slides under a resting cursor.
         if (qAbs(p.x() - m_lastPointer.x()) + qAbs(p.y() - m_lastPointer.y()) < 3)
             return true;
         m_lastPointer = p;
@@ -156,7 +151,7 @@ void KeyInjector::setInputMode(const QString &mode)
     }
 }
 
-// True for a press of a spent key; each one keeps it spent a little longer (a lost release must not leave it spent).
+// Not forever: a release can get lost.
 bool KeyInjector::swallowed(int key)
 {
     auto it = m_swallow.find(key);
@@ -218,11 +213,10 @@ void KeyInjector::press(int key, bool repeatable, const QString &mode, const QSt
 {
     m_holders[key].insert(holder);
     if (m_repeat.contains(key))
-        return; // already down: one more holder
+        return;
     const qint64 now = m_clock.elapsed();
     if (now - m_lastReal.value(key, -kDuplicateWindowMs - 1) <= kDuplicateWindowMs) {
-        // The keyboard path already delivered this press (Steam desktop layout).
-        // Track it as held without sending, so the release is swallowed too.
+        // The keyboard already sent this press (Steam desktop layout).
         m_repeat.insert(key, nullptr);
         m_silent.insert(key);
         return;
@@ -250,13 +244,13 @@ void KeyInjector::release(int key, const QString &holder)
     if (holders == m_holders.end() || !holders->remove(holder))
         return;
     if (!holders->isEmpty())
-        return; // someone else still holds it
+        return;
     m_holders.remove(key);
     m_swallow.remove(key);
     if (!m_repeat.contains(key))
         return;
     if (QTimer *t = m_repeat.take(key)) {
-        t->stop(); // no repeat after the release
+        t->stop();
         t->deleteLater();
     }
     if (m_silent.remove(key))
@@ -275,7 +269,7 @@ void KeyInjector::spaceAsEnter(bool press, bool autoRepeat)
 {
     if (!press && !m_spaceAsEnter)
         return;
-    // A held key's repeats come as release and press pairs: only the real release ends it.
+    // Repeats come as release and press pairs.
     if (press || !autoRepeat)
         m_spaceAsEnter = press;
     send(Qt::Key_Return, press, autoRepeat);

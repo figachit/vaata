@@ -1,21 +1,14 @@
 import QtQuick
 import QtQuick.Templates as T
 
-// The base of the modal dialogs, on Qt Quick Controls' popup: it sits above every page, takes the input while open,
-// and tells a screen reader it is a dialog. It fades in with its card settling from slightly small, and closes faster.
-// The backdrop takes every click and wheel outside the card (a click: dismissed()). Content goes in the card.
-//
-// A popup is not an item, so a dialog cannot put Keys on itself: its keys come as keyPressed(event), from Keys.onPressed
-// on the content (Qt runs a key's own handler, such as Keys.onEscapePressed, before onPressed; a dialog that had one
-// handles that key first in keyPressed). B and Escape are each dialog's: closing does not happen by itself.
+// A popup is no Item, so it can't have Keys: they come as keyPressed(event) from the content.
 T.Popup {
     id: modal
     property bool shown: false
-    property color backdrop: Theme.scrim     // Theme.dimVideo over the video
+    property color backdrop: Theme.scrim
     property real cardWidth: Theme.px(420)
     property real cardHeight: Theme.px(240)
-    property string accessibleName           // what a screen reader calls the dialog (its title)
-    // The same room inside every dialog's card, and the same rhythm between its parts (title, text, buttons).
+    property string accessibleName
     readonly property int inset: Theme.space(32)
     readonly property int section: Theme.gap(20)
     default property alias content: card.data
@@ -36,10 +29,9 @@ T.Popup {
     background: null
     // Takes no input while it fades out.
     enabled: shown
-    // `shown` is followed one turn later: closed and opened again in the same breath (a dialog whose choice shows
-    // another set of choices) it never closes, and the card just settles with the new content.
+    // One turn later: closed and opened again at once, it never closes.
     property bool live: false
-    // Another modal is taking this one's place (or this one is taking another's): no fade, so the backdrop stays up.
+    // No fade, so the backdrop stays up.
     property bool handoff: false
     visible: live
     onShownChanged: {
@@ -59,12 +51,11 @@ T.Popup {
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: modal.handoff ? 0 : Theme.dur.exit } }
 
     contentItem: FocusScope {
-        // Focus given to the popup itself (Go to time) lands here, so the dialog's keys arrive.
+        // Focus given to the popup itself lands here.
         focus: true
         Accessible.role: Accessible.Dialog
         Accessible.name: modal.accessibleName
-        // A key the dialog did not take is a missed key, as on a page (its sound, and hints after a few): a popup's
-        // keys do not pass through the app's own scope. Space, as there, goes on as Enter.
+        // A popup's keys don't pass through the app's own scope.
         Keys.onReleased: (e) => {
             if (e.key !== Qt.Key_Space) return
             keyInjector.spaceAsEnter(false, e.isAutoRepeat)
@@ -95,7 +86,6 @@ T.Popup {
             color: Theme.surface
             scale: cardSpring.value
             Spring { id: cardSpring; target: modal.shown ? 1 : 0.96; stiffness: Theme.spatial.stiffness; damping: Theme.spatial.damping }
-            // Clicks on the card do not dismiss.
             MouseArea { anchors.fill: parent; onWheel: (w) => w.accepted = true }
         }
     }

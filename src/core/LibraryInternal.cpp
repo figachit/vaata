@@ -31,8 +31,8 @@ QString fileUrl(const QString &path)
     if (path.isEmpty())
         return {};
     QString url = QUrl::fromLocalFile(path).toString();
-    // The file's time in the address: a picture replaced under the same name is a new address, so it is read again
-    // rather than the old one shown from memory (Qt's image cache, ArtKeeper). Qt Quick ignores the query when reading.
+    // A picture replaced under the same name needs a new address, or the cached one shows. Qt ignores the query when
+    // reading.
     if (const QDateTime t = QFileInfo(path).lastModified(); t.isValid())
         url += QStringLiteral("?v=") + QString::number(t.toMSecsSinceEpoch());
     return url;
@@ -75,7 +75,7 @@ QString mountParent(const QString &path, const QStringList &bases)
         QString up = QDir::cleanPath(path);
         if (!up.startsWith(base + QLatin1Char('/')))
             continue;
-        // (By name: QDir::cdUp() fails on a folder that is not there.)
+        // QDir::cdUp() fails on a folder that is not there.
         while (up.size() > base.size()) {
             up = QFileInfo(up).path();
             if (QFileInfo(up).isDir())
@@ -113,7 +113,6 @@ QString frameUrl(const QVariantMap &r)
     return fileUrl(frame == QLatin1String("-") ? QString() : frame);
 }
 
-// No frame taken yet, and none ruled out ("-"): one can still come.
 bool frameWanted(const QVariantMap &r)
 {
     return !r.isEmpty() && r.value("frame").toString().isEmpty();
@@ -153,7 +152,7 @@ QPair<QJsonObject, int> bestMatch(const QJsonArray &results, const QString &titl
     }
     if (bestScore >= MatchScore::kAccept || year <= 0)
         return {best, bestScore};
-    // "Borat (2006)": the title without its subtitle, taken when exactly one title of that very year has it.
+    // "Borat (2006)": TMDB's title has a subtitle.
     QJsonObject only;
     for (const auto &v : results) {
         const QJsonObject r = v.toObject();
@@ -197,7 +196,6 @@ bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
     if ((show == QLatin1String("unwatched") && watched) || (show == QLatin1String("watched") && !watched)
         || (show == QLatin1String("favorites") && !c.value("favorite").toBool()))
         return false;
-    // Several picks in a list: any of them passes; both lists must pass.
     const QStringList genres = opts.value("genres").toStringList();
     if (!genres.isEmpty()) {
         const QStringList have = c.value("genres").toString().split(", ");
@@ -226,16 +224,13 @@ void sortCards(QVariantList &cards, const QString &sort, bool reverse)
         qint64 value = 0;
         if (sort == "year") {
             const int y = c.value("year").toInt();
-            // Newest first, unknown last.
             value = y == 0 ? std::numeric_limits<qint64>::max() : -y;
         } else if (sort == "added") {
             value = -c.value("addedAt").toLongLong();
         } else if (sort == "unwatched") {
-            // in progress, then not started, then watched
             value = c.value("watched").toBool() ? 2 : c.value("progress").toDouble() > 0 ? 0 : 1;
         } else if (sort == "runtime") {
             const int m = c.value("runtimeMin").toInt();
-            // Shortest first, unknown last.
             value = m == 0 ? std::numeric_limits<qint64>::max() : m;
         }
         keys.append({value, c.value("sortTitle").toString()});
@@ -268,7 +263,7 @@ QString bestLogo(const QJsonObject &details, const QString &lang)
 {
     QString logo;
     int logoRank = 3;
-    // Named const arrays: looping over a temporary would detach (copy) it.
+    // Named const: looping over a temporary would detach it.
     const QJsonArray logos = details.value("images").toObject().value("logos").toArray();
     for (const auto &v : logos) {
         const QJsonObject o = v.toObject();

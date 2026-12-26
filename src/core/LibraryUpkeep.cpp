@@ -1,5 +1,3 @@
-// Keeps downloaded data whole and fresh: missing artwork is fetched again, details are refreshed now and then, unused files are removed.
-
 #include "Library.h"
 
 #include "LibraryInternal.h"
@@ -21,11 +19,11 @@ using namespace LibraryInternal;
 namespace {
 
 constexpr qint64 kDay = 24 * 3600;
-constexpr qint64 kRefreshAfter = 30 * kDay; // details and artwork of a title
-constexpr qint64 kRefreshOngoing = 7 * kDay; // a show still airing: new episodes, stills
+constexpr qint64 kRefreshAfter = 30 * kDay;
+constexpr qint64 kRefreshOngoing = 7 * kDay;
 constexpr qint64 kKeepYoungFiles = 10 * 60; // an image may be on disk before its row points to it
-constexpr qint64 kPreviewDays = 2; // artwork picker thumbnails: only to open the picker again soon
-constexpr qint64 kChapterThumbDays = 30; // chapter thumbnails are made again when needed
+constexpr qint64 kPreviewDays = 2;
+constexpr qint64 kChapterThumbDays = 30;
 
 qint64 now()
 {
@@ -48,11 +46,8 @@ bool Library::isOngoing(const QJsonObject &tv)
 
 void Library::setSeasonPoster(int showId, int season, const QString &tmdbPath)
 {
-    // Fetched when shown (image://art), as the other TMDB pictures.
     m_db.write("UPDATE seasons SET poster=NULL, poster_path=? WHERE show_id=? AND season=?", {tmdbPath, showId, season});
 }
-
-// --- Repair ---
 
 void Library::repairImages()
 {
@@ -60,7 +55,7 @@ void Library::repairImages()
         const char *table;
         const char *column;
         const char *pathColumn;
-        const char *size; // "poster": the poster size for the covers; nullptr: the backdrop size for this screen
+        const char *size;
     };
     static const Art kinds[] = {
         {"items", "poster", "poster_path", "poster"}, {"items", "fanart", "fanart_path", nullptr},
@@ -82,12 +77,11 @@ void Library::repairImages()
             const QString path = r.value("path").toString();
             ++repaired;
             if (!path.isEmpty()) {
-                // The card names it by its TMDB path, so it comes back when shown; the row just stops claiming the file.
                 m_db.writeQuiet(
                     QStringLiteral("UPDATE %1 SET %2=NULL WHERE id=?").arg(QLatin1String(a.table), QLatin1String(a.column)),
                     {id});
             } else {
-                // Saved before paths were kept: forget the file, and the next refresh fetches it (soon: refreshed_at goes back to 0).
+                // Saved before paths were kept.
                 m_db.write(
                     QStringLiteral("UPDATE %1 SET %2=NULL WHERE id=?").arg(QLatin1String(a.table), QLatin1String(a.column)),
                     {id});
@@ -112,7 +106,6 @@ void Library::repairImages()
             m_db.writeQuiet("UPDATE shows SET refreshed_at=0 WHERE id=?", {r.value("show_id")});
         }
     }
-    // A video still taken from the file: take it again.
     for (const QVariant &v : m_db.rows("SELECT id, frame FROM items WHERE COALESCE(frame,'') NOT IN ('', '-')")) {
         if (!QFileInfo::exists(v.toMap().value("frame").toString())) {
             m_db.writeQuiet("UPDATE items SET frame=NULL WHERE id=?", {v.toMap().value("id")});
@@ -125,8 +118,6 @@ void Library::repairImages()
         QTimer::singleShot(3000, this, &Library::nextFrame);
     }
 }
-
-// --- Cleanup ---
 
 void Library::cleanCache()
 {
@@ -143,9 +134,7 @@ void Library::cleanCache()
     collect("SELECT poster, fanart, logo FROM shows");
     collect("SELECT poster FROM seasons");
 
-    // The sweep (a stat per cached file) runs in a worker thread.
     const QString images = m_imagesDir, frames = m_framesDir, previews = m_previewsDir;
-    // Measured again on this thread when the sweep is done. Nothing runs if the library is gone.
     (void)QtConcurrent::run([used, images, frames, previews, t = now()]() {
         int removed = 0;
         qint64 bytes = 0;
@@ -202,11 +191,8 @@ void Library::clearCache()
     measureCache();
 }
 
-// --- Refresh ---
-
 void Library::refreshDetails(const QString &type, int id, bool always)
 {
-    // Only titles someone looks at are asked for, never the whole library in the background.
     if (m_tmdbKeyStatus != QLatin1String("valid") || !m_tmdb.isConfigured())
         return;
     const bool movie = type == QLatin1String("movie");
@@ -220,7 +206,7 @@ void Library::refreshDetails(const QString &type, int id, bool always)
         || (!always
             && r.value("refreshed_at").toLongLong() >= t - (r.value("ongoing").toBool() ? kRefreshOngoing : kRefreshAfter)))
         return;
-    // Dated before asking: a page opened again before the answer, or a title TMDB can't answer, isn't asked for again.
+    // Before asking, so a title TMDB can't answer isn't asked for again.
     m_db.writeQuiet(QStringLiteral("UPDATE %1 SET refreshed_at=? WHERE id=?").arg(movie ? "items" : "shows"), {t, rowId});
     if (movie)
         fetchMovie(rowId, r.value("tmdb_id").toInt(), true);

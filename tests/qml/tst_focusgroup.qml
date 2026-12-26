@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// FocusGroup: ◀▶▲▼ move to the nearest focusable item in that direction, groups nest and remember, and a key the group
-// can't use goes on to the screen.
 TestCase {
     id: tc
     name: "FocusGroup"
@@ -12,14 +10,12 @@ TestCase {
     visible: true
     when: windowShown
 
-    // A focusable box, as a Control would be (activeFocusOnTab is what a Control's focusPolicy sets).
     component Box: Rectangle {
         width: 100; height: 40
         activeFocusOnTab: true
         color: activeFocus ? "white" : "grey"
     }
 
-    // A 3 × 2 grid: a b c / d e f.
     Component {
         id: gridComp
         Item {
@@ -65,8 +61,8 @@ TestCase {
     function test_autoRepeatMovesToo() {
         const o = createTemporaryObject(gridComp, tc)
         o.a.forceActiveFocus()
-        keyPress(Qt.Key_Right)          // a real press
-        keyPress(Qt.Key_Right, Qt.NoModifier, -1)   // (QtTest has no repeat flag: a second press while held)
+        keyPress(Qt.Key_Right)
+        keyPress(Qt.Key_Right, Qt.NoModifier, -1)   // QtTest has no repeat flag
         keyRelease(Qt.Key_Right)
         verify(o.c.activeFocus)
     }
@@ -95,14 +91,13 @@ TestCase {
         compare(o.group.lastFocused, o.e)
     }
 
-    // The neighbour in the same row wins over a nearer item that is only diagonal.
     Component {
         id: beamComp
         FocusGroup {
             property alias a: a; property alias near: near; property alias inRow: inRow
             width: 800; height: 400
             Box { id: a; x: 0; y: 100 }
-            Box { id: near; x: 120; y: 160 }    // closer, but below the row
+            Box { id: near; x: 120; y: 160 }
             Box { id: inRow; x: 400; y: 100 }
         }
     }
@@ -113,7 +108,6 @@ TestCase {
         verify(o.inRow.activeFocus)
     }
 
-    // Two groups side by side: going right enters the other group, which remembers where it was left.
     Component {
         id: nestedComp
         FocusGroup {
@@ -150,10 +144,10 @@ TestCase {
         const o = createTemporaryObject(nestedComp, tc)
         o.rightGroup.restore = false
         o.r3.forceActiveFocus()
-        keyClick(Qt.Key_Left)              // from r3 (y 200) to l2 (y 200)
+        keyClick(Qt.Key_Left)
         verify(o.l2.activeFocus)
         o.l1.forceActiveFocus()
-        keyClick(Qt.Key_Right)             // from l1 (y 0): the nearest is r1
+        keyClick(Qt.Key_Right)
         verify(o.r1.activeFocus)
     }
     function test_itemsInsideAPlainItemAreFound() {
@@ -172,7 +166,6 @@ TestCase {
         }
     }
 
-    // A list with activeFocusOnTab is one stop: it moves inside itself, and ▲ at its top goes on to the group.
     Component {
         id: listComp
         FocusGroup {
@@ -201,7 +194,6 @@ TestCase {
         verify(o.topBox.activeFocus, "▲ at the list's top leaves it")
     }
 
-    // An item scrolled out of a clipping view is no target while a visible one is.
     Component {
         id: clipComp
         FocusGroup {
@@ -210,7 +202,7 @@ TestCase {
             Box { id: a; y: 0 }
             Item {
                 y: 100; width: 300; height: 100; clip: true
-                Box { id: hid; x: 0; y: -80 }    // scrolled up, out of the clip
+                Box { id: hid; x: 0; y: -80 }
             }
             Box { id: shown; y: 300 }
         }
@@ -222,7 +214,6 @@ TestCase {
         verify(o.shown.activeFocus)
     }
 
-    // The same when the clip is above the group: a group laid out in a scrolled, clipping view (a Flickable page).
     Component {
         id: outerClipComp
         Item {
@@ -231,7 +222,7 @@ TestCase {
             Item {
                 y: 100; width: 600; height: 300; clip: true
                 FocusGroup {
-                    y: -200; width: 600; height: 500   // scrolled down by 200: its first row is above the clip
+                    y: -200; width: 600; height: 500
                     Box { id: ohid; x: 0; y: 0 }
                     Box { id: oshown; x: 300; y: 230 }
                     Box { id: oa; x: 0; y: 400 }
@@ -246,7 +237,6 @@ TestCase {
         verify(o.shown.activeFocus, "the visible one, not the one in line but scrolled away")
     }
 
-    // A bar under a page: entering it goes to its `entry` item, and ▲ with nothing above in the bar goes to `upExit`.
     Component {
         id: barComp
         FocusGroup {
@@ -285,8 +275,6 @@ TestCase {
         verify(o.pageB.activeFocus, "upExit, not the nearest above (pageA)")
     }
 
-    // A wide row over a small button, then a wide bar further down: ▼ takes the button right below (the nearest in line),
-    // not the bar whose centre lines up better.
     Component {
         id: wideComp
         FocusGroup {
@@ -308,7 +296,6 @@ TestCase {
         verify(o.small.activeFocus)
     }
 
-    // Two in line at the same distance: the one more under the focused item wins.
     Component {
         id: tieComp
         FocusGroup {
@@ -326,7 +313,6 @@ TestCase {
         verify(o.rightOne.activeFocus)
     }
 
-    // The wizard's bar: real Buttons, the main one in a right-to-left Row. ▲ from either leaves by `upExit`.
     Component {
         id: realBarComp
         FocusGroup {
@@ -357,8 +343,6 @@ TestCase {
         verify(o.card.activeFocus, "from Back")
     }
 
-    // The wizard's key step: a button above, a field, the bar below. ▼ from the top reaches the field's own button
-    // (a FieldAction takes no focus by itself), not the bar.
     Component {
         id: fieldComp
         FocusGroup {
@@ -377,7 +361,6 @@ TestCase {
         verify(o.field.button.activeFocus, "the field's button, not " + o.go.activeFocus)
     }
 
-    // A nested group with nothing usable in it is passed over: the move goes on to the next candidate.
     Component {
         id: emptyNestedComp
         FocusGroup {
@@ -394,7 +377,6 @@ TestCase {
         keyClick(Qt.Key_Down)
         verify(o.far.activeFocus)
     }
-    // An empty nested group as the only candidate: the move leaves by the exit.
     Component {
         id: emptyExitComp
         Item {
@@ -415,7 +397,6 @@ TestCase {
         verify(o.out.activeFocus)
     }
 
-    // A control faded out (opacity 0, or inside something faded out) takes no focus.
     Component {
         id: fadedComp
         FocusGroup {

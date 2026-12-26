@@ -30,7 +30,6 @@ private slots:
 
     void deterministic() { QCOMPARE(qr.pathData("http://10.0.0.2:5000/x"), qr.pathData("http://10.0.0.2:5000/x")); }
 
-    // The three corner finder squares are dark along their outer ring.
     void finderSquares()
     {
         const QString d = qr.pathData("http://10.0.0.2:5000/x");

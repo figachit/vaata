@@ -6,7 +6,6 @@
 #include "core/Database.h"
 #include "core/LegacyMigration.h"
 
-// The first run of the renamed app takes over the old app's library, settings and pictures.
 class TstLegacyMigration : public QObject {
     Q_OBJECT
 
@@ -44,18 +43,17 @@ private slots:
         Database db;
         QVERIFY(db.open(data + "/library.sqlite"));
         QCOMPARE(db.scalar("SELECT poster FROM items WHERE title='A'").toString(), cache + "/images/w342_a.jpg");
-        QCOMPARE(db.scalar("SELECT poster FROM items WHERE title='B'").toString(),
-                 QStringLiteral("/home/me/own.jpg")); // not ours
-        QVERIFY(QFile::exists(old + "/data/kinazala/Kinazala/library.sqlite")); // the old folder stays as it was
+        QCOMPARE(db.scalar("SELECT poster FROM items WHERE title='B'").toString(), QStringLiteral("/home/me/own.jpg"));
+        QVERIFY(QFile::exists(old + "/data/kinazala/Kinazala/library.sqlite"));
     }
 
     void doesNothingTwiceOrWithoutAnOldApp()
     {
         QTemporaryDir tmp;
         const QString old = tmp.path() + "/old", data = tmp.path() + "/new/data";
-        QVERIFY(!LegacyMigration::run(old, data, tmp.path() + "/c", tmp.path() + "/s.conf")); // no old app
+        QVERIFY(!LegacyMigration::run(old, data, tmp.path() + "/c", tmp.path() + "/s.conf"));
         put(old + "/data/kinazala/Kinazala/library.sqlite", "x");
-        put(data + "/library.sqlite", "mine"); // a library already here
+        put(data + "/library.sqlite", "mine");
         QVERIFY(!LegacyMigration::run(old, data, tmp.path() + "/c", tmp.path() + "/s.conf"));
         QFile f(data + "/library.sqlite");
         QVERIFY(f.open(QIODevice::ReadOnly));

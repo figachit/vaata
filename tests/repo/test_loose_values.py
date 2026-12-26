@@ -1,24 +1,20 @@
-"""Durations and corner radii in the QML come from Theme's scales (Theme.dur, Theme.shape), not loose numbers."""
 import re
 import unittest
 from pathlib import Path
 
 QML = Path(__file__).resolve().parents[2] / "qml"
 
-# A number of milliseconds in an animation, or handed to Theme.move(). Only where a property starts (not a ternary's
-# `.duration : 0`), and not 0, which means "at once".
+# 0 means "at once", and a ternary's `.duration : 0` is not a start.
 DURATION = re.compile(r"(?:(?:^|[{;])\s*(?:duration|highlightMoveDuration)\s*:|Theme\.move\()[^;}\n]*?(?<![\w.])[1-9]\d*(?![\w.])")
-# A corner radius given in pixels.
 RADIUS = re.compile(r"\bradius\s*:\s*(?:Theme\.px\(\s*[\d.]+\s*\)|[1-9]\d*\b)")
 
-# Deliberate ones: "file:text in the line" -> reason.
+# "file:text in the line" and the reason.
 ALLOWED = {
     "UpNextCard.qml:duration: 15000": "the Up next countdown: a length of time the person waits, not a motion",
 }
 
 
 def loose(pattern):
-    """Lines of qml/*.qml (Theme.qml, where the scales are defined, aside) that match and are not allowed."""
     found = []
     for path in sorted(QML.glob("*.qml")):
         if path.name == "Theme.qml":
@@ -33,7 +29,6 @@ def loose(pattern):
 
 
 def dur_names():
-    """The names Theme.dur defines."""
     theme = (QML / "Theme.qml").read_text(encoding="utf-8")
     table = re.search(r"property var dur:\s*\(\{([^}]*)\}\)", theme).group(1)
     return set(re.findall(r"(\w+)\s*:", table))

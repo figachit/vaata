@@ -1,4 +1,3 @@
-"""Opacity fades use Fade (qml/Fade.qml), so they all keep their time with Reduce motion and read the same way."""
 import unittest
 from pathlib import Path
 

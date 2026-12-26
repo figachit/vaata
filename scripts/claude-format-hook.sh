@@ -1,7 +1,5 @@
 #!/bin/sh
-# Claude Code PostToolUse hook (.claude/settings.json): formats a C++ file of
-# this repo right after Claude edits or writes it, with the clang-format
-# version CI uses. Never blocks the edit.
+# Claude Code PostToolUse hook (.claude/settings.json). Never blocks the edit.
 f=$(python3 -c 'import json, sys; print((json.load(sys.stdin).get("tool_input") or {}).get("file_path", ""))' 2>/dev/null)
 case "$f" in
     *.cpp | *.h) ;;

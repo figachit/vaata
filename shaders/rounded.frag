@@ -1,5 +1,4 @@
 #version 440
-// A picture that fills its item (cropped, not stretched) with rounded corners, in one pass.
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
 
@@ -7,8 +6,8 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float radius;
-    vec2 size; // of the item, in the same units as the radius
-    vec2 crop; // the part of the picture shown, 1 = all of it
+    vec2 size;
+    vec2 crop;
 };
 layout(binding = 1) uniform sampler2D source;
 

@@ -1,24 +1,22 @@
 import QtQuick
 
-// Home's poster grid for the chosen category, under the category bar, or what to show when it has nothing (empty, or filtered to nothing). A category change slides the grid out and the new one in.
 Item {
     id: gridSection
-    property var page             // Home
+    property var page
     property ListView featuredRow
-    property Item bar             // the category bar, which the grid scrolls under
-    property Item bottomStrip     // the hints strip, which the last row clears
-    property ListModel keys       // the grid's keys (see Theme.syncKeys)
+    property Item bar
+    property Item bottomStrip
+    property ListModel keys
     readonly property CoverGrid gridView: grid
     readonly property Item holder: gridHolder
     readonly property EmptyState emptyNotice: gridEmpty
-    // From the category bar's top to the screen's bottom: the grid scrolls under the bars. Margins keep the first and last rows clear of them.
     y: gridSection.bar.y
     width: parent.width
     height: gridSection.page.height
     clip: true
     visible: gridSection.featuredRow.count > 0 && gridSection.page.gridShown
 
-    // Away from the grid the bar is clear over the backdrop. A grid left scrolled would show through it, so it is cut off below the bar, and runs under it only while browsing (for the frosted copy).
+    // A scrolled grid would show through the clear bar.
     Item {
         id: gridClip
         y: gridSection.page.browsing ? 0 : gridSection.bar.height
@@ -32,8 +30,7 @@ Item {
             y: -gridClip.y
             width: parent.width
             height: gridSection.height
-            // Faded as one picture while the tab changes: faded part by part, a watched cover's dark layer fades with its art
-            // and the cover looks no darker than the others until the fade ends.
+            // Faded as one picture: part by part, a watched cover looks no darker than the others.
             layer.enabled: gridSection.page.switching
 
             CoverGrid {
@@ -41,7 +38,7 @@ Item {
                 span: gridHolder.width - Theme.gutter * 2
                 anchors { top: parent.top; bottom: parent.bottom }
                 topMargin: gridSection.bar.height + Theme.pad(12) - layout.cardY + Theme.pad(10)
-                // The margin grows when the TV safe area turns on: a Flickable keeps its position, so the first row is kept in view.
+                // A Flickable keeps its position when the margin grows.
                 onTopMarginChanged: if (currentIndex < columns) contentY = originY - topMargin
                 bottomMargin: gridSection.bottomStrip.height + Theme.pad(8)
                 preferredHighlightBegin: topMargin + Theme.px(10)
@@ -58,7 +55,6 @@ Item {
                     else if (e.key === Qt.Key_F1) { gridSection.page.openOptions(0); e.accepted = true }
                 }
             }
-            // Wheel up at the top of the grid goes back to the gridSection.featuredRow.
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.NoButton
@@ -70,8 +66,6 @@ Item {
         }
     }
 
-    // Nothing in this category: because of its filters (say which,
-    // offer to clear them), or truly empty.
     EmptyState {
         id: gridEmpty
         anchors.centerIn: parent
@@ -79,7 +73,7 @@ Item {
         visible: grid.titles === 0 && !gridSection.page.switching
         readonly property var opts: gridSection.page.gridOptionsNow
         readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
-        readonly property bool narrowed: !!(opts.genres && opts.genres.length) || !!(opts.decades && opts.decades.length)   // by genre or decade
+        readonly property bool narrowed: !!(opts.genres && opts.genres.length) || !!(opts.decades && opts.decades.length)
         readonly property bool filtered: show !== "" || narrowed
         readonly property string name: gridSection.page.categories[gridSection.page.categoryIndex(gridSection.page.category)].t
         art: show === "favorites" ? "heart" : filtered ? "search" : "folder"
@@ -99,12 +93,11 @@ Item {
         Keys.onUpPressed: gridSection.page.tabsFocus.forceActiveFocus()
         Keys.onEscapePressed: gridSection.page.tabsFocus.forceActiveFocus()
         onAction: {
-            // Keep the order; drop what narrows the list.
             const o = { sort: opts.sort, reverse: opts.reverse }
             if (!o.sort) delete o.sort
             if (!o.reverse) delete o.reverse
             settings.setGridOptions(gridSection.page.category, o)
-                // Reloads now, not when the options' timer fires.
+                // Now, not when the options' timer fires.
             gridSection.page.reloadNow()
             gridSection.page.tabsFocus.forceActiveFocus()
         }

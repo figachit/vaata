@@ -1,30 +1,11 @@
 name: Checks
 
-# Build, tests and code checks on every pull request that changes more than docs. All of them must pass. Run the same
-# checks locally with scripts/check.sh and the presets in CMakePresets.json.
-#
-# GitHub bills minutes per job, so this is one job and one build:
-# - The `ci` preset is Debug with -Werror, AddressSanitizer + UBSan and coverage, so the same build serves the compiler
-#   warnings, the tests (under the sanitizers), the coverage number, qmllint, clang-tidy and clazy.
-# - Branches: pull requests go into `next`; only a release or a hotfix goes into `main` (CONTRIBUTING.md).
-# - A pull request is checked once per push (an older run of the same PR is cancelled). The tests don't run again
-#   after a merge: it is the code the pull request just passed.
-# - A draft pull request doesn't start it: open work in progress as a draft (gh pr create --draft) and mark it ready
-#   when it should be checked. A change to docs only (see the Scope step) runs just the repo tests, about a minute.
-#   Every other pull request runs it, so the required `checks` check (scripts/setup-repo.sh) always reports.
-# - ccache (see the setup action) makes a rebuild of unchanged code almost free.
-# - clang-tidy and clazy only run when C++ or the build changed, and only on the changed .cpp files and the ones that
-#   include a changed header (all of them when a build file changed), and not on a file already found clean by an
-#   earlier push (scripts/lint_cache.py). The static analyzer is about 40% of clang-tidy's time: it runs only on the .cpp
-#   files the pull request changed, not on the ones that merely include a changed header.
-# - A pull request sees its own caches and those of the branch it goes into, never another pull request's. So a merge of code
-#   into `next` runs the build and the linters once more, without the tests: with warm caches that is only what the merge
-#   changed, and every new pull request then starts warm instead of building and checking everything.
+# One job and one build, as GitHub bills each job's minutes (AGENTS.md, CI minutes).
 
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # Code merged into next: build and lint only (the pull request ran the tests), to fill the caches new pull requests start from.
+  # After a merge: build and lint only, to warm the caches for new pull requests.
   push:
     branches: [next]
     paths: ['src/**', 'tests/**', '**/CMakeLists.txt', 'CMakePresets.json', '.clang-tidy', '.github/**']
@@ -41,8 +22,7 @@ jobs:
   checks:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
-    # The toolchain is one image (ci/Dockerfile), published with scripts/ci-local.sh --push, which also pins its digest here and in the other workflows: the same one scripts/ci-local.sh runs on
-    # a developer machine, so a failure here reproduces there. Public, so no login and no storage quota.
+    # Published and pinned by scripts/ci-local.sh --push.
     container: ghcr.io/figachit/vaata-ci@sha256:130df9afddf52cf0a88d5dbb853430c50de2d7ed15d0164bf85419ff40fc26f0
     timeout-minutes: 30
     steps:
@@ -50,17 +30,12 @@ jobs:
         with:
           fetch-depth: 0   # to see what the pull request changed
 
-      # The workflows, the release config and the repo scripts (tests/repo): a few seconds of Python and Node, no
-      # build. They run on every change, docs-only ones included.
       - name: Repo tests
         run: scripts/check.sh repo
 
-      # Before anything is installed: names a module or library missing below
-      # instead of a CMake error in every job.
       - name: Dependencies
         run: scripts/check.sh deps
 
-      # Did C++ or the build change (cpp)? Did anything but docs change (code)? A manual run counts as yes for both.
       - name: Scope
         id: scope
         run: |
@@ -83,9 +58,7 @@ jobs:
         id: ccache
         if: steps.scope.outputs.code == 'true'
 
-      # Debug, -Werror, AddressSanitizer + UBSan.
-      # A pull request into main (a release or a hotfix) also compiles the QML to C++, as the shipped app does; the
-      # pull requests into next and manual runs leave it out, which halves the build time.
+      # Into main the QML is compiled to C++ too, as shipped. Elsewhere that would double the build time.
       - name: Configure
         if: steps.scope.outputs.code == 'true'
         run: cmake --preset ci -DVAATA_REQUIRE_SDL3=ON -DVAATA_QML_CACHEGEN=${{ github.base_ref == 'main' && 'ON' || 'OFF' }}
@@ -98,8 +71,7 @@ jobs:
         if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         run: ctest --preset ci -j "$(nproc)"
 
-      # The same build carries coverage, so this costs a report, not a build. A number to watch, never a gate:
-      # the step can't fail the run.
+      # A number to watch, never a gate.
       - name: Coverage
         if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         continue-on-error: true
@@ -115,9 +87,7 @@ jobs:
         if: steps.scope.outputs.code == 'true' && github.event_name != 'push'
         run: scripts/check.sh format
 
-      # The files clang-tidy and clazy found clean (scripts/lint_cache.py): a push that left a file and its headers
-      # alone skips it. Only clean files are in it, and it is saved even when the job fails or runs out of time (the
-      # last step), so a run that was cut off is not started over.
+      # Saved even when the job fails, so a run that was cut off is not started over.
       - name: Files already found clean
         if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -132,7 +102,7 @@ jobs:
         env:
           TIDY_BASE: ${{ steps.scope.outputs.base }}
 
-      # CLAZY_ARGS (the GCC 13 headers Ubuntu's older clang can parse) is set in the image.
+      # CLAZY_ARGS is set in the image.
       - name: clazy
         if: steps.scope.outputs.code == 'true' && steps.scope.outputs.cpp == 'true'
         run: BUILD=build/ci scripts/check.sh clazy
@@ -146,7 +116,7 @@ jobs:
           path: build/ci/lint-cache
           key: lint-${{ github.sha }}-${{ github.run_attempt }}
 
-      # The ccache action saves only when the job succeeds: a failed test or a timeout must not cost the next run its build.
+      # The ccache action saves only on success: a failed test must not cost the next run its build.
       - name: Save the compiled objects of a run that failed
         if: (failure() || cancelled()) && steps.ccache.outputs.dir != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

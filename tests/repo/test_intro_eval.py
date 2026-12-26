@@ -1,4 +1,3 @@
-"""scripts/intro-eval.py tells a skip that takes a scene from one that misses a little of the intro."""
 import importlib.util
 import unittest
 from pathlib import Path
@@ -13,8 +12,8 @@ class IntroEvalTest(unittest.TestCase):
     def test_intro(self):
         truth = (20.0, 65.0)
         self.assertEqual(ev.classify("intro", truth, (20.5, 66.0)), "ok")
-        self.assertEqual(ev.classify("intro", truth, (20.0, 78.0)), "wrong")  # jumps over a scene
-        self.assertEqual(ev.classify("intro", truth, (10.0, 65.0)), "wrong")  # takes the cold open's end
+        self.assertEqual(ev.classify("intro", truth, (20.0, 78.0)), "wrong")
+        self.assertEqual(ev.classify("intro", truth, (10.0, 65.0)), "wrong")
         self.assertEqual(ev.classify("intro", truth, (20.0, 50.0)), "short")
         self.assertEqual(ev.classify("intro", truth, (30.0, 65.0)), "late")
         self.assertEqual(ev.classify("intro", truth, None), "missed")
@@ -23,7 +22,7 @@ class IntroEvalTest(unittest.TestCase):
 
     def test_credits(self):
         self.assertEqual(ev.classify("credits", (420.0, 480.0), (419.0, 480.0)), "ok")
-        self.assertEqual(ev.classify("credits", (420.0, 480.0), (80.0, 400.0)), "wrong")  # Up next cuts the episode
+        self.assertEqual(ev.classify("credits", (420.0, 480.0), (80.0, 400.0)), "wrong")
         self.assertEqual(ev.classify("credits", (420.0, 480.0), (430.0, 480.0)), "late")
 
     def test_parse(self):

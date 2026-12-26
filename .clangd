@@ -1,5 +1,3 @@
-# clangd (editor code intelligence): uses the dev preset's compile database
-# and the project's .clang-tidy and .clang-format.
 CompileFlags:
   CompilationDatabase: build/dev
 Diagnostics:

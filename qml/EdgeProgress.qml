@@ -1,9 +1,8 @@
 import QtQuick
 
-// Progress on a picture: a thin bar flush with its bottom edge, the one pattern for covers (how far into a film or episode, episodes watched of a show) and the playing chapter's tile. Put it inside the picture; `cornerRadius` is the picture's own, which only the bottom corners follow. The dark track keeps the bar readable on light pictures.
 Rectangle {
     id: root
-    property real value: 0                     // 0 to 1
+    property real value: 0
     property real cornerRadius: Theme.coverRadius
 
     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

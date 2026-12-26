@@ -1,5 +1,3 @@
-"""scripts/make-test-library.py: films as long as the real ones, in small files."""
-
 import importlib.util
 import shutil
 import subprocess

@@ -1,7 +1,6 @@
 #!/bin/sh
-# check-flatpak.sh <build folder> starts the app a Flatpak build just made and closes it again: a library or Qt module missing
-# from the package shows only then. Runs on the runtime users have (not the SDK), without a screen or the network, and with
-# an empty home, so it touches no library, settings or Steam folder.
+# check-flatpak.sh <build folder>    starts the app once: a library missing from the package shows only then.
+# An empty home keeps it away from the user's files.
 set -eu
 [ -d "${1:-}/files" ] || { echo "usage: check-flatpak.sh <flatpak build folder>" >&2; exit 2; }
 home=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/vaata-start.XXXXXX")
@@ -15,7 +14,7 @@ timeout 60 flatpak build --runtime --readonly --die-with-parent --unshare=networ
     --env=QT_QPA_PLATFORM=offscreen --env=QT_FORCE_STDERR_LOGGING=1 \
     "$1" vaata --windowed --script "wait 3000; shot $home/window.png; quit" > "$home/log" 2>&1 || status=$?
 
-# A page that fails to load, or an error in one, is only a message in the log.
+# A page that fails to load is only a message in the log.
 if [ "$status" != 0 ] || [ ! -s "$home/window.png" ] \
     || grep -qE 'qrc:.*(Error|not installed|unavailable|not a type|Cannot )|cannot open shared object' "$home/log"; then
     cat "$home/log" >&2

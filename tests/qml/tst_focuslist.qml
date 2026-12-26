@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// FocusList: the view follows the focused item, gliding with motion on, at once with Reduce motion, and at once when
-// told to jump; the setting is followed live, also after a jump.
 TestCase {
     id: tc
     name: "FocusList"
@@ -41,6 +39,6 @@ TestCase {
         Theme.placeAt(l, 10, 100, 50, 0)
         compare(l.highlightMoveDuration, 300)
         Theme.reduceMotion = true
-        compare(l.highlightMoveDuration, 0)   // still bound to the setting after the jump
+        compare(l.highlightMoveDuration, 0)
     }
 }

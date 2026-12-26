@@ -1,6 +1,4 @@
-// Qt Quick Tests (tests/qml/tst_*.qml) for the QML logic that has no C++ behind it: Theme's helpers, HoldAction, CaretBlink, the cover grid's layout and the shared controls.
-// They load copies of the real files from VAATA_QMLTEST_DIR (see CMakeLists.txt), with stand-ins for the
-// context properties the app provides.
+// Copies of the real QML files from VAATA_QMLTEST_DIR (see CMakeLists.txt), with stand-ins for the app's objects.
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -22,8 +20,7 @@
 #include "LayoutAudit.h"
 
 namespace {
-// `app`: HoldAction writes holdKeyAt; the controls ask where the pointer really is (hoverAt) and whether hints show.
-// hoverAll stands in for the pointer: true, the pointer is over whatever asks.
+// hoverAll: the pointer is over whatever asks.
 class AppStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(double holdKeyAt MEMBER m_holdKeyAt)
@@ -34,8 +31,7 @@ class AppStub : public QObject {
     Q_PROPERTY(bool pointerShown MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(bool hoverAll MEMBER m_hoverAll NOTIFY changed)
     Q_PROPERTY(QString lastToast MEMBER m_lastToast NOTIFY changed)
-    Q_PROPERTY(int backs MEMBER m_backs NOTIFY changed) // app.back() calls
-    // The title and start folder of the last file browser opened.
+    Q_PROPERTY(int backs MEMBER m_backs NOTIFY changed)
     Q_PROPERTY(QString pickerTitle MEMBER m_pickerTitle NOTIFY changed)
     Q_PROPERTY(QString pickerPath MEMBER m_pickerPath NOTIFY changed)
     Q_PROPERTY(QString confirmTitle MEMBER m_confirmTitle NOTIFY changed)
@@ -45,7 +41,6 @@ public:
     using QObject::QObject;
     Q_INVOKABLE bool hoverAt(QObject *) const { return m_hoverAll; }
     QJSValue confirmChoices() const { return m_confirmChoices; }
-    // Keys no item took: counted.
     Q_INVOKABLE void keyMissed(const QVariant &) { ++m_missed; }
     Q_INVOKABLE int missed() const { return m_missed; }
     Q_INVOKABLE void resetMissed() { m_missed = 0; }
@@ -67,7 +62,6 @@ public:
         emit changed();
     }
     Q_INVOKABLE void leaveTitlePage() { back(); }
-    // The last dialog asked for.
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
                              const QJSValue & = {})
     {
@@ -94,7 +88,6 @@ private:
     QJSValue m_confirmChoices;
 };
 
-// `library`: what the pages and menus under test ask of it, recorded in `calls`.
 class LibraryStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList calls MEMBER m_calls NOTIFY changed)
@@ -102,7 +95,6 @@ class LibraryStub : public QObject {
     Q_PROPERTY(QString tmdbKeyStatus MEMBER m_tmdbKeyStatus NOTIFY changed)
 public:
     using QObject::QObject;
-    // The artwork screen's calls. A test answers by emitting the signals itself.
     Q_INVOKABLE void artworkOptions(const QString &, int) { }
     Q_INVOKABLE void cancelArtworkOptions() { }
     Q_INVOKABLE QString previewFor(const QString &) const { return {}; }
@@ -118,7 +110,6 @@ public:
     }
     Q_INVOKABLE void importArtwork(const QString &, int, const QString &, const QString &) { }
     Q_INVOKABLE QVariantList listImages(const QString &) { return {}; }
-    // Every folder holds "a" and "b"; Home is the one place.
     Q_INVOKABLE QVariantList listDirs(const QString &path)
     {
         return {QVariantMap{{"name", "a"}, {"path", path + "/a"}}, QVariantMap{{"name", "b"}, {"path", path + "/b"}}};
@@ -129,10 +120,9 @@ public:
         m_custom = false;
         record(QStringLiteral("resetArtwork %1 %2").arg(type).arg(id));
     }
-    // Sort and filter: what the library has to filter by (a test sets it).
     Q_PROPERTY(QVariantMap facets MEMBER m_facets NOTIFY changed)
     Q_INVOKABLE QVariantMap gridFacets(const QString &) const { return m_facets; }
-    // Cards as the real search() gives them: a C++ list, which QML does not see as a JS array.
+    // A C++ list, as the real search() gives: to QML it is not a JS array.
     Q_INVOKABLE QVariantList search(const QString &, const QString & = {}) const
     {
         return {QVariantMap{{"type", "movie"}, {"id", 1}, {"title", "Heat"}},
@@ -143,7 +133,6 @@ public:
     {
         record(QStringLiteral("setSeasonWatched %1 %2 %3").arg(showId).arg(season).arg(watched ? "true" : "false"));
     }
-    // What a test says the library holds: details(), removalInfo() by "type id", and each item's place.
     Q_PROPERTY(QVariantMap answers MEMBER m_answers NOTIFY changed)
     Q_INVOKABLE QVariantMap details(const QString &type, int id) const
     {
@@ -191,8 +180,7 @@ private:
     QVariantMap m_facets;
 };
 
-// Real key events to the window that has the focus, auto-repeats included: QML's TestCase cannot mark a key as a
-// repeat, and a held key arrives as release and press pairs marked so.
+// QML's TestCase cannot mark a key as a repeat.
 class KeySenderStub : public QObject {
     Q_OBJECT
 public:
@@ -208,7 +196,6 @@ public:
     }
 };
 
-// `keyInjector`: the last input (mouse or keys), and what was passed on as Enter.
 class KeyInjectorStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool mouseActive MEMBER m_mouseActive NOTIFY changed)
@@ -216,7 +203,6 @@ class KeyInjectorStub : public QObject {
     Q_PROPERTY(QStringList spaced MEMBER m_spaced NOTIFY changed)
 public:
     using QObject::QObject;
-    // What a dialog passed on as Enter: "press" or "release", " repeat" for a repeat.
     Q_INVOKABLE void hideCursor(bool) { }
     Q_INVOKABLE void consumeHeld() { }
     Q_INVOKABLE void spaceAsEnter(bool press, bool autoRepeat)
@@ -240,7 +226,6 @@ private:
     QStringList m_spaced;
 };
 
-// `gamepad`: which controller's glyphs ButtonGlyph draws.
 class GamepadStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString style MEMBER m_style CONSTANT)
@@ -251,7 +236,6 @@ private:
     QString m_style = QStringLiteral("deck");
 };
 
-// What HoldAction asks of `sounds`: it only has to count the calls.
 class SoundsStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList played MEMBER m_played CONSTANT)
@@ -271,7 +255,6 @@ private:
     QStringList m_played;
 };
 
-// What CoverGridLayout, Up next and Skip intro read from `settings`.
 class SettingsStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(int coverColumns MEMBER m_columns NOTIFY changed)
@@ -281,7 +264,6 @@ class SettingsStub : public QObject {
     Q_PROPERTY(bool findIntros MEMBER m_findIntros NOTIFY changed)
 public:
     using QObject::QObject;
-    // Sort and filter's saved options, per category, as the real settings keep them.
     Q_INVOKABLE QVariantMap gridOptions(const QString &category) const { return m_grid.value(category).toMap(); }
     Q_INVOKABLE void setGridOptions(const QString &category, const QVariantMap &options)
     {
@@ -302,30 +284,22 @@ private:
     bool m_findIntros = true;
 };
 
-// `golden`: compares a grabbed picture with tests/qml/goldens/<name>.png (tst_golden.qml). A pixel is off when a channel
-// differs by more than 40; a match allows `tolerance` of them, for the little antialiasing differs between machines.
-// The average difference (`meanTolerance`, in steps of 255) catches what that misses: a faint fill a few steps off over a
-// wide area. A size change counts the part outside the overlap as off. A missing golden, or VAATA_UPDATE_GOLDENS=1,
-// writes the picture there for a person to look at.
+// A pixel is off when a channel differs by more than 40. The average catches a faint fill over a wide area.
 class GoldenStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(double tolerance MEMBER m_tolerance CONSTANT)
     Q_PROPERTY(double meanTolerance MEMBER m_meanTolerance CONSTANT)
 public:
     using QObject::QObject;
-    // The pictures drawn are kept after the run, so a failed match can be opened next to its golden. One folder per
-    // run, so two runs at once (dev and ci builds) do not write over each other.
+    // One folder per run: the dev and ci builds may run at once.
     Q_INVOKABLE QString tempPath(const QString &name) const
     {
         const QString dir = QDir::temp().filePath(QStringLiteral("vaata-goldens-%1").arg(QCoreApplication::applicationPid()));
         QDir().mkpath(dir);
         return QDir(dir).filePath(name + QStringLiteral(".png"));
     }
-    // The share of pixels off, or -1 when a picture is missing.
     Q_INVOKABLE double offShare(const QString &a, const QString &b) const { return diff(a, b).off; }
-    // The average of each pixel's largest channel difference (0-255), or -1 when a picture is missing.
     Q_INVOKABLE double meanDiff(const QString &a, const QString &b) const { return diff(a, b).mean; }
-    // {ok, off, message} for the picture saved at `actual` against the golden `name`.
     Q_INVOKABLE QVariantMap check(const QString &actual, const QString &name) const
     {
         const QString path = QDir(QStringLiteral(VAATA_GOLDENS_DIR)).filePath(name + QStringLiteral(".png"));
@@ -366,7 +340,7 @@ private:
             return {};
         const int w = std::max(x.width(), y.width()), h = std::max(x.height(), y.height());
         const int ow = std::min(x.width(), y.width()), oh = std::min(x.height(), y.height());
-        const qint64 outside = qint64(w) * h - qint64(ow) * oh; // counted as off, by the full 255
+        const qint64 outside = qint64(w) * h - qint64(ow) * oh;
         qint64 off = outside, sum = outside * 255;
         for (int row = 0; row < oh; ++row) {
             const auto *p = reinterpret_cast<const QRgb *>(x.constScanLine(row));
@@ -385,7 +359,7 @@ private:
     double m_meanTolerance = 1.0;
 };
 
-// Pictures made on another thread and handed over later, as the app's art provider (image://art) does.
+// As image://art does: made on another thread, handed over later.
 class SlowResponse : public QQuickImageResponse {
 public:
     explicit SlowResponse(const QSize &size)
@@ -406,7 +380,6 @@ public:
     QQuickImageResponse *requestImageResponse(const QString &, const QSize &size) override { return new SlowResponse(size); }
 };
 
-// `audit`: LayoutAudit, for the items of a test.
 class AuditStub : public QObject {
     Q_OBJECT
 public:
@@ -421,8 +394,7 @@ public slots:
     {
         engine->addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         engine->addImageProvider(QStringLiteral("slow"), new SlowProvider);
-        // The app's font, as main.cpp loads it: text is drawn as in the app, and the same on every machine.
-        // Without it every golden would fail with no hint why: stop at once and say so.
+        // Without the app's font every golden would fail with no hint why.
         for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"}) {
             const QString path = QStringLiteral(VAATA_FONTS_DIR "/Inter-%1.ttf").arg(QLatin1String(f));
             if (QFontDatabase::addApplicationFont(path) < 0)

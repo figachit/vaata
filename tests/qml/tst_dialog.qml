@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// How every dialog lays out its actions (option C): one centered button, two equal buttons with the main one on the
-// right, a stack for more; focus starts on the first safe action; ◀▶ or ▲▼ move; a choice reports its action.
 TestCase {
     id: tc
     name: "Dialog"
@@ -51,7 +49,6 @@ TestCase {
         const l = make([act("Update the whole library now"), act("Do not update, keep what I have")])
         compare(l.mode, "stack")
     }
-    // More choices than fit (a movie with a dozen versions): the list stays inside, and follows the focus to its end.
     function test_aLongListScrollsWithTheFocus() {
         const many = []
         for (let i = 0; i < 14; ++i) many.push(act("Version " + i))
@@ -89,7 +86,7 @@ TestCase {
         const l = make([act("Remove"), act("Cancel")])
         l.focusFirst()
         compare(l.currentIndex, 0)
-        keyClick(Qt.Key_Left)    // the main action is on the right, so ◀ reaches Cancel
+        keyClick(Qt.Key_Left)
         compare(l.currentIndex, 1)
         keyClick(Qt.Key_Return)
         compare(picked, ["Cancel"])
@@ -124,8 +121,7 @@ TestCase {
         verify(!l.activeFocus)
     }
 
-    // Opened the way ConfirmDialog does it: the actions are set and the focus asked for in the same breath, before the
-    // buttons exist. The first safe one must end up with the focus, lit.
+    // As ConfirmDialog does it: the focus is asked for before the buttons exist.
     Dialog {
         id: dlg
         title: "Quit?"
@@ -151,7 +147,6 @@ TestCase {
         dlg.shown = false
     }
 
-    // A choice that shows another set of choices closes and opens the dialog in one breath: it must not close.
     function test_reopenedInTheSameBreathNeverCloses() {
         dlg.actions = [{ text: "More", action: function() {} }, { text: "Cancel", action: null }]
         dlg.shown = true
@@ -167,8 +162,6 @@ TestCase {
         dlg.shown = false
     }
 
-    // The same list given other actions (a menu whose More… shows more) must lay every button out afresh: none left
-    // behind at the corner from the earlier layout.
     function test_changingActionsLaysOutEveryButtonOnce() {
         const l = createTemporaryObject(actionsComp, tc, { actions: [{ text: "Quit", action: function() {} }, { text: "Cancel", action: null }] })
         waitForRendering(l)
@@ -184,7 +177,6 @@ TestCase {
         for (let k = 0; k < ys.length; ++k) compare(Number(ys[k].split(":")[2]), 360)
     }
 
-    // The button that measures the labels must not be drawn.
     function test_measuringButtonIsNotShown() {
         const l = createTemporaryObject(actionsComp, tc, { actions: [{ text: "A long main action", action: function() {} }, { text: "Cancel", action: null }] })
         waitForRendering(l)
@@ -195,7 +187,6 @@ TestCase {
     }
 
     Component { id: fileInfoComp; FileInfoDialog {} }
-    // File info opens at once, waits with a spinner, and is filled in when the probe answers; one closed meanwhile stays closed.
     function test_fileInfoWaitsThenFills() {
         const f = createTemporaryObject(fileInfoComp, tc)
         f.openLoading("Alien")
@@ -206,7 +197,6 @@ TestCase {
         f.shown = false
     }
 
-    // The box is as wide as its content needs; a long track name asks for more.
     function test_fileInfoWidthFollowsContent() {
         const f = createTemporaryObject(fileInfoComp, tc)
         const base = { path: "/a/Rear Window (1954).mkv", container: "Matroska", size: 226000, duration: 5, bitrate: 400000,

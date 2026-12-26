@@ -1,11 +1,11 @@
 import QtQuick
 
-// Fades between two opacities of one colour, for shading art behind text. Eased in and out (smoothstep) with enough stops that no kink shows: a straight ramp shows a light band where it meets solid or clear. `start` and `end` (0..1 along the rectangle) bound the fade.
+// Eased, as a straight ramp shows a light band at its ends.
 Rectangle {
     id: root
     property color tone: Theme.bg
-    property real from: 1          // opacity at `start`
-    property real to: 0            // opacity at `end`
+    property real from: 1
+    property real to: 0
     property real start: 0
     property real end: 1
     property bool horizontal: false
@@ -13,7 +13,7 @@ Rectangle {
     function stop(t) {
         const s = t * t * (3 - 2 * t)
         const a = from + (to - from) * s
-        return Qt.rgba(tone.r, tone.g, tone.b, Theme.highContrast ? a + (1 - a) * 0.35 : a)   // high contrast: the art darker under text
+        return Qt.rgba(tone.r, tone.g, tone.b, Theme.highContrast ? a + (1 - a) * 0.35 : a)
     }
     function at(t) { return start + (end - start) * t }
 

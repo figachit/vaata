@@ -1,9 +1,4 @@
-"""Runs the app on a made-up library in a window nobody sees, for scripts/bench.py and scripts/layout-audit.py.
-
-The library: small clips, each with its own .nfo and pictures, so every title has a cover, a backdrop and a text without
-the network. The app gets its own HOME, and draws on the GPU in a nested kwin_wayland with no screen, so it neither
-touches the desktop nor loses the focus to it. Kept in ~/.cache/vaata-testapp between runs.
-"""
+"""Runs the app on a made-up library in a window nobody sees, kept in ~/.cache/vaata-testapp between runs."""
 
 import os
 import random
@@ -17,7 +12,7 @@ VERSION = "2"  # raise it when the library made below changes
 WORDS = ("Night Silver Harbor Quiet Last Winter Paper Golden Empty River Broken Summer Hidden Long Distant Iron Little "
          "Strange Burning Second").split()
 NOUNS = "Road Garden Letter House Train Song Mirror Island Witness Season Machine Door Horizon Stranger Dream".split()
-# Sorted first in every list, so a script finds them without searching.
+# Sorted first in every list, so a script finds them.
 LONG = "Absurdly Long and Winding Adventures of a Person Whose Title Never Seems to End Properly"
 TRACK = "Some.Movie.2020.1080p.BluRay.DDP5.1.x264-ANEXTRAORDINARILYLONGRELEASEGROUP"
 
@@ -39,7 +34,6 @@ def nfo(kind, title, year, number):
 
 
 def library(movies, shows):
-    """The folder of a library with that many movies and shows, made on first use."""
     out = CACHE / f"library-{VERSION}-{movies}-{shows}"
     if out.exists():
         return out
@@ -49,7 +43,7 @@ def library(movies, shows):
     parts.mkdir(parents=True)
     ffmpeg("-f", "lavfi", "-i", "color=black:s=320x180:r=5:d=600", "-f", "lavfi", "-i", "anullsrc=d=600", "-c:v", "libx264",
            "-c:a", "aac", "-b:a", "8k", "-metadata:s:a:0", "language=eng", "-metadata:s:a:0", f"title={TRACK}", str(parts / "clip.mkv"))
-    # Soft gradients with some grain: about the size and the decoding cost of real covers.
+    # About the size and the decoding cost of real covers.
     for name, size, count in (("poster", "780x1170", 40), ("fanart", "1920x1080", 20)):
         for i in range(count):
             ffmpeg("-f", "lavfi", "-i", f"gradients=s={size}:n=4:seed={i + 1}:d=1,noise=alls=12", "-frames:v", "1", "-q:v", "4",
@@ -80,7 +74,6 @@ def library(movies, shows):
 
 
 class App:
-    """The app on its own profile. A profile is filled by the first run and kept, so later runs start as at home."""
 
     def __init__(self, binary, folder, settings=None, profile="profile", env=None):
         self.binary, self.folder = Path(binary).resolve(), folder
@@ -100,7 +93,6 @@ class App:
         path.write_text(text + "\n" + roots)
 
     def run(self, script, size=(1280, 800), timeout=120):
-        """Runs the script steps and gives what the app logged."""
         self.write_settings()
         env = {k: v for k, v in os.environ.items() if not k.startswith(("VAATA_", "QT_", "Steam"))}
         env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / "config"), XDG_DATA_HOME=str(self.home / "data"),

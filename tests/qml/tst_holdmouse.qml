@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// A long press that opens a dialog (a poster, a season tab): letting go afterwards neither clicks what was held nor
-// presses the dialog's button that appeared under the pointer.
 TestCase {
     id: tc
     name: "HoldMouse"
@@ -26,7 +24,6 @@ TestCase {
     }
     SignalSpy { id: chosen; target: choice; signalName: "activated" }
 
-    // Two hold areas side by side, and a bare corner: what the hint bar shows for the mouse while one is hovered.
     Item {
         x: 10; y: 10; width: 240; height: 60
         HoldMouseArea { id: first; x: 0; width: 100; height: 60; clickText: "Open"; holdText: "More options" }
@@ -45,7 +42,7 @@ TestCase {
 
     function test_hoverSetsTheMouseHints() {
         mouseMove(first, 20, 20)
-        tryCompare(app, "mouseHints", app.mouseHints)   // settle
+        tryCompare(app, "mouseHints", app.mouseHints)
         compare(words(), ["click:Open", "hold:More options", "right:Back"])
     }
     function test_leavingClearsThem() {
@@ -67,7 +64,6 @@ TestCase {
         wait(50)
         compare(app.mouseHints.length, 0)
     }
-    // A tap leaves containsMouse true on a touchscreen: the app's own hoverAt says whether the pointer is really there.
     function test_noHintsWhenThePointerIsNotReallyThere() {
         app.hoverAll = false
         mouseMove(first, 20, 20)
@@ -75,7 +71,6 @@ TestCase {
         compare(app.mouseHints.length, 0)
         app.hoverAll = true
     }
-    // After a hold's menu closes, hovering the item again shows the hints again.
     function test_hintsReturnAfterAMenu() {
         mouseMove(first, 20, 20)
         verify(app.mouseHints.length === 3)

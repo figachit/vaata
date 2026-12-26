@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 """Remembers which C++ files clang-tidy and clazy found clean, so a push that did not change them skips them.
-(tidy-lite is clang-tidy without its static analyzer: a file clean under it is not known clean under tidy.)
 
-  scripts/lint_cache.py todo   <tool> <build dir> <file>...   the files not known clean (one a line)
+  scripts/lint_cache.py todo   <tool> <build dir> <file>...   the files not known clean
   scripts/lint_cache.py record <tool> <build dir> <file>...   remember these files as clean
 
-A file's key is a hash of: the tool and its settings (version, .clang-tidy, CLAZY_ARGS, the Qt in use), the file's compile
-command, its contents, and the contents of every repo header it includes, directly or not (matched by file name, so it
-may include a header too many, never too few). Qt, the standard library and the compiler are fixed by the CI image; the
-image changing means a new Qt path or tool version, hence new keys. The markers live in <build dir>/lint-cache (CI keeps
-that folder in actions/cache; locally it sits in the build folder).
+tidy-lite is clang-tidy without its static analyzer: clean there is not clean under tidy. Qt and the compiler are fixed
+by the CI image, so they are in the key only by path and version.
 """
 import hashlib
 import json

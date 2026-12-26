@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The artwork screen against a stand-in library: the "Use default" button, and rows that the mouse never moves.
 TestCase {
     id: tc
     name: "Artwork"
@@ -20,7 +19,6 @@ TestCase {
             list.push({ path: "/" + kind + i + ".jpg", thumb: kind + i, lang: "en", width: 2000, height: 3000 })
         return list
     }
-    // The page with TMDB's answer in: `custom` is whether artwork was picked by hand.
     function open(custom) {
         library.custom = custom === true
         page = createTemporaryObject(pageComp, tc)
@@ -36,10 +34,7 @@ TestCase {
         app.hintsShown = false
     }
 
-    // "None" needs nothing from TMDB: it is the first tile of each row while the list loads, when it fails and when
-    // TMDB has nothing, and A takes it.
     function noneChosen(kind) { return library.calls.indexOf("setArtwork movie 5 " + kind + " ") >= 0 }
-    // A visible text item showing exactly this.
     function findText(item, text) {
         for (var i = 0; i < item.children.length; ++i) {
             var c = item.children[i]
@@ -58,7 +53,7 @@ TestCase {
         opened()
         verify(page.waiting)
         keyClick(Qt.Key_Right)
-        keyClick(Qt.Key_Right)   // the placeholders are not tiles to pick
+        keyClick(Qt.Key_Right)
         compare(covers().currentIndex, 1)
         keyClick(Qt.Key_Left)
         keyClick(Qt.Key_Return)
@@ -72,7 +67,6 @@ TestCase {
         app.lastToast = ""
         library.artworkOptionsReady({ error: "No connection" })
         compare(covers().count, 2)
-        // Said once, as an event; the rows keep only None and Choose a file, with nothing beside them.
         compare(app.lastToast, "Couldn't load artwork. No connection")
         verify(!findText(page, "No connection"))
         keyClick(Qt.Key_Return)
@@ -82,7 +76,7 @@ TestCase {
         opened()
         library.artworkOptionsReady({ posters: [], backdrops: images(3, "b"), currentPoster: "", currentBackdrop: "" })
         compare(covers().count, 2)
-        verify(!findText(page, "No covers found."))   // the heading's count, 0, says it
+        verify(!findText(page, "No covers found."))
         page.forceActiveFocus()
         keyClick(Qt.Key_PageUp)
         keyClick(Qt.Key_Return)
@@ -116,7 +110,6 @@ TestCase {
         keyClick(Qt.Key_Up)
         verify(page.coversFocused)
     }
-    // A on the picture already in use changes nothing.
     function test_inUseAgainDoesNothing() {
         library.custom = false
         page = createTemporaryObject(pageComp, tc)
@@ -138,8 +131,6 @@ TestCase {
         verify(library.calls.indexOf("setArtwork movie 5 poster /p0.jpg") >= 0, library.calls.join(", "))
         verify(page.defaultButton.visible)
     }
-    // The user's own copy and the picture next to the video come after Choose a file, named under them; picking one uses
-    // the file as it is. TMDB's pictures carry only their size.
     function test_filesOfYourOwn() {
         opened()
         library.artworkOptionsReady({ posters: images(2, "p"), backdrops: [], folder: "/films/Heat",
@@ -160,7 +151,6 @@ TestCase {
         verify(library.calls.indexOf("useArtworkFile movie 5 poster /data/mine.jpg") >= 0, library.calls.join(", "))
         verify(page.defaultButton.visible)
     }
-    // An episode has one row, its stills.
     Component { id: stillComp; ArtworkPicker { width: tc.width; height: tc.height; type: "still"; itemId: 7; title: "S01E01" } }
     function test_episodeStills() {
         page = createTemporaryObject(stillComp, tc)
@@ -176,7 +166,6 @@ TestCase {
         keyClick(Qt.Key_Right)
         keyClick(Qt.Key_Return)
         compare(app.pickerTitle, "Choose a still")
-        // Without TMDB (not identified, offline) the file in use is still marked.
         library.artworkOptionsReady({ error: "Offline", folderBackdrop: { path: "/tv/Sev/e1-thumb.jpg", url: "", width: 1280, height: 720 },
                                       currentBackdrop: "/tv/Sev/e1-thumb.jpg" })
         verify(findText(page, "From folder · "))
@@ -184,7 +173,6 @@ TestCase {
         library.artworkImported("fanart", "")
         compare(app.lastToast, "Still changed")
     }
-    // Choose a file opens the file browser in the title's folder; the copy comes back through artworkImported.
     function test_chooseAFile() {
         opened()
         library.artworkOptionsReady({ posters: [], backdrops: [], folder: "/films/Heat", currentPoster: "", currentBackdrop: "" })
@@ -200,7 +188,6 @@ TestCase {
         library.artworkImported("fanart", "Couldn't use this picture.")
         compare(app.lastToast, "Couldn't use this picture.")
     }
-    // The covers row's list (the first sideways list on the page).
     function covers(item) {
         var all = item || page
         for (var i = 0; i < all.children.length; ++i) {
@@ -211,9 +198,7 @@ TestCase {
         }
         return null
     }
-    // The middle of tile `i` of `list` in the window, `dx` from its left edge.
     function at(list, i, dx) { var t = list.itemAtIndex(i); return t.mapToItem(tc, dx === undefined ? t.width / 2 : dx, t.height / 2) }
-    // The first tile cut off by the right edge.
     function cutTile(list) {
         for (var i = 0; i < list.count; ++i) {
             var t = list.itemAtIndex(i)
@@ -274,7 +259,6 @@ TestCase {
         verify(t.x - list.contentX >= 0 && t.x + t.width - list.contentX <= list.width, "x " + (t.x - list.contentX))
     }
 
-    // The placeholders' shimmer redraws the window every frame: only while something is still loading.
     function arrive() {
         for (var i = 0; i < 20; ++i) {
             library.artworkPreviewReady("p" + i, Qt.resolvedUrl("goldens/button.png"))

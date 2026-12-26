@@ -1,24 +1,14 @@
 #!/usr/bin/env python3
-"""Make a dummy video library for trying the app by hand.
+"""Make a dummy video library for trying the app by hand. Needs ffmpeg with libx264 and drawtext.
 
     scripts/make-test-library.py                  into testdata/library (ignored by git)
     scripts/make-test-library.py --seconds 60     longer sound and motion
     scripts/make-test-library.py --out DIR
 
-Every video is a generated test card with its own path, a running clock and its
-list of tracks drawn on it. The titles are real, so TMDB can match them, and a film
-has its real length (after the first seconds, one frame in ten seconds: a two-hour
-file stays under 1 MB), as a file much shorter than its film isn't matched. Needs
-ffmpeg with libx264 and drawtext. A run replaces what the last one made.
-
-The Intros root holds series of 8-minute episodes for Skip intro and Up next: one with Intro and Credits chapters, one
-without, whose episodes share an intro and credits sound at other times, and hard cases (a near-silent scene after the
-intro, no intro, a trimmed copy). The times are on the picture and in Intros/labels.csv, which scripts/intro-eval.py
-scores the detector against.
-
-The Versions and Second drive roots hold movies in several versions (4K HDR, 1080p, other cuts, one split over files, a wrong
-match): each is one title with a tile per version. Rename Second drive and update the library to act out an unplugged drive.
-Deleting in the app deletes these files; run the script again to get them back.
+The titles are real, so TMDB can match them. Films have their real length, as a much shorter file isn't matched.
+Intros: for Skip intro and Up next; scripts/intro-eval.py scores its labels.csv. Versions: movies in several versions;
+rename Second drive and update the library to act out an unplugged drive.
+A run replaces what the last one made.
 """
 
 import argparse
@@ -32,58 +22,50 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 MARKER = ".test-library"  # only a folder holding this file is ever deleted
 
-# (ISO 639-2 code, track name, tone in Hz): each audio track sounds different.
+# (ISO 639-2 code, track name, tone in Hz)
 ENG = ("eng", "English", 440)
 FRE = ("fre", "French", 660)
 JPN = ("jpn", "Japanese", 880)
 RUS = ("rus", "Russian", 330)
 COMMENTARY = ("eng", "Commentary", 220)
 
-# Movies root. Path -> extra arguments of video().
+# Path -> extra arguments of video().
 MOVIES = {
-    # Several audio tracks, embedded subtitles and chapters.
     "The Matrix (1999)/The Matrix (1999).mkv": dict(minutes=136, audio=[ENG, FRE, COMMENTARY], subs=[ENG, FRE], chapters=True),
     "Your Name (2016) [Dual Audio]/Your.Name.2016.1080p.BluRay.mkv": dict(minutes=106, audio=[JPN, ENG], subs=[ENG]),
-    # The folder name is cleaner than the file name.
     "Goodfellas (1990)/goodfellas.1080p.mkv": dict(minutes=145),
-    # Release-style names and numbers that are part of the title.
     "Snatch.2000.1080p.BluRay.x264-GROUP.mkv": dict(minutes=103),
     "8.Mile.2002.2160p.UHD.mkv": dict(minutes=111),
     "Ms.45.1981.mkv": dict(minutes=81),
     "Klaus (2019).mkv": dict(minutes=97),
     "Miami.Vice.2006.WEB-DL.mp4": dict(minutes=132),
     "Mulholland.Drive.2001_by.Atropos.mkv": dict(minutes=147),
-    # Cyrillic, transliterated and bracketed alternate titles.
     "Брат (1997).mkv": dict(minutes=95, audio=[RUS], subs=[ENG]),
     "12 stulev (1971).avi": dict(minutes=161, audio=[RUS]),
     "Heart of a Dog [Собачье сердце] (1988).mkv": dict(minutes=136, audio=[RUS]),
-    # One movie split over files.
     "Das.Boot.1981.CD1.avi": dict(minutes=75),
     "Das.Boot.1981.CD2.avi": dict(minutes=74),
     "The Hateful Eight (2015)/The Hateful Eight - 1.mkv": dict(minutes=84),
     "The Hateful Eight (2015)/The Hateful Eight - 2.mkv": dict(minutes=84),
-    # Other containers.
     "Frank (2014).m4v": dict(minutes=95),
     "Climax (2018).mov": dict(minutes=97),
     "Flow (2024).webm": dict(minutes=85),
     "Drive (2011).ts": dict(minutes=100),
-    # Local metadata and subtitles next to the video (see sidecars()).
     "Perfect Days (2023)/Perfect Days (2023).mp4": dict(minutes=124),
     "Oldboy (2003)/Oldboy (2003).mkv": dict(minutes=120),
     "Reservoir Dogs (1992)/Reservoir Dogs (1992).mkv": dict(minutes=99),
     "Once Upon a Time in Hollywood (2019)/Once Upon a Time in Hollywood (2019).mkv": dict(minutes=162),
 }
-# Short clips named like long films: they belong in Other, unidentified.
+# Named like long films: they belong in Other, unidentified.
 CLIPS = {
     "Heat.mp4": dict(minutes=2),
     "Alien.mp4": dict(minutes=3),
 }
 MOVIES.update(CLIPS)
-# As short, but a year and release tags say it is the film or a part of it.
+# As short, but a year and release tags say film.
 MOVIES["Aliens.1986.1080p.mkv"] = dict(minutes=20)
-# A name without a year: the film, and the short film (1984) rather than the feature of that name (2012).
+# The short film (1984), not the feature of that name (2012).
 MOVIES.update({"Gilda.mkv": dict(minutes=110), "Frankenweenie.mkv": dict(minutes=29)})
-# Plainly named movies.
 MOVIES.update({f"{name}.mkv": dict(minutes=minutes) for name, minutes in (
     ("A Bronx Tale (1993)", 121),
     ("American Beauty (1999)", 122),
@@ -120,7 +102,6 @@ MOVIES.update({f"{name}.mkv": dict(minutes=minutes) for name, minutes in (
     ("Up in Smoke (1978)", 86),
 )})
 
-# TV root.
 TV = {
     "Better Call Saul/Season 1/Better.Call.Saul.S01E01.720p.mkv": dict(audio=[ENG, FRE], subs=[ENG, FRE]),
     "Better Call Saul/Season 1/Better.Call.Saul.S01E02.720p.mkv": dict(audio=[ENG, FRE], subs=[ENG, FRE]),
@@ -137,21 +118,17 @@ TV = {
     "Fargo/Season 1/Fargo Season 1 Episode 1.mp4": {},
     "Cowboy Bebop/[Group] Cowboy Bebop - 01 [1080p].mkv": dict(audio=[JPN, ENG], subs=[ENG]),
     "Cowboy Bebop/[Group] Cowboy Bebop - 02 [1080p].mkv": dict(audio=[JPN, ENG], subs=[ENG]),
-    # A numbered collection without episode markers.
     "The Pink Panther Show/001_The.Pink.Phink.avi": {},
     "The Pink Panther Show/002_Pink.Pajamas.avi": {},
     "The Pink Panther Show/003_We.Give.Pink.Stamps.avi": {},
-    # An episode lying loose in the root.
     "Chernobyl.S01E01.mkv": {},
 }
 
-# Intros root: series for trying Skip intro and Up next. Fixed lengths, whatever --seconds says. Each part of an episode's
-# sound is (kind, seconds): "intro" and "credits" sound the same in every episode ("credits-b" is another song), "scene"
-# differs, "quiet" is silence and "hush" a scene so quiet (about -60 dB) it passes for silence.
+# (kind, seconds). "hush" is so quiet (about -60 dB) that it passes for silence.
 def episodes(show, opens, extra_end=None, chapters=False, hush=0, intro=True, own_credits=False, delay=0):
     out = {}
     for n, cold in enumerate(opens, 1):
-        tail = 20 if n == extra_end else 0  # a scene after the credits
+        tail = 20 if n == extra_end else 0
         opening = [("quiet", 0.5), ("intro", 45), ("quiet", 0.5)] if intro else []
         if hush:
             opening.append(("hush", hush))
@@ -165,8 +142,6 @@ def episodes(show, opens, extra_end=None, chapters=False, hush=0, intro=True, ow
 
 
 def truth(parts, delay=0):
-    """Where the intro and the credits of `parts` are, in a file whose sound starts `delay` seconds after its picture:
-    ((start, end) or None, (start, end) or None)."""
     found, at = {}, float(delay)
     for kind, seconds in parts:
         found.setdefault(kind.split("-")[0], (at, at + seconds))
@@ -175,27 +150,21 @@ def truth(parts, delay=0):
 
 
 INTROS = {
-    # Named chapters: the button and Up next come from them.
     **episodes("Intro Chapters Test", [10, 25, 15], chapters=True),
-    # No chapters: the intro and the credits are found by comparing the episodes' sound.
     **episodes("Intro Sound Test", [5, 20, 35, 12], extra_end=3),
-    # Hard cases, each listed in labels.csv with what a right answer is. A near-silent scene of 12 s right after the
-    # intro: the skip must not jump over it.
+    # The skip must not jump over the near-silent scene after the intro.
     **episodes("Intro Quiet Test", [8, 18, 28], hush=12),
-    # No intro, only shared credits: nothing may be skipped at the start.
+    # Nothing may be skipped at the start.
     **episodes("Intro None Test", [30, 30, 30], intro=False),
-    # A copy of E01 with 40 s cut from each end, beside an E02 whose credits are another song: the copy shares nearly all of
-    # E01's credits window with it, which must not pass for credits.
+    # The copy shares nearly all of E01's credits window, which must not pass for credits.
     **episodes("Intro Copy Test", [50, 15], own_credits=True),
-    # The sound starts 3 s after the picture (an audio delay, a TV recording): times count from the start of the file, as
-    # the player's do.
+    # Times count from the start of the file, not of the sound.
     **episodes("Intro Delay Test", [10, 20, 30], delay=3),
     "Intro Copy Test/Season 1/Intro Copy Test S01E01 (copy).mkv": dict(copy_of="Intro Copy Test/Season 1/Intro Copy Test S01E01.mkv", trim=40),
 }
 
 
 def write_labels(root):
-    """labels.csv in the Intros root, for scripts/intro-eval.py: the true intro and credits of every episode."""
     rows = ["file,intro_start,intro_end,credits_start,credits_end"]
     for name, extra in INTROS.items():
         if "copy_of" in extra:
@@ -208,7 +177,6 @@ def write_labels(root):
         rows.append(f'"{name}",' + ",".join(cells))
     (root / "labels.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
-# A root of the "auto" kind: movies, series and home videos together.
 MIXED = {
     "Green Book (2018).mkv": dict(minutes=130),
     "Dark/Season 1/Dark.S01E01.mkv": dict(audio=[("ger", "German", 550), ENG], subs=[ENG]),
@@ -218,12 +186,9 @@ MIXED = {
 
 
 def shaped(picture, note, **extra):
-    """A clip for trying Fit and Fill. picture: the size of the picture. frame: the size of the video, when
-    black borders surround the picture inside it."""
     return dict(picture=picture, note=note, **extra)
 
 
-# Framing root: shapes that don't match the screen, and black borders that are part of the video.
 FRAMING = {
     "Rear Window (1954).mkv": shaped((480, 360), "4:3", minutes=113),
     "Django Unchained (2012).mkv": shaped((860, 360), "2.39:1, very wide", minutes=165),
@@ -236,27 +201,22 @@ FRAMING = {
     "Miracle Mile (1988).mkv": shaped((480, 270), "borders on all four sides", frame=(640, 360), minutes=88),
     "After Hours (1985).mkv": shaped((640, 360), "mostly dark, no borders", scene="dark", minutes=97),
     "First Blood (1982).mkv": shaped((640, 360), "borders in the first half only", scene="changing", minutes=93),
-    # A series: the choice made on one episode should carry to the next.
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E01.mkv": shaped((480, 360), "4:3"),
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E02.mkv": shaped((480, 360), "borders left and right", frame=(640, 360)),
     "Twin Peaks (1990)/Season 1/Twin Peaks S01E03.mkv": shaped((640, 360), "16:9"),
 }
 
 FULL_HD, UHD = (1920, 800), (3840, 1600)
-# Movies in several versions: one title each, with a tile per version. The best comes first.
 VERSIONS = {
-    # 4K HDR, 1080p and a DVD split over two files, in two folders.
     "Blade Runner (1982)/Blade.Runner.1982.Final.Cut.2160p.HDR.mkv": dict(minutes=117, picture=UHD, hdr=True),
     "Blade Runner (1982)/Blade.Runner.1982.1080p.mkv": dict(minutes=117, picture=FULL_HD),
     "Blade Runner DVD (1982)/Blade.Runner.1982.CD1.avi": dict(minutes=58, picture=(720, 480)),
     "Blade Runner DVD (1982)/Blade.Runner.1982.CD2.avi": dict(minutes=59, picture=(720, 480)),
-    # One folder, and a name that starts the others: deleting it must leave them and their subtitles.
+    # Deleting the first must leave the others, whose names it starts.
     "The Godfather (1972)/The Godfather (1972).mkv": dict(minutes=175, picture=FULL_HD),
     "The Godfather (1972)/The Godfather (1972)-4K.mkv": dict(minutes=175, picture=UHD),
     "The Godfather (1972)/The Godfather (1972).Remastered.720p.mkv": dict(minutes=177, picture=(1280, 536)),
-    # Its other version is in SECOND_DRIVE.
     "Casino (1995)/Casino.1995.1080p.mkv": dict(minutes=179, picture=FULL_HD),
-    # More than fit on the screen, and in the list of what to delete.
     "Metropolis (1927)/Metropolis.1927.2160p.mkv": dict(minutes=153, picture=(2880, 2160)),
     "Metropolis (1927)/Metropolis.1927.1440p.mkv": dict(minutes=153, picture=(1920, 1440)),
     "Metropolis (1927)/Metropolis.1927.1080p.mkv": dict(minutes=153, picture=(1440, 1080)),
@@ -267,18 +227,17 @@ VERSIONS = {
     "Metropolis (1927)/Metropolis.1927.Extended.576p.mkv": dict(minutes=145, picture=(720, 576)),
     "Metropolis (1927)/Metropolis.1927.480p.mkv": dict(minutes=124, picture=(640, 480)),
     "Metropolis (1927)/Metropolis.1927.Theatrical.480p.mkv": dict(minutes=118, picture=(640, 480)),
-    # A film matched wrongly (its .nfo names the other one): Identify on its tile takes it out.
+    # The .nfo names the wrong film.
     "The Thing (1982)/The.Thing.1982.1080p.mkv": dict(minutes=109, picture=FULL_HD),
     "The Thing (2011)/The.Thing.2011.720p.mkv": dict(minutes=103, picture=(1280, 536)),
-    # No match on TMDB: two titles, as a name alone could join two films.
+    # No match on TMDB: two titles.
     "Qwertle Vandoon (2001) 1080p.mkv": dict(minutes=90, picture=FULL_HD),
     "Qwertle Vandoon (2001) 720p.mkv": dict(minutes=90, picture=(1280, 536)),
 }
-# Rename this folder and update the library to see what an unplugged drive does.
+# Rename this folder to act out an unplugged drive.
 SECOND_DRIVE = {
     "Casino (1995)/Casino.1995.2160p.HDR.mkv": dict(minutes=179, picture=UHD, hdr=True),
 }
-# Folder -> what its movie.nfo says, so the versions are matched without a TMDB key too.
 VERSION_NFO = {
     "Blade Runner (1982)": ("Blade Runner", 1982, 78),
     "Blade Runner DVD (1982)": ("Blade Runner", 1982, 78),
@@ -311,7 +270,6 @@ def ffmpeg(*args):
 
 
 def srt(path, name, seconds):
-    """One cue per second that says which subtitle track is showing."""
     path.parent.mkdir(parents=True, exist_ok=True)
     cues = [
         f"{i + 1}\n{clock(i)},000 --> {clock(i)},900\n{name} subtitles, second {i + 1}\n" for i in range(seconds)
@@ -327,13 +285,11 @@ def video(
     path, label, tmp, seconds, audio=(ENG,), subs=(), chapters=False, codec=None,
     picture=(640, 360), frame=None, note=None, scene=None, minutes=0, hdr=False,
 ):
-    """minutes: the length of the whole file. After `seconds` the card and its clock go on without sound, at one frame in
-    ten seconds, which adds next to nothing to its size."""
     total = max(seconds, minutes * 60)
     path.parent.mkdir(parents=True, exist_ok=True)
     width, height = picture
     lines = [label, ""]
-    if note:  # framing clips: short lines, as some pictures are narrow
+    if note:
         lines = [path.stem, f"{(frame or picture)[0]}x{(frame or picture)[1]}", note, ""]
     lines += [f"Audio {i + 1}: {name}, {hz} Hz" for i, (_, name, hz) in enumerate(audio)]
     lines += [f"Subtitles {i + 1}: {name}" for i, (_, name, _) in enumerate(subs)]
@@ -344,8 +300,7 @@ def video(
     size, at = (10 if width < 300 else 14), "x=20:y=20"
     shapes = []
     if note:
-        # The text stays in the middle, where Fill can't cut it off. A yellow line marks the picture's edges
-        # and a square shows any stretching.
+        # In the middle, where Fill can't cut it off.
         at = "x=(w-tw)/2:y=(h-th)/2"
         side = min(width, height) * 3 // 4
         shapes = [
@@ -357,7 +312,7 @@ def video(
         f"drawtext={box}:fontsize={min(32, width // 10)}:x=(w-tw)/2:y=h-th-24:text='%{{pts\\:hms}}'",
     ]
     if scene == "dark":
-        # Black with a small bright patch for most of the clip, which must not be taken for the picture.
+        # The bright patch must not be taken for the picture.
         dark = f"enable='lt(t,{total * 0.6})'"
         draw += [
             f"drawbox=color=black:t=fill:{dark}",
@@ -404,22 +359,21 @@ def video(
 
     ext = path.suffix.lower()
     args += ["-vf", draw, "-pix_fmt", "yuv420p"]
-    if codec:  # disc streams
+    if codec:
         args += ["-c:v", codec, "-q:v", "5", "-c:a", "ac3", "-f", "dvd" if ext == ".vob" else "mpegts"]
     elif ext == ".webm":
         args += ["-c:v", "libvpx-vp9", "-b:v", "300k", "-deadline", "realtime", "-c:a", "libopus"]
     else:
-        # A keyframe every second, so a seek anywhere shows that part of the clip.
+        # A keyframe every second, so a seek anywhere shows that part.
         args += ["-c:v", "libx264", "-preset", "veryfast", "-g", "24", "-c:a", "aac"]
         if total > seconds:
             args += ["-crf", "30"]
         else:
-            # A constant bit rate keeps each file over 64 KB, below which the app takes no content hash. (A long one is
-            # over it anyway, and would be filled up to hundreds of MB.)
+            # Over 64 KB, below which the app takes no content hash.
             args += ["-x264-params", "nal-hrd=cbr"]
             args += ["-b:v", "300k", "-minrate", "300k", "-maxrate", "300k", "-bufsize", "300k"]
     if total > seconds:
-        # AVI has one frame rate for the whole file: more frames, so fewer keyframes.
+        # AVI has one frame rate for the whole file.
         args += ["-r", "1", "-g", "240"] if ext == ".avi" else ["-fps_mode", "vfr"]
         if ext in (".mp4", ".m4v", ".mov"):
             args += ["-video_track_timescale", "24000"]
@@ -433,8 +387,6 @@ def clock_tenths(s):
 
 
 def episode_with_intro(path, label, tmp, parts, chapters, delay=0):
-    """A test card whose sound is `parts` (see INTROS), with the times of the intro and credits drawn on it. With
-    chapters, the file names them: Intro, Episode and Credits."""
     path.parent.mkdir(parents=True, exist_ok=True)
     seeds = {"intro": 1000, "credits": 2000, "credits-a": 2001, "credits-b": 2002}
     total = sum(s for _, s in parts)
@@ -472,13 +424,12 @@ def episode_with_intro(path, label, tmp, parts, chapters, delay=0):
         return
     plain = tmp / f"plain{path.suffix}"
     ffmpeg(*args, plain)
-    # The same picture, the sound stamped `delay` seconds later (stream copy would start it at zero again).
+    # Stream copy would start it at zero again.
     ffmpeg("-i", plain, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", f"asetpts=PTS+{delay}/TB", "-c:a", "aac",
            "-b:a", "96k", path)
 
 
 def trimmed_copy(path, source, cut):
-    """`source` without its first and last `cut` seconds, encoded again: the same episode from another release."""
     length = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source],
                                   capture_output=True, text=True, check=True).stdout)
     ffmpeg("-ss", cut, "-i", source, "-t", length - 2 * cut, "-c:v", "libx264", "-preset", "veryfast", "-crf", "30",
@@ -486,8 +437,6 @@ def trimmed_copy(path, source, cut):
 
 
 def picture(path, size, color):
-    """Artwork found next to the videos: soft colour with film grain, named after its file, so it looks like a picture
-    and can't be taken for one from TMDB."""
     width = int(size.split("x")[0])
     seed = sum(path.name.encode())
     ffmpeg("-f", "lavfi", "-i", f"gradients=s={size}:c0={color}:c1=0x101418:n=2:seed={seed}:speed=0:d=1,format=yuv420p,noise=alls=8:allf=t",
@@ -515,7 +464,6 @@ def sidecar_files(movies, tv, seconds):
     )
     picture(dogs / "poster.jpg", "600x900", "darkorange")
     picture(dogs / "fanart.jpg", "1920x1080", "midnightblue")
-    # An .nfo that is only a link.
     once = "Once Upon a Time in Hollywood (2019)"
     (movies / once / f"{once}.nfo").write_text("https://www.themoviedb.org/movie/466272\n")
 
@@ -533,8 +481,6 @@ def sidecar_files(movies, tv, seconds):
 
 
 def discs(movies, tmp, seconds):
-    """A DVD and a Blu-ray folder holding one stream each. Without the disc's index files they are for
-    testing detection, not playback."""
     for stream, label in (
         ("High and Low (1963)/VIDEO_TS/VTS_01_1.VOB", "DVD folder"),
         ("Perfect Blue (1997)/BDMV/STREAM/00000.m2ts", "Blu-ray folder"),

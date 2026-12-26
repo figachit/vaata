@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// A tab with a count chip: new episodes only turn the chip to the accent. The number stays the total, and there is no
-// second chip.
 TestCase {
     id: tc
     name: "TabPill"
@@ -14,7 +12,6 @@ TestCase {
 
     Component { id: pillComp; TabPill { label: "Season 2"; count: "8" } }
 
-    // The visible chips and the texts drawn inside the pill.
     function walk(item, chips, texts) {
         for (let i = 0; i < item.children.length; ++i) {
             const c = item.children[i]
@@ -42,7 +39,6 @@ TestCase {
         for (const props of [{ news: 2, sel: true }, { news: 2, sel: true, lit: true }])
             verify(Qt.colorEqual(read(props).chips[0].color, Theme.accent))
     }
-    // A tab is a quiet neutral Button: selected is the white wash, lit the white pill, others have dim labels.
     function test_looks() {
         let p = createTemporaryObject(pillComp, tc, {})
         compare(p.look, "rest")
@@ -58,7 +54,7 @@ TestCase {
         compare(p.look, "pointerPressed")
         compare(p.Accessible.role, Accessible.PageTab)
     }
-    // A ListView gives its current tab the focus; A and Space must still reach the row (a hold there opens the season menu).
+    // A ListView gives its current tab the focus.
     Component {
         id: rowComp
         FocusScope {
@@ -75,11 +71,9 @@ TestCase {
         row.forceActiveFocus()
         keyClick(Qt.Key_Return)
         compare(row.got, 1)
-        // Space too: the app turns a held Space into A, so the tab must not take it as a click.
         keyClick(Qt.Key_Space)
         compare(row.spaces, 1)
     }
-    // A tab with no count is as wide as a plain button with its name and padding: the hidden chip leaves no gap.
     Component { id: plainComp; Button { text: "Season 2"; sidePadding: Theme.pad(14); focusPolicy: Qt.NoFocus } }
     function test_noCountNoExtraSpace() {
         const bare = createTemporaryObject(pillComp, tc, { count: "" })

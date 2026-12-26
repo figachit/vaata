@@ -1,5 +1,3 @@
-"""A list's glide to the focused item travels, so it is cut with Reduce motion (DESIGN.md, Reduce motion): lists that
-follow focus are FocusLists, and any other highlightMoveDuration goes through Theme.move() or is 0."""
 import re
 import unittest
 from pathlib import Path

@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The full-screen backdrop changes, with its fade and settle, only when what it shows changes.
 TestCase {
     id: tc
     name: "ImmersiveBackdrop"
@@ -21,13 +20,12 @@ TestCase {
         return b
     }
 
-    // The frame of the video, taken while the title's own backdrop is on screen, isn't drawn: no change.
     function test_aFrameTakenIsNoChange() {
         const card = { type: "movie", id: 5, title: "Metropolis", fanart: picture, poster: picture, framePending: true, frameItem: 5 }
         const b = make(card)
         const was = b.flip
         b.card = Object.assign({}, card, { framePending: false, frame: picture })
-        b.swap()   // as after the timer
+        b.swap()
         compare(b.flip, was)
     }
     function test_anotherPictureIsAChange() {
@@ -38,7 +36,6 @@ TestCase {
         b.swap()
         compare(b.flip, !was)
     }
-    // With no picture of its own, the frame is the backdrop: it comes in.
     function test_aFrameIsTheBackdropWhenThereIsNoOther() {
         const card = { type: "movie", id: 5, title: "Party", framePending: true, frameItem: 5 }
         const b = make(card)

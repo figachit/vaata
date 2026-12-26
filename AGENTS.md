@@ -171,7 +171,8 @@ check each finding against the code before fixing it (both report false alarms),
 - Database schema: add a new `step(N, {...})` in `Database::migrate()`; never change an old step.
 - Watch state must survive rescans, moves and unplugged drives (`missing=1` hides, never deletes).
 - User-facing text goes through `tr()` / `qsTr()`; keep it short and plain.
-- Comments explain why, in plain sentences.
+- Comments: as few as possible, one short plain line. Only a quirk, a workaround or a deliberate choice the code can't
+  show; never what the code does. Same for docstrings and test headers.
 - Deliberate choices: when the user makes a specific call about how the app looks, behaves or reads (picks one
   option, overrules a recommendation, rejects a proposal, or states a preference), add one or two lines to
   "Deliberate choices" in `DESIGN.md` in the same commit: what was chosen, and why if they said. When a later call

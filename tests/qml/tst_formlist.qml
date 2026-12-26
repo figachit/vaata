@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The Settings row list with keys: ◀ ▶ step a value, and ◀ past a library folder's first type moves to its Remove
-// button, from where A or Space removes and another ◀ goes back to the categories.
 TestCase {
     id: tc
     name: "FormList"
@@ -97,7 +95,6 @@ TestCase {
         keyClick(Qt.Key_Space)
         compare(calls, ["remove", "remove"])
     }
-    // The current row holds the focus, and as a button it would take Space as a click on itself: Space is the list's.
     function test_spaceFlipsSwitch() {
         list.model = [{ label: "Night mode", toggle: function() { return false }, action: function() { tc.log("action") } }]
         wait(0)
@@ -151,7 +148,6 @@ TestCase {
         compare(backs.count, 0)
         verify(list.activeFocus)
     }
-    // A closed select is not worked with the arrows: it opens first (A, Space or a click), and then they pick.
     function test_leftOnASelectRowDoesNotStep() {
         list.model = [selectRow]
         wait(0)
@@ -216,7 +212,6 @@ TestCase {
         keyClick(Qt.Key_Left)
         compare(backs.count, 1)
     }
-    // A folder removed or the rows rebuilt: no trash is left focused on whatever row took its place.
     function test_newModelLeavesTrash() {
         keyClick(Qt.Key_Left)
         list.model = [plainRow]

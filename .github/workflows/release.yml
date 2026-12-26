@@ -1,8 +1,5 @@
 name: release
-# Tags a release and publishes its notes on GitHub (semantic-release, release.config.cjs). The version comes from the
-# commit titles since the last tag: next gives X.Y.Z-alpha.N (started by hand), main gives X.Y.Z (every merge).
-# No files are attached yet: the Flatpak is built locally (scripts/build.sh <version>). To attach it later, add a job
-# that runs scripts/build.sh on the version, uploads dist/, and attests it (actions/attest, public repos only).
+# No files are attached: the Flatpak is built locally (scripts/build.sh).
 on:
   push:
     branches: [main]
@@ -30,7 +27,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      # Exactly what package-lock.json names, without install scripts, and before any step that has the token.
+      # No install scripts, and before any step that has the token.
       - run: npm ci --ignore-scripts --prefix .github/release
       - id: v
         env:
@@ -52,7 +49,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      # Exactly what package-lock.json names, without install scripts, and before any step that has the token.
+      # No install scripts, and before any step that has the token.
       - run: npm ci --ignore-scripts --prefix .github/release
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

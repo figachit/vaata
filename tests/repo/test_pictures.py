@@ -1,6 +1,3 @@
-"""Every picture on screen is a Picture (qml/Picture.qml), so all of them load the same way: whole-pixel sizes, the old
-picture kept while a new size decodes, the start-up wait, the keeper. A plain Image is only for a copy decoded ahead
-that is never on screen, and says so on its line."""
 import re
 import unittest
 from pathlib import Path

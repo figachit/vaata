@@ -1,12 +1,11 @@
 import QtQuick
 
-// Grows `item` by `lift` whole pixels on every side (negative shrinks it), so its scaled edges land on pixels and no seam shows against a ring or border drawn beside it. The height grows by the same share as the width, which keeps the shape to within a percent. Use as `transform: PixelScale { item: id; lift: ... }`.
+// Whole pixels on every side, so no seam shows against a ring beside it.
 Scale {
     id: s
     required property Item item
     property real lift: 0
     property int duration: Theme.move(Theme.anim)
-    // Whole pixels at rest; eased towards them, so a change still animates smoothly.
     readonly property real liftX: Math.round(lift)
     readonly property real liftY: Math.round(lift * item.height / Math.max(1, item.width))
     property real nowX: liftX

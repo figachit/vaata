@@ -48,7 +48,7 @@ TrailerResolver::Streams TrailerResolver::streamsFrom(const QJsonObject &info)
 
 QVariantList TrailerResolver::captionsFrom(const QJsonObject &info)
 {
-    // Of a track's files, WebVTT is what mpv reads without help.
+    // mpv reads WebVTT without help.
     const auto pick = [](const QJsonArray &files) {
         QString url;
         for (const auto &v : files) {
@@ -66,12 +66,12 @@ QVariantList TrailerResolver::captionsFrom(const QJsonObject &info)
     for (auto it = manual.begin(); it != manual.end(); ++it) {
         const QString url = pick(it.value().toArray());
         if (!url.isEmpty()) {
-            // The key can carry a region or a track id ("en-US", "en-US-eEY6OEpapPo"): the first part is the language.
+            // "en-US-eEY6OEpapPo": region and track id.
             out.push_back(QVariantMap{{"lang", it.key()}, {"code", it.key().section('-', 0, 0)}, {"url", url}, {"auto", false}});
             seen << it.key().section('-', 0, 0);
         }
     }
-    // The automatic track is named "<lang>-orig" when YouTube knows the spoken language, else the video's language tag.
+    // "<lang>-orig" when YouTube knows the spoken language.
     const QJsonObject autos = info.value("automatic_captions").toObject();
     QString key;
     for (auto it = autos.begin(); it != autos.end() && key.isEmpty(); ++it)
@@ -95,7 +95,7 @@ QVariantList TrailerResolver::qualitiesFrom(const QJsonObject &info)
 {
     if (info.value("requested_formats").toArray().size() < 2)
         return {};
-    QMap<int, QJsonObject> best; // height -> the stream with the most bitrate
+    QMap<int, QJsonObject> best;
     const QJsonArray formats = info.value("formats").toArray();
     for (const auto &v : formats) {
         const QJsonObject f = v.toObject();
@@ -153,16 +153,15 @@ void TrailerResolver::resolve(const QString &key)
         p->deleteLater();
         emit resolved(key, {}, {}, {}, tr("Can't play trailers right now. Try again later."));
     });
-    // A stalled network must not leave the page waiting forever.
     QTimer::singleShot(60000, p, [p]() {
         if (p->state() != QProcess::NotRunning)
-            p->kill(); // finished() reports it as a failure
+            p->kill();
     });
-    // The user's own yt-dlp settings and plugins are in reach (the home folder is open to the app) and not meant for it.
+    // The user's own yt-dlp settings are in reach, but not meant for the app.
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("YTDLP_NO_PLUGINS"), QStringLiteral("1"));
     p->setProcessEnvironment(env);
-    // Up to 1080p; AV1 last, the Steam Deck can't decode it in hardware.
+    // AV1 last: the Steam Deck can't decode it in hardware.
     p->start(exe,
              {"--ignore-config", "--no-playlist", "--no-warnings", "-j", "-f",
               "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b", "https://www.youtube.com/watch?v=" + key});

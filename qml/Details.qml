@@ -1,24 +1,20 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Movie or show page. Shows get season tabs and an episode strip.
 LibraryPage {
     id: page
-    opaque: false   // the backdrop is the page's own
+    opaque: false
     followLibrary: true
     onLibraryChanged: refresh()
     property string type: "movie"
     property int itemId: 0
     property var d: ({})
     readonly property bool isShow: type !== "movie"
-    // A film split over files: its parts in the strip (no season tabs).
     readonly property bool hasParts: !isShow && !!d.parts && d.parts.length > 1
-    // A movie in several files (4K, 1080p): a tile for each, the best first.
     readonly property bool hasVersions: !isShow && !!d.versions && d.versions.length > 1
     readonly property bool hasStrip: isShow || hasParts || hasVersions
-    // Down to one version: its tile goes, and the focus with it.
     onHasStripChanged: if (!hasStrip && onTop && !actions.activeFocus) actions.forceActiveFocus()
-    // Episodes that arrived since the page was last looked at. Focused ones are cleared by the library; this keeps the page in step without a reload.
+    // Kept here, so the page needs no reload.
     property var seenNew: ({})
     function newIn(season) {
         const eps = season && season.episodes ? season.episodes : []
@@ -28,16 +24,13 @@ LibraryPage {
     readonly property var season: isShow && d.seasons && d.seasons.length > 0 ? d.seasons[Math.min(seasonIndex, d.seasons.length - 1)] : null
     readonly property var episodes: season ? season.episodes : hasVersions ? d.versions : hasParts ? d.parts : []
     readonly property var focusedEpisode: episodeList.activeFocus && episodeList.currentIndex >= 0 ? episodes[episodeList.currentIndex] : null
-    // The info line and description follow the focused episode. A film's parts keep the film's.
     readonly property var textEpisode: isShow ? focusedEpisode : null
 
     function refresh() {
         const first = d.id === undefined
         keepFocusedAction()
-        // The season shown, by number. The Favorites tab (-1) comes and goes, shifting the tabs after it.
         const shown = season ? season.season : undefined
         let now = library.details(type, itemId)
-        // The file the page was opened with was deleted: the movie is still there with the others.
         for (let i = 0; now.id === undefined && hasVersions && i < d.versions.length; ++i) {
             now = library.details(type, d.versions[i].id)
             if (now.id !== undefined) itemId = d.versions[i].id
@@ -48,10 +41,9 @@ LibraryPage {
             seasonIndex = at >= 0 ? at : Math.min(seasonIndex, d.seasons.length - 1)
         }
         if (first && hasStrip) placeToPlay()
-        // Back from playing: the next episode may have changed (autoplay moved on), so the strip follows it. Only for a short time after returning.
+        // Autoplay may have moved on. Only shortly after returning.
         else if (hasStrip && returning && onTop && d.playId !== placedPlayId) placeToPlay()
     }
-    // Opens the season of the episode to play next, on that episode or part.
     property int placedPlayId: -1
     property bool returning: false
     onOnTopChanged: { if (!onTop) returning = true; else if (returning) returnTimer.restart() }
@@ -66,27 +58,22 @@ LibraryPage {
                 if (page.episodes[j].id === (d.playTile || d.playId)) page.placeInStrip(j)
         })
     }
-    // A season's strip starts on its first unwatched episode (watched ones sit a ◀ away), or on the first when all are watched.
     function firstUnwatched(eps) {
         for (let i = 0; i < eps.length; ++i)
             if (!eps[i].watched) return i
         return 0
     }
-    // Selects a tile and scrolls it into place before the page shows. A series opens on the next episode to watch. A film's parts open where they fit, else at the resting spot. The strip never scrolls past its last episode.
     function placeInStrip(j) {
-        let at = page.isShow ? episodeList.preferredHighlightBegin                   // first, at the left margin
-                             : episodeList.preferredHighlightEnd - page.stripTileW // furthest a tile's start may sit
+        let at = page.isShow ? episodeList.preferredHighlightBegin
+                             : episodeList.preferredHighlightEnd - page.stripTileW
         Theme.placeAt(episodeList, j, page.stripTileW, page.episodes.length, at)
     }
     readonly property real stripTileW: Theme.px(240)
 
-    // --- Long description ---
-    // A cut description ("…") can be focused (▲ from the buttons) and scrolled inside its own block (▲▼). The block never changes size.
     readonly property bool descCut: !textEpisode && overview.truncated
-    readonly property int descLines: 5   // how much shows before it is cut
+    readonly property int descLines: 5
     Component.onCompleted: { refresh(); enterAnim.start(); library.refreshIfOld(type, itemId) }
 
-    // Entrance: the backdrop is up already, so only the info rises, the episodes just after. Reduce motion: a plain fade.
     property real infoIn: 0
     property real listIn: 0
     ParallelAnimation {
@@ -98,7 +85,7 @@ LibraryPage {
         }
     }
 
-    // The action buttons. The list changes only when a button comes or goes (Resume after watching, a trailer found). A string notifies only when it changes, so Watched or Favorite flipping does not rebuild the buttons.
+    // A string notifies only when it changes, so flipping Watched does not rebuild the buttons.
     readonly property string actionKeys: {
         const a = [d.resume ? "resume" : "play"]
         if (d.resume) a.push("restart")
@@ -109,7 +96,7 @@ LibraryPage {
         return a.join(",")
     }
     readonly property list<string> actionList: actionKeys.split(",")
-    // Focus stays on the same button when others come or go. The key is taken before `d` changes (a new model resets the list). Play and Resume stand in for each other.
+    // The key is taken before `d` changes: a new model resets the list.
     property string restoreKey: ""
     function keepFocusedAction() {
         let i = actions.currentIndex
@@ -125,7 +112,6 @@ LibraryPage {
     function actionText(k) {
         switch (k) {
         case "play": return hasStrip && d.playLabel ? qsTr("Play %1").arg(d.playLabel) : qsTr("Play")
-        // "Resume S1:E2" / "Resume Part 2"; a film, "Resume from 29:33" (as in the menus)
         case "resume": return qsTr("Resume %1").arg(d.playLabel || Theme.formatTime(d.position))
         case "restart": return qsTr("Start over")
         case "trailer": return qsTr("Trailer")
@@ -138,7 +124,6 @@ LibraryPage {
     readonly property var actionIcons: ({ play: "play", resume: "play", restart: "restart", trailer: "film", watched: "check",
                                           favorite: "heart", identify: "edit", more: "more" })
 
-    // Season change: episodes slide out the way you went, the new season slides in. Tabs follow at once.
     property int slideDir: 1
     property int pendingSeason: 0
     readonly property int tabIndex: seasonAnim.running ? pendingSeason : seasonIndex
@@ -164,7 +149,7 @@ LibraryPage {
                     page.placeInStrip(at)
                 } else {
                     episodeList.currentIndex = 0
-                    // The list's start, with its gutter showing (positionViewAtIndex would scroll the gutter away).
+                    // positionViewAtIndex would scroll the gutter away.
                     episodeList.contentX = episodeList.originX - episodeList.leftMargin
                 }
                 episodeList.x = Theme.reduceMotion ? 0 : page.slideDir * page.width * 0.08
@@ -177,8 +162,6 @@ LibraryPage {
     }
     onEpisodesChanged: Theme.syncView(episodeList, episodeKeys, episodes, Theme.cardKey)
     ListModel { id: episodeKeys }
-    // Tiles waiting for a frame of their file: while there are any, one clock drives their shimmer (see Shimmer), so they
-    // sweep together. Flat with Reduce motion.
     property int shimmering: 0
     property real shimmerPhase: 0
     NumberAnimation on shimmerPhase {
@@ -186,16 +169,13 @@ LibraryPage {
         from: 0.001; to: 1; duration: Theme.dur.pulse; loops: Animation.Infinite
     }
 
-    // --- Backdrop ---
-    // The show's (or movie's) backdrop, whichever episode is focused: stills are small and may give the episode away; its
-    // tile shows it.
+    // The show's, whichever episode has focus: stills are small and may give the episode away.
     ImmersiveBackdrop {
         id: hero
         anchors.fill: parent
         sideShade: false
         card: page.d.id !== undefined ? page.d : null
     }
-    // Art fades to dark at the bottom, where the info sits. No shade from the left. A show's info sits higher, above the season tabs and episodes, so its fade reaches higher and is solid sooner.
     Scrim {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Math.round(parent.height * (page.hasStrip ? 0.95 : 0.75))
@@ -204,10 +184,8 @@ LibraryPage {
         end: page.hasStrip ? 0.6 : 0.7
     }
 
-    // --- Info ---
     Row {
         id: info
-        // Bottom of the screen, over the dark fade: above the hints for a movie, above the season tabs and episodes for a show.
         anchors { left: parent.left; leftMargin: Theme.gutter; right: parent.right; rightMargin: Theme.gutter
                   bottom: page.hasStrip ? seasonsCol.top : hints.top
                   bottomMargin: page.hasStrip ? Theme.gap(24) : Theme.gap(20) }
@@ -215,19 +193,18 @@ LibraryPage {
         opacity: page.infoIn
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - page.infoIn) * Theme.px(24) }
 
-        // The cover is as tall as the info beside it, in its 2:3 shape. Posters are fetched at 342×513, sharp at any size here.
         PosterCard {
             id: poster
             card: page.d
             showLabel: false
-            showCount: false   // the season tabs carry the counts here
+            showCount: false
             showProgress: false
-            fadeWhenWatched: false   // the Watched button says it; the cover stays as it is
-            // Its size follows the info's height, which settles as the page lays out. Decode once at the poster width (342) so it does not blink on resize.
+            fadeWhenWatched: false
+            // Decoded once at the poster width, or it blinks as the info settles.
             artSourceWidth: ArtKeeper.pageCoverWidth
             loadAsync: false
-            showFavorite: false      // so does the Favorite button's red heart
-            visible: !page.isShow && (!page.hasStrip || page.height > Theme.px(700))   // a show's page has no cover for now
+            showFavorite: false
+            visible: !page.isShow && (!page.hasStrip || page.height > Theme.px(700))
             readonly property real fitH: infoCol.height
             artHeight: fitH
             artWidth: Math.round(fitH * 2 / 3)
@@ -236,7 +213,7 @@ LibraryPage {
 
         Column {
             id: infoCol
-            // Room for the widest cover the info can ask for, not the cover's own width: the cover follows the column height, which follows its wrapping, which would follow its width (a loop).
+            // Not the cover's own width: that follows the text's wrapping, a loop.
             width: info.width - (poster.visible ? Theme.px(270) + info.spacing : 0)
             spacing: Theme.pad(12)
             anchors.bottom: parent.bottom
@@ -246,17 +223,14 @@ LibraryPage {
                 title: page.d.title || ""
                 logo: page.d.logo || ""
             }
-            // One line and one description under the logo: the focused episode's while moving through episodes, else the title's. Never both.
             Label {
                 role: "body"
                 width: parent.width
                 text: page.textEpisode ? Theme.episodeLine(page.textEpisode)
                                           : Theme.metaLine(page.d.subtitle, page.d.rating, page.d.genres)
-                // Plain text colour; the accent is kept for the rating.
                 textFormat: Text.StyledText
                 elide: Text.ElideRight
             }
-            // Who directed or created it: the label dim, the names in the text colour. It stays while moving through episodes, since it is the series' credit.
             Label {
                 role: "body"
                 width: parent.width
@@ -265,20 +239,16 @@ LibraryPage {
                 textFormat: Text.StyledText
                 elide: Text.ElideRight
             }
-            // The description: focusable when cut (▲ from the buttons). Focus expands it in place; B or ▼ collapses it.
             FocusScope {
                 id: descBox
-                // A readable measure (about 65 characters per line), not the full width.
                 width: Math.min(parent.width, Theme.fontBody * 34)
-                // The text's real line pitch: a rounded-up guess drifts, and the expanded box would end half way through its last line.
+                // The real line pitch: a rounded one ends the box half way through its last line.
                 readonly property real lineH: overview.lineCount > 0 ? overview.contentHeight / overview.lineCount
                                                                      : overviewMetrics.lineSpacing * overview.lineHeight
-                // As tall as the text, up to five lines. Longer text scrolls inside (▲▼).
                 height: Math.min(overview.height, lineH * page.descLines)
                 activeFocusOnTab: false
                 onActiveFocusChanged: if (!activeFocus) descFlick.contentY = 0
 
-                // Focus: a thin accent bar in the gutter and brighter text. Quiet over busy art; nothing moves.
                 Rectangle {
                     x: -Theme.px(12)
                     y: Theme.px(1)
@@ -314,7 +284,6 @@ LibraryPage {
                     }
                 }
                 FontMetrics { id: overviewMetrics; font: overview.font }
-                // The text fades out where more is hidden, above or below.
                 EdgeMask { id: descEdges; view: descFlick; vertical: true; fade: descBox.lineH }
                 TapHandler { enabled: page.descCut; onTapped: descBox.forceActiveFocus() }
                 Keys.onUpPressed: descFlick.scrollBy(-1)
@@ -325,7 +294,6 @@ LibraryPage {
 
             Item { width: 1; height: Theme.px(6) }
 
-            // Actions. If they don't fit beside the cover, the row scrolls in its own box and fades out at the side that hides buttons.
             Item {
                 width: parent.width
                 height: Theme.controlH
@@ -365,13 +333,13 @@ LibraryPage {
 
     function tileMenu(card) {
         if (!hasVersions) { app.episodeMenu(card); return }
-        // The menu can make this file another movie. The page stays with the movie, through one of the others.
+        // The menu can make this file another movie: the page stays with the others.
         const other = d.versions.find(function(v) { return v.id !== card.id })
         if (other) itemId = other.id
         app.versionMenu(card)
     }
 
-    // Watched and Favorite change the page at once. The library's refresh arrives in batches about 0.4 s later and then agrees.
+    // At once: the library's refresh comes about 0.4 s later.
     function action(key, button) {
         switch (key) {
         case "play": app.startPlayer(d.playId, 0); break
@@ -382,7 +350,6 @@ LibraryPage {
             if (button) button.pulse()
             keepFocusedAction()
             library.setWatched(type === "movie" ? "movie" : "show", d.id, !d.watched)
-            // Either way the position goes back to the start, so Resume goes too.
             d = Object.assign({}, d, { watched: !d.watched, resume: false, position: 0 })
             break
         case "favorite":
@@ -395,7 +362,6 @@ LibraryPage {
         }
     }
 
-    // --- Seasons & episodes ---
     Column {
         id: seasonsCol
         visible: page.hasStrip
@@ -406,7 +372,7 @@ LibraryPage {
 
         ListView {
             id: seasonTabs
-            visible: page.isShow   // a film's parts have no seasons
+            visible: page.isShow
             x: Theme.gutter
             width: parent.width - Theme.gutter * 2
             height: Theme.tabH
@@ -415,21 +381,18 @@ LibraryPage {
             model: page.d.seasons || []
             currentIndex: page.tabIndex
             keyNavigationEnabled: false
-            // A refreshed season list is a new model, which scrolls the row back to the first tab: keep the selected one in view.
+            // A new model scrolls the row back to the first tab.
             onModelChanged: Qt.callLater(function() { seasonTabs.positionViewAtIndex(page.tabIndex, ListView.Contain) })
             delegate: TabPill {
                 required property var modelData
                 required property int index
                 label: (modelData.favorites ? "♥  " : "") + modelData.title + (modelData.watched ? "  ✓" : "")
-                // How many episodes (the chip turns the accent colour when some are new; a watched season has its ✓).
                 count: !modelData.episodes || modelData.episodes.length === 0 ? "" : modelData.episodes.length
                 news: page.newIn(modelData)
                 sel: index === page.tabIndex
                 lit: sel && seasonTabs.activeFocus
                 height: seasonTabs.height
                 pressedLook: seasonMouse.pressed
-                // Hold A on the lit tab, or press and hold it: the accent draws round the pill and the season's actions
-                // open (as Sort & filter does on Home's tabs).
                 HoldRing {
                     radius: parent.radius
                     active: modelData.season >= 0 && ((parent.lit && seasonHold.down) || seasonMouse.pressedLook)
@@ -462,7 +425,6 @@ LibraryPage {
                     if (!e.isAutoRepeat) page.seasonMenu(page.season)
                     e.accepted = true
                 } else if (e.key === Qt.Key_F2 && page.season) {
-                    // (not for the Favorites tab, which isn't a real season)
                     if (page.season.season >= 0)
                         library.setSeasonWatched(page.d.id, page.season.season, !page.season.watched)
                     e.accepted = true
@@ -473,8 +435,7 @@ LibraryPage {
         FocusList {
             id: episodeList
             width: parent.width
-            // Faded as one picture while the season changes (as Home's grid): part by part, a watched episode's dark layer
-            // fades with its still and it looks no darker than the others until the fade ends.
+            // Faded as one picture: part by part, a watched episode looks no darker than the others.
             layer.enabled: seasonAnim.running
             height: Theme.px(135) + Theme.px(56)
             orientation: ListView.Horizontal
@@ -482,12 +443,10 @@ LibraryPage {
             leftMargin: Theme.gutter
             rightMargin: Theme.gutter
             preferredHighlightBegin: Theme.gutter
-            // The farthest the focused tile's edge may reach: short of the margin, so the next episode always shows.
             preferredHighlightEnd: width - Theme.gutter - page.stripTileW
             travel: Theme.dur.cursorWide
             model: episodeKeys
             cacheBuffer: Theme.px(1000)
-            // The backdrop slides the way focus moves, as on the home screen.
             property int lastIndex: 0
             onCurrentIndexChanged: {
                 hero.direction = currentIndex >= lastIndex ? 1 : -1
@@ -496,7 +455,6 @@ LibraryPage {
             delegate: PosterCard {
                 required property int index
                 landscape: true
-                // On the Favorites tab every episode is one: no heart needed.
                 showFavorite: !(page.season && page.season.favorites)
                 artWidth: page.stripTileW   // placeInStrip counts on it
                 card: page.episodes[index] || ({})
@@ -522,12 +480,11 @@ LibraryPage {
                     anchors.fill: parent
                     clickText: qsTr("Play")
                     holdText: qsTr("More options")
-                    // Selects it too, so focus comes back to it after playback.
+                    // So focus comes back to it after playback.
                     onClicked: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); app.playItem(page.episodes[index].id) }
                     onHeld: { episodeList.currentIndex = index; episodeList.forceActiveFocus(); page.tileMenu(page.episodes[index]) }
                 }
             }
-            // Tap A plays, hold A (or ☰) opens the episode menu.
             HoldAction {
                 id: episodeHold
                 scope: episodeList

@@ -1,6 +1,4 @@
 name: pr
-# The pull request itself: a Conventional Commit title, the right target branch, and no hand edits to versions or the
-# changelog. Seconds of plain Ubuntu: no toolchain, so these jobs skip the setup action (scripts/check.sh deps).
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

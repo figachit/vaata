@@ -1,20 +1,16 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Spot illustrations for empty and error states: line drawings in the icons'
-// style (round strokes), on a 64×64 grid, with one detail in a second colour
-// (the accent, or red for errors), over a soft glow of the same colour.
 Item {
     id: root
     property string name
-    property color tone: Theme.accent      // the detail and the glow
+    property color tone: Theme.accent
     property real size: Theme.px(112)
     implicitWidth: size
     implicitHeight: size
 
     readonly property var d: IconData.drawings[name] || IconData.drawings["search"]
 
-    // The glow: the tone, fading out from the middle.
     Shape {
         anchors.centerIn: parent
         width: root.size * 1.5

@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Skip intro: from a named chapter or a found intro, skipped only by the focused button, and the player's keys still work.
 TestCase {
     id: test
     name: "SkipIntro"
@@ -69,7 +68,7 @@ TestCase {
         keyClick(Qt.Key_Return)
         compare(mpv.position, 50)
         verify(!skip.visible)
-        verify(player.activeFocus)   // back to the player, the controls stay down
+        verify(player.activeFocus)
         verify(!osd.shown)
     }
     function test_chapterWins() {
@@ -77,7 +76,7 @@ TestCase {
         mpv.chapter = 1
         skip.found = { introStart: 10, introEnd: 50 }
         mpv.position = 20
-        verify(!skip.inIntro)   // the file names its intro: the found one is not used
+        verify(!skip.inIntro)
     }
     function test_foundOutsideTheVideo() {
         skip.found = { introStart: 10, introEnd: 700 }
@@ -88,7 +87,7 @@ TestCase {
     }
     function test_onlyFocusedSkips() {
         osd.shown = true
-        osd.forceActiveFocus()   // on the controls: A is Pause's
+        osd.forceActiveFocus()
         skip.found = { introStart: 10, introEnd: 50 }
         mpv.position = 20
         verify(skip.visible)
@@ -102,7 +101,7 @@ TestCase {
         osd.forceActiveFocus()
         skip.found = { introStart: 10, introEnd: 50 }
         mpv.position = 20
-        osd.shown = false   // as hideOsd() does
+        osd.shown = false
         osd.focus = false
         player.forceActiveFocus()
         tryVerify(function() { return skip.activeFocus })
@@ -132,7 +131,6 @@ TestCase {
         verify(!skip.visible)
     }
     function test_recapThenOpeningSkippedByThemselves() {
-        // Two intro chapters in a row: each is skipped as playback enters it.
         settings.skipIntro = true
         mpv.chapters = [{ title: "Recap", time: 0 }, { title: "Opening", time: 45 }, { title: "Episode", time: 135 }]
         mpv.chapter = 0
@@ -144,7 +142,6 @@ TestCase {
         compare(player.nextChapters, 2)
     }
     function test_recapLeavesTheFoundOpening() {
-        // A recap chapter is skipped by its chapter; the opening after it, which no chapter names, is the found one.
         mpv.chapters = [{ title: "Previously on", time: 0 }, { title: "Chapter 2", time: 40 }, { title: "Chapter 3", time: 130 }]
         skip.found = { introStart: 40, introEnd: 130, introVotes: 2 }
         mpv.chapter = 1
@@ -158,20 +155,17 @@ TestCase {
         verify(!skip.inIntro)
     }
     function test_recapThenFoundOpeningSkippedByThemselves() {
-        // The recap is skipped by its chapter; the found opening right after it is skipped too, though playback never left
-        // an intro.
         settings.skipIntro = true
         mpv.chapters = [{ title: "Recap", time: 0 }, { title: "Chapter 2", time: 40 }, { title: "Chapter 3", time: 130 }]
         skip.found = { introStart: 40, introEnd: 130, introVotes: 2 }
         mpv.chapter = 0
         mpv.position = 5
         tryCompare(player, "nextChapters", 1)
-        mpv.position = 40   // the position first, then the chapter: the intro never ends in between
+        mpv.position = 40   // as hideOsd() does
         mpv.chapter = 1
         tryCompare(mpv, "position", 130)
     }
     function test_skipsWhenMoreEpisodesAgree() {
-        // Shown while one episode backs it; skipped as soon as an answer with two arrives.
         settings.skipIntro = true
         skip.found = { introStart: 10, introEnd: 50, introVotes: 1 }
         mpv.position = 20
@@ -180,7 +174,6 @@ TestCase {
         tryCompare(mpv, "position", 50)
     }
     function test_noButtonOverAFailure() {
-        // Playback failed (a drive unplugged): its card has the focus and the keys.
         skip.found = { introStart: 10, introEnd: 50 }
         mpv.position = 20
         tryVerify(function() { return skip.visible })
@@ -188,7 +181,6 @@ TestCase {
         verify(!skip.visible)
     }
     function test_oneEpisodeIsNotEnoughToSkipByItself() {
-        // Found by one compared episode only: the button asks, and nothing is skipped without it.
         settings.skipIntro = true
         skip.found = { introStart: 10, introEnd: 50, introVotes: 1 }
         mpv.position = 20

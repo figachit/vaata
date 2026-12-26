@@ -1,4 +1,3 @@
-// Cards for the grids, the home row, search and a title's page.
 #include "Library.h"
 #include "LibraryInternal.h"
 #include <QCollator>
@@ -35,8 +34,7 @@
 using namespace LibraryInternal;
 
 namespace {
-// The pictures set to None by the user (art_locked, with no file): 1 the cover, 2 the backdrop, 4 an episode's still. They
-// show the plain placeholder, never a stand-in made from the other pictures or a video frame.
+// Set to None by the user, so never a stand-in: 1 cover, 2 backdrop, 4 still.
 int noneOf(const QVariantMap &r)
 {
     const int locked = r.value("art_locked").toInt();
@@ -47,7 +45,6 @@ int noneOf(const QVariantMap &r)
     return none;
 }
 
-// A grid's collection: everything, the favorites, or a section (movies, shows, other).
 bool matchesCollection(const QVariantMap &card, const QString &what)
 {
     if (what == QLatin1String("all"))
@@ -64,14 +61,13 @@ QVariantList Library::browseGrid(const QString &what, const QVariantMap &opts)
     for (const QVariant &v : collect(what))
         if (passesOptions(v.toMap(), opts))
             out.append(v);
-    // Favorites keep their place in the chosen order (Show → Favorites lists them alone).
     sortCards(out, opts.value("sort", "title").toString(), opts.value("reverse").toBool());
     return out;
 }
 
 CardList *Library::gridList(const QString &what, const QVariantMap &opts)
 {
-    // A cover on its way out may still read the old list, so it goes when the event loop is next idle.
+    // A cover on its way out may still read the old list.
     if (m_gridList)
         m_gridList->deleteLater();
     m_gridList = new CardList(browseGrid(what, opts), this);
@@ -109,7 +105,6 @@ QVariantMap Library::gridFacets(const QString &what)
             ++decades[y / 10 * 10];
     }
     QVariantList g, d;
-    // A to Z (by the locale's rules), not by how many titles have it.
     QStringList names = genres.keys();
     QCollator collator;
     collator.setCaseSensitivity(Qt::CaseInsensitive);
@@ -123,7 +118,6 @@ QVariantMap Library::gridFacets(const QString &what)
     return {{"genres", g}, {"decades", d}};
 }
 
-// New for a month at most.
 bool Library::isNewSince(qint64 since)
 {
     return since > 0 && QDateTime::currentSecsSinceEpoch() - since < 30 * 24 * 3600;
@@ -131,7 +125,7 @@ bool Library::isNewSince(qint64 since)
 
 void Library::markSeen(const QString &type, int id)
 {
-    // No refresh: the card already stopped looking new when focused. A quiet write, plus the same change in the cached cards, keeps lists from rebuilding.
+    // Quiet: the card already stopped looking new.
     if (type == QLatin1String("show"))
         m_db.writeQuiet("UPDATE shows SET new_since=0 WHERE id=?", {id});
     else
@@ -154,7 +148,6 @@ void Library::markSeen(const QString &type, int id)
             }
         }
     }
-    // Open lists catch up when shown again.
     if (showId > 0)
         scheduleChanged();
 }
@@ -204,11 +197,9 @@ QVariantMap Library::movieCard(const QVariantMap &r, bool brief)
         {"title", displayTitle(r)},
         {"subtitle", sub.join(" · ")},
         {"year", year},
-        // With no cover and no backdrop, a frame of the video is the backdrop; the cover is a blurred copy of it (the UI does that).
         {"poster", poster},
         {"fanart", fanart.isEmpty() && poster.isEmpty() && !(noneOf(r) & 2) ? frameUrl(r) : fanart},
         {"none", noneOf(r)},
-        // For when the pictures above fail to load: the frame, and whether one can still be taken (frameItem is its video).
         {"frame", frameUrl(r)},
         {"framePending", frameWanted(r)},
         {"frameItem", r.value("id")},
@@ -260,7 +251,6 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"subtitle", sub.join(" · ")},
         {"year", displayYear(r)},
         {"poster", poster},
-        // A show has no file of its own: its first episode's picture stands in when it has no artwork.
         {"fanart", fanart.isEmpty() && poster.isEmpty() && !(noneOf(r) & 2) ? epPicture : fanart},
         {"none", noneOf(r)},
         {"frame", epPicture},
@@ -280,7 +270,6 @@ QVariantMap Library::showCard(const QVariantMap &r, bool brief, const QVariantMa
         {"runtimeText", sub.mid(1).join(" · ")},
         {"runtimeMin", counts.value("minutes").toInt()},
         {"unwatched", total - seen},
-        // Part of "unwatched".
         {"newEpisodes", counts.value("fresh").toInt()},
         {"addedAt", r.value("added_at")},
         {"isNew", isNewSince(r.value("new_since").toLongLong())},
@@ -300,7 +289,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
     QString code = season > 0 ? QStringLiteral("S%1:E%2").arg(season).arg(episode) : tr("Special %1").arg(episode);
     if (episodeEnd > episode)
         code += QStringLiteral("-%1").arg(episodeEnd);
-    if (const int part = r.value("part").toInt(); part > 0) // one episode over files: "S1:E1a", "S1:E1b"
+    if (const int part = r.value("part").toInt(); part > 0)
         code += QChar('a' + part - 1);
     QString epTitle = r.value("title").toString();
     if (epTitle.isEmpty())
@@ -321,9 +310,7 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"episode", episode},
         {"year", r.value("year").toInt()},
         {"poster", artOf("shows", show, "poster")},
-        // TMDB or local still, else a frame from the video. "-" when none is possible.
         {"still", still.isEmpty() && !(none & 4) ? frameUrl(r) : still},
-        // No still: a frame is taken when the tile is shown (PosterCard asks for it with frameItem).
         {"framePending", still.isEmpty() && !(none & 4) && frameWanted(r)},
         {"none", none},
         {"frameItem", r.value("id")},
@@ -331,7 +318,6 @@ QVariantMap Library::episodeCard(const QVariantMap &r, const QVariantMap &show)
         {"logo", artOf("shows", show, "logo")},
         {"overview",
          r.value("overview").toString().isEmpty() ? show.value("overview").toString() : r.value("overview").toString()},
-        // The episode's own, or empty.
         {"episodeOverview", r.value("overview").toString()},
         {"genres", show.value("genres").toString()},
         {"rating", r.value("rating").toDouble()},
@@ -353,7 +339,7 @@ QVariantMap Library::nextEpisodeRow(int showId)
                     {showId, showId});
 }
 
-// A show nobody has watched for this long was given up. New episodes still bring it back, as recently added.
+// Given up. New episodes still bring it back.
 constexpr qint64 kNextUpDays = 183;
 
 QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
@@ -373,10 +359,9 @@ QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
     return out;
 }
 
-// Tiles so far, with when each was played or arrived, and the titles already in the row.
 struct FeaturedRow {
     QList<QPair<qint64, QVariantMap>> tiles;
-    QSet<int> movies, shows; // a film's first part, show ids
+    QSet<int> movies, shows;
 };
 
 QVariantList Library::featured(int max)
@@ -384,7 +369,6 @@ QVariantList Library::featured(int max)
     FeaturedRow row;
     addResumeTiles(row, max);
     addRecentTiles(row, max);
-    // Most recent first: resume, next-up episodes, new arrivals.
     std::stable_sort(row.tiles.begin(), row.tiles.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
     QVariantList out;
     for (const auto &p : std::as_const(row.tiles))
@@ -404,7 +388,6 @@ QStringList Library::screenSaverBackdrops(int max)
                       {max});
     std::shuffle(rows.begin(), rows.end(), *QRandomGenerator::global());
     QStringList out;
-    // The versions of a movie share one backdrop: it comes up once.
     for (const QVariant &v : std::as_const(rows)) {
         const QVariantMap r = v.toMap();
         const QString art = artOf(r.value("tbl").toString(), r, "fanart");
@@ -414,7 +397,7 @@ QStringList Library::screenSaverBackdrops(int max)
     return out;
 }
 
-// Reads rows until max tiles are made. A SQL LIMIT could leave the row short: parts and episodes share a tile.
+// A SQL LIMIT could leave the row short: parts and episodes share a tile.
 void Library::takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add)
 {
     QSqlQuery q = m_db.exec(sql);
@@ -427,7 +410,6 @@ void Library::takeRows(const QString &sql, int max, const std::function<bool(con
     }
 }
 
-// One tile per film, unless it is in the row already.
 QVariantMap Library::filmTile(FeaturedRow &row, int itemId)
 {
     const int lead = leadOf(itemId);
@@ -438,7 +420,6 @@ QVariantMap Library::filmTile(FeaturedRow &row, int itemId)
     return c.isEmpty() ? filmCard(lead) : c;
 }
 
-// Unfinished movies and the next episode of shows in progress, by when last played.
 void Library::addResumeTiles(FeaturedRow &row, int max)
 {
     QHash<int, QVariantMap> showRows;
@@ -450,11 +431,10 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                  if (r.value("kind") == "movie") {
                      if (played <= r.value("featured_off").toLongLong())
                          return false;
-                     // Finished in another copy since, or another copy is under way: that one speaks for the movie.
+                     // Another copy was finished since, or is under way.
                      const QList<int> last = copyPlayedLast(r.value("id").toInt());
                      if (!last.isEmpty() && !last.contains(r.value("id").toInt()))
                          return false;
-                     // A film in parts: one tile, whichever part is under way.
                      c = filmTile(row, r.value("id").toInt());
                      if (c.isEmpty())
                          return false;
@@ -474,7 +454,6 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                  row.tiles.append({played, c});
                  return true;
              });
-    // nextUp skips shows already in the row, and hidden ones.
     QSet<int> skip = row.shows;
     QHash<int, qint64> off;
     for (const QVariant &v : m_db.rows("SELECT id, hidden, featured_off FROM shows WHERE hidden=1 OR featured_off>0")) {
@@ -494,7 +473,6 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
     }
 }
 
-// Recently added titles that are neither in the row nor watched. A show counts by its arrival: the later of the file date and the scan.
 void Library::addRecentTiles(FeaturedRow &row, int max)
 {
     auto arrived = [](const QVariantMap &r) { return qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()); };
@@ -523,7 +501,6 @@ void Library::addRecentTiles(FeaturedRow &row, int max)
              });
 }
 
-// Category: the title's own setting, else other for Other folders, else movie or show.
 QVariantList Library::collect(const QString &what, bool hiddenOnly)
 {
     QVariantList out;
@@ -568,7 +545,6 @@ QList<int> Library::filmParts(int id)
     return partGroups().value(id, {id});
 }
 
-// Through the whole film: finished parts count whole.
 Library::FilmProgress Library::filmProgress(const QList<QVariantMap> &rows)
 {
     FilmProgress out{true};
@@ -586,7 +562,6 @@ Library::FilmProgress Library::filmProgress(const QList<QVariantMap> &rows)
 QVariantMap Library::filmCardFromRows(const QList<QVariantMap> &rows, bool brief)
 {
     QVariantMap c = movieCard(rows.first(), brief);
-    // (In several copies, how one of them is split says nothing about the movie: see addMovieState.)
     if (rows.size() < 2 || movieCopies(rows.first().value("id").toInt()).size() > 1)
         return c;
     const FilmProgress p = filmProgress(rows);
@@ -599,7 +574,7 @@ QVariantMap Library::filmCardFromRows(const QList<QVariantMap> &rows, bool brief
     c["parts"] = int(rows.size());
     c["runtimeMin"] = minutes;
     if (playsJoined(rows))
-        return c; // one movie to the viewer: nothing about parts
+        return c;
     QStringList sub;
     if (c.value("year").toInt() > 0)
         sub << QString::number(c.value("year").toInt());
@@ -641,7 +616,6 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         return own.isEmpty() ? automatic : own;
     };
     QVariantList out;
-    // A film in parts is one card: its first part's, the others folded in.
     const QHash<int, QList<int>> &groups = partGroups();
     const QVariantList movieRows
         = m_db.rows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=?", {hiddenOnly ? 1 : 0});
@@ -653,7 +627,6 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         const auto g = groups.constFind(r.value("id").toInt());
         if (g != groups.constEnd() && g->first() != r.value("id").toInt())
             continue;
-        // A movie in several copies is the card of the first one. A version hidden on its own has its own.
         const Movie *movie = movieOf(r.value("id").toInt());
         const bool oneVersion = hiddenOnly && movie && !movie->shown.isEmpty();
         if (!oneVersion && leadOf(r.value("id").toInt()) != r.value("id").toInt())
@@ -675,10 +648,9 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         } else {
             addMovieState(c, r.value("id").toInt());
         }
-        // Other: in an Other folder, or unidentified and not named like a film (see looksLikeHomeVideo). A movie the user made is not Other.
         const bool homeVideo = r.value("tmdb_id").toInt() <= 0 && !r.value("locked").toBool()
             && r.value("kind_lock").toString().isEmpty() && [&]() {
-                   if (r.value("length_check").toInt() == 2) // too short for the film it is named like
+                   if (r.value("length_check").toInt() == 2)
                        return looksLikeHomeVideo(r);
                    const QString key = r.value("path").toString() + '|' + r.value("guess_year").toString();
                    auto it = m_homeVideo.find(key);
@@ -688,11 +660,11 @@ const QVariantList &Library::allCards(bool hiddenOnly)
                }();
         const QString where = section(r, homeVideo || inOtherRoot(r.value("path").toString(), other) ? "other" : "movies");
         c.insert("section", where);
-        // In Other and nothing identified it (a phone video): A plays it, as there is no page worth opening.
+        // No page worth opening (a phone video): A plays it.
         c.insert("playsDirectly", where == QLatin1String("other") && r.value("tmdb_id").toInt() <= 0);
         out.append(c);
     }
-    // All shows' episode totals and first episodes (their picture stands in) in two queries, not two per show.
+    // Two queries for all shows, not two per show.
     QHash<int, QVariantMap> counts;
     for (const QVariant &v : m_db.rows(QLatin1String(kShowCountsSql) + " WHERE missing=0 GROUP BY show_id")) {
         const QVariantMap r = v.toMap();
@@ -720,7 +692,6 @@ const QVariantList &Library::allCards(bool hiddenOnly)
         const QVariantMap c = out[i].toMap();
         index.insert(c.value("type").toString() + ':' + c.value("id").toString(), i);
     }
-    // Reading the counter after the reads: SELECTs don't move it.
     cache = {out, index, m_db.writes(), other};
     return cache.cards;
 }
@@ -746,7 +717,6 @@ QVariantList Library::search(const QString &text, const QString &what)
     if (needle.isEmpty())
         return browse(what, m_settings->sortOrder());
     QVariantList out;
-    // sortTitle is normalized, like the search needle. Only matches are sorted.
     for (const QVariant &v : collect(what))
         if (v.toMap().value("sortTitle").toString().contains(needle))
             out.append(v);
@@ -779,8 +749,6 @@ QVariantMap Library::details(const QString &type, int id)
     return type == "movie" ? filmDetails(id) : showDetails(type, id);
 }
 
-// A film's page. For a film in parts, the first part's row, with the parts listed and Play on the part under way.
-// Of a movie in several copies, the first one's row, with Play on the copy that comes next.
 QVariantMap Library::filmDetails(int id)
 {
     const QList<Copy> copies = movieCopies(id);
@@ -807,14 +775,13 @@ QVariantMap Library::filmDetails(int id)
     if (copies.size() > 1) {
         d["versions"] = versionTiles(copies, d);
         id = copyToPlay(id).constFirst();
-        d["playTile"] = id; // a copy split into parts plays one of them
+        d["playTile"] = id;
         rows.clear();
         for (const int pid : filmParts(id))
             rows.append(m_db.row("SELECT * FROM items WHERE id=?", {pid}));
     }
     QVariantMap play = rows.first();
     if (const QList<QVariantMap> joined = joinedRows(id); !joined.isEmpty()) {
-        // One video to the viewer: its place counts from the start of the film.
         play["position"] = joinedPosition(joined);
         play["duration"] = playInfo(id).value("duration");
     } else if (copies.size() > 1) {
@@ -831,7 +798,6 @@ QVariantMap Library::filmDetails(int id)
     return d;
 }
 
-// The tiles of a film's parts, for its page.
 QVariantList Library::partTiles(const QList<QVariantMap> &rows, const QVariantMap &film)
 {
     QVariantList parts;
@@ -854,7 +820,6 @@ QVariantList Library::partTiles(const QList<QVariantMap> &rows, const QVariantMa
     return parts;
 }
 
-// The part Play starts: the one in progress (last played), else the first unwatched, else the first.
 QVariantMap Library::partToPlay(const QList<QVariantMap> &rows)
 {
     QVariantMap next;
@@ -893,7 +858,6 @@ QVariantMap Library::showDetails(const QString &type, int id)
     return d;
 }
 
-// Season tabs: favorite episodes first (their own tab), then the seasons, specials last.
 QVariantList Library::seasonTabs(int showId, const QVariantMap &show)
 {
     QMap<int, QVariantList> bySeason;
@@ -937,7 +901,6 @@ QVariantList Library::seasonTabs(int showId, const QVariantMap &show)
     return seasons;
 }
 
-// The episode for Play: the one asked for, else in progress, else next after the last watched, else first unwatched, else first.
 QVariantMap Library::episodeToPlay(int episodeId, int showId)
 {
     QVariantMap target;

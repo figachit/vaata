@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Uses the app for a long time and checks that its memory stops growing. Local only, run by hand: CI never does.
+"""Uses the app for a long time and checks that its memory stops growing. Local only.
 
     scripts/soak.py                     20 minutes
     scripts/soak.py --minutes 120       longer finds slower leaks
     scripts/soak.py path/to/vaata       default: build/release/vaata
 
-The same round again and again: scroll Home and the grid, change tabs, open a title and a show, play a video, search, open
-Settings, go back Home. The memory is read at the end of each round, at the same place, so what grows is what a round left
-behind. The first third fills the caches and isn't judged. After it, the memory of the last third must be within LIMIT of
-the middle third. Every reading is kept in the file it prints. In a window nobody sees (scripts/testapp.py).
+The first third fills the caches and isn't judged.
 """
 
 import argparse
@@ -19,7 +16,7 @@ import sys
 
 import testapp
 
-LIMIT = 15  # MB between the middle third and the last one: more than rounds differ by on their own
+LIMIT = 15  # MB: more than rounds differ by on their own
 ROUND_SECONDS = 44
 ROUND = ("hold Right 1500; wait 1700; key Down; wait 500; key Down; wait 500; hold Down 3000; wait 3300; "
          + "key PageDown; wait 700; " * 3 + "key PageUp; wait 700; " * 3
@@ -31,7 +28,6 @@ ROUND = ("hold Right 1500; wait 1700; key Down; wait 500; key Down; wait 500; ho
 
 
 def verdict(memory):
-    """(MB grown from the middle third to the last, whether that is too much)."""
     third = len(memory) // 3
     grown = statistics.median(memory[-third:]) - statistics.median(memory[third:2 * third])
     return round(grown, 1), grown > LIMIT

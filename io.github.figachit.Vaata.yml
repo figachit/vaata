@@ -9,14 +9,13 @@ finish-args:
   - --socket=x11
   - --socket=wayland
   - --socket=pulseaudio
-  # GPU, game controllers (evdev/hidraw) and HDMI-CEC adapters (/dev/cecN)
+  # Controllers (evdev, hidraw) and HDMI-CEC (/dev/cecN)
   - --device=all
   - --filesystem=home
   - --filesystem=/run/media
   - --filesystem=/media
   - --filesystem=/mnt
-  # Read-only, once: the first run copies the library and settings from the app this one was renamed from
-  # (src/core/LegacyMigration.cpp). Remove with that file.
+  # For src/core/LegacyMigration.cpp: remove with that file.
   - --filesystem=~/.var/app/org.kinazala.Kinazala:ro
   - --talk-name=org.freedesktop.ScreenSaver
 
@@ -51,7 +50,6 @@ modules:
         tag: 0.17.5
         commit: 4a05d8127f525943ebf45fdc6497c9e665947f0d
 
-  # DVD folders (mpv's dvdnav) and Blu-ray folders (libbluray); both read the disc's own filesystem with libudfread.
   - name: libudfread
     buildsystem: meson
     config-opts:
@@ -91,8 +89,7 @@ modules:
         tag: 1.5.2
         commit: 9a9f9c7c10c911dcf5bb95548947b5047c72159d
 
-  # Needed by mpv's X11 support, which provides the zero-copy VAAPI interop
-  # inside our OpenGL context (we run under Xwayland in gamescope).
+  # mpv needs it for zero-copy VAAPI under Xwayland.
   - name: libXpresent
     config-opts:
       - --disable-static
@@ -102,8 +99,7 @@ modules:
         tag: libXpresent-1.0.2
         commit: 4d92149372461bf575e8a09b1064a2884c38c3aa
 
-  # Needed for mpv's drm feature, which enables zero-copy VAAPI
-  # (dmabuf interop) with the OpenGL render API.
+  # mpv needs it for zero-copy VAAPI (dmabuf).
   - name: libdisplay-info
     buildsystem: meson
     sources:
@@ -157,7 +153,6 @@ modules:
         tag: v0.42.0
         commit: b0841e8c4d156b8403dc1876c4cbd9011eb583f3
 
-  # Finds the stream URLs of YouTube trailers (runs on the runtime's Python).
   # YouTube changes often: bump this when trailers stop loading.
   - name: yt-dlp
     buildsystem: simple

@@ -1,41 +1,33 @@
 import QtQuick
 import QtQuick.Controls as QQC
 
-// Base of the two players (films and episodes, trailers): the controls overlay, volume and mute, mouse handling (move shows the controls; click, double-click and wheel signal videoClicked, videoDoubleClicked and volume), and the app's playing state: no screen saver, background work paused, no interface sounds.
 FocusScope {
     id: overlay
-    property MpvItem video                 // the page's MpvItem
-    property var controls              // the page's Osd
-    property bool osdAllowed: true     // false while a panel or dialog is up
-    property bool keepOsd: false       // something on the controls wants them kept up
-    property bool scrubbing: false     // a seek is being picked (the player's)
-    // The screen saver stays off while this is true. A page adds its own
-    // conditions (not while an error or the end card shows).
+    property MpvItem video
+    property var controls
+    property bool osdAllowed: true
+    property bool keepOsd: false
+    property bool scrubbing: false
     property bool awake: !(video && video.paused)
-    // The page is closing (its fade-out): its timers and the end of its file
-    // must not act on the page that comes back.
+    // The page is closing: its timers must not act on the page that comes back.
     readonly property bool leaving: QQC.StackView.status === QQC.StackView.Deactivating
     onLeavingChanged: if (leaving) osdTimer.stop()
     onAwakeChanged: if (app.playbackOwner === overlay) inhibitor.active = awake
-    readonly property bool volumeShown: volumeFlash.running   // show the level for a moment
+    readonly property bool volumeShown: volumeFlash.running
     signal videoClicked()
     signal videoDoubleClicked()
-    // B while scrubbing: puts the position back.
     signal scrubCancelled()
 
-    // One-shot keys (B, A, pause, go to) must not run again on a real keyboard's repeats. ◀▶ and volume do repeat.
+    // One-shot keys must not run again on a keyboard's repeats.
     readonly property list<int> oneShotKeys: [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space, Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace,
         Qt.Key_MediaStop, Qt.Key_MediaPlay, Qt.Key_MediaPause, Qt.Key_MediaTogglePlayPause, Qt.Key_MediaNext,
         Qt.Key_MediaPrevious, Qt.Key_G, Qt.Key_T, Qt.Key_S, Qt.Key_A, Qt.Key_M, Qt.Key_Z, Qt.Key_F1, Qt.Key_F2]
-    // True (and the key swallowed) for a repeat of a one-shot key.
     function ignoreRepeat(e) {
         if (!e.isAutoRepeat || oneShotKeys.indexOf(e.key) < 0) return false
         e.accepted = true
         return true
     }
 
-    // Shows the controls. `zone` ("bar", "controls", "top" or a button key)
-    // also moves focus into them; without it focus stays where it is (mouse).
     function showOsd(zone) {
         if (!osdAllowed || leaving) return
         controls.shown = true
@@ -46,8 +38,7 @@ FocusScope {
         if (leaving) return
         if (scrubbing) { scrubCancelled(); return }
         controls.shown = false
-        // Clear the controls' focus first, otherwise this FocusScope hands
-        // active focus straight back to them.
+        // Clear it first, or this FocusScope hands active focus straight back.
         controls.focus = false
         overlay.forceActiveFocus()
     }
@@ -68,8 +59,6 @@ FocusScope {
     Timer {
         id: osdTimer
         interval: 4000
-        // Not while paused, a seek is being previewed with the mouse, or
-        // something on the controls holds them.
         onTriggered: if (!overlay.leaving && !overlay.video.paused && !overlay.keepOsd && overlay.controls.seekPreview < 0) overlay.hideOsd()
     }
     Timer { id: volumeFlash; interval: 1500 }
@@ -91,14 +80,13 @@ FocusScope {
         video.setProp("mute", app.muted)
         app.playbackOwner = overlay
         inhibitor.active = awake
-        library.playing = true   // pauses background work (episode stills)
+        library.playing = true
     }
-    // A page that closes while the next one is already up (B, then Play within the
-    // fade) leaves the state to it.
+    // The next page may be up already (B, then Play within the fade).
     Component.onDestruction: {
         if (app.playbackOwner !== overlay) return
         app.playbackOwner = null
-        sounds.suppressed = false   // (a Binding going away doesn't put the old value back)
+        sounds.suppressed = false   // a Binding going away doesn't put the old value back
         inhibitor.active = false
         library.playing = false
     }

@@ -8,12 +8,11 @@
 
 namespace {
 
-constexpr int kBlack = 24; // luma at or below this is near black
+constexpr int kBlack = 24;
 constexpr int kSamples = 8;
-// A single bright frame may have dark edges of its own, which a crop would cut for the whole file.
+// One bright frame may have dark edges of its own.
 constexpr int kUsable = 2;
 
-// The first and last line holding picture: more than 1% of it brighter than near black. False when none does.
 bool span(const QList<int> &bright, int length, int &first, int &last)
 {
     first = -1;
@@ -27,7 +26,6 @@ bool span(const QList<int> &bright, int length, int &first, int &last)
     return first >= 0;
 }
 
-// One side of the crop, rounded outward to even numbers. Borders under 1% are left alone.
 void side(int from, int size, int full, int &start, int &length)
 {
     if ((full - size) * 100 < full) {
@@ -82,10 +80,9 @@ QString crop(const QList<QRect> &found, const QSize &frame)
 
 QString detect(const QString &videoPath)
 {
-    // A disc folder has no single stream to measure.
     if (!QFileInfo(videoPath).isFile())
         return {};
-    // Breadcrumbs for the log: a crash in FFmpeg leaves no message, so the last line says how far this got.
+    // A crash in FFmpeg leaves no message: the log's last line says how far it got.
     qInfo() << "crop: grabbing frames from" << videoPath;
     const QList<QImage> frames = FrameGrabber::samples(videoPath, kSamples);
     qInfo() << "crop: got" << frames.size() << "frames";
@@ -93,7 +90,6 @@ QString detect(const QString &videoPath)
         return {};
     QList<QRect> found;
     for (const QImage &f : frames) {
-        // A stream that changes size midway has no one crop.
         if (f.size() != frames.first().size())
             return {};
         if (const QRect r = content(f); !r.isEmpty())

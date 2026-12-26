@@ -1,16 +1,13 @@
 import QtQuick
 
-// Pick a folder or a file with the D-pad: a library folder, unless the page that opens it says otherwise. A opens a folder,
-// the top row picks the one on show, B goes back to the folder you came from (and closes where it started). Every row has an icon in one fixed column, so
-// the labels line up.
 LibraryPage {
     id: page
-    backKeys: false   // its own Back handling, below
+    backKeys: false
     property string path: ""
     property string title: qsTr("Add a library folder")
     property string hint: qsTr("Choose a folder")
-    property string useText: qsTr("Add this folder")   // "" when only a file will do
-    property var files: null   // function(folder), giving the files to show: [{name, path}]
+    property string useText: qsTr("Add this folder")
+    property var files: null
     property string fileIcon: "restart"
     property var chosen: function(p) {
         app.toast(settings.addRoot(p, "auto") ? qsTr("Added %1 to the library").arg(p) : qsTr("%1 is already in your library").arg(p))
@@ -25,13 +22,11 @@ LibraryPage {
         if (useText !== "") out.push({ kind: "use", group: "actions", icon: "check", name: useText, path: path })
         if (path !== "/")
             out.push({ kind: "up", group: "actions", icon: "arrowUp", name: qsTr("Up one level"), path: path.substring(0, path.lastIndexOf("/")) || "/" })
-        // Folders first, then files, as file managers list them.
         const d = library.listDirs(path)
         for (let j = 0; j < d.length; ++j) out.push({ kind: "dir", group: "folders", icon: "folder", name: d[j].name, path: d[j].path })
         for (const f of files ? files(path) : []) out.push({ kind: "use", group: "files", icon: fileIcon, name: f.name, path: f.path })
         return out
     }
-    // The folders opened on the way here, so B goes back along them (like a browser) and closes at the start.
     property var trail: []
     function open(p) { trail = trail.concat([path]); path = p; list.currentIndex = 0 }
     function goBack() {
@@ -39,7 +34,6 @@ LibraryPage {
         const left = path
         path = trail[trail.length - 1]
         trail = trail.slice(0, -1)
-        // On the folder just left, when it is in this list.
         const i = entries.findIndex(function(e) { return e.path === left && e.kind === "dir" })
         list.currentIndex = Math.max(0, i)
     }
@@ -70,7 +64,6 @@ LibraryPage {
         model: page.entries
         preferredHighlightBegin: height * 0.3
         preferredHighlightEnd: height * 0.7
-        // A thin line sets the folders apart from the actions above them, and the files from the folders.
         section.property: "group"
         section.criteria: ViewSection.FullString
         section.delegate: Item {
@@ -111,7 +104,6 @@ LibraryPage {
                 color: row.modelData.kind === "use" && row.modelData.group === "actions" ? Theme.accent : Theme.text
                 elide: Text.ElideMiddle
             }
-            // The path of a place, and a chevron on whatever opens.
             Row {
                 id: tail
                 anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }

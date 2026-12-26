@@ -1,10 +1,6 @@
 import QtQuick
 import Vaata
 
-// A title's YouTube trailer, played by mpv from the stream URLs yt-dlp finds.
-// Same overlay as the movie player (without subtitle/audio buttons); no watch
-// state. A / Space pauses, ◀▶ seek 10 s, ▲▼ show the controls, B hides
-// them and then leaves. While loading, the title logo breathes.
 PlaybackOverlay {
     id: page
     video: mpv
@@ -12,25 +8,23 @@ PlaybackOverlay {
     osdAllowed: started && panel === ""
     awake: !mpv.paused && error === ""
     onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
-    // Nothing over a trailer.
     Binding { target: sounds; property: "suppressed"; value: true }
     property string youtubeKey
     property string title
     property string logo
     property string error: ""
     property bool started: false
-    // What YouTube has to offer for this trailer (see TrailerResolver): captions, picture sizes, the size now.
     property var captions: []
     property var qualities: []
-    property int autoHeight: 0          // the size Auto picked
-    property int quality: 0             // 0 = Auto, else the size chosen from the list; for this trailer only
-    property string autoUrl             // what Auto plays
-    property string captionLang: ""     // "" = off
-    property bool resumePaused: false   // a size change reloads the file: a paused trailer stays paused
-    property string panel: ""           // "", "subs" or "quality"
-    property string panelFrom: ""       // the OSD button that opened it, focused again on close
+    property int autoHeight: 0
+    property int quality: 0
+    property string autoUrl
+    property string captionLang: ""
+    property bool resumePaused: false   // a size change reloads the file
+    property string panel: ""
+    property string panelFrom: ""
     readonly property int heightNow: quality > 0 ? quality : autoHeight
-    // Once only, and not while the page is already closing: the end of the file, B and a button can all ask.
+    // The end of the file, B and a button can all ask.
     property bool exiting: false
     function leave() {
         if (exiting || leaving) return
@@ -57,7 +51,7 @@ PlaybackOverlay {
     Component.onCompleted: {
         trailers.resolve(youtubeKey)
     }
-    // Not when the next page has taken over (a new trailer's search is under way).
+    // The next page may have taken over.
     Component.onDestruction: {
         if (app.playbackOwner === null || app.playbackOwner === page) trailers.cancel()
     }
@@ -90,7 +84,6 @@ PlaybackOverlay {
         }
     }
 
-    // Loading / buffering: the title logo (or name) breathes.
     LoadingLogo {
         active: page.error === "" && (!page.started || mpv.buffering || mpv.seeking)
         overVideo: page.started
@@ -98,7 +91,6 @@ PlaybackOverlay {
         logo: page.logo
     }
 
-    // Error: the trailer site said no, or nothing played in time.
     EmptyState {
         id: errorState
         anchors.centerIn: parent
@@ -149,14 +141,12 @@ PlaybackOverlay {
         }
     }
 
-    // Captions: Off, or one of the languages YouTube has. The file is read from YouTube when picked.
     function showCaption(lang) {
         captionLang = lang
         if (lang === "") { mpv.setProp("sid", "no"); return }
         for (let i = 0; i < captions.length; ++i)
             if (captions[i].lang === lang) mpv.command(["sub-add", captions[i].url, "cached", lang, lang])
     }
-    // A size from the list plays from here; Auto goes back to what the trailer started with.
     function setQuality(h) {
         if (h === quality) return
         quality = h
@@ -168,13 +158,13 @@ PlaybackOverlay {
 
     property TrailerChoicePanel subPanel: null
     property TrailerChoicePanel qualityPanel: null
-    // The panels are SidePanels, which have a `page` of their own: inside them `page` is not this item.
+    // Inside a SidePanel, `page` is the panel's own.
     readonly property Item trailer: page
     readonly property MpvItem mpvItem: mpv   // the panels have an `mpv` of their own too
     Component {
         id: subPanelComp
         TrailerChoicePanel {
-            z: 10   // above the video and overlay, so its outside-click catcher is too
+            z: 10   // above the overlay, so its outside-click catcher is too
             title: qsTr("Subtitles")
             withLook: true
             mpv: trailer.mpvItem
@@ -210,7 +200,7 @@ PlaybackOverlay {
         osd.shown = false
         osd.focus = false
         panel = name
-        // Shown through the typed property: createObject() returns a plain QObject, which has no show().
+        // createObject() returns a plain QObject, which has no show().
         if (name === "subs") {
             if (!subPanel) subPanel = subPanelComp.createObject(page)
             subPanel.show()
@@ -238,7 +228,6 @@ PlaybackOverlay {
             page.showOsd("controls")
             break
         case Qt.Key_Escape: case Qt.Key_Back: case Qt.Key_Backspace:
-            // First press hides the controls, the next one leaves.
             if (osd.shown) page.hideOsd()
             else page.leave()
             break

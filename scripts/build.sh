@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# build.sh <version> writes the release files into an empty dist/: the Flatpak bundle, built with that version.
-# Releases are built locally for now (see release.yml). To install on this device, use ./build.sh install.
+# scripts/build.sh <version>    the release files into dist/ (./build.sh install: on this device)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=${1:-}

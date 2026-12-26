@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The unit tests and the repo tests, on the ci build (configured and built when needed, as in scripts/lint.sh).
+# On the ci build, as scripts/lint.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export BUILD=${BUILD:-build/ci}

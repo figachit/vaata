@@ -6,7 +6,6 @@
 
 #include "core/NfoReader.h"
 
-// Kodi-style .nfo files and the sidecar artwork next to a video.
 class TstNfoReader : public QObject {
     Q_OBJECT
     QTemporaryDir m_dir;
@@ -23,7 +22,7 @@ class TstNfoReader : public QObject {
     }
 
 private slots:
-    // Most videos have none; a line in the log for each would bury what matters.
+    // Most videos have none: a log line for each would bury what matters.
     void noFileIsNoWarning()
     {
         QTest::failOnWarning();
@@ -49,10 +48,10 @@ private slots:
 </movie>)"));
         QVERIFY(d.valid);
         QCOMPARE(d.title, QStringLiteral("Heat"));
-        QCOMPARE(d.year, 1995); // from premiered when there is no <year>
-        QCOMPARE(d.plot, QStringLiteral("A crew of thieves.")); // plot wins over outline
+        QCOMPARE(d.year, 1995);
+        QCOMPARE(d.plot, QStringLiteral("A crew of thieves."));
         QCOMPARE(d.runtime, 170);
-        QCOMPARE(d.rating, 8.3); // the top-level rating, not the nested ones
+        QCOMPARE(d.rating, 8.3);
         QCOMPARE(d.tmdbId, 949);
         QCOMPARE(d.imdbId, QStringLiteral("tt0113277"));
         QCOMPARE(d.genres, QStringLiteral("Crime, Drama"));
@@ -64,10 +63,9 @@ private slots:
                                                "<episodedetails><title>Pilot</title><aired>2004-09-22</aired>"
                                                "<year>2005</year></episodedetails>"));
         QVERIFY(d.valid);
-        QCOMPARE(d.year, 2005); // <year> after <aired> replaces it
+        QCOMPARE(d.year, 2005);
     }
 
-    // A hand-edited title with a line break or runs of spaces reads as one line: tiles and pages show it as given.
     void titleOnOneLine()
     {
         const NfoData d = NfoReader::read(file("w.nfo", "<movie><title>  Spaced   Out\n  Title </title></movie>"));
@@ -96,7 +94,7 @@ private slots:
         QVERIFY(NfoReader::findMovieNfo(video).isEmpty());
         const QString folderNfo = file("a/movie.nfo");
         QCOMPARE(NfoReader::findMovieNfo(video), folderNfo);
-        const QString ownNfo = file("a/Film.nfo"); // the file's own one comes first
+        const QString ownNfo = file("a/Film.nfo");
         QCOMPARE(NfoReader::findMovieNfo(video), ownNfo);
         QCOMPARE(NfoReader::findEpisodeNfo(video), ownNfo);
         QCOMPARE(NfoReader::findShowNfo(m_dir.filePath("a")), QString());
@@ -108,7 +106,7 @@ private slots:
         const QString video = file("b/Film.mkv");
         const QString folder = file("b/folder.png");
         QCOMPARE(NfoReader::findPoster(video, false), folder);
-        const QString own = file("b/Film-poster.jpg"); // the file's own one comes first
+        const QString own = file("b/Film-poster.jpg");
         QCOMPARE(NfoReader::findPoster(video, false), own);
         QCOMPARE(NfoReader::findPoster(m_dir.filePath("b"), true), folder);
         QVERIFY(NfoReader::findFanart(video, false).isEmpty());

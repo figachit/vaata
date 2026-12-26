@@ -6,8 +6,7 @@
 
 #include "SingleInstance.h"
 
-// The second app on the same library ends and brings the first to the front. Needs a session bus (CMakeLists.txt starts one
-// when it can; the CI image has none).
+// Needs a session bus; the CI image has none.
 class TstSingleInstance : public QObject {
     Q_OBJECT
 
@@ -37,13 +36,11 @@ private slots:
         QVERIFY(!same.result());
         QCOMPARE(activated.size(), 1);
         QCOMPARE(activated[0][0].toString(), "token");
-        // Another library is another app.
         const QFuture<bool> other = QtConcurrent::run(&second, "/tmp/b", "", 5000);
         QTRY_VERIFY(other.isFinished());
         QVERIFY(other.result());
     }
 
-    // Opened again right after quitting: the first no longer answers, then it is gone.
     void theFirstWasClosing()
     {
         const QString name = QStringLiteral("closing");
@@ -52,13 +49,12 @@ private slots:
         const QFuture<bool> next = QtConcurrent::run(&second, "/tmp/c", "", 5000);
         QThread::msleep(300); // nobody answers while this thread sleeps
         QVERIFY(!next.isFinished());
-        first.reset(); // (it holds the connection too)
+        first.reset(); // it holds the connection too
         QDBusConnection::disconnectFromBus(name);
         QTRY_VERIFY(next.isFinished());
         QVERIFY(next.result());
     }
 
-    // It hangs: still one app only, and the second does not wait for ever.
     void theFirstHangs()
     {
         SingleInstance first("/tmp/d");

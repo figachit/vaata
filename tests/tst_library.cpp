@@ -22,7 +22,6 @@
 #include "core/LibraryInternal.h"
 #include "core/MatchScore.h"
 
-// Watch state follows files that move, and stays while a drive is away.
 namespace {
 void write(const QString &root, const QString &rel, char fill)
 {
@@ -40,8 +39,7 @@ void move(const QString &root, const QString &from, const QString &to)
     QVERIFY(QDir().rename(QDir(root).filePath(from), dst));
 }
 
-// The row names its TMDB picture, as a match does. Through the library's own connection: a second Database object
-// would close it when it goes out of scope.
+// Through the library's own connection: a second Database would close it.
 void namePoster(int id, const QString &path)
 {
     QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
@@ -77,7 +75,7 @@ QVariantMap card(Library &lib, const QString &title)
     return {};
 }
 
-// A "film" of so many minutes: silence at 8 samples a second (FFmpeg looks at the content, not the name).
+// FFmpeg looks at the content, not the name.
 void writeFilm(const QString &root, const QString &rel, int minutes)
 {
     const quint32 rate = 8, bytes = rate * 60 * quint32(minutes);
@@ -94,7 +92,7 @@ void writeFilm(const QString &root, const QString &rel, int minutes)
 
 using Films = QList<std::array<int, 3>>;
 
-// A folder of films, the TMDB above and a library over both, opened anew by each scan (the database is one shared connection).
+// The database is one shared connection, so each scan opens a new library.
 class LengthCase {
 public:
     FakeTmdb tmdb;
@@ -109,7 +107,6 @@ public:
         settings.addRoot(media.path(), "auto");
     }
     ~LengthCase() { settings.setTmdbKey({}); }
-    // Search results in TMDB's order, all called `name`: {id, year, minutes}.
     void films(const QByteArray &name, const Films &list)
     {
         QByteArray results;
@@ -132,8 +129,6 @@ public:
         db.write(query);
         return {};
     }
-    // Scans, waits for the lookups, and gives the first card. `then` runs before the library closes; with `heldPath`, while
-    // TMDB's answer for that path is held back.
     QVariantMap run(const std::function<void(Library &)> &then = {}, const QByteArray &heldPath = {})
     {
         tmdb.hold = heldPath;
@@ -155,7 +150,6 @@ public:
     }
 
 private:
-    // Quiet for a while: no status line, and nothing new asked of TMDB.
     void settle(Library &lib)
     {
         for (qsizetype before = -1, quiet = 0; quiet < 4;) {
@@ -169,13 +163,13 @@ private:
 
 class TstLibrary : public QObject {
     Q_OBJECT
-    QTemporaryDir m_images; // the fake TMDB image server's files
+    QTemporaryDir m_images;
 
 private slots:
     void initTestCase()
     {
         QStandardPaths::setTestModeEnabled(true);
-        // TMDB images come from a folder here (the network manager reads file:// URLs), before anything builds an image URL.
+        // Before anything builds an image URL.
         QVERIFY(m_images.isValid());
         writeText(m_images.path(), "w342/p.jpg", "POSTER");
         qputenv("VAATA_TMDB_IMAGE_BASE", QUrl::fromLocalFile(m_images.path()).toString().toUtf8());
@@ -188,7 +182,6 @@ private slots:
         QVERIFY(Library::artUrl("items", 12, "poster", "", "w342").isEmpty());
     }
 
-    // A picture is downloaded only when asked, and its file goes in the row quietly: no list rebuilds for it.
     void fetchArtWritesColumnQuietly()
     {
         QTemporaryDir data, media;
@@ -218,7 +211,6 @@ private slots:
         QTest::qWait(500); // past the refresh delay
         QCOMPARE(lib.revision(), revision);
 
-        // Missing on the server: an empty answer, nothing written.
         called = false;
         lib.fetchArt(QStringLiteral("items/%1/fanart/w1280/none.jpg").arg(id), true, [&](const QString &p) {
             got = p;
@@ -229,7 +221,6 @@ private slots:
         QVERIFY(db.scalar("SELECT fanart FROM items WHERE id=?", {id}).toString().isEmpty());
     }
 
-    // A picture already on disk at another size than the row names (from before a dock, or another Covers per row).
     void fetchArtFollowsTheFileOnDisk()
     {
         QTemporaryDir data, media;
@@ -268,14 +259,12 @@ private slots:
                 ? db.scalar("SELECT poster FROM items WHERE id=?", {id}).toString()
                 : QString();
         };
-        // The row follows the file, so the cache cleanup keeps it.
         setPoster("/elsewhere.jpg");
         {
             Library lib(&settings, data.path() + "/data", data.path() + "/cache");
             QCOMPARE(fetch(lib, "w342"), onDisk);
         }
         QCOMPARE(poster(), onDisk);
-        // A size that can't be had (no network after docking to a TV): the one on disk stands in, not nothing.
         {
             Library lib(&settings, data.path() + "/data", data.path() + "/cache");
             QCOMPARE(fetch(lib, "w500"), onDisk);
@@ -283,7 +272,6 @@ private slots:
         QCOMPARE(poster(), onDisk);
     }
 
-    // A download that lands after the user chose "None" (the row names no picture now) must not put the file back.
     void fetchArtLeavesAClearedRowAlone()
     {
         QTemporaryDir data, media;
@@ -303,8 +291,6 @@ private slots:
         QVERIFY(db.scalar("SELECT poster FROM items WHERE id=?", {id}).toString().isEmpty());
     }
 
-    // TMDB pictures are named by image://art URLs, fetched only when shown; files of the user's own (beside the video, picked
-    // by hand) stay file URLs.
     void cardsUseArtUrls()
     {
         QTemporaryDir data, media;
@@ -324,13 +310,10 @@ private slots:
         {
             Database db;
             QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-            // Not downloaded yet.
             db.write("UPDATE items SET meta_state=1, poster=NULL, poster_path='/p.jpg', fanart=NULL, fanart_path='/f.jpg', "
                      "logo=NULL, logo_path='/l.png' WHERE guess_title='Heat'");
-            // A poster.jpg beside the video wins over TMDB's.
             db.write("UPDATE items SET meta_state=1, poster=?, poster_path='/p2.jpg' WHERE guess_title='Alien'",
                      {media.path() + "/Alien (1979)/poster.jpg"});
-            // Downloaded before: still named by its TMDB path, so the URL doesn't change when it arrives or is cleaned.
             db.write("UPDATE items SET meta_state=1, poster=?, poster_path='/p3.jpg' WHERE guess_title='Fargo'", {cached});
         }
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
@@ -340,19 +323,16 @@ private slots:
         QVERIFY2(heat.value("fanart").toString().startsWith("image://art/items/" + id + "/fanart/w"),
                  qPrintable(heat.value("fanart").toString()));
         QCOMPARE(heat.value("logo").toString(), "image://art/items/" + id + "/logo/w500/l.png");
-        // A local picture's address carries its file's time, so a file replaced under the same name is a new address.
         const QString alienPoster = card(lib, "Alien").value("poster").toString();
         QVERIFY2(alienPoster.startsWith(QLatin1String("file://")) && alienPoster.contains(QLatin1String("?v=")),
                  qPrintable(alienPoster));
         const QVariantMap fargo = card(lib, "Fargo");
         QCOMPARE(fargo.value("poster").toString(), "image://art/items/" + fargo.value("id").toString() + "/poster/w342/p3.jpg");
-        // The title page names the same pictures, so what Home decoded is reused.
         const QVariantMap details = lib.details("movie", heat.value("id").toInt());
         QCOMPARE(details.value("poster").toString(), heat.value("poster").toString());
         QCOMPARE(details.value("fanart").toString(), heat.value("fanart").toString());
     }
 
-    // A frame of the video is taken only for a title the screen asks about, not for every title without a picture.
     void framesOnlyWhenAsked()
     {
         QTemporaryDir data, media;
@@ -369,7 +349,7 @@ private slots:
         {
             Database db;
             QVERIFY(db.open(data.path() + "/data/library.sqlite"));
-            db.write("UPDATE items SET meta_state=1"); // looked up, no picture found
+            db.write("UPDATE items SET meta_state=1");
         }
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         const int heat = card(lib, "Heat").value("id").toInt();
@@ -377,14 +357,13 @@ private slots:
         QVERIFY(card(lib, "Alien").value("framePending").toBool());
         QSignalSpy taken(&lib, &Library::frameTaken);
         lib.requestFrame(heat);
-        // Not a real video here: the attempt is recorded ("-"), which is enough to see it ran.
+        // Not a real video: "-" shows that it was tried.
         QTRY_VERIFY(!card(lib, "Heat").value("framePending").toBool());
-        QCOMPARE(taken.value(0), QVariantList({heat, QString()})); // the tile waiting for it stops waiting
+        QCOMPARE(taken.value(0), QVariantList({heat, QString()}));
         QTest::qWait(1500);
         QVERIFY(card(lib, "Alien").value("framePending").toBool());
     }
 
-    // Episodes and a film's parts with no still take a frame when shown, as covers do: the tile says it can ask.
     void episodeAndPartTilesCanAskForAFrame()
     {
         QTemporaryDir data, media;
@@ -412,7 +391,6 @@ private slots:
                                    .toMap();
         QVERIFY(ep.value("framePending").toBool());
         QCOMPARE(ep.value("frameItem").toInt(), ep.value("id").toInt());
-        // The show's own card (the grid's, built for all shows at once) stands in with its first episode, not a special.
         QCOMPARE(card(lib, "Lost").value("frameItem").toInt(), ep.value("id").toInt());
         QCOMPARE(ep.value("season").toInt(), 1);
         const QVariantMap part
@@ -435,7 +413,7 @@ private slots:
                 got = p;
                 called = true;
             });
-            QVERIFY2(called, qPrintable(spec)); // at once
+            QVERIFY2(called, qPrintable(spec));
             QVERIFY(got.isEmpty());
         }
     }
@@ -455,19 +433,14 @@ private slots:
         const QString b = base.path();
         QVERIFY(QDir().mkpath(b + "/deck/Other"));
         const QStringList bases{b};
-        // A drive that is out: its mount point's parent.
         QCOMPARE(LibraryInternal::mountParent(b + "/deck/Card/Movies", bases), b + "/deck");
         QCOMPARE(LibraryInternal::mountParent(b + "/deck/Card", bases), b + "/deck");
-        // Not even the user's folder: the base.
         QCOMPARE(LibraryInternal::mountParent(b + "/gone/Card/Movies", bases), b);
-        // A folder that exists, one outside the bases, and the base itself: nothing to watch.
         QCOMPARE(LibraryInternal::mountParent(b + "/deck/Other", bases), QString());
         QCOMPARE(LibraryInternal::mountParent("/home/nobody/Movies", bases), QString());
         QCOMPARE(LibraryInternal::mountParent(b + "/../elsewhere", bases), QString());
     }
 
-    // The credit line on a title page: names as TMDB gave them, three at most.
-    // Genre and Decade take several picks: a title passes a list when it has any of them, and must pass both lists.
     void gridFilterTakesSeveralPicks()
     {
         const QVariantMap heat{{"genres", "Crime, Drama"}, {"year", 1995}};
@@ -480,7 +453,6 @@ private slots:
         QVERIFY(!LibraryInternal::passesOptions(heat, {{"genres", QStringList{"Drama"}}, {"decades", QVariantList{1980}}}));
     }
 
-    // The genres to pick from are the library's own, A to Z (not by how many titles have them), and decades newest first.
     void genreFacetsAreAlphabetical()
     {
         QTemporaryDir data, media;
@@ -497,7 +469,6 @@ private slots:
             scan(lib);
         }
         {
-            // The genres come from TMDB; here they are set in the database. Thriller is the most common one.
             Database db;
             QVERIFY(db.open(data.path() + "/data/library.sqlite"));
             db.write("UPDATE items SET genres='Thriller, Crime' WHERE guess_title='Heat'");
@@ -514,8 +485,6 @@ private slots:
         QCOMPARE(decades.value(1).toMap().value("decade").toInt(), 1970);
     }
 
-    // Other: a file nothing identified (a phone video) plays straight away and has a frame of the video for its cover; a
-    // film is only Other by hand (its folder) and keeps its page once TMDB knows it.
     void unidentifiedOtherFilesPlayDirectly()
     {
         QTemporaryDir data, media;
@@ -541,10 +510,10 @@ private slots:
         {
             Library lib(&settings, data.path() + "/data", data.path() + "/cache");
             const QVariantMap party = card(lib, "Birthday party");
-            QCOMPARE(party.value("poster").toString(), QString()); // the UI blurs the backdrop (the frame) for a cover
+            QCOMPARE(party.value("poster").toString(), QString());
             QCOMPARE(party.value("fanart").toString(), QStringLiteral("file:///tmp/vaata-frame.jpg"));
             QCOMPARE(party.value("frame").toString(), QStringLiteral("file:///tmp/vaata-frame.jpg"));
-            QVERIFY(!party.value("framePending").toBool()); // taken already
+            QVERIFY(!party.value("framePending").toBool());
         }
         {
             Database db;
@@ -557,14 +526,12 @@ private slots:
             db.write("UPDATE items SET category='other' WHERE guess_title='Heat'");
         }
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-        QVERIFY(card(lib, "Heat").value("playsDirectly").toBool()); // moved to Other by hand, and nothing identified it
+        QVERIFY(card(lib, "Heat").value("playsDirectly").toBool());
         const QVariantMap party = card(lib, "Birthday party");
-        QVERIFY(!party.value("playsDirectly").toBool()); // identified: its page
-        QCOMPARE(party.value("poster").toString(), QStringLiteral("file:///tmp/p.jpg")); // its own cover wins
+        QVERIFY(!party.value("playsDirectly").toBool());
+        QCOMPARE(party.value("poster").toString(), QStringLiteral("file:///tmp/p.jpg"));
     }
 
-    // A season tab takes TMDB's name for the season ("Miniseries" for Chernobyl's only one), else "Season N"; season 0 is Specials.
-    // "Keep as a plain video": a film TMDB matched goes back to its file's name, in Other, and a rescan leaves it.
     void unmatchedFilmIsAPlainVideo()
     {
         QTemporaryDir data, media;
@@ -581,7 +548,6 @@ private slots:
             id = card(lib, "Heat").value("id").toInt();
         }
         {
-            // The wrong film's pictures, not downloaded yet (named by their TMDB paths).
             Database db;
             QVERIFY(db.open(data.path() + "/data/library.sqlite"));
             db.write("UPDATE items SET poster=NULL, poster_path='/p.jpg', logo=NULL, logo_path='/l.png' WHERE id=?", {id});
@@ -594,10 +560,9 @@ private slots:
         QVERIFY(c.value("playsDirectly").toBool());
         QVERIFY(card(lib, "Heat").isEmpty());
         QCOMPARE(c.value("poster").toString(), QString());
-        QCOMPARE(c.value("logo").toString(), QString()); // not the wrong film's logo
+        QCOMPARE(c.value("logo").toString(), QString());
     }
 
-    // "None" in the artwork picker: no cover, also when TMDB has one that is not downloaded yet.
     void noCoverChosenShowsNone()
     {
         QTemporaryDir data, media;
@@ -618,7 +583,7 @@ private slots:
             db.write("UPDATE items SET meta_state=1, poster=NULL, poster_path='/p.jpg' WHERE id=?", {id});
         }
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
-        QVERIFY(card(lib, "Heat").value("poster").toString().startsWith(QLatin1String("image://art/"))); // TMDB's, to fetch
+        QVERIFY(card(lib, "Heat").value("poster").toString().startsWith(QLatin1String("image://art/")));
         lib.setArtwork("movie", id, "poster", QString());
         QTRY_COMPARE(card(lib, "Heat").value("poster").toString(), QString());
     }
@@ -656,13 +621,11 @@ private slots:
         QCOMPARE(LibraryInternal::creditText({}), QString());
         QCOMPARE(LibraryInternal::creditText(QStringLiteral("Christopher Nolan")), QStringLiteral("Christopher Nolan"));
         QCOMPARE(LibraryInternal::creditText(QStringLiteral("Joel Coen; Ethan Coen")), QStringLiteral("Joel Coen, Ethan Coen"));
-        // A comma inside a name does not split it.
         QCOMPARE(LibraryInternal::creditText(QStringLiteral("Sammy Davis, Jr.; Someone")),
                  QStringLiteral("Sammy Davis, Jr., Someone"));
         QCOMPARE(LibraryInternal::creditText(QStringLiteral("A; B; C; D; E")), QStringLiteral("A, B, C +2"));
     }
 
-    // Credits from TMDB's JSON: a film's directors out of its crew, a show's creators.
     void creditNamesFromTmdbJson()
     {
         const QJsonObject film{{"credits",
@@ -710,7 +673,6 @@ private slots:
                             .toInt();
         lib.saveProgress(ep1, 600, 2400);
 
-        // Movie moved to another folder; show folder renamed.
         move(r, "Heat (1995)/Heat.1995.mkv", "Films/Heat (1995)/Heat.1995.mkv");
         QVERIFY(QDir(r).rename("Lost", "Lost (2004)"));
         scan(lib);
@@ -725,8 +687,6 @@ private slots:
         QCOMPARE(lib.browse("all", "title").size(), 2);
     }
 
-    // TMDB saying a title or season doesn't exist settles it; no answer (network, server down) leaves it for the next
-    // scan. Episodes waiting for a season were marked unmatched for good on any failure.
     void tmdbNotFoundSettlesNoAnswerRetries()
     {
         QTemporaryDir data, media;
@@ -752,10 +712,10 @@ private slots:
             db.write(query);
             return {};
         };
-        sql("UPDATE items SET tmdb_id=949, meta_state=0 WHERE path LIKE '%Heat%'"); // a known id (as from an NFO) to look up
-        sql("UPDATE items SET tmdb_id=348, meta_state=1, extras=0 WHERE path LIKE '%Alien%'"); // to backfill
+        sql("UPDATE items SET tmdb_id=949, meta_state=0 WHERE path LIKE '%Heat%'");
+        sql("UPDATE items SET tmdb_id=348, meta_state=1, extras=0 WHERE path LIKE '%Alien%'");
         sql("UPDATE shows SET tmdb_id=70523, meta_state=1, extras=1000");
-        sql("UPDATE items SET meta_state=0 WHERE kind='episode'"); // waits for its season
+        sql("UPDATE items SET meta_state=0 WHERE kind='episode'");
         FakeTmdb tmdb;
         settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
         auto run = [&]() {
@@ -791,8 +751,6 @@ private slots:
         settings.setTmdbKey({});
     }
 
-    // A title's details are asked for again only when its page opens and they are old. One TMDB can't answer (a title it
-    // removed) waits its normal time too, rather than being asked for at every opening.
     void refreshOnOpenOnlyWhenOld()
     {
         QTemporaryDir data, media;
@@ -811,7 +769,7 @@ private slots:
             QVERIFY(db.open(data.path() + "/data/library.sqlite"));
             db.write("UPDATE items SET tmdb_id=949, meta_state=1, refreshed_at=0, extras=1000");
         }
-        FakeTmdb tmdb; // the key is fine; the title is gone
+        FakeTmdb tmdb;
         settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
         // One library at a time: the database is one shared connection.
         auto dated = [&](qint64 at) -> qint64 {
@@ -839,13 +797,11 @@ private slots:
         open(2);
         QCOMPARE(tmdb.asks("/3/movie/949"), 1);
         QVERIFY(dated(-1) > 0);
-        // Refresh info, from the menu: asked for at once, however recent.
         open(1, true);
         QCOMPARE(tmdb.asks("/3/movie/949"), 2);
         settings.setTmdbKey({});
     }
 
-    // The file's length against the film's: a short clip is not the film it is named like.
     void clipIsNotTheFilm_data()
     {
         QTest::addColumn<QString>("file");
@@ -854,7 +810,6 @@ private slots:
         QTest::addColumn<int>("matched");
         const Films heat{{949, 1995, 170}};
         QTest::newRow("clip") << "Heat.mkv" << 2 << heat << 0;
-        // A year or release tags: a film, or a part of one, however short.
         QTest::newRow("short, with a year") << "Heat (1995).mkv" << 2 << heat << 949;
         QTest::newRow("short, with release tags") << "Heat.1080p.BluRay.mkv" << 2 << heat << 949;
         QTest::newRow("short, in a film's folder") << "Heat (1995)/Heat.mkv" << 2 << heat << 949;
@@ -879,12 +834,10 @@ private slots:
         QCOMPARE(c.value("section").toString(), matched ? QStringLiteral("movies") : QStringLiteral("other"));
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), matched);
         QCOMPARE(t.sql("SELECT meta_state FROM items").toInt(), matched ? 1 : 2);
-        // Searched with and without the year: a film turned down once is not asked for again.
         for (const auto &f : films)
             QVERIFY(t.tmdb.asks(QStringLiteral("/3/movie/%1").arg(f[0])) <= 1);
     }
 
-    // What the user or an .nfo says is the film stays so, and a file that can't be read is matched by its name as ever.
     void lengthDoesNotOverrule()
     {
         {
@@ -915,14 +868,12 @@ private slots:
         }
     }
 
-    // Films matched before lengths were looked at: a wrong one is put right by a scan and keeps its watch state; a right
-    // one isn't looked up again. One on a drive that is away waits for it.
     void olderMatchesAreChecked()
     {
         LengthCase t;
         QTemporaryDir away;
         writeFilm(t.media.path(), "Heat.mkv", 2);
-        t.films("Heat", {{949, 1995, 0}}); // no runtime yet: matched
+        t.films("Heat", {{949, 1995, 0}});
         t.run();
         t.films("Heat", {{949, 1995, 170}});
         t.sql("UPDATE items SET runtime=170, length_check=0, watched=1, favorite=1, poster_path='/p.jpg'");
@@ -937,7 +888,7 @@ private slots:
         QCOMPARE(c.value("section").toString(), QStringLiteral("other"));
         QVERIFY(c.value("watched").toBool());
         QVERIFY(c.value("favorite").toBool());
-        QCOMPARE(c.value("poster").toString(), QString()); // not the wrong film's
+        QCOMPARE(c.value("poster").toString(), QString());
     }
     void olderRightMatchIsLeftAlone()
     {
@@ -953,7 +904,6 @@ private slots:
         QCOMPARE(t.sql("SELECT length_check FROM items").toInt(), 1);
     }
 
-    // A download seen while it was still short: the whole file is looked up again.
     void grownFileIsLookedUpAgain()
     {
         LengthCase t;
@@ -965,11 +915,10 @@ private slots:
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), 949);
     }
 
-    // The user names the title while its automatic lookup is still under way: the late answer changes nothing.
     void lateAnswerLeavesTheUsersChoice_data()
     {
         QTest::addColumn<int>("minutes");
-        QTest::addColumn<int>("chosen"); // 0: keep as a plain video
+        QTest::addColumn<int>("chosen");
         QTest::newRow("identified, the late film fits") << 165 << 7;
         QTest::newRow("identified, the late film is turned down") << 2 << 7;
         QTest::newRow("plain video, the late film fits") << 165 << 0;
@@ -1000,7 +949,6 @@ private slots:
         QCOMPARE(t.sql("SELECT poster_path FROM items").toString(), chosen ? QStringLiteral("/chosen.jpg") : QString());
     }
 
-    // The drive goes after the first film was turned down: its length is known by then, so the right film is still found.
     void driveGoesBetweenTwoFilms()
     {
         LengthCase t;
@@ -1010,7 +958,6 @@ private slots:
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), 32085);
     }
 
-    // The drive is left alone while a film plays.
     void lengthsWaitForPlayback()
     {
         LengthCase t;
@@ -1022,22 +969,21 @@ private slots:
                 t.tmdb.hold.clear();
                 t.tmdb.release();
                 QTest::qWait(300);
-                QVERIFY(!lib.status().isEmpty()); // still waiting
+                QVERIFY(!lib.status().isEmpty());
                 lib.setPlaying(false);
             },
             "/3/movie/949");
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), 949);
     }
 
-    // A clip given another name is looked up by it.
     void renamedClipIsLookedUpAgain()
     {
         LengthCase t;
-        writeFilm(t.media.path(), "Heat.mkv", 600); // (long enough to be known by its content when it moves)
+        writeFilm(t.media.path(), "Heat.mkv", 600); // long enough for a content hash
         t.films("Heat", {{949, 1995, 1300}});
         QCOMPARE(t.run().value("section").toString(), QStringLiteral("other"));
         const int id = t.sql("SELECT id FROM items").toInt();
-        t.sql("UPDATE items SET fhash='" + FileHash::of(t.media.filePath("Heat.mkv")) + "'"); // taken 20 s after a scan
+        t.sql("UPDATE items SET fhash='" + FileHash::of(t.media.filePath("Heat.mkv")) + "'");
         t.films("Heat", {{5, 2001, 600}});
         move(t.media.path(), "Heat.mkv", "Heat.2001.mkv");
         t.run();
@@ -1045,7 +991,6 @@ private slots:
         QCOMPARE(t.sql("SELECT tmdb_id FROM items WHERE missing=0").toInt(), 5);
     }
 
-    // "Borat (2006)" is the film with the long title, unless two films of that year could be meant.
     void shortTitleTakesTheOnlyFit()
     {
         const auto film = [](int id, const char *title, const char *date) {
@@ -1059,14 +1004,13 @@ private slots:
             return sure >= MatchScore::kAccept ? match.value("id").toInt() : 0;
         };
         QCOMPARE(best({later, borat}, 2006), 1);
-        QCOMPARE(best({later, borat}, 2005), 0); // not that very year
-        QCOMPARE(best({later, borat}, 0), 0); // no year in the name
+        QCOMPARE(best({later, borat}, 2005), 0);
+        QCOMPARE(best({later, borat}, 0), 0);
         QCOMPARE(best({borat, making}, 2006), 0);
         QCOMPARE(best({borat, making}, 2006, {3}), 1);
-        QCOMPARE(best({borat, film(4, "Borat", "2006-01-01")}, 2006), 4); // the title itself comes first
+        QCOMPARE(best({borat, film(4, "Borat", "2006-01-01")}, 2006), 4);
     }
 
-    // "Title - 1995" was read as an episode before: now a movie, it is looked up and stays watched.
     void formerEpisodeIsLookedUp()
     {
         LengthCase t;
@@ -1081,7 +1025,6 @@ private slots:
         QCOMPARE(t.sql("SELECT watched FROM items").toInt(), 1);
     }
 
-    // A loose show whose name is read differently now is still the same show.
     void renamedLooseShowKeepsItsChoices()
     {
         LengthCase t;
@@ -1094,7 +1037,6 @@ private slots:
         QVERIFY(t.sql("SELECT key FROM shows").toString().endsWith("#lost"));
     }
 
-    // A DVD image named "DISC1": its own label says the film.
     void discLabelNamesTheFilm()
     {
         LengthCase t;
@@ -1108,7 +1050,6 @@ private slots:
         QCOMPARE(t.run().value("title").toString(), QStringLiteral("Heat"));
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), 949);
     }
-    // Without one there is nothing to search for: not the film "Disc 1" or "Movie".
     void unnamedDiscIsNotSearched()
     {
         LengthCase t;
@@ -1119,7 +1060,6 @@ private slots:
         QCOMPARE(t.sql("SELECT meta_state FROM items").toInt(), 2);
     }
 
-    // TMDB stops answering after the first film was turned down: not settled, the next scan goes on.
     void noAnswerAfterARejection()
     {
         LengthCase t;
@@ -1133,7 +1073,6 @@ private slots:
         QCOMPARE(t.sql("SELECT tmdb_id FROM items").toInt(), 32085);
     }
 
-    // A search that fails (no answer, a server error) says so, rather than reading as "no matches".
     void identifySearchFailureIsReported()
     {
         QTemporaryDir data;
@@ -1151,7 +1090,6 @@ private slots:
         settings.setTmdbKey({});
     }
 
-    // Results show as soon as the search answers: the genre names, asked once, fill in when they come.
     void identifyResultsDoNotWaitForGenres()
     {
         QTemporaryDir data;
@@ -1178,8 +1116,6 @@ private slots:
         settings.setTmdbKey({});
     }
 
-    // A file changed in place (re-muxed, replaced) and later moved keeps its row: its old content hash is let go when it
-    // changes, so the move is not missed for a hash that no longer fits.
     void changedThenMovedFileKeepsState()
     {
         QTemporaryDir data, media;
@@ -1191,7 +1127,6 @@ private slots:
         settings.addRoot(r, "auto");
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
-        // Same size as a known file: hashed as it is found.
         write(r, "Alien (1979)/Alien.1979.mkv", 'b');
         scan(lib);
         const QVariantMap alien = card(lib, "Alien");
@@ -1213,7 +1148,6 @@ private slots:
         QCOMPARE(lib.browse("all", "title").size(), 2);
     }
 
-    // Fit or Fill: a movie keeps its own (all parts together), episodes share their show's.
     void fillFollowsMovieAndShow()
     {
         QTemporaryDir data, media;
@@ -1266,8 +1200,6 @@ private slots:
         QVERIFY(!fill(s1));
     }
 
-    // The player waits for an answer about borders, even when there is nothing to measure.
-    // The artwork screen offers "Use default" only for artwork picked by hand, "None" included.
     void customArtworkIsKnown()
     {
         QTemporaryDir data, media;
@@ -1286,7 +1218,6 @@ private slots:
         QVERIFY(!lib.hasCustomArtwork("movie", heat));
     }
 
-    // Favorites list as a collection of their own, without hidden titles.
     void favoritesAreACollection()
     {
         QTemporaryDir data, media;
@@ -1322,14 +1253,14 @@ private slots:
         AppSettings settings;
         settings.setRoots({});
         settings.setExcludedPaths({});
-        write(r, "Heat.1995.mkv", 'a'); // not a real video
+        write(r, "Heat.1995.mkv", 'a');
         settings.addRoot(r, "auto");
 
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
         const int heat = card(lib, "Heat").value("id").toInt();
         QSignalSpy spy(&lib, &Library::cropFound);
-        lib.requestCrop(-1); // no such title: no answer
+        lib.requestCrop(-1);
         lib.requestCrop(heat);
         QVERIFY(spy.wait(10000));
         QCOMPARE(spy.size(), 1);
@@ -1337,7 +1268,6 @@ private slots:
         QCOMPARE(spy.first().at(1).toString(), QString());
     }
 
-    // An episode's intro and credits: looked for once per season size, kept, and looked for again when its file changes.
     void segmentsAreKept()
     {
         QTemporaryDir data, media;
@@ -1346,7 +1276,7 @@ private slots:
         settings.setRoots({});
         settings.setExcludedPaths({});
         write(r, "Heat.1995.mkv", 'a');
-        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'b'); // not real videos: nothing is found in them
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'b');
         write(r, "Lost/Season 1/Lost.S01E02.mkv", 'c');
         settings.addRoot(r, "auto");
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
@@ -1363,7 +1293,6 @@ private slots:
         const int e1 = idOf("Lost.S01E01.mkv");
         const int e2 = idOf("Lost.S01E02.mkv");
         QSignalSpy spy(&lib, &Library::segmentsFound);
-        // Asks, and gives the last answer: the intro and then the credits are answered as each is done.
         const auto ask = [&](int id) {
             spy.clear();
             lib.requestSegments(id);
@@ -1373,11 +1302,9 @@ private slots:
             return spy.last().at(1).toMap();
         };
 
-        lib.requestSegments(idOf("Heat.1995.mkv")); // a movie: no answer
+        lib.requestSegments(idOf("Heat.1995.mkv"));
         QVERIFY(!spy.wait(500));
 
-        // Another episode asked for meanwhile (Next pressed): the first one's analysis stops. It got what was kept (nothing
-        // yet), and nothing it found is sent or saved.
         lib.requestSegments(e1);
         QVariantMap a = ask(e2);
         for (const QList<QVariant> &answer : std::as_const(spy))
@@ -1386,31 +1313,28 @@ private slots:
         QCOMPARE(column("intro_votes", e1), -1.0);
         q.exec(QStringLiteral("UPDATE items SET intro_votes=-1, credits_votes=-1, segments_checked=0 WHERE id=%1").arg(e2));
 
-        // Played again while it is looked for: answered at once with what is kept, then as each part is done.
         lib.requestSegments(e1);
         a = ask(e1);
-        QCOMPARE(spy.size(), 4); // what is kept, at the start and again when played again; then the intro and the credits
+        QCOMPARE(spy.size(), 4);
         QCOMPARE(spy.first().at(0).toInt(), e1);
         QCOMPARE(a.value("introStart").toDouble(), -1.0);
-        QCOMPARE(a.value("introVotes").toInt(), 0); // looked for, nothing found
+        QCOMPARE(a.value("introVotes").toInt(), 0);
         QCOMPARE(column("segments_checked", e1), 2.0);
         QCOMPARE(column("credits_votes", e1), 0.0);
         QCOMPARE(column("segments_version", e1), double(IntroFinder::kVersion));
 
-        // Kept: answered from the row (a value the files could never give), with how many episodes agreed.
+        // A value the files could never give.
         q.exec(QStringLiteral("UPDATE items SET intro_start=12, intro_end=57, intro_votes=2 WHERE id=%1").arg(e1));
         a = ask(e1);
         QCOMPARE(spy.size(), 1);
         QCOMPARE(a.value("introEnd").toDouble(), 57.0);
         QCOMPARE(a.value("introVotes").toInt(), 2);
 
-        // The intro kept, the credits still to look for: the intro is answered at once, not after the credits.
         q.exec(QStringLiteral("UPDATE items SET credits_votes=-1 WHERE id=%1").arg(e1));
         a = ask(e1);
         QCOMPARE(spy.size(), 2);
         QCOMPARE(spy.first().at(1).toMap().value("introEnd").toDouble(), 57.0);
 
-        // Back to an episode whose analysis was just stopped: it is looked for again, not taken as still running.
         q.exec(QStringLiteral("UPDATE items SET credits_votes=-1 WHERE id=%1").arg(e1));
         lib.requestSegments(e1);
         lib.requestSegments(e2);
@@ -1418,7 +1342,6 @@ private slots:
         QCOMPARE(column("credits_votes", e1), 0.0);
         q.exec(QStringLiteral("UPDATE items SET intro_votes=-1, credits_votes=-1, segments_checked=0 WHERE id=%1").arg(e2));
 
-        // Found by one episode only: kept while the season is the same, looked for again when it has grown.
         q.exec(QStringLiteral("UPDATE items SET intro_votes=1 WHERE id=%1").arg(e1));
         a = ask(e1);
         QCOMPARE(spy.size(), 1);
@@ -1429,13 +1352,11 @@ private slots:
         QCOMPARE(a.value("introVotes").toInt(), 0);
         QCOMPARE(column("segments_checked", e1), 3.0);
 
-        // Saved by another version of the finder: looked for again.
         q.exec(QStringLiteral("UPDATE items SET segments_version=0 WHERE id=%1").arg(e1));
         a = ask(e1);
         QCOMPARE(a.value("introStart").toDouble(), -1.0);
         QCOMPARE(column("segments_version", e1), double(IntroFinder::kVersion));
 
-        // A file that can't be read just now, the episode's or a neighbour's: answered, but not kept as nothing found.
         QVERIFY(QFile::remove(QDir(r).filePath("Lost/Season 1/Lost.S01E02.mkv")));
         ask(e2);
         QCOMPARE(column("segments_checked", e2), 0.0);
@@ -1446,7 +1367,7 @@ private slots:
         QCOMPARE(column("intro_votes", e2), -1.0);
         write(r, "Lost/Season 1/Lost.S01E01.mkv", 'b');
 
-        // Named chapters for both: nothing is looked for. (FFmpeg's metadata format: chapters and no streams.)
+        // FFmpeg's metadata format: chapters and no streams.
         {
             QFile c(QDir(r).filePath("Lost/Season 1/Lost.S01E02.mkv"));
             QVERIFY(c.open(QIODevice::WriteOnly));
@@ -1455,13 +1376,12 @@ private slots:
                 "START=60000\nEND=500000\ntitle=Episode\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500000\nEND=560000\ntitle=Credits\n");
         }
         a = ask(e2);
-        QCOMPARE(spy.size(), 2); // what is kept, then the answer once the chapters were read
+        QCOMPARE(spy.size(), 2);
         QCOMPARE(a.value("introVotes").toInt(), -1);
         QCOMPARE(column("intro_votes", e2), -1.0);
         QCOMPARE(column("credits_votes", e2), -1.0);
         write(r, "Lost/Season 1/Lost.S01E02.mkv", 'c');
 
-        // The file changed: looked for again.
         write(r, "Lost/Season 1/Lost.S01E01.mkv", 'd');
         QFile f(QDir(r).filePath("Lost/Season 1/Lost.S01E01.mkv"));
         QVERIFY(f.open(QIODevice::Append));
@@ -1474,8 +1394,6 @@ private slots:
         QCOMPARE(column("segments_checked", e2), 0.0);
     }
 
-    // The card list is cached: grids, counts and search must still see each
-    // change at once, and a rescan of unchanged files must keep everything.
     void cardsFollowChanges()
     {
         QTemporaryDir data, media;
@@ -1504,25 +1422,21 @@ private slots:
         QCOMPARE(lib.browseGrid("movies", hide).size(), 1);
         QCOMPARE(lib.search("hea").size(), 1);
 
-        // Same files again: nothing changes, watch state stays.
         scan(lib);
         QVERIFY(card(lib, "Heat").value("watched").toBool());
         QCOMPARE(lib.browse("all", "title").size(), 3);
 
-        // Year order: newest first; a favorite keeps its place in it.
         const QVariantList byYear = lib.browseGrid("movies", {{"sort", "year"}});
         QCOMPARE(byYear.value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
         lib.toggleFavorite("movie", card(lib, "Alien").value("id").toInt());
         QCOMPARE(lib.browseGrid("movies", {{"sort", "year"}}).value(0).toMap().value("title").toString(), QStringLiteral("Heat"));
 
-        // Show: only favorites, only watched, only unwatched.
         const QVariantList favs = lib.browseGrid("movies", {{"show", "favorites"}});
         QCOMPARE(favs.size(), 1);
         QCOMPARE(favs.value(0).toMap().value("title").toString(), QStringLiteral("Alien"));
         QCOMPARE(lib.browseGrid("movies", {{"show", "watched"}}).size(), 1);
         QCOMPARE(lib.browseGrid("movies", {{"show", "unwatched"}}).size(), 1);
 
-        // The Home grid's list holds the same cards in the same order, and makes a card only when asked.
         const QVariantList all = lib.browseGrid("movies", {{"sort", "year"}});
         const CardList *list = lib.gridList("movies", {{"sort", "year"}});
         QCOMPARE(list->count(), all.size());
@@ -1534,7 +1448,6 @@ private slots:
         QVERIFY(list->at(-1).isEmpty());
         QVERIFY(list->at(all.size()).isEmpty());
 
-        // Search's lists hold what search() finds, and belong to whoever takes them (QML frees them).
         for (const QString &text : {QString(), QStringLiteral("ali")}) {
             const QVariantList found = lib.search(text, "movies");
             std::unique_ptr<CardList> l(lib.searchList(text, "movies"));
@@ -1571,8 +1484,6 @@ private slots:
         QVERIFY(back.value("watched").toBool());
     }
 
-    // The first scan brings nothing "new"; titles arriving later are new
-    // until focused, and a show is new again when an episode arrives.
     void newTitlesUntilSeen()
     {
         QTemporaryDir data, media;
@@ -1603,8 +1514,6 @@ private slots:
         QVERIFY(!card(lib, "Lost").value("isNew").toBool());
     }
 
-    // .nfo files and sidecar artwork are read off the UI thread after a scan:
-    // their titles and posters still arrive, also for shows and episodes.
     void localMetadataApplied()
     {
         QTemporaryDir data, media;
@@ -1612,7 +1521,7 @@ private slots:
         AppSettings settings;
         settings.setRoots({});
         settings.setExcludedPaths({});
-        settings.setTmdbKey(QString()); // local files only
+        settings.setTmdbKey(QString());
         qunsetenv("VAATA_TMDB_KEY");
         write(r, "Films/Alien.1979.mkv", 'i');
         writeText(r, "Films/Alien.1979.nfo", "<movie><title>Alien (Director's Cut)</title><year>1979</year></movie>");
@@ -1633,8 +1542,6 @@ private slots:
         QCOMPARE(ep.value("episodeTitle").toString(), QStringLiteral("Pilot"));
     }
 
-    // Stats tell a title played to the end from one marked as watched, and
-    // count only time actually played.
     void statsTellPlayedFromMarked()
     {
         QTemporaryDir data, media;
@@ -1650,10 +1557,10 @@ private slots:
         scan(lib);
         const int alien = card(lib, "Alien").value("id").toInt();
         const int heat = card(lib, "Heat").value("id").toInt();
-        lib.setWatched("movie", heat, true); // marked by hand
-        lib.recordSession(alien, 5400, true); // played...
-        lib.saveProgress(alien, 6900, 7000); // ...to the end
-        lib.recordSession(alien, 10, false); // a peek: not counted
+        lib.setWatched("movie", heat, true);
+        lib.recordSession(alien, 5400, true);
+        lib.saveProgress(alien, 6900, 7000);
+        lib.recordSession(alien, 10, false);
 
         const QVariantMap s = lib.stats();
         QCOMPARE(s.value("moviesPlayed").toInt(), 1);
@@ -1661,13 +1568,10 @@ private slots:
         QCOMPARE(s.value("sessions").toInt(), 1);
         QCOMPARE(s.value("hours").toDouble(), 1.5);
 
-        // Unmarking clears how it was watched.
         lib.setWatched("movie", heat, false);
         QCOMPARE(lib.stats().value("moviesMarked").toInt(), 0);
     }
 
-    // A watched movie rewatched and left halfway: it leads the featured row,
-    // resumes where it was left, and stays watched.
     void rewatchResumesAndStaysWatched()
     {
         QTemporaryDir data, media;
@@ -1685,7 +1589,7 @@ private slots:
         lib.setWatched("movie", alien, true);
         QVERIFY(lib.featured(10).isEmpty() || lib.featured(10).value(0).toMap().value("id").toInt() != alien);
 
-        lib.saveProgress(alien, 1200, 7000); // rewatching, left at 20 min
+        lib.saveProgress(alien, 1200, 7000);
         const QVariantMap first = lib.featured(10).value(0).toMap();
         QCOMPARE(first.value("id").toInt(), alien);
         QVERIFY(first.value("resume").toBool());
@@ -1694,7 +1598,6 @@ private slots:
         QVERIFY(card(lib, "Alien").value("watched").toBool());
     }
 
-    // Removed from featured: out of the row, a new arrival as well as one in progress, until it is played again.
     void removedFromFeaturedComesBackWhenPlayed()
     {
         QTemporaryDir data, media;
@@ -1718,20 +1621,20 @@ private slots:
         };
         QVERIFY(inRow(alien) && inRow(heat));
         lib.saveProgress(alien, 1200, 7000);
-        // Played earlier than the removal: last_played is in seconds, so wait for the next one.
+        // last_played is in seconds, so wait for the next one.
         QTest::qWait(1100);
         lib.removeFromFeatured("movie", alien);
         lib.removeFromFeatured("movie", heat);
         QVERIFY(!inRow(alien));
         QVERIFY(!inRow(heat));
-        QVERIFY(card(lib, "Alien").value("id").toInt() == alien); // still in the library
+        QVERIFY(card(lib, "Alien").value("id").toInt() == alien);
         QTest::qWait(1100);
         lib.saveProgress(alien, 1300, 7000);
         QVERIFY(inRow(alien));
         QVERIFY(!inRow(heat));
     }
 
-    // A sound file is a video to the scanner by its name, and says its length: enough to be joined.
+    // A sound file passes for a video by its name, and has a length.
     static void writeSound(const QString &root, const QString &rel, int seconds)
     {
         const quint32 rate = 8000, size = rate * quint32(seconds);
@@ -1751,7 +1654,6 @@ private slots:
         f.write(wav);
     }
 
-    // Joined, a film split over files is one video: one place to resume from, nothing before or after it.
     void filmInPartsPlaysAsOne()
     {
         QTemporaryDir data, media;
@@ -1766,7 +1668,7 @@ private slots:
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
         const int film = card(lib, "Seven Samurai").value("id").toInt();
-        QVERIFY(lib.details("movie", film).value("parts").toList().isEmpty()); // no tiles
+        QVERIFY(lib.details("movie", film).value("parts").toList().isEmpty());
         QCOMPARE(lib.playInfo(film).value("nextId").toInt(), -1);
         QVERIFY(lib.playInfo(film).value("joined").toBool());
         QVERIFY(!lib.playInfo(film).contains("part"));
@@ -1786,7 +1688,6 @@ private slots:
         QCOMPARE(files.at(1).toMap().value("start").toDouble(), 100.0);
         QVERIFY(files.at(1).toMap().value("path").toString().endsWith("CD2.avi"));
 
-        // Into the second file: the place counts from the start of the film, on its page and when it is opened again.
         lib.saveProgress(film, 150, 300);
         QCOMPARE(lib.playInfo(film).value("position").toDouble(), 150.0);
         QCOMPARE(lib.playInfo(film).value("duration").toDouble(), 300.0);
@@ -1796,7 +1697,6 @@ private slots:
         QCOMPARE(join().value("position").toDouble(), 150.0);
         QVERIFY(!card(lib, "Seven Samurai").value("watched").toBool());
 
-        // Back into the first file, also just after its start; then to the end.
         lib.saveProgress(film, 40, 300);
         QCOMPARE(lib.playInfo(film).value("position").toDouble(), 40.0);
         lib.saveProgress(film, 5, 300);
@@ -1805,16 +1705,13 @@ private slots:
         QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
         QCOMPARE(lib.playInfo(film).value("position").toDouble(), 0.0);
 
-        // Watched again from the start: still a watched film.
         lib.saveProgress(film, 150, 300);
         QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
         QCOMPARE(lib.playInfo(film).value("position").toDouble(), 150.0);
 
-        // One file gone: the other plays, instead of nothing.
         QVERIFY(QFile::remove(QDir(r).filePath("Seven Samurai (1954)/Seven.Samurai.1954.CD1.avi")));
         QCOMPARE(join().value("files").toList().size(), 1);
 
-        // Switched off: separate parts again, each with its own place.
         settings.setJoinParts(false);
         QVERIFY(card(lib, "Seven Samurai").value("subtitle").toString().contains("2 parts"));
         QCOMPARE(lib.details("movie", film).value("parts").toList().size(), 2);
@@ -1823,7 +1720,6 @@ private slots:
         QCOMPARE(lib.playInfo(film).value("position").toDouble(), 60.0);
     }
 
-    // A disc's files can't be joined, so its parts stay apart.
     void discPartsStayApart()
     {
         QTemporaryDir data, media;
@@ -1842,8 +1738,6 @@ private slots:
         QVERIFY(lib.playInfo(film).value("nextId").toInt() > 0);
     }
 
-    // A film split over files is one card; its parts play in order; parts
-    // of different films (other TMDB ids) would stay apart.
     void filmInPartsIsOneTitle()
     {
         QTemporaryDir data, media;
@@ -1870,7 +1764,6 @@ private slots:
         QCOMPARE(lib.playInfo(first).value("prevId").toInt(), -1);
         QCOMPARE(lib.playInfo(second).value("prevId").toInt(), first);
 
-        // Part 1 done, part 2 half way: three quarters, resume in part 2.
         lib.saveProgress(first, 7000, 7000);
         lib.saveProgress(second, 3000, 6000);
         QCOMPARE(card(lib, "Seven Samurai").value("progress").toDouble(), 0.75);
@@ -1879,8 +1772,6 @@ private slots:
         QVERIFY(card(lib, "Seven Samurai").value("watched").toBool());
     }
 
-    // Previous and next walk the same list: across seasons, past a missing
-    // file, and a special (season 0) has neither.
     void episodesNeighbours()
     {
         QTemporaryDir data, media;
@@ -1895,7 +1786,6 @@ private slots:
 
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
-        // Episode ids in order, found through next from the first one.
         const QVariantMap show = card(lib, "Show");
         QVERIFY(!show.isEmpty());
         const int first = lib.details("show", show.value("id").toInt()).value("playId").toInt();
@@ -1910,9 +1800,6 @@ private slots:
         QCOMPARE(lib.playInfo(third).value("prevId").toInt(), second);
     }
 
-    // Cached files: one a title uses stays, one nobody uses goes; a missing
-    // poster without a saved TMDB path is dropped and its title refreshed
-    // soon; a missing video still is taken again.
     void cacheUpkeep()
     {
         QTemporaryDir data, media;
@@ -1948,7 +1835,7 @@ private slots:
         {
             Library lib(&settings, data.path() + "/data", cache);
             lib.repairImages();
-            lib.cleanCache(); // sweeps in a worker thread, then measures what's left
+            lib.cleanCache();
             QTRY_VERIFY_WITH_TIMEOUT(lib.cacheBytes() > 0, 5000);
         }
         QVERIFY(QFile::exists(images + "/used.img"));
@@ -1962,7 +1849,6 @@ private slots:
         QCOMPARE(r.value("refreshed_at").toInt(), 0);
     }
 
-    // Movies that are really episodes become one series, and stay one.
     void moviesToShowStays()
     {
         QTemporaryDir data, media;
@@ -1981,13 +1867,11 @@ private slots:
         const int showId = lib.convertToShow(card(lib, "Planet Earth").value("id").toInt(), 0);
         QVERIFY(showId > 0);
         scan(lib);
-        QCOMPARE(lib.browseGrid("movies", {}).size(), 1); // Heat, at the top level, stays a film
+        QCOMPARE(lib.browseGrid("movies", {}).size(), 1);
         QCOMPARE(lib.browseGrid("shows", {}).size(), 1);
         QCOMPARE(lib.details("show", showId).value("seasons").toList().value(0).toMap().value("episodes").toList().size(), 2);
     }
 
-    // A "show" that is really a movie becomes movies, keeps its watch state,
-    // and a rescan doesn't make it a show again.
     void showToMoviesStays()
     {
         QTemporaryDir data, media;
@@ -2014,7 +1898,6 @@ private slots:
         QVERIFY(lib.browseGrid("shows", {}).isEmpty());
     }
 
-    // Before playing: the file is there, or it's gone (moved or renamed).
     void fileStateBeforePlaying()
     {
         QTemporaryDir data, media;
@@ -2035,7 +1918,6 @@ private slots:
         QVERIFY(Library::driveRoot("/home/deck/Movies/a.mkv").isEmpty());
     }
 
-    // An unmounted network share leaves its mount point behind as an empty folder: that is as away as an unplugged drive.
     void emptyMountPointIsAway()
     {
         QTemporaryDir dir;
@@ -2048,8 +1930,6 @@ private slots:
 
     void deletingShowInSharedFolderKeepsOtherFiles()
     {
-        // Loose episodes in "Downloads" next to a movie: removing the show
-        // must list (and delete) only its own files, never the folder.
         QTemporaryDir data, media;
         const QString r = media.path();
         AppSettings settings;
@@ -2062,7 +1942,6 @@ private slots:
 
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
-        // The show takes the folder's name here: that folder is what must survive.
         const int show = card(lib, "Downloads").value("id").toInt();
         QVERIFY(show > 0);
         const QStringList paths = lib.removalInfo("show", show).value("paths").toStringList();
@@ -2109,7 +1988,7 @@ private slots:
         const int id = card(lib, "Alien").value("id").toInt();
         lib.setWatched("movie", id, true);
         const QString dir = QDir(r).filePath("Films");
-        QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner); // read-only folder
+        QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);
         if (QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly))
             QSKIP("running as root: permissions are not enforced");
         const bool removed = lib.removeTitle("movie", id, true, lib.removalInfo("movie", id).value("paths").toStringList());
@@ -2121,8 +2000,6 @@ private slots:
 
     void upgradesOldDatabase()
     {
-        // A version 4 database (before logos, trailers and hashes) is
-        // upgraded in place and keeps its data.
         QTemporaryDir data;
         QDir().mkpath(data.path() + "/data");
         {
@@ -2148,7 +2025,6 @@ private slots:
         Database db;
         QVERIFY(db.open(data.path() + "/data/library.sqlite"));
         QCOMPARE(db.scalar("PRAGMA user_version").toInt(), Database::kVersion);
-        // v10's indexes, and SQLite uses them for the queries they're for.
         QCOMPARE(db.scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name IN "
                            "('items_unhashed', 'items_no_still', 'items_resume', 'items_missing')")
                      .toInt(),
@@ -2159,14 +2035,12 @@ private slots:
                     .value("detail")
                     .toString()
                     .contains("items_missing"));
-        // Watched before stats existed, never played in the app: marked.
         QCOMPARE(db.scalar("SELECT watched_via FROM items WHERE guess_title='Alien'").toString(), QStringLiteral("mark"));
         QCOMPARE(db.scalar("SELECT new_since FROM items WHERE guess_title='Alien'").toInt(), 0);
         QCOMPARE(db.scalar("SELECT watched FROM items WHERE guess_title='Alien'").toInt(), 1);
         QVERIFY(db.scalar("SELECT COUNT(fhash) + COUNT(logo) + COUNT(extras) FROM items").isValid());
     }
 
-    // A new episode in a season folder that is already known shows up by itself.
     void newEpisodeIsNoticed()
     {
         QTemporaryDir data, media;
@@ -2187,7 +2061,6 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(known(), 2, 15000);
     }
 
-    // One episode over two files: both listed, played one after the other, then the next episode.
     void episodeHalvesFollowEachOther()
     {
         QTemporaryDir data, media;
@@ -2213,7 +2086,6 @@ private slots:
         QCOMPARE(lib.prevEpisode(b), a);
         QCOMPARE(lib.playInfo(b).value("code").toString(), QString("S1:E1b"));
 
-        // Taken for a film by an earlier version, with that film's title: an episode again, without it.
         QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
         QVERIFY(q.exec(QStringLiteral("UPDATE items SET kind='movie', show_id=0, title='Wrong', tmdb_id=9, meta_state=1 "
                                       "WHERE id=%1")
@@ -2226,7 +2098,6 @@ private slots:
         QCOMPARE(q.value(2).toInt(), 0);
     }
 
-    // A film in CD1/ and CD2/ is one film, and deleting it takes both, but never a folder above the library's.
     void filmInDiscFolders()
     {
         QTemporaryDir data, media;
@@ -2249,7 +2120,6 @@ private slots:
                  QStringList{media.path() + "/Other/CD1/Alien.1979.mkv"});
     }
 
-    // A library read by an earlier version: the "TV Shows" folder was one show, and "03.mkv" was episode 1.
     void misreadFoldersAreCorrected()
     {
         QTemporaryDir data, media;
@@ -2279,14 +2149,12 @@ private slots:
         QCOMPARE(q.value(0).toInt(), 3);
         QCOMPARE(q.value(1).toString(), QString());
         QCOMPARE(q.value(2).toInt(), 1);
-        // In "Movies" it stays a movie without a match, and deleting it leaves the folder.
         const QVariantMap c = card(lib, "Birthday");
         QCOMPARE(c.value("section").toString(), QString("movies"));
         QCOMPARE(lib.removalInfo("movie", c.value("id").toInt()).value("paths").toStringList(),
                  QStringList{r + "/Movies/Birthday.mkv"});
     }
 
-    // A show left half a year ago is no longer suggested, but a new episode brings it back.
     void abandonedShowLeavesNextUp()
     {
         QTemporaryDir data, media;
@@ -2300,7 +2168,6 @@ private slots:
         scan(lib);
         QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
         const auto playedDaysAgo = [&](int days) {
-            // Long in the library, so it is not in the row as recently added.
             QVERIFY(q.exec("UPDATE shows SET added_at=1, new_since=0"));
             QVERIFY(q.exec("UPDATE items SET added_at=1, new_since=0"));
             QVERIFY(q.exec(QStringLiteral("UPDATE items SET watched=1, last_played=%1 WHERE episode=1")
@@ -2321,7 +2188,6 @@ private slots:
         QVERIFY(!lib.featured(10).isEmpty());
     }
 
-    // The screensaver: never a hidden title's.
     void screenSaverBackdrops()
     {
         QTemporaryDir data, media;
@@ -2346,7 +2212,6 @@ private slots:
         QCOMPARE(lib.screenSaverBackdrops(1).size(), 1);
     }
 
-    // Refresh all titles leaves what was kept by hand: a clip put in Other stays a clip under its own name.
     void refreshAllKeepsClipsInOther()
     {
         QTemporaryDir data, media;
@@ -2367,17 +2232,13 @@ private slots:
         QCOMPARE(q.value(0).toString(), QStringLiteral("Birthday party"));
         QCOMPARE(q.value(1).toString(), QStringLiteral("other"));
         QCOMPARE(q.value(2).toInt(), 1);
-        QCOMPARE(q.value(3).toInt(), 1); // done: no lookup
+        QCOMPARE(q.value(3).toInt(), 1);
         QCOMPARE(q.value(4).toInt(), 0);
-        // The film is looked up again.
         QVERIFY(q.exec("SELECT meta_state FROM items WHERE guess_title='Heat'"));
         QVERIFY(q.next());
         QVERIFY(q.value(0).toInt() != 1);
     }
 
-    // The artwork screen offers the picture next to the video, and a picture the user chooses is copied in, scaled down
-    // to what the app shows, kept as the only one of its kind and used.
-    // A show with no folder of its own: Choose a file starts at its episodes' folder, not at the places list.
     void artworkFolderOfLooseShow()
     {
         QTemporaryDir data, media;
@@ -2398,8 +2259,6 @@ private slots:
         QCOMPARE(options.takeFirst().at(0).toMap().value("folder").toString(), media.path() + "/TV/Pack.S01");
     }
 
-    // An episode's still: its -thumb.jpg is offered, a file the user picks is used and survives a rescan, and Use
-    // default brings the thumbnail back.
     void episodeStillOfYourOwn()
     {
         QTemporaryDir data, media, elsewhere;
@@ -2423,7 +2282,7 @@ private slots:
         QVERIFY(options.wait());
         const QVariantMap o = options.takeFirst().at(0).toMap();
         QCOMPARE(o.value("folderBackdrop").toMap().value("path").toString(), thumb);
-        QCOMPARE(o.value("currentBackdrop").toString(), thumb); // in use, also with no TMDB to ask
+        QCOMPARE(o.value("currentBackdrop").toString(), thumb);
         QVERIFY(!o.contains("folderPoster"));
 
         QSignalSpy imported(&lib, &Library::artworkImported);
@@ -2438,7 +2297,6 @@ private slots:
         scan(lib);
         QVERIFY(still().first.contains("-still-"));
 
-        // None: the episode's card has no still and no frame for it, and says so.
         lib.setArtwork("still", id, "fanart", "");
         const QVariantMap card
             = lib.details("episode", id).value("seasons").toList().first().toMap().value("episodes").toList().first().toMap();
@@ -2474,7 +2332,7 @@ private slots:
         lib.artworkOptions("movie", id);
         QVERIFY(options.wait());
         QVariantMap o = options.takeFirst().at(0).toMap();
-        QVERIFY(!o.contains("error")); // not identified: no TMDB pictures and no error, the folder's still there
+        QVERIFY(!o.contains("error"));
         QCOMPARE(o.value("folder").toString(), media.path() + "/Heat (1995)");
         QCOMPARE(o.value("folderPoster").toMap().value("path").toString(), media.path() + "/Heat (1995)/poster.jpg");
         QCOMPARE(o.value("folderPoster").toMap().value("width").toInt(), 60);
@@ -2500,7 +2358,6 @@ private slots:
         QVERIFY(options.wait());
         QCOMPARE(options.takeFirst().at(0).toMap().value("ownBackdrop").toMap().value("path").toString(), copy);
 
-        // Use default takes the user's copy away and brings the folder's picture back, keeping the match.
         QVERIFY(
             q.exec(QStringLiteral("UPDATE items SET tmdb_id=949, poster='/elsewhere.jpg', art_locked=3 WHERE id=%1").arg(id)));
         QSignalSpy reset(&lib, &Library::artworkReset);
@@ -2519,7 +2376,6 @@ private slots:
         QVERIFY(!imported.takeFirst().at(1).toString().isEmpty());
     }
 
-    // A cover file goes with its title, but not while another title still shows it.
     void ownCoversOutliveNothingThatUsesThem()
     {
         QTemporaryDir data, media, elsewhere;
@@ -2542,14 +2398,12 @@ private slots:
         QVERIFY(q.exec(
             QStringLiteral("UPDATE items SET poster='%1', art_locked=1 WHERE id IN (%2, %3)").arg(shared).arg(heat).arg(ronin)));
 
-        // A new cover for Heat: the old file stays, because Ronin shows it.
         QSignalSpy imported(&lib, &Library::artworkImported);
         lib.importArtwork("movie", heat, "poster", elsewhere.path() + "/mine.png");
         QVERIFY(imported.wait());
         QVERIFY(QFileInfo::exists(shared));
         QCOMPARE(QDir(art).entryList(QDir::Files).size(), 2);
 
-        // Ronin goes: its id is free again, and no file of its may wait for it. Heat's covers stay.
         const QString own = QStringLiteral("%1/items-%2-poster-1.jpg").arg(art).arg(ronin);
         QVERIFY(pic.save(own, "JPG"));
         QVERIFY(lib.removeTitle("movie", ronin, true, lib.removalInfo("movie", ronin).value("paths").toStringList()));

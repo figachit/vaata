@@ -1,7 +1,5 @@
 import QtQuick
 
-// Files and folders removed from the library. A (or a click) puts one back;
-// the library is rescanned and the title returns.
 LibraryPage {
     id: page
     readonly property list<string> paths: settings.excludedPaths
@@ -46,7 +44,7 @@ LibraryPage {
     function restore(i) {
         const p = paths[i]
         if (!p) return
-        // The new list resets the view to the top: stay at this position.
+        // The new list resets the view to the top.
         Qt.callLater(function() {
             list.currentIndex = Math.max(0, Math.min(i, list.count - 1))
             list.positionViewAtIndex(list.currentIndex, ListView.Contain)

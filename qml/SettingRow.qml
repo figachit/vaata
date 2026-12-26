@@ -1,35 +1,29 @@
 import QtQuick
 
-// A focusable list row of the player panels and the page lists: label on the left, value or control on the right, on
-// ListRow (the states and the fill) and RowControl (the control, as in Settings). Left/Right adjust when `adjustable`.
-// With a mouse: click activates, the Stepper's ‹ › adjust.
 ListRow {
     id: root
     property string label
     property string value
     property string detail
-    property bool picked: false       // radio-style pick: a check at the right edge, so every label starts at the same left edge
+    property bool picked: false
     property bool adjustable: false
-    property bool switchable: false   // an on/off switch at the right edge instead of a value; A flips it
+    property bool switchable: false
     property bool on: false
     onOnChanged: if (switchable && current) sounds.play(on ? "toggle-on" : "toggle-off")
     property bool header: false
-    property bool separator: false    // a thin line between groups of rows
-    property bool chevron: false      // › at the right edge: A opens a list or page
-    property bool canPrevious: true   // an adjustable row at the end of its range
+    property bool separator: false
+    property bool chevron: false
+    property bool canPrevious: true
     property bool canNext: true
     readonly property bool plain: header || separator
-    // ◀▶ on a value (subtitle size, delay, …) ticks; a radio-style pick chooses.
     onValueChanged: if (adjustable && current) sounds.play("adjust")
     onPickedChanged: if (picked && current) sounds.play("choose")
     signal adjust(int dir)
-    // A header or a line takes no click, and is not dimmed for it.
     enabled: !plain
     dimmed: false
     Accessible.name: label
     Accessible.description: detail
 
-    // A long description wraps to a second line. A header has room above it so groups read as groups; its label sits at the bottom, next to its rows.
     height: separator ? Theme.px(18)
           : header ? Theme.even(Theme.controlH * 1.2)
           : detail !== "" ? Theme.even(Theme.controlH + Theme.pad(14) + (detailText.lineCount - 1) * Math.round(detailText.implicitHeight / Math.max(1, detailText.lineCount)))
@@ -58,12 +52,12 @@ ListRow {
         text: root.detail
         textFormat: Text.PlainText
         color: root.current ? Theme.textDim : Theme.textFaint
-        role: "caption"   // reading text: not smaller than 13 px
+        role: "caption"
         wrapMode: Text.Wrap
         maximumLineCount: 2
         elide: Text.ElideRight
     }
-    // The value gives way before the label: a long one (a track name with a long title) is cut with …, and the label keeps at least its own width.
+    // The value gives way before the label.
     RowControl {
         id: control
         visible: !root.plain

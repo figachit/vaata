@@ -19,7 +19,6 @@ class TstJoinedFilm : public QObject {
     }
 
 private slots:
-    // mpv goes on with the track of the same number; these keep the choice by what the track is.
     void theChosenTrackIsFoundInTheOtherFile()
     {
         const QVariantList one{track("audio", "eng"), track("audio", "ukr"), track("audio", "eng", "Commentary"),
@@ -37,10 +36,9 @@ private slots:
         QCOMPARE(same("audio", 0, 1, "3"), QStringLiteral("2"));
         QCOMPARE(same("audio", 1, 0, "1"), QStringLiteral("2"));
         QCOMPARE(same("sub", 0, 1, "2"), QStringLiteral("1"));
-        QCOMPARE(same("sub", 0, 1, "1"), QString()); // it has no English ones
+        QCOMPARE(same("sub", 0, 1, "1"), QString());
         QCOMPARE(same("sub", 0, 1, "no"), QStringLiteral("no"));
-        QCOMPARE(same("sub", 0, 1, "3"), QStringLiteral("3")); // a file of its own runs through the whole film
-        // Two alike, or without a language: the same number.
+        QCOMPARE(same("sub", 0, 1, "3"), QStringLiteral("3"));
         const QVariantList plain{QVariant(QVariantList{track("audio", ""), track("audio", "")}),
                                  QVariant(QVariantList{track("audio", ""), track("audio", ""), track("audio", "eng")})};
         QCOMPARE(JoinedFilm::sameTrack(plain, "audio", 0, 1, "2"), QStringLiteral("2"));
@@ -55,7 +53,7 @@ private slots:
                                   numbered(track("sub", "fre"), 2)};
         QCOMPARE(JoinedFilm::tracksOf(joined, files, 0), joined);
         const QVariantList second = JoinedFilm::tracksOf(joined, files, 1);
-        QCOMPARE(second.size(), 3); // the picture, its one audio track, and the subtitle file
+        QCOMPARE(second.size(), 3);
         QCOMPARE(second.at(1).toMap().value("lang").toString(), QStringLiteral("ukr"));
         QCOMPARE(second.at(1).toMap().value("id").toInt(), 1);
         QCOMPARE(second.at(2).toMap().value("lang").toString(), QStringLiteral("fre"));
@@ -72,7 +70,6 @@ private slots:
 
     void namesAreCountedInBytes()
     {
-        // "%n%" takes the next n bytes as they are, so ; and , in a name don't end it.
         QCOMPARE(JoinedFilm::url({{"/m/a;b,1.mkv", 20.5, "Part 1"}, {QStringLiteral("/m/é.mkv"), 10, "Part 2"}}),
                  QStringLiteral(
                      "edl://%12%/m/a;b,1.mkv,length=20.500000,title=%6%Part 1;%9%/m/é.mkv,length=10.000000,title=%6%Part 2"));
@@ -91,7 +88,7 @@ private slots:
         const QStringList parts{d.filePath("Film.CD1.avi"), d.filePath("Film.CD2.avi")};
         const QList<JoinedFilm::Subtitles> subs = JoinedFilm::subtitles(parts);
         QCOMPARE(subs.size(), 3);
-        QCOMPARE(subs.at(0).language, QString()); // sorted: no language first
+        QCOMPARE(subs.at(0).language, QString());
         QCOMPARE(subs.at(0).files, QStringList({"", d.filePath("Film.CD2.srt")}));
         QCOMPARE(subs.at(1).language, QStringLiteral("en"));
         QCOMPARE(subs.at(1).files, QStringList({d.filePath("Film.CD1.en.srt"), d.filePath("Film.CD2.en.srt")}));
@@ -101,7 +98,6 @@ private slots:
         const QString url
             = JoinedFilm::url({{"/a", 5, "P"}, {"/b", 6, "Q"}}, {subs.at(1), {"", "", {"", "/x.srt"}}}, "/blank.srt");
         QVERIFY(url.contains(";!new_stream;!no_chapters;!track_meta,lang=%2%en;"));
-        // One without a language would never be picked by the language settings: it is on by default, as beside a single video.
         QVERIFY(url.endsWith(
             ";!new_stream;!no_chapters;!track_meta,flags=default;%10%/blank.srt,length=5.000000;%6%/x.srt,length=6.000000"));
     }

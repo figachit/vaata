@@ -1,9 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Settings → Developer → Logs: the end of the app's log, for finding out what went wrong on a device with no file manager
-// (Gaming Mode). Opens on the run before this one when that ended badly, as the crash is in it. ▲▼ scroll; B closes.
-// With `report` (Settings → About → Problem report): the text to send with a bug, exactly as it is saved or copied.
 Dialog {
     id: root
     title: root.report ? qsTr("Problem report") : qsTr("Logs")
@@ -13,7 +10,7 @@ Dialog {
     bodyHeight: Math.min(Theme.px(420), body.implicitHeight)
     actions: root.report
              ? [{ text: qsTr("Save to Documents"), action: function() { root.save() } }]
-               // (What is copied in Gaming Mode can't be pasted anywhere.)
+               // What is copied in Gaming Mode can't be pasted anywhere.
                .concat(gamingMode ? [] : [{ text: qsTr("Copy"), action: function() { about.copyReport(root.text); app.toast(qsTr("Report copied")); root.close() } }])
                .concat([{ text: qsTr("Close"), action: null }])
              : [{ text: root.previous ? qsTr("This run") : qsTr("Run before"), action: function() { root.previous = !root.previous; root.load() } },

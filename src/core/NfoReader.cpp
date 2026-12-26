@@ -35,7 +35,7 @@ NfoData read(const QString &nfoPath)
 {
     NfoData d;
     QFile f(nfoPath);
-    if (nfoPath.isEmpty() || !f.open(QIODevice::ReadOnly)) // no .nfo is the usual case, not worth a warning
+    if (nfoPath.isEmpty() || !f.open(QIODevice::ReadOnly))
         return d;
     const QByteArray bytes = f.readAll();
 
@@ -59,9 +59,9 @@ NfoData read(const QString &nfoPath)
             const QString text
                 = (name == u"ratings") ? QString() : xml.readElementText(QXmlStreamReader::SkipChildElements).trimmed();
             if (name != u"ratings")
-                --depth; // readElementText consumed the end element
+                --depth; // readElementText took the end element
             if (name == u"title")
-                d.title = text.simplified(); // a hand-edited line break would show as one
+                d.title = text.simplified();
             else if (name == u"year")
                 d.year = text.left(4).toInt();
             else if (name == u"premiered" || name == u"aired") {
@@ -94,7 +94,7 @@ NfoData read(const QString &nfoPath)
     }
     d.genres = genres.join(", ");
 
-    // Some .nfo files are just a URL (e.g. "https://www.themoviedb.org/movie/603").
+    // Some .nfo files are just a URL.
     if (!d.valid) {
         static const QRegularExpression tmdbUrl(R"(themoviedb\.org/(?:movie|tv)/(\d+))");
         static const QRegularExpression imdbUrl(R"(imdb\.com/title/(tt\d+))");

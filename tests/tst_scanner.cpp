@@ -120,11 +120,9 @@ private slots:
         touch(r, dir + "002_Pink.Pajamas.(1964).avi");
         touch(r, dir + "003_We.Give.Pink.Stamps.(1965).avi");
         touch(r, dir + "124_Supermarket.Pink.(1978).avi");
-        // Bare numbers work too.
         touch(r, "Documentary/01.mkv");
         touch(r, "Documentary/02.mkv");
         touch(r, "Documentary/03.mkv");
-        // Movies that happen to start with numbers stay movies.
         touch(r, "1917.2019.mkv");
         touch(r, "Films/12 Angry Men (1957).mkv");
         touch(r, "Films/Heat (1995).mkv");
@@ -154,8 +152,6 @@ private slots:
 
     void episodeZeroKeepsItsNumber()
     {
-        // S01E00 is a real episode; a file without a number gets the next
-        // free number, not one a real episode already has.
         QTemporaryDir tmp;
         const QString r = tmp.path();
         touch(r, "Lost/Season 1/Lost.S01E00.mkv");
@@ -169,7 +165,6 @@ private slots:
         QCOMPARE(find(list, "Bonus interview.mkv")->episode, 3);
     }
 
-    // Parts of one movie are separate movies, never a series.
     void movieParts()
     {
         QTemporaryDir tmp;
@@ -181,7 +176,6 @@ private slots:
         touch(r, "War and Peace (1966)/1.avi");
         touch(r, "War and Peace (1966)/2.avi");
         touch(r, "War and Peace (1966)/3.avi");
-        // An anime folder with " - 01" episodes and no year stays a show.
         touch(r, "Anime Show/[Grp] Anime Show - 01 [1080p].mkv");
         touch(r, "Anime Show/[Grp] Anime Show - 02 [1080p].mkv");
 
@@ -207,7 +201,6 @@ private slots:
         QCOMPARE(list[0].year, 2004);
     }
 
-    // A DVD's files copied without their VIDEO_TS folder are one movie too.
     void looseVobs()
     {
         QTemporaryDir tmp;
@@ -215,7 +208,7 @@ private slots:
             touch(tmp.path(), QStringLiteral("Casino (1995)/") + QLatin1String(f));
         touch(tmp.path(), "Mixed/VTS_01_1.VOB");
         touch(tmp.path(), "Mixed/Holiday.mkv");
-        touch(tmp.path(), "VTS_01_1.VOB"); // loose in the library folder itself, which is never one movie
+        touch(tmp.path(), "VTS_01_1.VOB");
         const QList<ScanEntry> list = Scanner::scanRoot({tmp.path(), "auto", {}});
         QCOMPARE(list.size(), 4);
         const ScanEntry *casino = find(list, "Casino (1995)");
@@ -225,7 +218,6 @@ private slots:
         QVERIFY(find(list, "Holiday.mkv"));
     }
 
-    // Discs that are only numbered are parts of the film their folder names.
     void numberedDiscs()
     {
         QTemporaryDir tmp;
@@ -243,8 +235,6 @@ private slots:
         }
     }
 
-    // A linked folder is scanned once: one leading back up doesn't repeat the library inside itself, and a folder that
-    // is in the library already keeps its real path. A link to somewhere else is followed.
     void linkedFolders()
     {
         QTemporaryDir tmp;
@@ -266,7 +256,6 @@ private slots:
         QCOMPARE(folders, (QStringList{r, r + "/Elsewhere", r + "/Lost", r + "/Lost/Season 1", r + "/Movies"}));
     }
 
-    // Trailers and bonus clips go with their movie, unless their name is a title of its own.
     void bonusClips()
     {
         QTemporaryDir tmp;
@@ -283,7 +272,6 @@ private slots:
         QCOMPARE(got,
                  (QStringList{"Boat/trailer.mkv", "Film (2010)/Film.2010.1080p.mkv", "Heat (1995)/heat.mkv",
                               "The-Big-Lebowski.mkv", "The-Big-Short.mkv", "trailer.mkv"}));
-        // A movie removed from the library: its trailer doesn't take its place.
         QVERIFY(Scanner::scanRoot({r + "/Heat (1995)/..", "auto", {r + "/Heat (1995)/heat.mkv"}}).size() == 5);
     }
 
@@ -299,10 +287,9 @@ private slots:
         QCOMPARE(list.size(), 2);
         QVERIFY(find(list, "heat.mkv"));
         QVERIFY(find(list, "Proof.2005.mkv"));
-        QVERIFY(folders.contains(r + "/Private")); // watched, so that taking .nomedia away is noticed
+        QVERIFY(folders.contains(r + "/Private"));
     }
 
-    // The disc's folder is an episode when it is named like one.
     void episodeDiscs()
     {
         QTemporaryDir tmp;
@@ -347,7 +334,6 @@ private slots:
         }
     }
 
-    // "Movies" and "TV Shows" folders decide where the names don't.
     void kindFolders()
     {
         QTemporaryDir tmp;
@@ -356,19 +342,19 @@ private slots:
             {"Movies/Rocky Collection/01 Rocky.mkv", "Rocky"},
             {"Movies/Rocky Collection/02 Rocky II.mkv", "Rocky II"},
             {"Movies/Rocky Collection/03 Rocky III.mkv", "Rocky III"},
-            {"Movies/0-9/12 Angry Men.mkv", "12 Angry Men"}, // their own numbers
+            {"Movies/0-9/12 Angry Men.mkv", "12 Angry Men"},
             {"Movies/0-9/13 Hours.mkv", "13 Hours"},
             {"Movies/0-9/21 Grams.mkv", "21 Grams"},
             {"Movies/Alien/Alien - 1.mkv", "Alien"},
             {"Movies/Alien/Alien - 2.mkv", "Alien - 2"},
             {"Movies/Proof/Proof.2005.mkv", "Proof"},
-            {"Movies/Sherlock/Sherlock.S01E01.mkv", "Sherlock 1x1"}, // the name says it
+            {"Movies/Sherlock/Sherlock.S01E01.mkv", "Sherlock 1x1"},
             {"TV Shows/Lost/Pilot.mkv", "Lost 1x2"},
             {"TV Shows/Lost/Finale Part 2.mkv", "Lost 1x1"},
             {"TV Shows/Firefly/Serenity.2005.mkv", "Serenity"},
-            {"TV Shows/Fargo.S01E02.mkv", "Fargo 1x2"}, // not the show "TV Shows"
+            {"TV Shows/Fargo.S01E02.mkv", "Fargo 1x2"},
             {"TV Shows/Taxi.S01E03.mkv", "Taxi 1x3"},
-            {"TV Shows/Lost/Movies/Lost Film.mkv", "Lost Film"}, // the nearest one
+            {"TV Shows/Lost/Movies/Lost Film.mkv", "Lost Film"},
         };
         for (const auto &[file, _] : cases)
             touch(r, file);
@@ -382,12 +368,10 @@ private slots:
                 : QStringLiteral("%1 %2x%3").arg(e->showTitle).arg(e->season).arg(e->episode);
             QCOMPARE(got, QString(want));
         }
-        // The type the user set comes first.
         QCOMPARE(find(Scanner::scanRoot({r, "movies", {}}), "Pilot.mkv")->kind, ScanEntry::Movie);
         QCOMPARE(find(Scanner::scanRoot({r, "tv", {}}), "Alien - 2.mkv")->kind, ScanEntry::Episode);
     }
 
-    // The number in a season folder's file names is the episode's, however many files are missing.
     void bareNumbers()
     {
         QTemporaryDir tmp;

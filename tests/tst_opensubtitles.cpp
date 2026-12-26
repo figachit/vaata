@@ -13,7 +13,7 @@
 #include "subs/OpenSubtitlesClient.h"
 
 namespace {
-// The service: names a file when asked for one, then serves it. `silent`: the file's headers come, its content never does.
+// silent: the headers come, the content never does.
 class FakeService : public QTcpServer {
 public:
     QString fileName = QStringLiteral("a.srt");
@@ -27,7 +27,7 @@ public:
             connect(s, &QTcpSocket::readyRead, s, [this, s]() {
                 const QByteArray asked = s->readAll();
                 if (!asked.startsWith("GET") && !asked.startsWith("POST"))
-                    return; // the rest of a request that was answered
+                    return;
                 const bool file = asked.startsWith("GET");
                 const QJsonObject link{{"link", base() + "/file"}, {"file_name", fileName}};
                 const QByteArray body = file ? content : QJsonDocument(link).toJson();
@@ -53,11 +53,9 @@ QByteArray contentOf(const QString &path)
 }
 } // namespace
 
-// The OpenSubtitles client: what it reads from the answers, and what a download leaves on the drive.
 class TstOpenSubtitles : public QObject {
     Q_OBJECT
 
-    // Downloads for Movie.mkv in `dir`: the saved file's name, or "error".
     static QString download(const QTemporaryDir &dir, const QString &language = QStringLiteral("en"), int timeoutMs = 10000)
     {
         AppSettings settings;
@@ -80,7 +78,7 @@ private slots:
         FakeService service;
         QTemporaryDir dir;
         QCOMPARE(download(dir), QStringLiteral("Movie.en.srt"));
-        QCOMPARE(download(dir), QStringLiteral("Movie.en.srt")); // the same file again is not a second one
+        QCOMPARE(download(dir), QStringLiteral("Movie.en.srt"));
         service.content = "other";
         QCOMPARE(download(dir), QStringLiteral("Movie.en.2.srt"));
         service.content = "third";
@@ -90,7 +88,6 @@ private slots:
         QCOMPARE(contentOf(dir.filePath("Movie.en.3.srt")), QByteArray("third"));
     }
 
-    // The name comes from outside: it decides only between the kinds of subtitles there are.
     void downloadIsAlwaysASubtitleFile()
     {
         FakeService service;
@@ -135,7 +132,7 @@ private slots:
     {
         QCOMPARE(OpenSubtitlesClient::languagesFor("en,eng,de"), QStringLiteral("de,en"));
         QCOMPARE(OpenSubtitlesClient::languagesFor(" UKR , fr "), QStringLiteral("fr,uk"));
-        QCOMPARE(OpenSubtitlesClient::languagesFor("xyz,"), QStringLiteral("en")); // nothing usable: English
+        QCOMPARE(OpenSubtitlesClient::languagesFor("xyz,"), QStringLiteral("en"));
         QCOMPARE(OpenSubtitlesClient::languagesFor(""), QStringLiteral("en"));
     }
 
@@ -149,10 +146,9 @@ private slots:
             {"attributes": {"release": "No files", "files": []}},
             {"attributes": {"release": "Less popular", "language": "de", "download_count": 10,
                             "files": [{"file_id": 3, "file_name": "c.srt"}]}}]})");
-        QCOMPARE(r.size(), 3); // the one without files is left out
-        // The file's own hash match first, then by downloads.
+        QCOMPARE(r.size(), 3);
         QCOMPARE(r.at(0).toMap().value("fileId").toInt(), 2);
-        QCOMPARE(r.at(0).toMap().value("name").toString(), QStringLiteral("exact.srt")); // no release name: file name
+        QCOMPARE(r.at(0).toMap().value("name").toString(), QStringLiteral("exact.srt"));
         QVERIFY(r.at(0).toMap().value("hearingImpaired").toBool());
         QCOMPARE(r.at(1).toMap().value("fileId").toInt(), 1);
         QCOMPARE(r.at(2).toMap().value("language").toString(), QStringLiteral("de"));

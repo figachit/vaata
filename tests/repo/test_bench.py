@@ -1,4 +1,3 @@
-"""scripts/bench.py calls a moment worse only when it is worse than the baseline by more than the noise."""
 import importlib.util
 import sys
 import unittest

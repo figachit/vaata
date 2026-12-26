@@ -1,12 +1,7 @@
 import QtQuick
 
-// File info: what's in one video file, read by MediaProbe. The file at the
-// top, its key facts as four figures, then one row per track under Video,
-// Audio and Subtitles. ▲▼ scroll a long list; A or B closes.
 Dialog {
     id: root
-    // The box fits its content (the widest of title, file name, facts and track rows), between 420 and 720; past the
-    // maximum, track rows give way on the left (the track's name, then its language), never the codec.
     cardWidth: Math.min(root.width - Theme.gutter * 2, Theme.px(720), Math.max(Theme.px(420), root.factsWidth + 2 * inset))
     readonly property real factGap: Theme.px(32)
     message: fileName
@@ -14,7 +9,7 @@ Dialog {
     bodyHeight: loading ? Theme.px(120) : body.implicitHeight
     actions: [{ text: qsTr("Close"), action: null }]
     property var info: ({})
-    property bool loading: false   // the probe has not answered yet
+    property bool loading: false
     property Item returnFocus: null
 
     z: 900
@@ -27,7 +22,7 @@ Dialog {
         show()
     }
     function show() {
-        if (!shown) returnFocus = parent.Window.activeFocusItem   // (not the dialog's own button, when opened while shown)
+        if (!shown) returnFocus = parent.Window.activeFocusItem   // not the dialog's own button, when opened while shown
         flick.toTop()
         shown = true
         actionList.focusFirst()
@@ -48,7 +43,6 @@ Dialog {
         { value: Theme.formatSize(info.size || 0), label: qsTr("Size") },
         { value: info.duration > 0 ? Theme.formatTime(info.duration) : "–", label: qsTr("Duration") },
         { value: info.bitrate > 0 ? (info.bitrate / 1e6).toFixed(1) + " Mb/s" : "–", label: qsTr("Bitrate") },
-        // "Matroska / WebM" → "Matroska": the first name is the one people use.
         { value: String(info.container).split(/ \/ |, /)[0], label: qsTr("File type") },
     ]
     FontMetrics { id: fmTitle; font.family: Theme.font; font.pixelSize: Theme.fontTitle; font.weight: Font.DemiBold }
@@ -59,7 +53,7 @@ Dialog {
         let w = Math.max(fmTitle.advanceWidth(title), fmBody.advanceWidth(fileName))
         let facts = 0
         for (let i = 0; i < root.facts.length; ++i)
-            // (The figures use tabular digits, a little wider than the metrics say: a margin for them.)
+            // Tabular digits are a little wider than the metrics say.
             facts += Math.ceil(Math.max(fmFact.advanceWidth(root.facts[i].value) * 1.08, fmSmall.advanceWidth(root.facts[i].label))) + (i > 0 ? factGap : 0)
         w = Math.max(w, facts)
         for (let s = 0; s < sections.length; ++s) {
@@ -117,8 +111,6 @@ Dialog {
                 wrapMode: Text.Wrap
             }
 
-            // --- Key facts ---
-            // Wraps to a second line when the box is too narrow for all four (a long file type), and a single figure wider than the box is cut with …
             Flow {
                 visible: root.readable
                 width: body.width + root.factGap
@@ -145,7 +137,6 @@ Dialog {
                 }
             }
 
-            // --- Tracks ---
             Repeater {
                 model: root.sections
                 Column {
@@ -154,7 +145,6 @@ Dialog {
                     visible: modelData.rows.length > 0
                     width: body.width
                     spacing: Theme.pad(2)
-                    // VIDEO / AUDIO · 3, like Settings' section headers.
                     Label {
                         role: "caps"
                         bottomPadding: Theme.pad(6)
@@ -165,8 +155,6 @@ Dialog {
                     }
                     Repeater {
                         model: section.modelData.rows
-                        // One track: language and its name on the left,
-                        // codec and channels on the right.
                         Item {
                             width: section.width
                             height: Theme.controlH - Theme.pad(8)
@@ -174,7 +162,7 @@ Dialog {
                                 anchors.fill: parent
                                 radius: Theme.radius
                                 color: Theme.fillSubtle
-                                visible: index % 2 === 0   // banded, so long lists stay easy to follow
+                                visible: index % 2 === 0
                             }
                             Row {
                                 anchors { left: parent.left; leftMargin: Theme.pad(12); verticalCenter: parent.verticalCenter }
@@ -183,7 +171,6 @@ Dialog {
                                 Label {
                                     id: mainText
                                     role: "body"
-                                    // Gives way only after the track's name has.
                                     width: Math.min(implicitWidth, parent.width)
                                     elide: Text.ElideRight
                                     text: modelData.main
@@ -230,7 +217,6 @@ Dialog {
         }
     }
 
-    // ▲▼ scroll a list too long for the box.
     onKeyPressed: (e) => {
         if (e.key === Qt.Key_Up) { flick.scrollBy(-1); e.accepted = true }
         else if (e.key === Qt.Key_Down) { flick.scrollBy(1); e.accepted = true }

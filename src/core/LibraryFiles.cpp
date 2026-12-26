@@ -1,4 +1,3 @@
-// Files and drives: what removing a title deletes, restoring, folder browsing, unplugged drives.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -31,7 +30,6 @@
 using namespace LibraryInternal;
 
 namespace {
-// Files next to a video that belong to it: subtitles, .nfo, artwork named after it.
 QStringList sidecars(const QString &video)
 {
     const QFileInfo fi(video);
@@ -39,7 +37,7 @@ QStringList sidecars(const QString &video)
         = [](const QString &name, const QString &base) { return name.startsWith(base + '.') || name.startsWith(base + '-'); };
     const QString base = fi.completeBaseName();
     QFileInfoList files;
-    QStringList longer; // other videos whose name starts with this one's: "Heat-4K.mkv" beside "Heat.mkv"
+    QStringList longer; // "Heat-4K.mkv" beside "Heat.mkv"
     for (const QFileInfo &f : fi.absoluteDir().entryInfoList(QDir::Files)) {
         const QString n = f.fileName();
         if (f.absoluteFilePath() == fi.absoluteFilePath() || !belongs(n, base))
@@ -56,8 +54,7 @@ QStringList sidecars(const QString &video)
     return out;
 }
 
-// Whether a file that is not a video may go with the videos named `bases`: named after one of them, or of a kind that only
-// media managers, players and systems put there. Anything else may be the user's (a document, a photo).
+// Anything else may be the user's own.
 bool goesWithVideos(const QFileInfo &file, const QStringList &bases)
 {
     const QString name = file.fileName(), lower = name.toLower();
@@ -78,7 +75,6 @@ bool goesWithVideos(const QFileInfo &file, const QStringList &bases)
             || pictureFolders.contains(file.dir().dirName().toLower()));
 }
 
-// Whether a folder holds a file that is not these videos' own, hidden ones too. Other videos are the caller's to look for.
 bool holdsOtherFiles(const QString &folder, const QStringList &videos)
 {
     QStringList bases;
@@ -94,8 +90,6 @@ bool holdsOtherFiles(const QString &folder, const QStringList &videos)
     return false;
 }
 
-// What to delete for a disc: its folder, or when that holds anything else only the disc's own folders or files. (Of loose
-// files one for each name: the others are its sidecars.)
 QStringList discPaths(const QString &folder)
 {
     const QDir dir(folder);
@@ -140,14 +134,13 @@ void Library::requestFileInfo(int itemId)
     watcher->setFuture(QtConcurrent::run([path]() { return MediaProbe::probe(path); }));
 }
 
-// What goes with these copies: a copy in a folder of its own takes the folder, unless that holds another video than the ones
-// that go. To delete, it must hold nothing else at all: a video in "Documents" does not take the documents along.
+// To delete, the folder must hold nothing else: a video in "Documents" must not take the documents along.
 QStringList Library::moviePaths(const QList<Copy> &copies, bool deleting)
 {
-    QStringList all; // the files of every copy that goes
+    QStringList all;
     QList<QStringList> perCopy;
     for (const Copy &c : copies) {
-        QStringList files; // a film in parts: all of them
+        QStringList files;
         for (const int part : c.ids)
             files << m_db.scalar("SELECT path FROM items WHERE id=?", {part}).toString();
         perCopy << files;
@@ -157,16 +150,14 @@ QStringList Library::moviePaths(const QList<Copy> &copies, bool deleting)
     for (const QStringList &files : std::as_const(perCopy)) {
         const QString &path = files.first();
         QString parent = QDir::cleanPath(QFileInfo(path).absolutePath());
-        // Parts in CD1/, CD2/: the folder that holds them all.
         const QString last = QDir::cleanPath(QFileInfo(files.last()).absolutePath());
         if (last != parent && !isLibraryRoot(parent) && !isLibraryRoot(last))
             parent = QDir::cleanPath(DiscInfo::filmFolder(path));
         const bool isRoot = isLibraryRoot(parent)
             || !FilenameParser::kindOfFolder(QFileInfo(parent).fileName()).isEmpty(); // "Movies" stays, also when empty
-        // A folder that isn't there (its drive is away) can't be looked into.
         bool others = !QFileInfo(parent).isDir();
         if (!isRoot && !others && !QFileInfo(path).isDir()) {
-            QStringList names; // the film's own, to tell its trailer from another video
+            QStringList names;
             for (const QString &f : files)
                 names << QFileInfo(f).fileName();
             QDirIterator it(parent, QDir::Files, QDirIterator::Subdirectories);
@@ -185,9 +176,8 @@ QStringList Library::moviePaths(const QList<Copy> &copies, bool deleting)
                 paths << (deleting && QFileInfo(f).isDir() ? discPaths(f) : QStringList{f});
     }
     paths.removeDuplicates();
-    // Links after what they lead to: deleting through a link first would leave it behind.
+    // Links after what they lead to, or one is left behind.
     std::stable_partition(paths.begin(), paths.end(), [](const QString &p) { return QFileInfo(p).canonicalFilePath() == p; });
-    // A folder inside another one that goes.
     const QStringList found = paths;
     paths.removeIf([&found](const QString &p) {
         return std::any_of(found.cbegin(), found.cend(), [&p](const QString &f) { return p.startsWith(f + QLatin1Char('/')); });
@@ -212,7 +202,7 @@ QVariantMap Library::removalInfo(const QString &type, int id, bool deleting)
         if (versions > 1)
             choices = versionTiles(copies, {});
         paths = moviePaths(copies, deleting);
-        // The same file by another path (a link in a second library folder): it would go with this one.
+        // The same file by another path (a link) would go too.
         if (type == "version") {
             QSet<QString> going;
             for (const QString &p : std::as_const(paths))
@@ -233,7 +223,6 @@ QVariantMap Library::removalInfo(const QString &type, int id, bool deleting)
         for (const int item : gone) {
             const QVariantMap r = m_db.row("SELECT path, part FROM items WHERE id=?", {item});
             const QString root = driveRoot(r.value("path").toString());
-            // (A film in parts is counted by its first.)
             away += r.value("part").toInt() < 2 && !root.isEmpty() && driveAway(root) ? 1 : 0;
         }
     } else {
@@ -242,7 +231,7 @@ QVariantMap Library::removalInfo(const QString &type, int id, bool deleting)
         QSet<QString> own;
         for (const QVariant &v : m_db.rows("SELECT path FROM items WHERE show_id=?", {showId}))
             own.insert(QDir::cleanPath(v.toMap().value("path").toString()));
-        // The whole show folder only when every video in it is this show's. Loose episodes in a shared folder must not take the other videos along.
+        // Loose episodes in a shared folder must not take the other videos along.
         bool folderIsOwn = !dir.isEmpty() && dir != "." && QFileInfo(dir).isDir() && !isLibraryRoot(dir);
         if (folderIsOwn) {
             QDirIterator it(dir, QDir::Files, QDirIterator::Subdirectories);
@@ -290,7 +279,6 @@ void Library::forgetItems(const QList<int> &items)
     dropOwnCopies(QStringLiteral("items"), items);
 }
 
-// Before copies of a movie go: what was marked on them holds for the ones that stay.
 void Library::keepMarks(const QList<int> &going)
 {
     const Movie *m = movieOf(going.first());
@@ -307,7 +295,7 @@ void Library::keepMarks(const QList<int> &going)
         m_db.write("UPDATE items SET favorite=1 WHERE id IN (" + rest + ")");
     if (!watched)
         return;
-    // One of them takes over how it was watched ('play' or 'mark'), or the movie would leave the watch stats.
+    // One of them takes over how it was watched, or the movie leaves the stats.
     const QString via = m_db.scalar("SELECT MAX(watched_via) FROM items WHERE watched_via IN ('play','mark') AND id IN ("
                                     + leave.join(',') + ")")
                             .toString();
@@ -321,13 +309,13 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles, const Q
 {
     const QVariantMap info = removalInfo(type, id, deleteFiles);
     QStringList paths = info.value("paths").toStringList();
-    // A copy found, a drive back or a video put in the folder while the question was open: nobody said yes to that.
+    // Something changed while the question was open: nobody said yes to that.
     if (deleteFiles && (confirmed != paths || info.value("linked").toBool())) {
         qWarning() << "Not deleted, as these are not the files that were confirmed:" << type << id;
         return false;
     }
     const bool film = type == "movie" || type == "version";
-    // Files on drives that are away can't be deleted, so those copies stay. Taken out of the library, they must not come back.
+    // Copies on drives that are away stay, but must not come back.
     QList<int> items;
     if (film) {
         items = type == "movie" ? movieIds(id) : filmParts(id);
@@ -347,7 +335,6 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles, const Q
             if (QFileInfo(p).isDir()) {
                 ok &= QDir(p).removeRecursively();
             } else if (!QFileInfo::exists(p)) {
-                // Gone already. A link to what was just deleted goes too.
                 ok &= !QFileInfo(p).isSymLink() || QFile::remove(p);
             } else {
                 for (const QString &f : sidecars(p))
@@ -355,16 +342,14 @@ bool Library::removeTitle(const QString &type, int id, bool deleteFiles, const Q
                 ok &= QFile::remove(p);
             }
         } else if (!excluded.contains(QDir::cleanPath(p))) {
-            // Future scans skip it.
             excluded << QDir::cleanPath(p);
         }
     }
     if (!deleteFiles)
         m_settings->setExcludedPaths(excluded);
     if (!ok) {
-        // Read-only cards or permission errors keep the title and its watch state. A rescan drops what was deleted.
+        // A file that can't be deleted keeps the title and its watch state.
         qWarning() << "Could not delete all files of" << type << id << paths;
-        // Of a movie's copies, the ones that did go are gone.
         if (film && movieOf(id)) {
             items.removeIf([this](int item) {
                 return QFileInfo::exists(m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString());
@@ -401,7 +386,6 @@ void Library::restorePath(const QString &path)
     rescan();
 }
 
-// --- Folder browsing ---
 QVariantList Library::listDirs(const QString &path)
 {
     QVariantList out;
@@ -428,7 +412,6 @@ QVariantList Library::listImages(const QString &folder)
     return out;
 }
 
-// The mount folder of a path's drive, e.g. "/run/media/deck/SanDisk". Empty on the internal disk.
 QString Library::driveRoot(const QString &path)
 {
     const QStringList parts = path.split(QLatin1Char('/'), Qt::SkipEmptyParts);
@@ -471,7 +454,6 @@ QVariantMap Library::fileState(int itemId)
     return {{"state", "missing"}, {"path", path}};
 }
 
-// Drive name, e.g. "SanDisk". Empty on the internal disk.
 QString Library::driveName(const QString &path)
 {
     return driveRoot(path).section(QLatin1Char('/'), -1);
@@ -480,19 +462,18 @@ QString Library::driveName(const QString &path)
 QVariantList Library::quickLocations()
 {
     QVariantList out;
-    // `icon` names an Icon: a drive, the home folder, or a plain folder.
     auto add = [&out](const QString &name, const QString &path, const QString &icon) {
         if (QFileInfo(path).isDir())
             out.append(QVariantMap{{"name", name}, {"path", path}, {"icon", icon}});
     };
-    // SD cards, USB drives and network shares first: a Deck's library usually lives there.
+    // A Deck's library usually lives on one of these.
     static const QSet<QByteArray> networkTypes{"cifs", "smb3", "smbfs", "nfs", "nfs4", "fuse.sshfs"};
     for (const QStorageInfo &s : QStorageInfo::mountedVolumes()) {
         const QString root = s.rootPath();
         if (!root.startsWith("/run/media/") && !root.startsWith("/media/") && !root.startsWith("/mnt/"))
             continue;
         const bool network = networkTypes.contains(s.fileSystemType());
-        // A share's own name is "//server/share": its folder name reads better.
+        // A share's own name is "//server/share".
         const QString name = s.displayName().isEmpty() || (network && s.displayName().startsWith(QLatin1Char('/')))
             ? QFileInfo(root).fileName()
             : s.displayName();

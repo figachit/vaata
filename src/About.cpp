@@ -34,8 +34,7 @@ extern "C" {
 namespace {
 
 int g_logFd = -1;
-// Plain globals on purpose: set once at start-up and read by the log handler until the process ends. A Q_GLOBAL_STATIC
-// can already be gone by then, and these are never used from a static constructor.
+// Plain globals: the log handler can run after a Q_GLOBAL_STATIC is gone.
 QString g_logPath; // clazy:exclude=non-pod-global-static
 QString g_previousPath; // clazy:exclude=non-pod-global-static
 QString g_markerPath; // clazy:exclude=non-pod-global-static
@@ -54,7 +53,6 @@ void messageToLog(QtMsgType type, const QMessageLogContext &, const QString &msg
     writeLog(QDateTime::currentDateTime().toString(u"hh:mm:ss.zzz ").toUtf8() + level + ' ' + msg.toUtf8() + '\n');
 }
 
-// A crash leaves no Qt message, so the signal and where it happened go in the file before the process dies.
 extern "C" void onCrashSignal(int sig)
 {
     static const char head[] = "\n*** crashed, signal ";
@@ -79,7 +77,7 @@ QByteArray tailOf(const QString &path, int maxBytes)
     return f.readAll();
 }
 
-// The device's own system: inside the Flatpak, Qt only sees the runtime's.
+// Inside the Flatpak, Qt only sees the runtime's system.
 QString systemName()
 {
     QFile f(QStringLiteral("/run/host/os-release"));
@@ -105,7 +103,6 @@ QString askMpv()
         }
     }
     mpv_terminate_destroy(mpv);
-    // "mpv v0.42.0" → "0.42.0"
     version.remove(QStringLiteral("mpv "));
     if (version.startsWith(u'v'))
         version.remove(0, 1);
@@ -155,7 +152,6 @@ QString About::mpvVersion() const
 QString About::ffmpegVersion() const
 {
     QString version = QString::fromLatin1(av_version_info());
-    // Release builds report the git tag: "n8.0" → "8.0".
     if (version.size() > 1 && version.at(0) == u'n' && version.at(1).isDigit())
         version.remove(0, 1);
     return version;
@@ -168,8 +164,6 @@ QString About::qtVersion() const
 
 QVariantList About::credits() const
 {
-    // Bundled libraries carry the version the Flatpak manifest builds (tst_about holds them to it); the rest are asked
-    // at run time.
     return {
         credit("mpv", mpvVersion(), "GPL-2.0-or-later"),
         credit("FFmpeg", ffmpegVersion(), QString::fromLatin1(avutil_license())),
@@ -199,7 +193,6 @@ void About::installLog(const QString &dir)
     g_logPath = dir + "/vaata.log";
     g_previousPath = dir + "/vaata.previous.log";
     g_markerPath = dir + "/running";
-    // The marker is removed on a clean exit, so finding it means the last run did not end cleanly.
     g_badEnd = QFile::exists(g_markerPath);
     (void)QFile(g_markerPath).open(QIODevice::WriteOnly);
     QFile::remove(g_previousPath);
@@ -220,7 +213,6 @@ QString About::logPath() const
 QString About::logTail(bool previous, int maxBytes) const
 {
     QString t = QString::fromUtf8(tailOf(previous ? g_previousPath : g_logPath, maxBytes));
-    // The cut may start mid-line.
     if (t.size() > 0 && !t.startsWith(u'\n'))
         if (const int nl = t.indexOf(u'\n'); nl >= 0 && nl < 200 && t.size() >= maxBytes)
             t.remove(0, nl + 1);
@@ -235,14 +227,13 @@ bool About::lastRunEndedBadly() const
 QString About::redacted(QString text, const QString &home, QStringList roots, const QStringList &secrets)
 {
     for (const QString &secret : secrets)
-        if (secret.size() >= 4) // a shorter one would blank half the text
+        if (secret.size() >= 4)
             text.replace(secret, QStringLiteral("[hidden]"));
-    // A folder inside another one goes first. File names have spaces, so the rest of the line goes too.
+    // Nested folders first. File names have spaces, so the rest of the line goes too.
     std::sort(roots.begin(), roots.end(), [](const QString &a, const QString &b) { return a.size() > b.size(); });
     for (const QString &root : std::as_const(roots)) {
         for (qsizetype at = 0; root.size() > 1 && (at = text.indexOf(root, at)) >= 0; ++at) {
             const qsizetype after = at + root.size();
-            // "/Videos2" is not in "/Videos".
             if (after < text.size() && !QStringLiteral("/\"' \n").contains(text.at(after)))
                 continue;
             const qsizetype end = text.indexOf(u'\n', after);

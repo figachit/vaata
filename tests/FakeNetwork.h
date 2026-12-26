@@ -6,9 +6,7 @@
 #include <QTimer>
 #include <functional>
 
-// A network for tests: every request is answered from a handler, no sockets.
-// Answers arrive on the next event loop turn, or only when release() is
-// called (hold = true), to test queues and requests in flight.
+// hold: answers wait for release().
 struct FakeResponse {
     int status = 200;
     QByteArray body;
@@ -59,11 +57,9 @@ class FakeNam : public QNetworkAccessManager {
 public:
     std::function<FakeResponse(const QNetworkRequest &)> handler = [](const QNetworkRequest &) { return FakeResponse{}; };
     bool hold = false;
-    QByteArray retryAfter; // the Retry-After header of a 429 answer, in seconds; none when empty
-    QList<QNetworkRequest> requests; // in the order they were made
-    // Replies that haven't been answered yet (hold = true).
+    QByteArray retryAfter;
+    QList<QNetworkRequest> requests;
     int pending() const { return int(m_held.size()); }
-    // Answers every held reply.
     void release()
     {
         const auto held = std::exchange(m_held, {});

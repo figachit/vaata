@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The text of a search or Settings field: the caret and a selection, with the mouse (click, drag, double click) and with
-// keys (Ctrl+A, Shift+arrows, typing over a selection).
 TestCase {
     id: tc
     name: "EntryField"
@@ -22,12 +20,10 @@ TestCase {
         kb.edit("hello big world", 15)
         kb.forceActiveFocus()
     }
-    // A point on the field in the window, on the boundary before character `i` (a pixel in, so it rounds to it).
     function mouseXAt(i) { return field.mapToItem(tc, field.pointOfIndex(i) + 1, 0).x }
     function mouseY() { return field.mapToItem(tc, 0, field.height / 2).y }
     function clickAtIndex(i) { mouseClick(tc, mouseXAt(i), mouseY()) }
 
-    // --- the model ---------------------------------------------------------------------------------------------
     function test_typingReplacesTheSelection() {
         kb.selectAll()
         verify(kb.hasSelection)
@@ -81,7 +77,6 @@ TestCase {
         verify(!kb.hasSelection)
     }
 
-    // --- the mouse ---------------------------------------------------------------------------------------------
     function test_clickPutsTheCaretThere() {
         clickAtIndex(5)
         compare(kb.cursor, 5)
@@ -123,8 +118,6 @@ TestCase {
         compare(kb.text, "hello z world")
     }
 
-    // --- the look ----------------------------------------------------------------------------------------------
-
     function test_everyStateHasItsOwnLook() {
         field.previewState = ""
         const lifts = {}
@@ -145,22 +138,19 @@ TestCase {
 
     function test_theLookFollowsInput() {
         field.previewState = ""
-        // No pointer over the field to begin with: an earlier test can leave Qt's hover on, and the stub says "over" by default.
+        // An earlier test can leave Qt's hover on.
         app.hoverAll = false
         mouseMove(tc, 400, 250)
         tryCompare(field, "hoverLook", false)
         kb.forceActiveFocus()
         keyInjector.mouseActive = false
         field.enabled = true
-        // Keys hidden: the field has the focus and lifts.
         app.builtinKeyboard = false
         compare(field.look, "focus")
-        // Keys shown: the field is no stop; the caret still blinks beside the focused key.
         app.builtinKeyboard = true
         compare(field.look, "rest")
         verify(field.caretOn)
         app.builtinKeyboard = false
-        // Hover is the real pointer only (a tap on the Deck leaves Qt's hover on).
         kb.focus = false
         tc.forceActiveFocus()
         mouseMove(field, 50, 20)
@@ -207,15 +197,13 @@ TestCase {
         field.accessibleName = ""
     }
 
-    // The buttons inside the field (keyboard, Clear): bare icon at rest, a faint fill under the pointer, firmer pressed,
-    // and the white pill that names itself while keys are in use.
     function test_fieldButtonStates() {
         const b = field.button
         const fills = {}
         for (const st of ["rest", "hover", "clickFocus", "pressed", "focus"]) {
             b.previewState = st
             compare(b.look, st)
-            fills[st] = Qt.rgba(b.pillFill.r, b.pillFill.g, b.pillFill.b, b.pillFill.a)   // a copy: the property is live
+            fills[st] = Qt.rgba(b.pillFill.r, b.pillFill.g, b.pillFill.b, b.pillFill.a)   // a copy: the property itself is live
         }
         compare(fills.rest.a, 0)
         verify(fills.hover.a > 0 && fills.pressed.a > fills.hover.a, "hover, then a firmer press")

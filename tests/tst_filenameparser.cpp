@@ -67,7 +67,6 @@ private slots:
         QTest::newRow("web-dl") << "Oppenheimer.2023.WEB-DL.1080p.mkv" << "Oppenheimer" << 2023 << -1 << -1;
         QTest::newRow("year range") << "The.Pink.Panther_Classic.Cartoon.Collection.1964-1980.BDRip_[teko]"
                                     << "The Pink Panther Classic Cartoon Collection" << 1964 << -1 << -1;
-        // Real-world release names.
         QTest::newRow("dot before year") << "Асфальтовые джунгли.1950" << "Асфальтовые джунгли" << 1950 << -1 << -1;
         QTest::newRow("size") << "Большие неприятности_1,46.avi" << "Большие неприятности" << 0 << -1 << -1;
         QTest::newRow("size gb") << "Вся президентская рать (1976) 1.46 Гб.avi" << "Вся президентская рать" << 1976 << -1 << -1;
@@ -81,14 +80,12 @@ private slots:
         QTest::newRow("criterion") << "La.Dolce.Vita.Federico.Fellini.1960.Criterion.bdrip-avc.mkv"
                                    << "La Dolce Vita Federico Fellini" << 1960 << -1 << -1;
         QTest::newRow("country tag kept") << "The Office (US)" << "The Office (US)" << 0 << -1 << -1;
-        // A date is not a release year.
         QTest::newRow("date") << "Birthday 2023-05-14.mp4" << "Birthday 2023-05-14" << 0 << -1 << -1;
         QTest::newRow("date, day first") << "Trip 14-05-2023.mp4" << "Trip 14-05-2023" << 0 << -1 << -1;
         QTest::newRow("date with dots") << "Trip.2023.05.14.mp4" << "Trip 2023 05 14" << 0 << -1 << -1;
         QTest::newRow("date with underscores") << "Trip_2023_05_14.mp4" << "Trip 2023 05 14" << 0 << -1 << -1;
         QTest::newRow("year, then resolution") << "Heat.1995.1080p.mkv" << "Heat" << 1995 << -1 << -1;
         QTest::newRow("numbers, then year") << "Ocean's 11 2001.mkv" << "Ocean's 11" << 2001 << -1 << -1;
-        // Words that are tags in release names, but titles' own words before the year.
         QTest::newRow("Web") << "Charlottes.Web.2006.1080p.BluRay.x264.mkv" << "Charlottes Web" << 2006 << -1 << -1;
         QTest::newRow("Limited") << "The Darjeeling Limited (2007).mkv" << "The Darjeeling Limited" << 2007 << -1 << -1;
         QTest::newRow("Sub") << "The Sub (2017).mkv" << "The Sub" << 2017 << -1 << -1;
@@ -128,7 +125,6 @@ private slots:
                                                                            {"Show.S01E01-S01E02.mkv", 2},
                                                                            {"Show 1x01-02.mkv", 2},
                                                                            {"Show 1x01x02.mkv", 2},
-                                                                           // One episode, whatever number follows.
                                                                            {"Show.S01E01.1080p.WEB.mkv", -1},
                                                                            {"Show S01E01 720p.mkv", -1},
                                                                            {"Show.S01E01-720p.mkv", -1},
@@ -148,14 +144,11 @@ private slots:
         QCOMPARE(FilenameParser::parse("S01xE02.mkv").episode, 2);
         QCOMPARE(FilenameParser::parse("Show.S01E01b.mkv").episodePart, 2);
         QCOMPARE(FilenameParser::parse("Show.S01E01.avi").episodePart, 0);
-        // An episode called "Part 2" is not a part of a film.
         const ParsedName p = FilenameParser::parse("Show.S02E05.The.End.Part.2.1080p.mkv");
         QCOMPARE(p.episode, 5);
         QCOMPARE(p.part, 0);
     }
 
-    // Movie parts aren't episodes; "Part N" stays in the title (real titles
-    // have it), "CD N" doesn't.
     void parts()
     {
         const ParsedName cd = FilenameParser::parse("Seven.Samurai.1954.CD2.avi");

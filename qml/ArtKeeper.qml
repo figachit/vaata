@@ -1,23 +1,19 @@
 pragma Singleton
 import QtQuick
 
-// Pictures the app has shown stay decoded, as a browser keeps its images: shown again (a narrower search, back from a title
-// page, scrolling back), they are there in the same frame, with no placeholder. Qt keeps a decoded picture while an Image
-// holds it, and only about 2 MB of pictures nothing holds; so this holds the recent ones, newest last, up to `budget`.
-// A picture is found by its address, the size asked for and how it fills its box: keep() takes the same width and height
-// (-1: not set) and fillMode as the Image that showed it; another fillMode is another picture to Qt. Main sets `holder`, an item in the window for the held Images to live in.
+// Qt keeps only about 2 MB of pictures that no Image holds, so this holds the recent ones. keep() needs the very same
+// size and fillMode, or Qt sees another picture.
 QtObject {
     id: keeper
     property Item holder: null
-    property real budget: 256 * 1024 * 1024   // bytes of decoded pictures
+    property real budget: 256 * 1024 * 1024
     readonly property int count: order.length
     property real used: 0
 
-    property var held: ({})      // key -> { item, cost }
-    property var order: []       // keys, oldest first
+    property var held: ({})
+    property var order: []
 
-    // Two forms, as a picture is found by the exact size asked for: a width only (covers, stills, backdrops) is not the
-    // same request as a width with height -1.
+    // A width alone is not the same request to Qt as a width with height -1.
     component Held: Image {   // never on screen
         property string key
         readonly property real cost: implicitWidth * implicitHeight * 4 * Screen.devicePixelRatio * Screen.devicePixelRatio
@@ -33,10 +29,8 @@ QtObject {
     property Component widthComp: Component { Held { property real w; sourceSize.width: w } }
     property Component sizeComp: Component { Held { property real w; property real h; sourceSize.width: w; sourceSize.height: h } }
 
-    // w and h exactly as the Image was given them, whole pixels (see Theme.coverDecodeWidth).
     function keyFor(url, w, h, fill) { return url + "|" + w + "x" + h + "|" + (fill || Image.Stretch) }
     function has(url, w, h, fill) { return held[keyFor(url, w, h, fill)] !== undefined }
-    // A picture was shown: hold it, or make it the newest if held already.
     function keep(url, w, h, fill) {
         const s = String(url)
         if (!holder || s === "") return
@@ -54,16 +48,12 @@ QtObject {
         order = order.concat([key])
         if (item.status === Image.Ready) costed(key, item.cost) // qmllint disable missing-property
     }
-    // The title page's cover (Details) is decoded at this width. It loads in the background, so it is decoded ahead while
-    // focus rests on a title (Home, Search): the page then shows it in its first frame.
+    // Decoded ahead while focus rests on a title, so its page has the cover in the first frame.
     readonly property int pageCoverWidth: 342
     function keepPageCover(card) {
         if (card && card.type === "movie" && card.poster) keep(card.poster, pageCoverWidth, -1, Image.PreserveAspectCrop)
     }
-    // Pictures on screen still loading (covers, backdrops, logos; not the ones decoded ahead). At start the window waits
-    // for none (Main), so it opens on finished pictures instead of placeholders.
     property int pending: 0
-    // An on-screen Image's status changed (it declares `property bool counted`): counted while loading, held once shown.
     function shown(img, w, h) {
         const loading = img.status === Image.Loading
         if (loading !== img.counted) { img.counted = loading; pending += loading ? 1 : -1 }
@@ -74,7 +64,6 @@ QtObject {
         if (!e || e.cost > 0) return
         e.cost = cost
         used += cost
-        // The oldest go first; the newest stays even when it alone is over the budget.
         while (used > budget && order.length > 1) drop(order[0])
     }
     function drop(key) {

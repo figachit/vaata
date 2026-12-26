@@ -13,7 +13,6 @@
 #include "core/Backup.h"
 #include "core/Database.h"
 
-// A backup made on one device and restored on another, and files that must not be let in.
 class TstBackup : public QObject {
     Q_OBJECT
 
@@ -112,11 +111,11 @@ private slots:
         to.restore();
         QVERIFY(staged.wait());
         QCOMPARE(staged[0][0].toString(), QString());
-        QCOMPARE(b.titles(), QStringList{"Mine|0|" + b.cache + "/images/Mine.jpg"}); // nothing before the next start
+        QCOMPARE(b.titles(), QStringList{"Mine|0|" + b.cache + "/images/Mine.jpg"});
 
         QVERIFY(Backup::applyStaged(b.data, b.cache, b.conf));
         QCOMPARE(b.titles(), QStringList{"Heat|1|" + b.cache + "/images/Heat.jpg"});
-        QVERIFY(!Backup::applyStaged(b.data, b.cache, b.conf)); // once
+        QVERIFY(!Backup::applyStaged(b.data, b.cache, b.conf));
         {
             const QSettings s(b.conf, QSettings::IniFormat);
             QCOMPARE(s.value("subs/scale").toDouble(), 1.4);
@@ -127,15 +126,13 @@ private slots:
             QCOMPARE(g.value("genres").toStringList(), QStringList({"Drama", "Crime"}));
             QCOMPARE(g.value("reverse").toBool(), true);
             QCOMPARE(s.value("opensubtitles/password").toString(), "my own");
-            QVERIFY(!s.contains("ui/accent")); // theirs was the default
+            QVERIFY(!s.contains("ui/accent"));
         }
 
-        // The library from before is a backup too, and a restored library can be backed up again.
         QCOMPARE(Backup::check(b.data + "/before-restore.vaata").titles, 1);
         QCOMPARE(Backup::write(b.data + "/library.sqlite", {}, b.cache, tmp.filePath("again.vaata")), QString());
     }
 
-    // Covers the user chose live in the data folder, not the cache: the backup carries them.
     void ownCoversComeAlong()
     {
         const QTemporaryDir tmp;
@@ -149,7 +146,7 @@ private slots:
             f.write("jpeg");
         };
         put(a.data + "/artwork/items-1-poster-5.jpg");
-        put(b.data + "/artwork/items-1-poster-9.jpg"); // belongs to a title of this device's old library
+        put(b.data + "/artwork/items-1-poster-9.jpg");
         sql(a.data + "/library.sqlite", "UPDATE items SET poster='" + a.data + "/artwork/items-1-poster-5.jpg'");
         const QString file = tmp.filePath("own.vaata");
         QCOMPARE(Backup::write(a.data + "/library.sqlite", {}, a.cache, file), QString());
@@ -160,7 +157,6 @@ private slots:
         QVERIFY(!QFileInfo::exists(b.data + "/artwork/items-1-poster-9.jpg"));
     }
 
-    // The app was killed after the settings were taken and before the library was: the next start finishes.
     void cutOffHalfway()
     {
         const QTemporaryDir tmp;
@@ -169,7 +165,6 @@ private slots:
         b.add("Mine", false);
         QCOMPARE(Backup::write(a.data + "/library.sqlite", {}, a.cache, b.data + "/restore.sqlite"), QString());
         sql(b.data + "/restore.sqlite", "DROP TABLE vaata_backup");
-        // What the old library had not written into its file must not end up in the new one.
         QFile wal(b.data + "/library.sqlite-wal");
         QVERIFY(wal.open(QIODevice::WriteOnly));
         wal.write("old");
@@ -179,7 +174,6 @@ private slots:
         QVERIFY(b.titles().first().startsWith("Heat"));
     }
 
-    // Saying no changes nothing, and the copy goes at the next start.
     void notRestored()
     {
         const QTemporaryDir tmp;
@@ -228,7 +222,6 @@ private slots:
         }
         QVERIFY(!Backup::check(file).error.isEmpty());
 
-        // Through the app: said, and nothing left for the next start.
         Backup b(a.data, a.cache, a.conf);
         QSignalSpy opened(&b, &Backup::opened);
         b.open(file);

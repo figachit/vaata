@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Fade: the app's fade of opacity. It takes its time, and it stays with Reduce motion (it moves nothing).
 TestCase {
     id: tc
     name: "Fade"

@@ -18,41 +18,38 @@ extern "C" {
 namespace IntroFinder {
 namespace {
 
-// What is looked for, and where. Tune it here, and raise kVersion (IntroFinder.h) so saved answers are looked for again.
-constexpr double kIntroShare = 0.25; // the intro is looked for in the first quarter of the running time,
-constexpr double kIntroWindowMax = 300; // at most its first 5 minutes (kIntroMax and a cold open)
-constexpr double kCreditsShare = 0.25; // the credits in the last quarter,
-constexpr double kCreditsWindowMax = 600; // at most its last 10 minutes
-constexpr double kIntroMin = 15; // seconds an intro or credits last, else the match is dropped (never cut to fit)
+// After tuning, raise kVersion (IntroFinder.h) so saved answers are looked for again.
+constexpr double kIntroShare = 0.25;
+constexpr double kIntroWindowMax = 300;
+constexpr double kCreditsShare = 0.25;
+constexpr double kCreditsWindowMax = 600;
+constexpr double kIntroMin = 15;
 constexpr double kIntroMax = 180;
 constexpr double kCreditsMin = 15;
 constexpr double kCreditsMax = 600;
-constexpr double kAgree = 3; // seconds by which two pairs' ranges may differ and still agree
-constexpr double kSnapMax = 1.5; // seconds an edge may move to a silence: never over a quiet scene, only into its start
-constexpr double kSilenceDb = -50; // a silence: this quiet,
-constexpr double kSilenceMin = 0.3; // for this long
-// Of the shorter window: the files are one recording (a copy, another release trimmed differently), not a shared intro.
-// A real intro or credits fill this much of a window only in very short episodes.
+constexpr double kAgree = 3;
+constexpr double kSnapMax = 1.5;
+constexpr double kSilenceDb = -50;
+constexpr double kSilenceMin = 0.3;
+// More in common than this: copies of one recording, not a shared intro.
 constexpr double kSame = 0.75;
 
-// How two sounds are matched.
-constexpr int kFrame = 4096; // samples per frame, about 0.37 s (as Haitsma and Kalker)
-constexpr int kBands = 33; // 32 differences of neighbouring bands, one bit each
+constexpr int kFrame = 4096; // about 0.37 s (Haitsma and Kalker)
+constexpr int kBands = 33;
 constexpr double kLowHz = 300;
 constexpr double kHighHz = 3000;
-// Two points of the same sound differ in a few bits after encoding; two unrelated points in about 16. At 6 or fewer, a
-// chance match is about 1 in 4000.
+// Unrelated points differ in about 16 bits. 6 or fewer by chance: about 1 in 4000.
 constexpr int kMaxBitErrors = 6;
-constexpr double kMaxGap = 3.5; // seconds a shared stretch may go without a matching point (a loud effect over it)
-constexpr double kMinDensity = 0.25; // of a stretch's points that must match
-constexpr double kAlone = 0.5; // a match this far from any other at a stretch's edge is chance, not the stretch
+constexpr double kMaxGap = 3.5; // a loud effect may cover it
+constexpr double kMinDensity = 0.25;
+constexpr double kAlone = 0.5; // a match farther from the others is chance
 
 int factorFor(int rate)
 {
     return std::max(1, int(std::lround(double(rate) / kRate)));
 }
 
-// Averages every `factor` samples into one: enough of a low-pass for bands that end at 3 kHz.
+// Low-pass enough for bands that end at 3 kHz.
 class Decimator {
 public:
     explicit Decimator(int factor)
@@ -86,7 +83,6 @@ bool agree(const Range &x, const Range &y)
     return qAbs(x.start - y.start) <= kAgree && qAbs(x.end - y.end) <= kAgree;
 }
 
-// Where the intro window ends and the credits window begins.
 std::pair<double, double> windows(double duration)
 {
     return {std::min(duration * kIntroShare, kIntroWindowMax), duration - std::min(duration * kCreditsShare, kCreditsWindowMax)};
@@ -97,7 +93,6 @@ struct Vote {
     int votes = 0;
 };
 
-// The range most pairs agree on (one is enough), the longest of equals.
 Vote consensus(const QList<Range> &found)
 {
     Range best;
@@ -113,7 +108,7 @@ Vote consensus(const QList<Range> &found)
 }
 
 struct Input {
-    Q_DISABLE_COPY_MOVE(Input) // owns the FFmpeg handles
+    Q_DISABLE_COPY_MOVE(Input)
     Input() = default;
     AVFormatContext *fmt = nullptr;
     AVCodecContext *ctx = nullptr;
@@ -145,7 +140,6 @@ bool supported(int format)
     }
 }
 
-// Sample `i` of the frame, all channels mixed to one, from -1 to 1.
 float mixed(const AVFrame *f, int i, int channels)
 {
     const auto format = AVSampleFormat(f->format);
@@ -187,7 +181,7 @@ Print fingerprint(const QList<float> &input, int inRate, double start)
     const double rate = double(inRate) / factor;
     const int hop = std::max(1, int(std::lround(rate * kHop)));
     p.hop = hop / rate;
-    p.span = (kFrame + hop) / rate; // a point compares two frames one hop apart
+    p.span = (kFrame + hop) / rate;
     const qsizetype frames = mono.size() < kFrame ? 0 : (mono.size() - kFrame) / hop + 1;
     if (frames < 2)
         return p;
@@ -199,7 +193,6 @@ Print fingerprint(const QList<float> &input, int inRate, double start)
         return p;
     const std::unique_ptr<AVTXContext, TxDeleter> tx(raw);
 
-    // Band edges in FFT bins, spaced evenly on a log scale, each band at least one bin wide.
     std::array<int, kBands + 1> edge{};
     for (int k = 0; k <= kBands; ++k) {
         const double hz = kLowHz * std::pow(kHighHz / kLowHz, double(k) / kBands);
@@ -233,7 +226,6 @@ Print fingerprint(const QList<float> &input, int inRate, double start)
                 if ((cur[k] - cur[k + 1]) - (prev[k] - prev[k + 1]) > 0)
                     bits |= 1U << k;
             p.bits.append(bits);
-            // How loud the hop between the two frames' middles is.
             const float *m = mono.constData() + (n - 1) * hop + kFrame / 2;
             double sq = 0;
             for (int i = 0; i < hop; ++i)
@@ -245,8 +237,8 @@ Print fingerprint(const QList<float> &input, int inRate, double start)
     return p;
 }
 
-// shortcut: one fixed offset per run, so a copy at another speed (PAL 4%, even 1%) finds nothing; if mixed releases
-// show up, resample the neighbour by the ratio of the two video frame rates before matching.
+// shortcut: one fixed offset per run, so a copy at another speed (PAL) finds nothing; if mixed releases show up,
+// resample by the ratio of their frame rates.
 std::optional<Match> match(const Print &a, const Print &b, double minLen, double maxLen, bool *same)
 {
     if (same)
@@ -267,7 +259,6 @@ std::optional<Match> match(const Print &a, const Print &b, double minLen, double
     qsizetype bestLast = 0;
     qsizetype bestShift = 0;
     std::vector<qsizetype> hits;
-    // A stretch ends: without its lone matches at the edges, is it dense enough, and the longest yet?
     const auto close = [&](qsizetype shift) {
         size_t lo = 0;
         size_t hi = hits.size() - 1;
@@ -284,14 +275,13 @@ std::optional<Match> match(const Print &a, const Print &b, double minLen, double
         }
         hits.clear();
     };
-    // Every shift of one against the other: point i of `a` against point i - shift of `b`.
     for (qsizetype shift = -(nb - minPoints); shift <= na - minPoints; ++shift) {
         const qsizetype from = std::max<qsizetype>(0, shift);
         const qsizetype to = std::min(na, nb + shift);
         if (to - from <= bestLen)
             continue;
         for (qsizetype i = from; i < to; ++i) {
-            // Silence is the same everywhere, so it never counts as the shared sound; it may lie inside it.
+            // Silence is the same everywhere, so it never counts as shared.
             if (la[i] < kSilenceDb || qPopulationCount(pa[i] ^ pb[i - shift]) > kMaxBitErrors)
                 continue;
             if (!hits.empty() && i - hits.back() > gap)
@@ -322,7 +312,7 @@ Range snap(const Print &p, Range r)
 {
     if (!r.valid() || p.loud.isEmpty())
         return r;
-    const double half = (p.span - p.hop) / 2; // a point's loudness is of the hop at its frames' middle
+    const double half = (p.span - p.hop) / 2;
     const auto minPoints = qsizetype(std::ceil(kSilenceMin / p.hop));
     QList<Range> quiet;
     for (qsizetype i = 0; i < p.loud.size();) {
@@ -337,8 +327,6 @@ Range snap(const Print &p, Range r)
             quiet.append({p.start + double(i) * p.hop + half, p.start + double(j) * p.hop + half + p.hop});
         i = j + 1;
     }
-    // The nearest silence within reach: where it begins (`ends` false) or where it ends, but no further than kSnapMax,
-    // which still lies in the silence.
     const auto nearest = [&](double t, bool ends) -> std::optional<double> {
         std::optional<double> best;
         for (const Range &q : quiet) {
@@ -377,26 +365,23 @@ Print readPrint(const QString &path, double from, double to, const std::atomic_b
     in.frame = av_frame_alloc();
     if (rate <= 0 || channels <= 0 || !in.pkt || !in.frame)
         return {};
-    // Times count from the start of the file, as the player's do: the container's start, which the sound's may follow (an
-    // audio delay), and which may be hours in (TV recordings).
+    // The container may start hours in (TV recordings).
     const int64_t start = in.fmt->start_time != AV_NOPTS_VALUE ? in.fmt->start_time
         : st->start_time != AV_NOPTS_VALUE                     ? av_rescale_q(st->start_time, st->time_base, AV_TIME_BASE_Q)
                                                                : 0;
     const int64_t origin = av_rescale_q(start, AV_TIME_BASE_Q, st->time_base);
     const double tb = av_q2d(st->time_base);
-    // By the file's default stream, while every stream is still on: an MKV often indexes only its video, and a seek
-    // without that index reads the whole file up to `from` (450 MB instead of 112 for the last quarter of a 30-minute
-    // file).
+    // By the default stream, while all are on: an MKV may index only its video, and a seek without an index reads the
+    // whole file.
     if (from > 0 && av_seek_frame(in.fmt, -1, start + int64_t(from * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD) >= 0)
         avcodec_flush_buffers(in.ctx);
-    // Only the sound is decoded; the rest is still read from the drive, as it lies in between.
     for (unsigned i = 0; i < in.fmt->nb_streams; ++i)
         if (int(i) != stream)
             in.fmt->streams[i]->discard = AVDISCARD_ALL;
 
     const int factor = factorFor(rate);
     Decimator mono(factor);
-    double next = 0; // where the next sample is when a frame carries no time
+    double next = 0;
     double first = -1;
     bool done = false;
     bool failed = false;
@@ -451,7 +436,7 @@ int namedParts(const QString &path)
     Input in;
     if (!in.open(path))
         return 0;
-    // The opening itself: a recap before it ("Previously on") is skipped by its chapter, but the opening is still found.
+    // A recap has its own chapter; the opening after it is still found.
     static const QRegularExpression intro(QStringLiteral("^(intro|opening|op\\b)"), QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression credits(QStringLiteral("credit|ending|outro|^ed\\b|end titles|титры"),
                                             QRegularExpression::CaseInsensitiveOption);
@@ -481,7 +466,6 @@ QHash<QString, Found> find(const QString &target, const QStringList &neighbours,
     if (dt <= 0)
         return out;
     const auto [tWindow, tCredits] = windows(dt);
-    // Only the windows asked for are read: the intro's first, so it can be answered before the credits.
     const bool wantIntro = (parts & Intro) != 0;
     const bool wantCredits = (parts & Credits) != 0;
     const Print introA = wantIntro ? readPrint(target, 0, tWindow, stop) : Print{};
@@ -512,7 +496,7 @@ QHash<QString, Found> find(const QString &target, const QStringList &neighbours,
         bool sameCredits = false;
         p.introMatch = match(introA, p.intro, kIntroMin, kIntroMax, &sameIntro);
         p.creditsMatch = match(creditsA, p.credits, kCreditsMin, kCreditsMax, &sameCredits);
-        // One recording at either end: what they share elsewhere is the episode too, not an intro or credits.
+        // One recording: what they share is the episode, not an intro.
         if (sameIntro || sameCredits)
             continue;
         pairs.append(std::move(p));
@@ -531,8 +515,7 @@ QHash<QString, Found> find(const QString &target, const QStringList &neighbours,
     const Range &credit = creditVote.range;
     out[target] = {snap(introA, intro), snap(creditsA, credit), intro.valid() ? introVote.votes : 0,
                    credit.valid() ? creditVote.votes : 0};
-    // A neighbour keeps what it shares with the target, where the target's side agrees with the result and at least two
-    // pairs found it: one wrong match then can't spread to the neighbours, who look for themselves instead.
+    // Two pairs at least, so one wrong match can't spread to the neighbours.
     for (const Pair &p : pairs) {
         Found f;
         if (p.introMatch && introVote.votes >= 2 && agree(p.introMatch->a, intro)) {

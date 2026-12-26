@@ -13,8 +13,6 @@ extern "C" {
 
 namespace {
 
-// Contrast (luma standard deviation) minus a penalty for near-black or
-// blown-out frames.
 double score(const QImage &img)
 {
     double sum = 0, sum2 = 0;
@@ -42,7 +40,7 @@ double score(const QImage &img)
 }
 
 struct Decoder {
-    Q_DISABLE_COPY_MOVE(Decoder) // owns the FFmpeg handles
+    Q_DISABLE_COPY_MOVE(Decoder)
     Decoder() = default;
     AVFormatContext *fmt = nullptr;
     AVCodecContext *ctx = nullptr;
@@ -60,11 +58,10 @@ struct Decoder {
     }
 };
 
-// Decodes the first frame at or after a seek to `seconds`. `raw`: as stored, also when interlaced.
 QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
 {
     const AVStream *st = d.fmt->streams[d.stream];
-    // `seconds` counts from the start of the video; the stream's clock may not (TV recordings start hours in).
+    // The stream's clock may start hours in (TV recordings).
     const int64_t start = st->start_time == AV_NOPTS_VALUE ? 0 : st->start_time;
     const int64_t ts = start + av_rescale_q(int64_t(seconds * AV_TIME_BASE), AV_TIME_BASE_Q, st->time_base);
     if (av_seek_frame(d.fmt, d.stream, ts, AVSEEK_FLAG_BACKWARD) < 0)
@@ -85,7 +82,7 @@ QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
 
         const int w = width;
         const int h = std::max(2, int(std::lround(double(width) * d.frame->height / std::max(1, d.frame->width))) & ~1);
-        // An interlaced frame is two moments in alternate lines, which shows as a comb on whatever moves: take one of them.
+        // One field only, or whatever moves shows a comb.
         const int step = !raw && (d.frame->flags & AV_FRAME_FLAG_INTERLACED) != 0 && d.frame->height >= 4 ? 2 : 1;
         const int lines = d.frame->height / step;
         int from[4];
@@ -132,7 +129,7 @@ bool open(Decoder &d, const QString &videoPath)
     return d.pkt && d.frame;
 }
 
-// The player turns such a video when showing it, so measurements of the stored frame would not match.
+// The player turns it, so measurements would not match.
 bool rotated(const AVCodecParameters *par)
 {
     const AVPacketSideData *sd
@@ -149,7 +146,7 @@ bool grabAt(const QString &videoPath, const QString &jpegPath, double seconds, i
     Decoder d;
     if (!open(d, videoPath))
         return false;
-    // Chapters often open on black; a couple of seconds in is more telling.
+    // Chapters often open on black.
     QImage img = frameAt(d, seconds + 3, width);
     if (img.isNull() || score(img) < 5)
         img = frameAt(d, seconds + 12, width);
@@ -163,8 +160,8 @@ bool grab(const QString &videoPath, const QString &jpegPath, quint32 seed, int w
         return false;
 
     const double duration = d.fmt->duration > 0 ? double(d.fmt->duration) / AV_TIME_BASE : 0;
-    // Three points spread over 20-60%, shifted per file so episodes differ.
-    const double jitter = (seed % 1000) / 1000.0 * 0.1; // 0 .. 0.1
+    // 20-60% misses intros and credits. Shifted per file so episodes differ.
+    const double jitter = (seed % 1000) / 1000.0 * 0.1;
     const double fractions[] = {0.2 + jitter, 0.35 + jitter, 0.5 + jitter};
 
     QImage best;

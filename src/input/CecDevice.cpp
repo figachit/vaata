@@ -14,9 +14,8 @@
 #include <unistd.h>
 
 namespace {
-// The remote's input mode and its holder in KeyInjector.
 constexpr QLatin1String kRemote("remote");
-} // namespace
+}
 
 CecDevice::CecDevice(KeyInjector *keys, QObject *parent)
     : QObject(parent)
@@ -51,7 +50,7 @@ void CecDevice::start()
             ::close(fd);
             continue;
         }
-        // Receive everything addressed to us; kernel still handles core messages.
+        // The kernel still handles core messages.
         __u32 mode = CEC_MODE_INITIATOR | CEC_MODE_FOLLOWER;
         if (ioctl(fd, CEC_S_MODE, &mode) < 0) {
             qWarning() << "CEC: cannot become follower on" << name << strerror(errno);
@@ -120,8 +119,7 @@ void CecDevice::announceActiveSource()
 {
     if (m_fd < 0 || m_physAddr == 0xffff || m_logAddr == 0xf)
         return;
-    // <Active Source> broadcast, then tell the TV our menu is active so it
-    // forwards remote buttons to us.
+    // The TV forwards its buttons only to an active menu.
     transmit(QByteArray()
                  .append(char((m_logAddr << 4) | 0xf))
                  .append(char(CEC_MSG_ACTIVE_SOURCE))

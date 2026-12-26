@@ -1,20 +1,12 @@
 #!/usr/bin/env python3
-"""Scores the intro and credits finder against episodes whose true times are known. Local only, run by hand.
+"""Scores the intro and credits finder against episodes whose true times are known. Local only.
 
     scripts/intro-eval.py labels.csv [more.csv]     score; exits 1 when anything would skip real content
     scripts/intro-eval.py --vaata path/to/vaata     default: build/dev/vaata
-    scripts/intro-eval.py --chapters DIR... > labels.csv
-                                                    labels from files whose chapters are named Intro or Credits
+    scripts/intro-eval.py --chapters DIR...         labels from files whose chapters are named Intro or Credits
 
-labels.csv: file,intro_start,intro_end,credits_start,credits_end in seconds. "none" says there is none; an empty cell is
-not known and not scored. A file is relative to its CSV. scripts/make-test-library.py writes one for its Intros root.
-
-Each episode is compared, as the app does, with the 3 nearest videos of its folder (by name). The finder never reads
-chapters, so a file with chapters is a fair test of it.
-
-A wrong skip is what loses trust, so it is counted apart from a miss: an intro whose skip lands more than TOL past its
-end or that starts more than TOL before it (the skip would take a scene), credits found more than TOL before they start
-(Up next would cut the episode), or anything found where there is none.
+labels.csv: file,intro_start,intro_end,credits_start,credits_end in seconds. "none": there is none; empty: not known.
+A wrong skip is what loses trust, so it is counted apart from a miss.
 """
 import argparse
 import csv
@@ -28,17 +20,15 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-TOL = 2.0  # seconds
+TOL = 2.0
 NEIGHBOURS = 3
 VIDEO = {".mkv", ".mp4", ".m4v", ".avi", ".ts", ".webm", ".mov"}
-# As the player reads chapter names (qml/SkipIntroButton.qml, qml/Player.qml), without recaps: they aren't the intro.
+# As the player reads them (qml/SkipIntroButton.qml, qml/Player.qml), without recaps.
 INTRO_CHAPTER = re.compile(r"^(intro|opening|op)\b", re.I)
 CREDITS_CHAPTER = re.compile(r"credit|ending|outro|^ed\b|end titles|титры", re.I)
 
 
 def classify(kind, truth, found):
-    """One verdict: ok, short (the skip lands inside the intro), late (shown late), missed or wrong. `truth` is None when
-    there is none, `found` None when nothing was found; both are (start, end)."""
     if truth is None:
         return "ok" if found is None else "wrong"
     if found is None:
@@ -54,7 +44,6 @@ def classify(kind, truth, found):
 
 
 def parse(line):
-    """`vaata --find-intros` prints `<file>: intro a-b, credits c-d` (or none): the two ranges."""
     m = re.search(r": intro (none|[\d.]+-[\d.]+), credits (none|[\d.]+-[\d.]+)$", line.strip())
     if not m:
         raise ValueError(f"not a result: {line!r}")
@@ -62,14 +51,12 @@ def parse(line):
 
 
 def nearest(path):
-    """The NEIGHBOURS videos of the same folder nearest to `path` in name order."""
     files = sorted(p for p in path.parent.iterdir() if p.suffix.lower() in VIDEO)
     i = files.index(path)
     return sorted((p for p in files if p != path), key=lambda p: abs(files.index(p) - i))[:NEIGHBOURS]
 
 
 def cell(row, start, end):
-    """(start, end), None for none, or "unknown"."""
     a, b = row.get(start, "").strip(), row.get(end, "").strip()
     if a == "none":
         return None
@@ -97,7 +84,6 @@ def find(vaata, path):
 
 
 def chapters(dirs):
-    """Labels from chapter names, for every video under `dirs` with an intro or a credits chapter."""
     w = csv.writer(sys.stdout)
     w.writerow(["file", "intro_start", "intro_end", "credits_start", "credits_end"])
     for d in dirs:

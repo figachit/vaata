@@ -1,6 +1,5 @@
 import QtQuick
 
-// The volume level (app.volume, app.muted), shown briefly after a change.
 Rectangle {
     width: volRow.width + Theme.px(32)
     height: Theme.controlH + Theme.pad(4)

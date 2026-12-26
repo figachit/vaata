@@ -1,24 +1,19 @@
 import QtQuick
 
-// The rows of a Settings section (see Settings.rows and FormRow), worked with keys. ▲ ▼ move, ◀ ▶ step a number, A and
-// Space run the row (a row with named choices opens its list, and only then do the arrows pick). ◀ on the first value,
-// or on a row with nothing to step, asks to go back (as B does); on a library folder it first moves to the row's Remove
-// button.
 ListView {
     id: formList
     signal back()
-    signal upFromTop()   // ▲ on the first row
-    property bool onRemove: false   // the current row's Remove button has the focus
-    // Rows are rebuilt when library folders change, and a new model resets the list to the top: go back to the row the
-    // user was on.
+    signal upFromTop()
+    property bool onRemove: false
+    // A new model resets the list to the top.
     property int keepIndex: 0
 
     onCurrentIndexChanged: onRemove = false
     onActiveFocusChanged: if (!activeFocus) onRemove = false
-    property bool selecting: false   // the current row's list is open
+    property bool selecting: false
     onModelChanged: {
         onRemove = false
-        // The rows are made again, and an open list goes with its row: the keys come back to the list.
+        // An open list goes with its row: take the keys back.
         if (selecting) { selecting = false; Qt.callLater(function() { formList.forceActiveFocus() }) }
         Qt.callLater(function() {
             formList.currentIndex = Math.max(0, Math.min(formList.keepIndex, formList.count - 1))
@@ -48,8 +43,7 @@ ListView {
 
     Keys.onUpPressed: if (currentIndex > 0) currentIndex = keepIndex = currentIndex - 1; else upFromTop()
     Keys.onDownPressed: if (currentIndex < count - 1) currentIndex = keepIndex = currentIndex + 1
-    // A closed select is not stepped with the arrows: it is opened first (A, Space or a click) and the list picks. So ◀ on
-    // such a row has nothing to step either, and ▶ does nothing.
+    // A closed select is not stepped: it opens first.
     readonly property bool onSelect: !!(currentItem as FormRow)?.hasSelect
     Keys.onLeftPressed: {
         const r = row()
@@ -66,9 +60,8 @@ ListView {
     }
     Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) activate() }
     Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) activate() }
-    // Space acts on its release, once: a held Space on a row that opens a dialog or an editor must not press the
-    // dialog's first button or type into the editor.
-    // The current row holds the focus and, being a button, would take Space as a click on itself: it passes Space here.
+    // Space acts on release: a held one must not press a button of the dialog it opens. The row would take it as a
+    // click, so it passes Space here.
     property bool spaceDown: false
     function spacePressed(e) { if (!e.isAutoRepeat) spaceDown = true; e.accepted = true }
     function released(e) {

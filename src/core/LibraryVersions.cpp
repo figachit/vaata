@@ -1,4 +1,3 @@
-// The copies of one movie (4K and 1080p, on two drives): which files they are, which one plays, and what they share.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -29,7 +28,6 @@ qint64 playedAt(const QList<QVariantMap> &rows)
     return last;
 }
 
-// Under way: a place in one of its files, or a film in parts watched up to some part.
 bool isStarted(const QList<QVariantMap> &rows)
 {
     qsizetype seen = 0;
@@ -41,7 +39,6 @@ bool isStarted(const QList<QVariantMap> &rows)
     return seen > 0 && seen < rows.size();
 }
 
-// The copy as one file, for comparing: a film in parts has the size and length of all of them.
 QVariantMap asOneFile(const QList<QVariantMap> &rows)
 {
     QVariantMap out = rows.first();
@@ -56,7 +53,7 @@ QVariantMap asOneFile(const QList<QVariantMap> &rows)
     return out;
 }
 
-// "copy" is only the mark another copy passed on.
+// "copy": only a mark another copy passed on.
 bool isOwnMark(const QString &via)
 {
     return via == QLatin1String("play") || via == QLatin1String("mark");
@@ -71,7 +68,6 @@ QString joined(const QList<int> &ids)
 }
 } // namespace
 
-// (A movie named by hand has an id of its own below 0, see setManualTitle.)
 const Library::Movie *Library::movieOf(int id)
 {
     if (!m_settings->groupVersions())
@@ -79,7 +75,6 @@ const Library::Movie *Library::movieOf(int id)
     if (m_movies.writes != m_db.writes()) {
         m_movies.list.clear();
         m_movies.index.clear();
-        // Only the films with several files: most have one.
         QHash<int, QVariantMap> rows;
         QMap<int, QList<int>> byFilm;
         for (const QVariant &v : m_db.rows(
@@ -97,7 +92,6 @@ const Library::Movie *Library::movieOf(int id)
                 m.favorite |= r.value("favorite").toBool();
                 if (r.value("missing").toBool()) {
                     m.away.append(item);
-                    // (Of a film in parts, this may be one of them: not the whole film.)
                     m.watched |= r.value("part").toInt() == 0 && r.value("watched").toBool();
                     continue;
                 }
@@ -111,7 +105,7 @@ const Library::Movie *Library::movieOf(int id)
                 (r.value("hidden").toBool() ? m.hidden : m.shown).append(copy);
             }
             if (m.shown.size() + m.hidden.size() + m.away.size() < 2)
-                continue; // a film in parts, and no other copy
+                continue;
             for (const int item : ids)
                 m_movies.index.insert(item, m_movies.list.size());
             m_movies.list.append(m);
@@ -191,13 +185,11 @@ QList<Library::Copy> Library::bestFirst(QList<Copy> copies)
     return copies;
 }
 
-// "movie": every copy, also hidden ones and those on drives that are away. "version": this one.
 QString Library::titleIds(const QString &type, int id)
 {
     return joined(type == QLatin1String("version") ? filmParts(id) : movieIds(id));
 }
 
-// What the copies share, on the card of the first.
 void Library::addMovieState(QVariantMap &card, int id)
 {
     const Movie *m = movieOf(id);
@@ -208,7 +200,6 @@ void Library::addMovieState(QVariantMap &card, int id)
     const QList<Copy> copies = movieCopies(id);
     if (copies.size() < 2)
         return;
-    // The place of the copy played last, while it is under way.
     const QList<int> last = copyPlayedLast(id);
     FilmProgress p;
     for (const Copy &c : copies)
@@ -256,7 +247,7 @@ QVariantList Library::versionTiles(const QList<Copy> &copies, const QVariantMap 
             {"bytes", file.value("size")},
             {"drive", driveName(file.value("path").toString())},
             {"progress", filmProgress(c.rows).progress},
-            {"watched", false}, // the movie is, not a file of it
+            {"watched", false},
             {"hidden", file.value("hidden").toBool()},
         };
         tile.insert(versionName(c.rows));
@@ -265,20 +256,17 @@ QVariantList Library::versionTiles(const QList<Copy> &copies, const QVariantMap 
     return out;
 }
 
-// Watched to the end in one copy: the others are watched too, and keep their place.
 void Library::shareWatched(int id)
 {
     if (!movieOf(id) || m_db.scalar("SELECT MIN(watched) FROM items WHERE id IN (" + partList(id) + ")").toInt() == 0)
-        return; // a film in parts may have more to come
+        return;
     m_db.write("UPDATE items SET watched_via=CASE WHEN watched=1 THEN watched_via ELSE 'copy' END, watched=1 WHERE id IN ("
                + titleIds("movie", id) + ") AND id NOT IN (" + partList(id) + ")");
 }
 
-// A file that was just matched joins the copies already there: what was chosen for the movie holds for it too, and it doesn't
-// make the movie new again.
 void Library::joinMovie(int id, bool first)
 {
-    // Most films have one file: asked first, as this runs for every film TMDB answers for.
+    // Most films have one file, and this runs for every one.
     if (m_db.scalar("SELECT COUNT(*) FROM items WHERE kind='movie' AND tmdb_id=(SELECT tmdb_id FROM items WHERE id=?)", {id})
             .toInt()
         < 2)
@@ -311,7 +299,6 @@ void Library::joinMovie(int id, bool first)
                 s.value("added_at"), s.value("new_since")});
     if (watched)
         m_db.write("UPDATE items SET watched=1, watched_via='copy' WHERE watched=0 AND id IN (" + mine + ")");
-    // Pictures chosen by hand.
     const QVariantMap art = m_db.row("SELECT poster, poster_path, fanart, fanart_path, art_locked FROM items WHERE art_locked&3 "
                                      "AND id IN ("
                                      + list + ") ORDER BY id LIMIT 1");
@@ -334,7 +321,6 @@ void Library::leaveMovie(int id)
         return;
     const QString mine = joined(own), rest = joined(others);
 
-    // What was chosen for the movie stays with it, also when only this file had it.
     const QVariantMap r
         = m_db.row("SELECT MAX(category) AS category, MAX(watched_via='mark') AS marked FROM items WHERE id IN (" + mine + ")");
     m_db.write("UPDATE items SET favorite=MAX(favorite, ?), category=COALESCE(NULLIF(category,''), ?) WHERE id IN (" + rest + ")",
@@ -347,7 +333,7 @@ void Library::leaveMovie(int id)
                        + rest + ")",
                    {art.value("poster"), art.value("poster_path"), art.value("fanart"), art.value("fanart_path"),
                     art.value("art_locked")});
-    // A mark set by hand is the movie's. One earned by playing this file isn't: that was the other movie.
+    // Earned by playing this file: that was the other movie.
     if (r.value("marked").toBool())
         m_db.write("UPDATE items SET watched_via='mark' WHERE watched=1 AND watched_via='copy' AND id=?", {others.first()});
     bool earned = false;
@@ -413,7 +399,6 @@ void Library::nextQuality(int firstId)
                        {video.value("width").toInt(), video.value("height").toInt(), video.value("hdr").toBool(),
                         file.value("bitrate").toLongLong(), file.value("duration").toDouble(), file.value("duration").toDouble(),
                         file.contains("container") ? 1 : 2, id});
-            // An open page fills in soon; a whole library quietly.
             if (m_qualityFirst > 0)
                 scheduleChanged();
             else

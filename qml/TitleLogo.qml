@@ -1,7 +1,5 @@
 import QtQuick
 
-// A title's logo (from TMDB) in place of its name. The name shows when
-// logos are off, there is none, or it hasn't loaded.
 Item {
     id: root
     property string title
@@ -9,9 +7,9 @@ Item {
     property real maxLogoHeight: Theme.px(120)
     property real maxLogoWidth: Theme.px(480)
     property bool raised: false
-    property bool centered: false   // centre the logo/name in the width
+    property bool centered: false
 
-    // The text ends below its last baseline (descenders, line spacing), so the words above something look further from it than a logo's cut edge does. With this on, a logo leaves the same room below it, and the two read alike.
+    // Text ends below its last baseline: a logo leaves the same room, so the two read alike.
     property bool matchTextGap: false
     readonly property real belowBaseline: label.lineCount > 0 ? label.implicitHeight / label.lineCount - label.baselineOffset : 0
 
@@ -21,11 +19,11 @@ Item {
 
     Picture {
         id: img
-        failedLook: false   // the title as text
+        failedLook: false
         width: Math.min(root.width, root.maxLogoWidth)
         height: root.maxLogoHeight
         source: root.logo
-        // Decoded at most the size of the box it fits in, not the file's full size (logos come up to 2000 px wide).
+        // Logos come up to 2000 px wide.
         decodeWidth: root.maxLogoWidth
         decodeHeight: root.maxLogoHeight
         fillMode: Image.PreserveAspectFit
@@ -43,8 +41,7 @@ Item {
         visible: !root.showingLogo
         text: root.title
         horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
-        // Two-line titles: about 1.05 × the size (Inter's own spacing is 1.21,
-        // loose for large text).
+        // Inter's own 1.21 is loose for large text.
         lineHeight: 0.87
         wrapMode: Text.Wrap
         maximumLineCount: 2

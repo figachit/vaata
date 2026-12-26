@@ -1,13 +1,5 @@
 import QtQuick
 
-// The control for an action, drawn the way the current input device labels
-// it. `btn` names the action's gamepad button: "A", "B", "X", "Y", "☰",
-// "LB", "RB", "LB/RB", "VIEW" (the View/Select button), "◀▶", "▲▼".
-//   gamepad:  Steam Deck (A B X Y, L1 R1), Xbox (coloured A B X Y, LB RB),
-//             PlayStation (✕ ○ □ △, L1 R1), Nintendo (labels swapped to
-//             match their positions, L R)
-//   keyboard: Enter, Esc, F2, F1, F10, PgUp, PgDn
-//   remote:   OK, Back, the coloured keys, CH−/CH+
 Rectangle {
     id: root
     property string btn
@@ -40,7 +32,7 @@ Rectangle {
     }
     readonly property color fill: {
         if (isMouse) return Theme.surfaceHi
-        if (mode === "keyboard") return Qt.rgba(1, 1, 1, 0.85)   // a light key, like the Deck button, with dark ink
+        if (mode === "keyboard") return Qt.rgba(1, 1, 1, 0.85)
         if (mode === "remote") return remoteColors[btn] || Theme.surfaceHi
         switch (style) {
         case "playstation":
@@ -48,7 +40,6 @@ Rectangle {
         case "xbox": case "generic":
             return ({ "A": "#5DBB4A", "B": "#E0473F", "X": "#3F7FE0", "Y": "#E8B730" })[btn] || Theme.surfaceHi
         }
-        // Steam Deck and Nintendo: plain light buttons.
         return Qt.rgba(1, 1, 1, 0.85)
     }
     readonly property color ink: Qt.colorEqual(fill, Qt.rgba(1, 1, 1, 0.85)) ? "#14161A" : "white"
@@ -58,13 +49,12 @@ Rectangle {
     radius: label.length > 1 ? Theme.shape.sm : height / 2
     color: fill
 
-    // The letter's own ink is centred, on whole pixels: centring the text's box (advance and line height) left a letter
-    // like A off centre.
+    // By the letter's own ink: centring the text's box left an A off centre.
     TextMetrics { id: ink; font: glyphText.font; text: root.label }
     Text {   // own font: sized to the key's shape, not a text role
         id: glyphText
-        // A circle's letter leaves its odd half pixel on the right (chosen for the A); a key's label (Enter, F10) is
-        // measured a little narrow at its left edge, so it rounds up, or it would sit a pixel left.
+        // A circle's odd half pixel goes right (chosen for the A). A label is measured a little narrow at its left,
+        // so it rounds up.
         readonly property real centred: root.width / 2 - (ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2)
         x: root.label.length > 1 ? Math.ceil(centred) : Math.floor(centred)
         y: Math.round(root.height / 2 - (ink.tightBoundingRect.y + ink.tightBoundingRect.height / 2) - baselineOffset)

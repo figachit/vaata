@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Walks the real screens and lists text that is cut, squeezed or drawn over other text (src/LayoutAudit.h),
-and every warning the app logs on the way.
+"""Lists text that is cut, squeezed or drawn over other text on the real screens, and the warnings the app logs.
 
     scripts/layout-audit.py [path/to/vaata]     default: build/dev/vaata
 
-Every screen at every interface size, on the Deck's screen and a TV, in a window nobody sees (scripts/testapp.py). Ends
-with 1 when it finds something. Pictures of each screen are kept in the folder it prints.
+Ends with 1 when it finds something. Pictures of each screen are kept in the folder it prints.
 """
 
 import re
@@ -18,13 +16,12 @@ import testapp
 SETUPS = [("deck-default", "close", "default", (1280, 800)), ("deck-largest", "close", "largest", (1280, 800)),
           ("deck-smaller", "close", "smaller", (1280, 800)), ("tv-default", "couch", "default", (1920, 1080)),
           ("tv-largest", "couch", "largest", (1920, 1080))]
-# Desktop services that the hidden session doesn't have.
+# The hidden session doesn't have these services.
 NOT_OURS = ("host portal", "Screen saver inhibit failed")
 SECTIONS = 9
 
 
 def walk(shots):
-    """The script steps: go to a screen, let it settle, look."""
     steps = ["wait 5000"]
 
     def look(name):
@@ -78,10 +75,9 @@ def main():
         script = walk(shots)
         log = app.run(script, size)
         looked = re.findall(r"audit (\S+): \d+ found", log)
-        # Everything the app warned of: the audit's own finds, and a binding or a picture that fails on some screen.
         warned = [w.removeprefix("audit ") for w in re.findall(r"^\S+ [WCE] (.*)", log, re.M)]
         found = [w for w in warned if not any(expected in w for expected in NOT_OURS)]
-        # The keys no longer lead where the walk thinks: two screens are the same picture, or it ended early.
+        # The keys no longer lead where the walk thinks.
         seen = {}
         for screen in looked:
             other = seen.setdefault((shots / f"{screen}.png").read_bytes(), screen)

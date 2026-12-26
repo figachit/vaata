@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// A Settings row with a mouse: a click on a switch, value or options row only selects it; its own control acts. A row
-// that runs an action or opens something acts on a click. A library folder has a Remove button.
 TestCase {
     id: tc
     name: "FormRow"
@@ -12,7 +10,6 @@ TestCase {
     visible: true
     when: windowShown
 
-    // Every call a row's functions get, as "name:arg".
     property var calls: []
     function log(c) { calls = calls.concat([c]) }
     property bool flag: false
@@ -32,7 +29,7 @@ TestCase {
 
     ListView {
         id: list
-        property bool onRemove: false   // what FormList has: the Remove button holds the key focus
+        property bool onRemove: false
         width: 800
         height: 560
         model: tc.rows
@@ -44,7 +41,6 @@ TestCase {
     }
 
     function row(i) { return list.itemAtIndex(i) }
-    // The child of `item` (searched depth first) that has property `prop`, visible.
     function find(item, test) {
         for (var i = 0; i < item.children.length; ++i) {
             var c = item.children[i]
@@ -93,7 +89,6 @@ TestCase {
         compare(list.currentIndex, 1)
     }
 
-    // Rows with named choices show a pill that pops a list out; a click on an option picks it, and the row keeps the focus.
     function test_selectPicks() {
         var pill = find(row(2), function(c) { return c.Accessible.role === Accessible.ComboBox })
         verify(pill)
@@ -125,7 +120,6 @@ TestCase {
         verify(list.activeFocus, "the list keeps the focus")
     }
 
-    // Focused with the keys the Remove button is a red pill with a white icon, like its hover; it is a circle.
     function test_removeIsRedWhenKeyFocused() {
         var rm = find(row(4), function(c) { return c.Accessible.name === "Remove" })
         verify(rm)
@@ -135,9 +129,9 @@ TestCase {
         list.onRemove = true
         verify(rm.keyLit)
         compare(rm.tone, "danger")
-        compare(rm.tip, "")   // no tooltip on the trash
+        compare(rm.tip, "")
         compare(rm.Accessible.name, "Remove")
-        tryCompare(rm.background, "color", Theme.dangerFill)   // it eases in
+        tryCompare(rm.background, "color", Theme.dangerFill)
         list.onRemove = false
     }
     function test_removeIsACircle() {
@@ -157,7 +151,6 @@ TestCase {
         Theme.textScale = text
     }
 
-    // On a whole pixel, or its round edge blends differently from the top and bottom.
     function test_removeSitsOnAWholePixel() {
         var rm = find(row(4), function(c) { return c.Accessible.name === "Remove" })
         verify(rm)

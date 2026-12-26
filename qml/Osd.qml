@@ -1,6 +1,5 @@
 import QtQuick
 
-// Player overlay. Focus zones, top to bottom: top (Back, title, clock), times (A on the current time goes to a time, on the total switches), bar (◀▶ seek, A play or pause), controls (◀▶ move, A presses), chapters (▼ from the buttons slides up a row of chapter tiles). ▲▼ move between zones; on the volume button they change the volume. B hides the overlay; keys it does not use fall through to the player.
 FocusScope {
     id: osd
     property MpvItem mpv
@@ -10,8 +9,8 @@ FocusScope {
     property bool hasPrev: false
     property real volume: 100
     property bool muted: false
-    property real seekPreview: -1      // target while scrubbing (held ◀▶ or mouse drag); -1 = none
-    // A seek just committed: mpv reports the old position while it seeks, so the bar keeps the target until mpv is near it (or 800 ms pass).
+    property real seekPreview: -1
+    // mpv reports the old position while it seeks: keep the target until it is near, or 800 ms.
     property real seekHeld: -1
     function endPreview(committed) {
         seekHeld = committed ? seekPreview : -1
@@ -25,26 +24,24 @@ FocusScope {
             if (osd.seekHeld >= 0 && Math.abs(osd.mpv.position - osd.seekHeld) < 1.5) osd.seekHeld = -1
         }
     }
-    property bool showRemaining: true  // right-hand time: remaining or total
-    property string videoPath          // for chapter thumbnails; its file name shows under the title
-    property var files: []             // a film split over files: [{path, start}], in order
-    // The file that plays at a time of the video, and where in the video it starts.
+    property bool showRemaining: true
+    property string videoPath
+    property var files: []
     function fileAt(seconds) {
         let f = { path: videoPath, start: 0 }
         for (const x of files) if (seconds >= x.start) f = x
         return f
     }
-    property string subtitle           // in place of the file name (the trailer player: "Trailer")
+    property string subtitle
     property bool isEpisode: false
-    property bool autoplay: true       // after the episode: play the next one
-    property bool showTrackButtons: true  // Picture / Subtitles / Audio (off for trailers)
-    property bool showSubsButton: false      // a trailer with captions: just the Subtitles button
-    property string qualityText: ""        // a trailer with a choice of sizes: this button, with the size now ("1080p")
-    property bool canGoto: true        // current time opens "Go to time" (off for trailers)
+    property bool autoplay: true
+    property bool showTrackButtons: true
+    property bool showSubsButton: false
+    property string qualityText: ""
+    property bool canGoto: true
     readonly property Item firstTime: canGoto ? posItem : durItem
-    property bool chaptersPeek: false  // opened with the mouse wheel
+    property bool chaptersPeek: false
     property bool chaptersLoaded: false
-    // The chapter whose tile is selected in the strip, else -1 (the seek bar lifts its piece).
     readonly property int chapterFocus: chapterList.activeFocus ? chapterList.currentIndex : -1
     readonly property bool chaptersOpen: hasChapters && (chapterList.activeFocus || chaptersPeek)
     onChaptersOpenChanged: if (chaptersOpen) chaptersLoaded = true
@@ -53,19 +50,19 @@ FocusScope {
                                  : barZone.activeFocus ? "bar" : controlsZone.activeFocus ? "controls"
                                  : chapterList.activeFocus ? "chapters" : ""
     readonly property bool volumeFocused: volumeBtn.activeFocus
-    readonly property bool volumePopupShown: volumePop.shown   // the level bar over the volume button
-    property bool fill: false           // the picture covers the screen (see Player.applyFraming)
-    signal action(string key)          // pause, back30, fwd30, chapterPrev, chapterNext, prev, next, goto, autoplay, volume, picture, subs, quality, audio, exit
+    readonly property bool volumePopupShown: volumePop.shown
+    property bool fill: false
+    signal action(string key)
     signal chapterSeek(real time)
-    signal seekKey(int dir, bool autoRepeat, int step)   // step: 10 on the bar, 30 on the 30 s buttons
+    signal seekKey(int dir, bool autoRepeat, int step)
     signal seekRelease()
     signal toggleRemaining()
     signal volumeStep(int dir)
-    signal volumeSet(real level)       // 0 to Theme.maxVolume, from the volume pop-up's bar
+    signal volumeSet(real level)
     signal hideRequested()
-    signal edgeRight()                 // ▶ past the last button (the Up next card or Skip intro is there)
-    property bool cardAbove: false     // one of those two is up: ▲ from the seek bar goes to it
-    property var marks: []             // seconds where the seek bar is cut as at a chapter start (found intro and credits)
+    signal edgeRight()
+    property bool cardAbove: false
+    property var marks: []
     signal edgeUp()
     signal activity()
 
@@ -74,12 +71,11 @@ FocusScope {
     Fade on opacity { duration: Theme.dur.enter }
 
     readonly property bool hasChapters: mpv && mpv.chapters.length > 1
-    // Visible buttons in on-screen order, for ◀▶ navigation.
     readonly property var buttons: {
         const b = []
         if (showTrackButtons) b.push(pictureBtn)
         if (isEpisode) b.push(autoplayBtn)
-        if (app.volumeButton) b.push(volumeBtn)   // the setting, not visible: that is false while the overlay fades in
+        if (app.volumeButton) b.push(volumeBtn)   // not visible: that is false while the overlay fades in
         if (hasPrev) b.push(prevBtn)
         if (hasChapters) b.push(chapterPrevBtn)
         b.push(back30Btn, playBtn, fwd30Btn)
@@ -91,7 +87,6 @@ FocusScope {
         return b
     }
 
-    // "top", "bar", "controls", or a button key ("subs", "audio", …).
     function focusZone(z) {
         if (z === "top") exitBtn.forceActiveFocus()
         else if (z === "bar") barZone.forceActiveFocus()
@@ -105,7 +100,7 @@ FocusScope {
     property Item lastButton: playBtn
     function focusChapters() {
         for (let k = 0; k < buttons.length; ++k) if (buttons[k].activeFocus) lastButton = buttons[k]
-        chaptersLoaded = true   // the model first: setting it later resets the index to 0
+        chaptersLoaded = true   // the model first: setting it later resets the index
         const cur = osd.mpv ? osd.mpv.chapter : 0
         chapterList.currentIndex = Math.max(0, cur)
         chapterList.positionViewAtIndex(chapterList.currentIndex, ListView.Center)
@@ -132,7 +127,7 @@ FocusScope {
             if (zone === "bar") osd.seekKey(dir, e.isAutoRepeat, 10)
             else if (zone === "controls") moveButton(dir)
             else if (zone === "times") (dir < 0 ? firstTime : durItem).forceActiveFocus()
-            break   // in "chapters" the list moves itself
+            break
         case Qt.Key_Up:
             if (volumeFocused) osd.volumeStep(1)
             else if (zone === "chapters") lastButton.forceActiveFocus()
@@ -147,7 +142,6 @@ FocusScope {
             else if (zone === "bar") focusZone("controls")
             else if (zone === "controls" && hasChapters) focusChapters()
             break
-        // A and Space do what the focused item does: on the seek bar, play or pause.
         case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
             if (e.isAutoRepeat) break
             if (zone === "bar") osd.action("pause")
@@ -157,11 +151,10 @@ FocusScope {
                 osd.chapterSeek(osd.mpv.chapters[chapterList.currentIndex].time)
             break
         default:
-            return   // let the player handle it
+            return
         }
         e.accepted = true
     }
-    // Releasing a held ◀▶ ends scrubbing and jumps to the previewed time.
     Keys.onReleased: (e) => {
         if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
             osd.seekRelease()
@@ -169,7 +162,6 @@ FocusScope {
         }
     }
 
-    // Dark enough behind the title and file name on bright video: nearly solid to their baseline, then a long fade.
     Scrim {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: Theme.px(200)
@@ -196,14 +188,12 @@ FocusScope {
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                // As wide as the file name may be, so a long title stops well before the clock.
                 Label {
                     role: "title"
                     width: Math.min(implicitWidth, Math.round(osd.width * 0.55))
                     text: osd.title
                     elide: Text.ElideRight
                 }
-                // The file itself, for telling versions apart (as "Ends at").
                 Label {
                     role: "body"
                     visible: text !== ""
@@ -228,13 +218,11 @@ FocusScope {
             role: "body"
             anchors.right: parent.right
             visible: osd.mpv && osd.mpv.duration > 0
-            // Rests while the overlay is hidden, like the times below.
             text: osd.mpv && osd.visible ? qsTr("Ends at %1").arg(Qt.formatTime(new Date(clock.now.getTime() + (osd.mpv.duration - osd.mpv.position) * 1000 / Math.max(0.1, osd.mpv.speed)), "hh:mm")) : ""
             color: Theme.textDim
         }
     }
 
-    // Times, seek bar, buttons and chapters: one block that slides up to reveal the chapter row.
     Scrim {
         y: bottomBar.y - Theme.px(110)
         width: parent.width
@@ -242,21 +230,18 @@ FocusScope {
         tone: "black"
         from: 0
         to: 0.9
-        // Dark well before the controls, then even to the bottom edge.
         end: Math.min(1, Theme.px(200) / Math.max(1, height))
     }
 
     Item {
         id: bottomBar
         width: parent.width
-        // Under the buttons: room for the caption of the focused one (8 px gap + a 13 px line) and then the bottom edge, which a TV's safe area may want more of.
         readonly property real baseH: Theme.px(26 + 8 + 30 + 18 + 48) + Math.max(Theme.px(36), Theme.safeY + Theme.px(22))
         readonly property real stripH: osd.hasChapters ? Theme.px(210) : 0
         height: baseH + stripH
         y: osd.height - baseH - (osd.chaptersOpen ? stripH : 0)
         Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.travel); easing.type: Easing.OutCubic } }
 
-        // Wheel down over the controls opens the chapters, up closes them.
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.NoButton
@@ -268,16 +253,14 @@ FocusScope {
         }
 
         readonly property real dur: osd.mpv ? osd.mpv.duration : 0
-        // Follows playback only while the overlay shows: nothing updates four times a second when hidden.
+        // Only while shown: it would update four times a second.
         readonly property real pos: osd.seekPreview >= 0 ? osd.seekPreview
                                   : osd.seekHeld >= 0 ? osd.seekHeld
                                   : (osd.mpv && osd.visible ? osd.mpv.position : 0)
 
-        // Times above the bar: A on the current time goes to a time; on the total it switches total and remaining.
         FocusScope {
             id: timesZone
             x: Theme.gutter
-            // Lowered to share a line with the seek pop-up's time (both 30 px above the bar's middle).
             y: Theme.px(6)
             width: parent.width - Theme.gutter * 2
             height: Theme.px(26)
@@ -345,11 +328,10 @@ FocusScope {
 
             readonly property bool paused: osd.mpv && osd.mpv.paused
 
-            // How it plays: the framing, what follows this episode and the volume. At the left edge, outside the transport so it stays symmetric.
+            // At the left, so the transport stays symmetric.
             Row {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
-                // Fit or Fill: a press switches, and the icon is the mode in use.
                 Button {
                     id: pictureBtn
                     visible: osd.showTrackButtons
@@ -364,12 +346,10 @@ FocusScope {
                     visible: osd.isEpisode
                     icon.name: osd.autoplay ? "autoplay" : "stopAfter"
                     tip: osd.autoplay ? qsTr("Next episode plays on its own") : qsTr("Playback stops after this episode")
-                    tipDelay: 0   // a live value: shown as soon as you move here
+                    tipDelay: 0
                     tipLeft: true
                     onActivated: osd.action("autoplay")
                 }
-                // Volume: focused, a level bar pops up above the button
-                // (▲▼ change it, A mutes) instead of a text tip.
                 Button {
                     id: volumeBtn
                     visible: app.volumeButton
@@ -385,15 +365,13 @@ FocusScope {
                 }
             }
 
-            // Transport, centred on Play: 30 s jumps beside it, chapters outside them, episodes outermost. Both chapter slots go together. An episode button that does not apply keeps its slot at the outer edge, so Play never moves.
+            // A button that does not apply keeps its slot, so Play never moves.
             Row {
                 anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
-                // All slots as tall as Play's, so every button is centred on the same line.
                 component Slot: Item { width: Theme.controlH; height: Theme.controlH + Theme.pad(12) }
                 Slot { Button { id: prevBtn; anchors.centerIn: parent; visible: osd.hasPrev; icon.name: "prevEpisode"; tip: qsTr("Previous episode"); onActivated: osd.action("prev") } }
                 Slot { visible: osd.hasChapters; Button { id: chapterPrevBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon.name: "chapterPrev"; tip: qsTr("Previous chapter"); onActivated: osd.action("chapterPrev") } }
-                // Hold the 30 s buttons to scrub like ◀▶ on the bar.
                 Slot {
                     Button {
                         id: back30Btn
@@ -404,7 +382,6 @@ FocusScope {
                         onKeyReleased: osd.seekRelease()
                     }
                 }
-                // Play is the main control: a little larger than the rest, in a wider slot so the others keep their spacing.
                 Slot {
                     width: Theme.controlH + Theme.pad(12)
                     Button { id: playBtn; anchors.centerIn: parent; focus: true; implicitHeight: Theme.controlH + Theme.pad(12); iconSize: Theme.px(30); tipGap: Theme.pad(4); icon.name: controlsZone.paused ? "play" : "pause"; tip: controlsZone.paused ? qsTr("Play") : qsTr("Pause"); onActivated: osd.action("pause") }
@@ -423,7 +400,6 @@ FocusScope {
                 Slot { Button { id: nextBtn; anchors.centerIn: parent; visible: osd.hasNext; icon.name: "nextEpisode"; tip: qsTr("Next episode"); onActivated: osd.action("next") } }
             }
 
-            // Tracks
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: Theme.pad(8)
@@ -433,7 +409,6 @@ FocusScope {
             }
         }
 
-        // Chapter tiles with a frame from the start of each chapter.
         ChapterStrip {
             id: chapterList
             overlay: osd
