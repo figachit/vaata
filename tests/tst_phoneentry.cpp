@@ -1,5 +1,6 @@
 #include <QEventLoop>
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
 #include <QTimer>
@@ -165,7 +166,51 @@ private slots:
         QVERIFY(e.startOn(QHostAddress::LocalHost));
         const QString first = QUrl(e.url()).path();
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        QVERIFY(QUrl(e.url()).path() != first); // the port is new too
+        QVERIFY(QUrl(e.url()).path() != first);
+    }
+
+    void portStaysTheSame()
+    {
+        // An address of its own: other tests use the port at the same time.
+        const QHostAddress here(QStringLiteral("127.0.0.2"));
+        PhoneEntry e;
+        QVERIFY(e.startOn(here));
+        QCOMPARE(QUrl(e.url()).port(), int(PhoneEntry::kPort));
+        QVERIFY(e.startOn(here));
+        QCOMPARE(QUrl(e.url()).port(), int(PhoneEntry::kPort));
+        QCOMPARE(e.port(), int(PhoneEntry::kPort));
+        e.stop();
+        QCOMPARE(e.port(), 0);
+    }
+
+    void takenPortsAreSkipped()
+    {
+        const QHostAddress here(QStringLiteral("127.0.0.3"));
+        QTcpServer other[PhoneEntry::kPorts];
+        for (int i = 0; i < PhoneEntry::kPorts; ++i) {
+            PhoneEntry e;
+            QVERIFY(e.startOn(here));
+            QCOMPARE(e.port(), PhoneEntry::kPort + i);
+            e.stop();
+            QVERIFY(other[i].listen(here, PhoneEntry::kPort + i));
+        }
+        PhoneEntry e;
+        QVERIFY(e.startOn(here));
+        QVERIFY(e.port() > 0);
+    }
+
+    void knowsWhenThePhoneOpenedThePage()
+    {
+        PhoneEntry e;
+        QVERIFY(e.startOn(QHostAddress::LocalHost));
+        QSignalSpy spy(&e, &PhoneEntry::openedChanged);
+        get(e, "/wrong");
+        QVERIFY(!e.opened());
+        get(e, QUrl(e.url()).path());
+        QVERIFY(e.opened());
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(e.startOn(QHostAddress::LocalHost));
+        QVERIFY(!e.opened());
     }
 
     void lanAddressIsPrivateAndNotLoopback()

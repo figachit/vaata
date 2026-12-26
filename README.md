@@ -85,6 +85,16 @@ VAATA_TMDB_KEY=your_key flatpak run io.github.figachit.Vaata
 flatpak override --user --env=VAATA_TMDB_KEY=your_key io.github.figachit.Vaata
 ```
 
+Setup and Settings can take a key from your phone with a QR code. If the page doesn't open on the phone, check that both are on
+the same Wi-Fi, and that a firewall doesn't block TCP port 27480. The app listens on it only while the code is on screen.
+
+```sh
+# ufw (CachyOS and others)
+sudo ufw allow 27480/tcp
+# firewalld (Fedora, Bazzite and others)
+sudo firewall-cmd --permanent --add-port=27480/tcp && sudo firewall-cmd --reload
+```
+
 To move to another device, or to be safe, use Settings, Backup: one file with your library, watch history and settings
 (keys and the OpenSubtitles account are left out). For a bug report, save Settings, About, Problem report.
 

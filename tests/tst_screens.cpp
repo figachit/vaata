@@ -10,6 +10,7 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -315,6 +316,18 @@ private slots:
         QCOMPARE(a.settings.roots().size(), 1);
         QCOMPARE(a.settings.roots().first().toMap().value("path").toString(), videos);
         QVERIFY(!setup->property("canGo").toBool());
+        // This machine may have no address a phone can reach.
+        setup->setProperty("typing", false);
+        QObject *panel = a.find("PhonePanel", setup);
+        panel->setProperty("hintAfter", 50);
+        QVERIFY(a.phone.startOn(QHostAddress::LocalHost));
+        QVERIFY(panel->property("status").toString().startsWith(QStringLiteral("Waiting for your phone")));
+        QTRY_VERIFY(panel->property("status").toString().contains(QString::number(a.phone.port())));
+        QTcpSocket phone;
+        phone.connectToHost(QHostAddress::LocalHost, quint16(a.phone.port()));
+        phone.write("GET " + QUrl(a.phone.url()).path().toUtf8() + " HTTP/1.1\r\n\r\n");
+        QTRY_VERIFY(panel->property("status").toString().startsWith(QStringLiteral("Phone connected")));
+        a.phone.stop();
         emit a.phone.received("0123456789abcdef0123456789abcdef", {});
         QTRY_VERIFY(setup->property("canGo").toBool());
         QTRY_COMPARE(a.focusText(), QStringLiteral("Continue"));

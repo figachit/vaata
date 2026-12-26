@@ -106,7 +106,10 @@ bool PhoneEntry::start(const QString &wants)
 bool PhoneEntry::startOn(const QHostAddress &address, int timeoutMs)
 {
     stop();
-    if (!m_server.listen(address, 0))
+    int tried = 0;
+    while (tried < kPorts && !m_server.listen(address, quint16(kPort + tried)))
+        ++tried;
+    if (tried == kPorts && !m_server.listen(address, 0))
         return false;
     QByteArray raw(16, 0);
     QRandomGenerator::system()->fillRange(reinterpret_cast<quint32 *>(raw.data()), raw.size() / int(sizeof(quint32)));
@@ -123,12 +126,21 @@ bool PhoneEntry::startOn(const QHostAddress &address, int timeoutMs)
 void PhoneEntry::stop()
 {
     m_timeout.stop();
+    setOpened(false);
     if (!m_server.isListening())
         return;
     m_server.close();
     m_token.clear();
     m_url.clear();
     emit urlChanged();
+}
+
+void PhoneEntry::setOpened(bool opened)
+{
+    if (m_opened == opened)
+        return;
+    m_opened = opened;
+    emit openedChanged();
 }
 
 void PhoneEntry::onConnection()
@@ -179,6 +191,7 @@ void PhoneEntry::onData(QTcpSocket *s)
     }
     if (parts[0] == "GET") {
         reply(s, 200, formFor(m_wants));
+        setOpened(true);
         return;
     }
     qint64 length = -1;
