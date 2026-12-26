@@ -12,7 +12,13 @@ Modal {
     // The page below takes the focus after this opens, so take it back.
     onOpened: focusStep()
 
-    readonly property var steps: ["welcome", "distance", "folders", "tmdb", "subs", "done"]
+    readonly property var steps: ["welcome", "distance", "folders", "tmdb", "subs"].concat(withUpdates ? ["updates"] : [], ["done"])
+    readonly property int questions: steps.length - 2
+    // Set once at the start: the answer must not take its own step away. Gaming Mode can't show the system's question.
+    property bool withUpdates: false
+    property string updateResult: ""
+    readonly property bool askingUpdates: name === "updates" && updates.state === "asking"
+    readonly property bool updatesOpen: name === "updates" && settings.updatesAllowed === "" && updateResult === ""
     property int step: 0
     readonly property string name: steps[step]
     property string distance: "close"
@@ -53,6 +59,8 @@ Modal {
     function open() {
         returnFocus = parent.Window.activeFocusItem
         step = 0
+        withUpdates = updates.supported && !gamingMode && settings.updatesAllowed === ""
+        updateResult = ""
         typing = false
         picked = ({})
         extra = ({})
@@ -86,10 +94,15 @@ Modal {
     function next() {
         if (!canGo) return
         if (name === "done") { close(); return }
+        if (updatesOpen) { updates.install(); return }
+        advance()
+    }
+    function advance() {
         leave()
         step += 1
         arrive()
     }
+    function skipStep() { ekb.text = ""; advance() }
     function skipSetup() {
         app.confirm(qsTr("Skip setup?"), qsTr("You can run it again from Settings, under About."),
                     [{ text: qsTr("Skip setup"), danger: true, action: function() { root.close() } },
@@ -106,6 +119,7 @@ Modal {
         replacing = false
         oldKey = ""
         keptOld = false
+        updateResult = ""
         if (name === "tmdb" || name === "subs") {
             typing = false
             ekb.text = ""
@@ -160,6 +174,10 @@ Modal {
     }
 
     Connections {
+        target: updates
+        function onFinished(result) { if (root.shown && root.name === "updates") { root.updateResult = result; Qt.callLater(root.focusStep) } }
+    }
+    Connections {
         target: phoneEntry
         function onReceived(tmdb, os) {
             if (!root.shown) return
@@ -213,10 +231,10 @@ Modal {
             spacing: root.section
 
             Row {
-                visible: root.step >= 1 && root.step <= 4
+                visible: root.step >= 1 && root.step <= root.questions
                 spacing: Theme.pad(8)
                 Repeater {
-                    model: 4
+                    model: root.questions
                     Rectangle {
                         required property int index
                         width: index + 1 === root.step ? Theme.even(Theme.px(36)) : Theme.even(Theme.px(12))
@@ -228,7 +246,7 @@ Modal {
                 Label {
                     role: "caption"
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Step %1 of 4").arg(root.step)
+                    text: qsTr("Step %1 of %2").arg(root.step).arg(root.questions)
                 }
             }
 
@@ -244,7 +262,7 @@ Modal {
                     upper: true
                 }
                 Title { text: qsTr("Let's set up your library") }
-                Body { text: qsTr("Four quick questions: where you watch, where your films are, and keys so we can fetch posters and subtitles. About two minutes. Everything can be changed later in Settings.") }
+                Body { text: qsTr("A few quick questions: where you watch, where your films are, and keys so we can fetch posters and subtitles. About two minutes. Everything can be changed later in Settings.") }
             }
 
             Column {
@@ -487,6 +505,27 @@ Modal {
             }
 
             Column {
+                visible: root.name === "updates"
+                width: parent.width
+                spacing: Theme.gap(12)
+                Title { text: qsTr("Allow updates?") }
+                Body {
+                    text: settings.updatesAllowed === "yes" ? qsTr("New versions are installed only when you press Update, also in Gaming Mode.")
+                        : qsTr("New versions are installed only when you press Update. Your system asks about this once, and only in Desktop Mode. Choose Update when it does.")
+                }
+                KeyPanel {
+                    visible: settings.updatesAllowed === "yes"
+                    label: qsTr("Updates allowed")
+                    note: qsTr("When a new version is out, you'll find it in Settings, under About.")
+                }
+                Body {
+                    visible: !root.updatesOpen && settings.updatesAllowed !== "yes"
+                    text: settings.updatesAllowed === "no" ? qsTr("Not allowed. You can still update in Discover, in Desktop Mode.")
+                        : qsTr("Your system couldn't ask. You can allow it later in Settings, under About.")
+                }
+            }
+
+            Column {
                 visible: root.entryShown
                 width: parent.width
                 spacing: Theme.gap(10)
@@ -538,6 +577,7 @@ Modal {
                             { ok: true, t: root.folderCount(settings.roots.length) },
                             { ok: root.keyOk, t: root.keyOk ? qsTr("TMDB connected") : qsTr("No TMDB key") },
                             { ok: settings.osApiKey !== "", t: settings.osApiKey !== "" ? qsTr("Subtitles key added") : qsTr("Subtitles skipped") }]
+                            .concat(settings.updatesAllowed === "yes" ? [{ ok: true, t: qsTr("Updates allowed") }] : [])
                         Rectangle {
                             id: chip
                             required property var modelData
@@ -584,16 +624,18 @@ Modal {
                     Button {
                         id: nextBtn
                         text: root.name === "welcome" ? qsTr("Get started") : root.name === "done" ? qsTr("Open library")
-                            : root.name === "subs" ? qsTr("Finish") : qsTr("Continue")
+                            : root.askingUpdates ? qsTr("Waiting for your answer") : root.updatesOpen ? qsTr("Allow updates")
+                            : root.step === root.questions ? qsTr("Finish") : qsTr("Continue")
+                        busy: root.askingUpdates
                         tone: activeFocus && root.canGo ? "accent" : "neutral"
                         enabled: root.canGo
                         onActivated: root.name === "tmdb" && root.typing && ekb.text.trim() !== "" && ekb.text.trim() !== settings.tmdbKey ? root.checkTyped() : root.next()
                     }
                     Button {
                         id: skipBtn
-                        visible: root.name === "subs"
-                        text: qsTr("Skip for now")
-                        onActivated: { ekb.text = ""; root.next() }
+                        visible: root.name === "subs" || (root.updatesOpen && !root.askingUpdates)
+                        text: root.name === "subs" ? qsTr("Skip for now") : qsTr("Not now")
+                        onActivated: root.skipStep()
                     }
                 }
                 Button {
@@ -612,7 +654,7 @@ Modal {
                 y: parent.height - height - Theme.space(24)
                 hints: root.name === "done" ? [{ btn: "A", text: qsTr("Select") }]
                      : [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: root.step === 0 ? qsTr("Skip setup") : qsTr("Back") },
-                        { btn: "Y", text: root.name === "subs" ? qsTr("Skip for now") : qsTr("Skip setup") }]
+                        { btn: "Y", text: root.name === "subs" ? qsTr("Skip for now") : root.updatesOpen ? qsTr("Not now") : qsTr("Skip setup") }]
             }
         }
     }
@@ -631,7 +673,7 @@ Modal {
         if (e.key === Qt.Key_F1) {
             e.accepted = true
             if (e.isAutoRepeat || name === "done") return
-            if (name === "subs") { ekb.text = ""; next() } else skipSetup()
+            if (name === "subs" || updatesOpen) skipStep(); else skipSetup()
             return
         }
         if (e.key !== Qt.Key_Escape && e.key !== Qt.Key_Back && !(e.key === Qt.Key_Backspace && !root.entryShown)) return

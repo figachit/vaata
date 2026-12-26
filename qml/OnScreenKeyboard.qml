@@ -82,7 +82,7 @@ FocusScope {
     property bool steamOpen: false
     function openSteamKeyboard() {
         if (!launchedFromSteam || steamOpen) return
-        app.steamKeyboardShown(true)
+        app.makeRoom(true)
         Qt.openUrlExternally("steam://open/keyboard")
         steamOpen = true
     }
@@ -90,7 +90,7 @@ FocusScope {
         if (!steamOpen) return
         Qt.openUrlExternally("steam://close/keyboard")
         steamOpen = false
-        app.steamKeyboardShown(false)
+        app.makeRoom(false)
     }
     onActiveFocusChanged: if (!activeFocus) closeSteamKeyboard()
     Component.onDestruction: closeSteamKeyboard()

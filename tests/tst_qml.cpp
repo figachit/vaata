@@ -60,7 +60,7 @@ public:
         m_lastToast = text;
         emit changed();
     }
-    Q_INVOKABLE void steamKeyboardShown(bool) { }
+    Q_INVOKABLE void makeRoom(bool) { }
     Q_INVOKABLE void toggleFullScreen() { }
     Q_INVOKABLE void startPlayer(int id, double position) { open(QStringLiteral("player %1 %2").arg(id).arg(position)); }
     Q_INVOKABLE void openArtwork(const QString &type, int id, const QString &title)

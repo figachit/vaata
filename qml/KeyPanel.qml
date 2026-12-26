@@ -4,6 +4,7 @@ Rectangle {
     id: kp
     property string label
     property string secret
+    property string note   // in place of the key and its button
     property Item below
     property alias changeButton: kpBtn
     signal change()
@@ -29,6 +30,7 @@ Rectangle {
             Label { anchors.verticalCenter: parent.verticalCenter; text: kp.label; color: Theme.good; role: "body"; font.weight: Font.DemiBold }
         }
         Text {   // own font: a key is read character by character
+            visible: kp.note === ""
             width: parent.width
             elide: Text.ElideRight
             text: kp.masked(kp.secret)
@@ -36,6 +38,7 @@ Rectangle {
             font.family: "monospace"
             font.pixelSize: Theme.fontBody
         }
-        Button { id: kpBtn; text: qsTr("Use a different key"); KeyNavigation.down: kp.below; onActivated: kp.change() }
+        Label { visible: kp.note !== ""; role: "body"; width: parent.width; text: kp.note; wrapMode: Text.Wrap }
+        Button { id: kpBtn; visible: kp.note === ""; text: qsTr("Use a different key"); KeyNavigation.down: kp.below; onActivated: kp.change() }
     }
 }

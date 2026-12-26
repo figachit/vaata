@@ -65,6 +65,12 @@ ListRow {
         }
     }
 
+    Loader {
+        active: !!formRow.r.progress && formRow.r.progress() >= 0
+        anchors.fill: parent
+        sourceComponent: Item { EdgeProgress { cornerRadius: Theme.radius; value: formRow.r.progress() } }
+    }
+
     Row {
         id: control
         anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }

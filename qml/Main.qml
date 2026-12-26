@@ -92,6 +92,37 @@ Window {
         }
     }
     function openSetup() { setupWizard.open() }
+    // Never over a film, setup or another question.
+    property bool closeWanted: false
+    readonly property bool mayAskToClose: closeWanted && playbackOwner === null && !setupWizard.shown && !dialog.shown
+    onMayAskToCloseChanged: if (mayAskToClose) Qt.callLater(askToClose)
+    function askToClose() {
+        if (!mayAskToClose) return
+        closeWanted = false
+        dialog.open(qsTr("Update installed"), qsTr("Close %1 and open it again to use the new version.").arg(appName), [
+            { text: qsTr("Close %1").arg(appName), action: function() { Qt.quit() } },
+            { text: qsTr("Later"), action: null } ])
+    }
+    Connections {
+        target: updates
+        function onFinished(result) {
+            if (result === "installed") { app.closeWanted = true; return }
+            if (setupWizard.shown) return   // it says so itself
+            if (result === "nothing")
+                app.toast(updates.state === "available" ? qsTr("The new version isn't ready yet. Try again later.") : qsTr("Updates allowed"))
+            else if (result === "failed")
+                app.toast(qsTr("Couldn't update. Try again later."))
+            else if (gamingMode && settings.updatesAllowed === "")
+                dialog.open(qsTr("Allow updates first"),
+                            qsTr("Gaming Mode can't show the question your system has to ask. Open %1 in Desktop Mode, go to Settings, About, and press Updates there.").arg(appName),
+                            [{ text: qsTr("OK"), action: null }])
+            else
+                dialog.open(qsTr("Update in Discover"), qsTr("%1 may not install this version itself. Open Discover in Desktop Mode to update.").arg(appName),
+                            [{ text: qsTr("OK"), action: null }])
+        }
+    }
+    readonly property bool systemAsks: updates.state === "asking" && settings.updatesAllowed === ""
+    onSystemAsksChanged: makeRoom(systemAsks)
     function openIdentify(type, id, title, year) {
         stack.push(identifyComp, { type: type === "version" ? "movie" : type, onlyVersion: type === "version", itemId: id, initialQuery: title + (year > 0 ? " " + year : "") })
     }
@@ -361,15 +392,15 @@ Window {
         else if (settings.shouldRunSetup()) Qt.callLater(openSetup)
     }
 
-    // KDE keeps a fullscreen window above Steam's keyboard, so go maximised while it is open.
-    property bool fullScreenBeforeSteamKeyboard: false
-    function steamKeyboardShown(shown) {
+    // KDE keeps a fullscreen window above Steam's keyboard and the system's questions, so go maximised while one is open.
+    property bool fullScreenBefore: false
+    function makeRoom(shown) {
         if (gamingMode) return
         if (shown && app.visibility === Window.FullScreen) {
-            fullScreenBeforeSteamKeyboard = true
+            fullScreenBefore = true
             app.visibility = Window.Maximized
-        } else if (!shown && fullScreenBeforeSteamKeyboard) {
-            fullScreenBeforeSteamKeyboard = false
+        } else if (!shown && fullScreenBefore) {
+            fullScreenBefore = false
             app.visibility = Window.FullScreen
         }
     }

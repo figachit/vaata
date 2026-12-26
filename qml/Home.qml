@@ -177,7 +177,7 @@ FocusScope {
 
     // Rows arrive async, but something must always hold focus.
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || settingsBtn.activeFocus || searchBtn.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible) || settingsBtn.activeFocus || searchBtn.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
@@ -216,8 +216,9 @@ FocusScope {
 
     readonly property Item drivePill: notices.drive
     readonly property Item keyPill: notices.keyNotice
-    readonly property Item noticeFocus: keyPill.visible ? keyPill : drivePill.visible ? drivePill : null
-    readonly property Item topNotice: drivePill.visible ? drivePill : keyPill.visible ? keyPill : null
+    readonly property Item updatePill: notices.updateNotice
+    readonly property Item noticeFocus: notices.stops[notices.stops.length - 1] || null
+    readonly property Item topNotice: notices.stops[0] || null
     readonly property Item tabsFocus: catBar.tabsItem
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.controlH) / 2
     readonly property Item settingsBtn: gear
@@ -300,7 +301,7 @@ FocusScope {
                 page: home
                 featuredRow: row
                 rowsAbove: !home.browsing && hints.visible && hints.shown && open ? 1 : 0
-                opacity: !home.browsing && hints.visible && hints.opacity > 0 && !drivePill.activeFocus && !keyPill.activeFocus ? 0 : 1
+                opacity: !home.browsing && hints.visible && hints.opacity > 0 && !notices.open ? 0 : 1
                 Fade on opacity { duration: Theme.dur.change }
             }
 
@@ -464,11 +465,13 @@ FocusScope {
         y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2)
            : searchBox.y + Math.round((Theme.controlH - height) / 2)
         visible: home.browsing || row.activeFocus || (keyInjector.mouseActive && (app.mouseHints.length > 0 || hints.opacity > 0)) ||   // stays while it fades: between two tiles the pointer is over nothing
-                (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible)
+                (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible)
         hints: drivePill.activeFocus && drivePill.visible
                ? [{ btn: "A", text: qsTr("Dismiss") }, { btn: "B", text: qsTr("Back") }]
                : keyPill.activeFocus && keyPill.visible
                ? [{ btn: "A", text: qsTr("Open Settings") }, { btn: "B", text: qsTr("Back") }]
+               : updatePill.activeFocus && updatePill.visible
+               ? [{ btn: "A", text: notices.hidingUpdate ? qsTr("Hide") : qsTr("Open Settings") }, { btn: "B", text: qsTr("Back") }]
                : row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus

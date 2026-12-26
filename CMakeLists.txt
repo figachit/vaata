@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.25)   # as CMakePresets.json needs
 # Never write a version here: it comes from the release tag (scripts/build.sh <version>).
 set(VAATA_VERSION_STRING "0.0.0-dev" CACHE STRING "Release version (Semantic Versioning), set by scripts/build.sh")
+set(VAATA_UPDATE_URL "" CACHE STRING "Where releases find updates, set by scripts/build.sh. Empty: the app has no updates")
 # CMake's own version cannot carry -alpha.N.
 string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" VAATA_VERSION_NUMBER "${VAATA_VERSION_STRING}")
 if(NOT VAATA_VERSION_NUMBER)
@@ -123,6 +124,7 @@ add_library(vaata_app STATIC
     src/SingleInstance.cpp
     src/SteamArtwork.cpp
     src/UiSounds.cpp
+    src/Updates.cpp
 )
 target_include_directories(vaata_app PUBLIC src src/player)
 target_link_libraries(vaata_app PUBLIC vaata_core Qt6::Quick Qt6::DBus Qt6::Multimedia PkgConfig::MPV)
@@ -277,6 +279,7 @@ qt_add_resources(vaata "fonts"
 
 # MpvItem's QML registration only sees the modules this target links itself.
 target_link_libraries(vaata PRIVATE vaata_app Qt6::Quick Qt6::QuickShapes Qt6::OpenGL)
+target_compile_definitions(vaata PRIVATE VAATA_UPDATE_URL="${VAATA_UPDATE_URL}")
 vaata_dev_options(vaata)
 
 install(TARGETS vaata RUNTIME DESTINATION bin)
@@ -323,15 +326,17 @@ endforeach()
 set_tests_properties(tst_artprovider tst_layoutaudit PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
 # On a bus of its own, not the desktop's.
-add_executable(tst_singleinstance tests/tst_singleinstance.cpp)
-target_link_libraries(tst_singleinstance PRIVATE vaata_app Qt6::Test)
-vaata_dev_options(tst_singleinstance)
 find_program(DBUS_RUN_SESSION dbus-run-session)
-if(DBUS_RUN_SESSION)
-    add_test(NAME tst_singleinstance COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:tst_singleinstance>)
-else()
-    add_test(NAME tst_singleinstance COMMAND tst_singleinstance)
-endif()
+foreach(t tst_singleinstance tst_updates)
+    add_executable(${t} tests/${t}.cpp)
+    target_link_libraries(${t} PRIVATE vaata_app Qt6::Test)
+    vaata_dev_options(${t})
+    if(DBUS_RUN_SESSION)
+        add_test(NAME ${t} COMMAND ${DBUS_RUN_SESSION} -- $<TARGET_FILE:${t}>)
+    else()
+        add_test(NAME ${t} COMMAND ${t})
+    endif()
+endforeach()
 
 add_executable(tst_about tests/tst_about.cpp)
 target_link_libraries(tst_about PRIVATE vaata_app Qt6::Test)

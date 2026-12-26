@@ -373,10 +373,44 @@ LibraryPage {
                  action: function() { if (!backup.busy) app.openBackupFile() } })
         return r
     }
+    readonly property bool asksToAllow: updates.state === "current" && settings.updatesAllowed === "" && !gamingMode
+    function updateValue() {
+        switch (updates.state) {
+        case "checking": return qsTr("Checking…")
+        case "current": return page.asksToAllow ? qsTr("Allow") : qsTr("Up to date")
+        case "available": return settings.updatesAllowed === "no" ? qsTr("Update in Discover") : qsTr("Update")
+        case "asking": return settings.updatesAllowed === "" ? qsTr("Waiting for your answer") : qsTr("Starting…")
+        case "installing": return updates.progress + "%"
+        case "installed": return qsTr("Close to finish")
+        }
+        return qsTr("Check now")
+    }
+    function updateDetail() {
+        switch (updates.state) {
+        case "current": return page.asksToAllow ? qsTr("Up to date. Let the app install new versions: your system asks once.") : qsTr("Press to check again.")
+        case "available": return qsTr("Version %1 is available.").arg(updates.version)
+        case "installing": return qsTr("You can keep using the app.")
+        case "installed": return qsTr("The new version starts the next time you open the app.")
+        case "unreachable": return qsTr("Couldn't check. You may be offline.")
+        }
+        return ""
+    }
+    function pressUpdate() {
+        if (updates.state === "installed") app.closeWanted = true
+        else if (updates.state === "available" || page.asksToAllow) updates.install()
+        else updates.check()
+    }
     function aboutRows() {
         let r = []
         r.push({ header: true, label: qsTr("About"), icon: "more" })
         r.push({ label: appName, value: function() { return appVersion }, chevron: false, action: function() { page.tapVersion() } })
+        if (updates.supported) {
+            r.push({ id: "updates", label: qsTr("Updates"), value: page.updateValue, detail: page.updateDetail, action: page.pressUpdate,
+                     progress: function() { return updates.state === "installing" ? updates.progress / 100 : -1 } })
+            r.push({ label: qsTr("Look for updates"), defaultText: qsTr("On"), changed: function() { return settings.checkUpdates !== true }, reset: function() { settings.checkUpdates = true }, toggle: function() { return settings.checkUpdates },
+                     detail: qsTr("Asks GitHub for the newest version when the app starts."),
+                     action: function() { settings.checkUpdates = !settings.checkUpdates } })
+        }
         r.push({ label: "mpv", value: function() { return about.mpvVersion() } })
         r.push({ label: "FFmpeg", value: function() { return about.ffmpegVersion() } })
         r.push({ label: qsTr("Run setup again"), value: function() { return "" }, detail: qsTr("The first-run questions: how you watch, folders and keys. Nothing is removed."),

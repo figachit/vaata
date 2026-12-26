@@ -79,10 +79,39 @@ private:
     QString m_name = QStringLiteral("Steam Deck"), m_style = QStringLiteral("deck");
 };
 
+class UpdatesStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool supported MEMBER supported CONSTANT)
+    Q_PROPERTY(QString state MEMBER state NOTIFY changed)
+    Q_PROPERTY(QString version MEMBER version NOTIFY changed)
+    Q_PROPERTY(int progress MEMBER progress NOTIFY changed)
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void check() { ++checks; }
+    Q_INVOKABLE void install()
+    {
+        ++installs;
+        become("asking");
+    }
+    void become(const QString &to, const QString &result = {})
+    {
+        state = to;
+        emit changed();
+        if (!result.isEmpty())
+            emit finished(result);
+    }
+    bool supported = true;
+    QString state, version = QStringLiteral("1.0.0-alpha.2");
+    int progress = 0, checks = 0, installs = 0;
+signals:
+    void changed();
+    void finished(const QString &result);
+};
+
 // The real Main.qml on a real library, as main.cpp starts it.
 class App {
 public:
-    explicit App(const QTemporaryDir &data)
+    explicit App(const QTemporaryDir &data, bool gaming = false)
         : library(&settings, data.path() + "/data", data.path() + "/cache")
         , cec(&keys)
         , opensubs(&settings)
@@ -96,13 +125,14 @@ public:
             {"library", &library},   {"phoneEntry", &phone},  {"qr", &qr},
             {"backup", &backup},     {"gamepad", &gamepad},   {"cec", &cec},
             {"keyInjector", &keys},  {"sounds", &sounds},     {"inhibitor", &inhibitor},
-            {"opensubs", &opensubs}, {"trailers", &trailers},
+            {"opensubs", &opensubs}, {"trailers", &trailers}, {"updates", &updates},
         };
         for (const auto &[name, object] : objects)
             c->setContextProperty(QLatin1String(name), object);
         c->setContextProperty("appName", "Vaata");
         c->setContextProperty("appVersion", "1.0");
-        for (const char *no : {"startGallery", "startFullScreen", "gamingMode", "launchedFromSteam"})
+        c->setContextProperty("gamingMode", gaming);
+        for (const char *no : {"startGallery", "startFullScreen", "launchedFromSteam"})
             c->setContextProperty(QLatin1String(no), false);
         engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library));
         engine.addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
@@ -185,6 +215,7 @@ public:
     SoundsStub sounds;
     InhibitorStub inhibitor;
     GamepadStub gamepad;
+    UpdatesStub updates;
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
 };
@@ -367,6 +398,16 @@ private slots:
         a.press(Qt::Key_Return);
         QCOMPARE(setup->property("name").toString(), QStringLiteral("subs"));
         a.press(Qt::Key_F1);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("updates"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Allow updates"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(a.updates.installs, 1);
+        QCOMPARE(a.focusText(), QStringLiteral("Waiting for your answer"));
+        a.settings.setUpdatesAllowed("yes");
+        a.updates.become("current", "nothing");
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Finish"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(a.updates.installs, 1);
         QCOMPARE(setup->property("name").toString(), QStringLiteral("done"));
         QVERIFY(!a.settings.setupDone());
         QTRY_COMPARE(a.focusText(), QStringLiteral("Open library"));
@@ -493,6 +534,154 @@ private slots:
             QTest::qWait(300);
         }
         QTRY_VERIFY(a.at("Home"));
+    }
+
+    void setupAsksForUpdatesOnlyWhereItCan_data()
+    {
+        QTest::addColumn<bool>("gaming");
+        QTest::addColumn<QString>("allowed");
+        QTest::addColumn<bool>("asks");
+        QTest::newRow("desktop") << false << "" << true;
+        QTest::newRow("gaming mode") << true << "" << false;
+        QTest::newRow("allowed before") << false << "yes" << false;
+        QTest::newRow("denied before") << false << "no" << false;
+    }
+    void setupAsksForUpdatesOnlyWhereItCan()
+    {
+        QFETCH(const bool, gaming);
+        QFETCH(const QString, allowed);
+        QFETCH(const bool, asks);
+        addMedia();
+        App a(*m_data, gaming);
+        a.settings.setUpdatesAllowed(allowed);
+        a.call("openSetup");
+        QObject *setup = a.find("SetupWizard");
+        QCOMPARE(value(setup, "steps").toList().contains("updates"), asks);
+        if (!asks)
+            return;
+        setup->setProperty("step", 5);
+        QMetaObject::invokeMethod(setup, "arrive");
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Allow updates"));
+        a.press(Qt::Key_F1);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("done"));
+        QCOMPARE(a.updates.installs, 0);
+        a.press(Qt::Key_Escape);
+        a.press(Qt::Key_Return);
+        a.updates.become("current", "failed");
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Finish"));
+        a.press(Qt::Key_Escape);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("subs"));
+        a.press(Qt::Key_F1);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Allow updates"));
+        a.press(Qt::Key_Return);
+        a.press(Qt::Key_Escape);
+        QObject *there = a.window->activeFocusItem();
+        a.updates.become("current", "failed");
+        QTest::qWait(50);
+        QCOMPARE(a.window->activeFocusItem(), there);
+        a.press(Qt::Key_F1);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Allow updates"));
+        a.press(Qt::Key_Return);
+        a.settings.setUpdatesAllowed("no");
+        a.updates.become("current", "denied");
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Finish"));
+        QVERIFY(!a.find("ConfirmDialog")->property("shown").toBool());
+    }
+
+    void noticeLeadsToTheUpdate()
+    {
+        addMedia();
+        App a(*m_data);
+        a.settings.setTmdbKey("key");
+        QTRY_VERIFY(a.at("Home"));
+        QObject *notices = a.find("HomeNotices");
+        const auto pill = [&]() { return value(notices, "updateNotice").value<QObject *>(); };
+        QVERIFY(!pill()->property("visible").toBool());
+        a.updates.become("available");
+        QTRY_VERIFY(pill()->property("visible").toBool());
+        for (int i = 0; i < 4 && !pill()->property("activeFocus").toBool(); ++i)
+            a.press(Qt::Key_Up);
+        QVERIFY(pill()->property("activeFocus").toBool());
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Settings"));
+        QObject *list = a.find("FormList", a.page());
+        QTRY_VERIFY(qobject_cast<QQuickItem *>(list)->hasActiveFocus());
+        QCOMPARE(a.updates.installs, 0);
+        a.press(Qt::Key_Return);
+        QCOMPARE(a.updates.installs, 1);
+        a.updates.become("available");
+        a.press(Qt::Key_Escape);
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(a.at("Home"));
+        for (int i = 0; i < 4 && !pill()->property("activeFocus").toBool(); ++i)
+            a.press(Qt::Key_Up);
+        a.press(Qt::Key_Right);
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(!pill()->property("visible").toBool());
+        QTRY_VERIFY(a.at("Home"));
+        a.updates.version = QStringLiteral("1.0.0-alpha.3");
+        a.updates.become("available");
+        QTRY_VERIFY(pill()->property("visible").toBool());
+    }
+
+    void updateEndsWithTheRightQuestion_data()
+    {
+        QTest::addColumn<bool>("gaming");
+        QTest::addColumn<QString>("allowed");
+        QTest::addColumn<QString>("result");
+        QTest::addColumn<QString>("title");
+        QTest::newRow("installed") << true << "yes" << "installed" << "Update installed";
+        QTest::newRow("gaming mode can't ask") << true << "" << "refused" << "Allow updates first";
+        QTest::newRow("needs more access") << true << "yes" << "refused" << "Update in Discover";
+        QTest::newRow("denied") << false << "no" << "denied" << "Update in Discover";
+        QTest::newRow("failed") << false << "yes" << "failed" << "";
+    }
+    void updateEndsWithTheRightQuestion()
+    {
+        QFETCH(const bool, gaming);
+        QFETCH(const QString, allowed);
+        QFETCH(const QString, result);
+        QFETCH(const QString, title);
+        addMedia();
+        App a(*m_data, gaming);
+        QTRY_VERIFY(a.at("Home"));
+        a.settings.setUpdatesAllowed(allowed);
+        a.updates.become(result == "installed" ? "installed" : "available", result);
+        QObject *dialog = a.find("ConfirmDialog");
+        if (title.isEmpty()) {
+            QTRY_VERIFY(a.find("Toast")->property("visible").toBool());
+            QVERIFY(!dialog->property("shown").toBool());
+            return;
+        }
+        QTRY_VERIFY(dialog->property("shown").toBool());
+        QCOMPARE(dialog->property("title").toString(), title);
+    }
+
+    void closingWaitsForTheFilm()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        a.call("startPlayer", {card(a.library, "Heat").value("id").toInt(), 0});
+        QTRY_VERIFY(a.at("Player"));
+        QObject *dialog = a.find("ConfirmDialog");
+        a.updates.become("installed", "installed");
+        QTest::qWait(300);
+        QVERIFY(!dialog->property("shown").toBool());
+        for (int i = 0; i < 3 && a.at("Player"); ++i)
+            a.press(Qt::Key_Escape);
+        QTRY_VERIFY(dialog->property("shown").toBool());
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Close Vaata"));
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("shown").toBool());
+        QTest::qWait(200);
+        QVERIFY(!dialog->property("shown").toBool());
+        a.call("openSettings", {"updates"});
+        QTRY_VERIFY(a.at("Settings"));
+        QTRY_VERIFY(qobject_cast<QQuickItem *>(a.find("FormList", a.page()))->hasActiveFocus());
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(dialog->property("shown").toBool());
+        QCOMPARE(a.updates.installs, 0);
     }
 
     void missingVideoSaysSo()

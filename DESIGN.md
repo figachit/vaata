@@ -736,7 +736,7 @@ replaces one, edit its line. Newest changes are in the commit history.
   over bright posters. Only existing colours; the glass bars keep their 62% tint.
 - **Home's notices fold into a stack:** with several at once, the first shows whole and the others peek out below it as
   thin edges. Focus on one (▲ from the row, ▼ from Search) opens the list; leaving folds it. In front, what asks for an
-  action: an unplugged drive, then the TMDB key, then the status. On the immersive view the hints sit on a pill in the
+  action: an unplugged drive, then the TMDB key, then a new version, then the status. On the immersive view the hints sit on a pill in the
   notices' own look (`glass`, `pillH`). They are not a notice and never stack: while they show they take the folded
   stack's place, and with the stack open they come first, the notices under them.
 - **"Remove from featured"** in the title menu of Home's featured row only: the title leaves the row (still in the library)
@@ -823,9 +823,23 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **DESIGN.md holds design only**: no screen walkthroughs or how-the-app-works notes.
 - **README Usage** names the TMDB key and nothing else about first start.
 
+### Updates
+
+- **Downloads are on GitHub Releases, updates on GitHub Pages** (`/vaata/flatpak/`, an address that never changes; the
+  rest of the site is free for a website). Not on Flathub for now.
+- **The app never updates by itself**: it looks for a new version at the start (a switch in Settings, About) and installs
+  only when Update is pressed.
+- **A new version is a notice on Home** that opens the Updates row in Settings, About, and installs nothing. Its cross
+  hides it until the next version.
+- **The system's question comes in setup, as a step of its own.** Gaming Mode can't show it, so there the step is left out
+  and Update says to allow it in Desktop Mode.
+- **No restart after an update**: "Close Vaata" or "Later", and never over a film. A restart from the app left a black
+  screen in Gaming Mode.
+- **Until 1.0.0 everyone gets the alphas**; after it only stable versions are offered, and alphas are downloads.
+
 ### First-run setup
 
-- **A wizard, one question a screen**, not a checklist: how you watch, folders, TMDB key, OpenSubtitles key, done. A
+- **A wizard, one question a screen**, not a checklist: how you watch, folders, TMDB key, OpenSubtitles key, updates, done. A
   controller handles one choice at a time best, and it is a one-time screen.
 - **No app name in it.**
 - **"Where will you watch?" is three cards** (Handheld, TV, Desktop, each with an icon, a line of what changes and a
