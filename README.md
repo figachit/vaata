@@ -74,6 +74,17 @@ Artwork lives in `steam/assets/` (`Capsule.png` 600×900, `Wide capsule.png` 920
 
 Start the app from Steam in Gaming Mode, or with `flatpak run io.github.figachit.Vaata`. It needs a free TMDB API key (add it in Settings) to match titles and fetch posters.
 
+The TMDB key can also come from the `VAATA_TMDB_KEY` environment variable. It is used only when the key in Settings is
+empty. With it set, setup does not open on the first start, so add your folders in Settings. The OpenSubtitles key can
+only be set in the app.
+
+```sh
+# One run
+VAATA_TMDB_KEY=your_key flatpak run io.github.figachit.Vaata
+# Every start, also from Steam (saved as plain text)
+flatpak override --user --env=VAATA_TMDB_KEY=your_key io.github.figachit.Vaata
+```
+
 To move to another device, or to be safe, use Settings, Backup: one file with your library, watch history and settings
 (keys and the OpenSubtitles account are left out). For a bug report, save Settings, About, Problem report.
 
