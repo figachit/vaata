@@ -184,7 +184,7 @@ QVariantList About::credits() const
         credit("uchardet", "0.0.8", "MPL-1.1"),
         credit("libXpresent", "1.0.2", "HPND"),
         credit("libdisplay-info", "0.4.0", "MIT"),
-        credit("yt-dlp", "2026.10.26", "Unlicense"),
+        credit("yt-dlp", "2026.12.12", "Unlicense"),
         credit("SQLite", sqliteVersion(), "Public domain"),
         credit("Inter", {}, "OFL-1.1"),
         credit("Tabler Icons", {}, "MIT"),
