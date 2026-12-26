@@ -43,7 +43,11 @@ class RepoConfigTest(unittest.TestCase):
         build = re.search(r"(?s)\n  build:.*?(?=\n  [a-z-]+:)", text).group()
         self.assertNotRegex(build, r"secrets\.|permissions:|: write")
         self.assertRegex(text, r"(?m)^permissions:\n  contents: read$")
-        self.assertRegex(text, r"publish:[^\n]*\n    needs: \[version, build\]")
+        jobs = dict(re.findall(r"(?ms)^  ([a-z-]+):(.*?)(?=^  [a-z-]+:|\Z)", text.split("\njobs:", 1)[1]))
+        self.assertEqual([name for name, job in jobs.items() if "VAATA_SIGNING_KEY" in job], ["sign"])
+        self.assertNotRegex(jobs["sign"], r"GITHUB_TOKEN|: write|scripts/build\.sh")
+        # Nobody is offered a version before it is released.
+        self.assertIn("publish", re.search(r"needs: (.*)", jobs["pages"]).group(1))
 
     def test_actions_are_pinned_to_commits(self):
         # A tag can be moved to other code later.

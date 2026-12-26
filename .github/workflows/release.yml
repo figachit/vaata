@@ -55,8 +55,45 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
-  publish:   # no toolchain
+  # Apart from the build: code from elsewhere never runs next to the signing key.
+  sign:   # no toolchain
     needs: [version, build]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      offered: ${{ steps.s.outputs.offered }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - id: s
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          VAATA_SIGNING_KEY: ${{ secrets.VAATA_SIGNING_KEY }}
+        run: |
+          scripts/sign-release.sh "$VERSION" site
+          if [ -d site ]; then echo "offered=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - if: steps.s.outputs.offered
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/
+          retention-days: 7
+  publish:   # no toolchain
+    needs: [version, sign]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
     permissions:
@@ -74,12 +111,24 @@ jobs:
       # release.config.cjs attaches what is in dist/.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: dist
+          name: signed
           path: dist/
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           .github/release/node_modules/.bin/semantic-release
+  pages:   # no toolchain
+    needs: [sign, publish]
+    if: needs.sign.outputs.offered
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
   back-merge-reminder:   # no toolchain
     needs: publish
     if: github.ref == 'refs/heads/main'

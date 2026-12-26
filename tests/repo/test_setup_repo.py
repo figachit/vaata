@@ -111,6 +111,14 @@ class SetupRepoTest(unittest.TestCase):
             got = [c["context"] for c in rules["required_status_checks"]["required_status_checks"]]
             self.assertEqual(sorted(got), sorted(checks))
 
+    def test_updates_can_be_published_from_both_branches(self):
+        result, calls = self.run_script("o/r")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(any("repos/o/r/pages" in c["args"] and "build_type=workflow" in c["args"] for c in calls))
+        allowed = [a for c in calls for a in c["args"] if a.startswith("name=")
+                   and any("/github-pages/deployment-branch-policies" in x for x in c["args"])]
+        self.assertEqual(allowed, ["name=main", "name=next"])
+
     def test_template_flag(self):
         _, plain = self.run_script("o/r")
         _, flagged = self.run_script("o/r", "--template")

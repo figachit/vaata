@@ -33,7 +33,7 @@ Responsive first, then smooth, then light (`DESIGN.md`, Priorities, has the full
   `ci/Dockerfile` or `requirements-dev.txt`, and `scripts/ci-local.sh --push` publishes it for CI and pins its digest in the workflows (commit that change; login: see the script).
 - Lint: `scripts/lint.sh` (builds the `ci` preset in `build/ci` when needed, then deps, format, tidy, clazy, qml)
 - Test: `scripts/test.sh` (the Qt tests and the repo tests, on the same build)
-- Build a release: `scripts/build.sh <version>` (the Flatpak into `dist/`, started once to check it: `scripts/check-flatpak.sh`). Install on this device: `./build.sh install`.
+- Build a release: `scripts/build.sh <version>` (the Flatpak into `dist/`, started once to check it: `scripts/check-flatpak.sh`). Signing and the update files are the release's job (`scripts/sign-release.sh`). Install on this device: `./build.sh install`.
 - Single checks: `scripts/check.sh deps|format|fix|tidy|clazy|qml|test|repo|coverage` (`build/dev` by default, `BUILD=`
   for another).
 
