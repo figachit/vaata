@@ -153,13 +153,35 @@ private slots:
         QVERIFY(TrailerResolver::qualitiesFrom(QJsonDocument::fromJson("{\"url\": \"https://both\"}").object()).isEmpty());
     }
 
-    void trailersIgnoreTheUsersYtDlpSetup()
+    void trailerQualitiesComeAsTheTrailerDoes()
     {
+        const auto info = QJsonDocument::fromJson("{\"requested_formats\": [{\"vcodec\": \"vp9\", \"protocol\": \"m3u8_native\"},"
+                                                  "{\"vcodec\": \"none\", \"protocol\": \"m3u8_native\"}],"
+                                                  "\"formats\": ["
+                                                  "{\"height\": 1080, \"vcodec\": \"vp9\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"https\", \"tbr\": 9000, \"url\": \"https://file\"},"
+                                                  "{\"height\": 1080, \"vcodec\": \"vp9\", \"acodec\": \"none\", \"protocol\": "
+                                                  "\"m3u8_native\", \"tbr\": 2000, \"url\": \"https://hls\"}]}")
+                              .object();
+        const auto q = TrailerResolver::qualitiesFrom(info);
+        QCOMPARE(q.size(), 1);
+        QCOMPARE(q[0].toMap().value("url").toString(), QStringLiteral("https://hls"));
+    }
+
+    void trailersAskYtDlpRight_data()
+    {
+        QTest::addColumn<QByteArray>("wants");
+        QTest::newRow("no user settings") << QByteArray("[ \"$1\" = --ignore-config ] && [ -n \"$YTDLP_NO_PLUGINS\" ]");
+        QTest::newRow("HLS first") << QByteArray(
+            "case \"$*\" in *'-f bv*'*'[protocol^=m3u8]+ba[protocol^=m3u8]/bv*'*) ;; *) false ;; esac");
+    }
+    void trailersAskYtDlpRight()
+    {
+        QFETCH(const QByteArray, wants);
         QTemporaryDir bin;
         QFile fake(bin.filePath("yt-dlp"));
         QVERIFY(fake.open(QIODevice::WriteOnly));
-        fake.write(
-            "#!/bin/sh\n[ \"$1\" = --ignore-config ] && [ -n \"$YTDLP_NO_PLUGINS\" ] && echo '{\"url\": \"https://v\"}'\n");
+        fake.write("#!/bin/sh\n" + wants + " && echo '{\"url\": \"https://v\"}'\n");
         fake.close();
         QVERIFY(fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         const QByteArray path = qgetenv("PATH");

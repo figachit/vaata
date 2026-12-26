@@ -1,6 +1,7 @@
 #include "TrailerResolver.h"
 
 #include <QCoreApplication>
+#include <QDebug>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -93,8 +94,10 @@ QVariantList TrailerResolver::captionsFrom(const QJsonObject &info)
 
 QVariantList TrailerResolver::qualitiesFrom(const QJsonObject &info)
 {
-    if (info.value("requested_formats").toArray().size() < 2)
+    const QJsonArray chosen = info.value("requested_formats").toArray();
+    if (chosen.size() < 2)
         return {};
+    const bool hls = chosen.first().toObject().value("protocol").toString().startsWith(QLatin1String("m3u8"));
     QMap<int, QJsonObject> best;
     const QJsonArray formats = info.value("formats").toArray();
     for (const auto &v : formats) {
@@ -103,7 +106,8 @@ QVariantList TrailerResolver::qualitiesFrom(const QJsonObject &info)
         const QString vc = f.value("vcodec").toString();
         if (h <= 0 || h > 1080 || vc == QLatin1String("none") || vc.startsWith(QLatin1String("av01"))
             || f.value("acodec").toString() != QLatin1String("none")
-            || !f.value("protocol").toString().startsWith(QLatin1String("http")) || f.value("url").toString().isEmpty())
+            || !f.value("protocol").toString().startsWith(hls ? QLatin1String("m3u8") : QLatin1String("http"))
+            || f.value("url").toString().isEmpty())
             continue;
         if (!best.contains(h) || f.value("tbr").toDouble() > best.value(h).value("tbr").toDouble())
             best.insert(h, f);
@@ -139,6 +143,7 @@ void TrailerResolver::resolve(const QString &key)
         p->deleteLater();
         const QJsonObject info = QJsonDocument::fromJson(p->readAllStandardOutput()).object();
         if (status != QProcess::NormalExit || code != 0 || info.isEmpty()) {
+            qWarning() << "No trailer:" << QString::fromUtf8(p->readAllStandardError()).trimmed().right(500);
             emit resolved(key, {}, {}, {}, tr("Couldn't load the trailer. Check your connection and try again."));
             return;
         }
@@ -162,7 +167,10 @@ void TrailerResolver::resolve(const QString &key)
     env.insert(QStringLiteral("YTDLP_NO_PLUGINS"), QStringLiteral("1"));
     p->setProcessEnvironment(env);
     // AV1 last: the Steam Deck can't decode it in hardware.
-    p->start(exe,
-             {"--ignore-config", "--no-playlist", "--no-warnings", "-j", "-f",
-              "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b", "https://www.youtube.com/watch?v=" + key});
+    // HLS first: YouTube often refuses (403) the picture or the sound as one file.
+    const QString formats = QStringLiteral("bv*[height<=1080][vcodec!^=av01][protocol^=m3u8]+ba[protocol^=m3u8]/"
+                                           "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b");
+    p->start(
+        exe,
+        {"--ignore-config", "--no-playlist", "--no-warnings", "-j", "-f", formats, "https://www.youtube.com/watch?v=" + key});
 }
