@@ -158,8 +158,12 @@ void TrailerResolver::resolve(const QString &key)
         if (p->state() != QProcess::NotRunning)
             p->kill(); // finished() reports it as a failure
     });
+    // The user's own yt-dlp settings and plugins are in reach (the home folder is open to the app) and not meant for it.
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("YTDLP_NO_PLUGINS"), QStringLiteral("1"));
+    p->setProcessEnvironment(env);
     // Up to 1080p; AV1 last, the Steam Deck can't decode it in hardware.
     p->start(exe,
-             {"--no-playlist", "--no-warnings", "-j", "-f", "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b",
-              "https://www.youtube.com/watch?v=" + key});
+             {"--ignore-config", "--no-playlist", "--no-warnings", "-j", "-f",
+              "bv*[height<=1080][vcodec!^=av01]+ba/b[height<=1080]/bv*+ba/b", "https://www.youtube.com/watch?v=" + key});
 }

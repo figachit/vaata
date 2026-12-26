@@ -1,4 +1,7 @@
+#include <QFile>
 #include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "player/MpvNode.h"
@@ -157,6 +160,27 @@ private slots:
         QCOMPARE(q[1].toMap().value("height").toInt(), 720);
         // One file with its sound: nothing to swap.
         QVERIFY(TrailerResolver::qualitiesFrom(QJsonDocument::fromJson("{\"url\": \"https://both\"}").object()).isEmpty());
+    }
+
+    // The home folder is open to the app, so the user's own yt-dlp settings and plugins are in reach: they must not change
+    // what the app asks for, or run in it.
+    void trailersIgnoreTheUsersYtDlpSetup()
+    {
+        QTemporaryDir bin;
+        QFile fake(bin.filePath("yt-dlp"));
+        QVERIFY(fake.open(QIODevice::WriteOnly));
+        fake.write(
+            "#!/bin/sh\n[ \"$1\" = --ignore-config ] && [ -n \"$YTDLP_NO_PLUGINS\" ] && echo '{\"url\": \"https://v\"}'\n");
+        fake.close();
+        QVERIFY(fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", QFile::encodeName(bin.path()) + ':' + path);
+        const auto restore = qScopeGuard([&path]() { qputenv("PATH", path); });
+        TrailerResolver trailers;
+        QSignalSpy spy(&trailers, &TrailerResolver::resolved);
+        trailers.resolve("abc");
+        QVERIFY(spy.wait(10000));
+        QCOMPARE(spy.first().at(1).toString(), QStringLiteral("https://v"));
     }
 };
 
