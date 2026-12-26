@@ -104,6 +104,14 @@ TestCase {
         c.card = { type: "movie", id: 3, title: "Fargo", watched: true }
         compare(dim.opacity, 0.65)
     }
+    function test_focusMarksANewTitleSeenOnce() {
+        const c = createTemporaryObject(cardComp, tc, { showNew: true, card: { type: "show", id: 4, title: "Lost", isNew: true } })
+        compare(library.calls, [])
+        c.focused = true
+        c.focused = false
+        c.focused = true
+        compare(library.calls, ["markSeen show 4"])
+    }
     function test_focusFades() {
         const c = createTemporaryObject(cardComp, tc, { card: { type: "movie", id: 1, title: "Heat", watched: true } })
         const dim = findChild(c, "dim")

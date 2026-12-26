@@ -75,6 +75,13 @@ TestCase {
         compare(library.calls[1], "removeTitle version 9 true /b")
         compare(app.backs, 0)
     }
+    function test_deletingFilesNeedsAHold() {
+        setLibrary([hd])
+        for (const what of [["movie", 7], ["version", 9]]) {
+            actions.deleteMenu(what[0], what[1], "Heat")
+            verify(app.confirmChoices.filter(function(c) { return c.action }).every(function(c) { return c.hold === true }), what[0])
+        }
+    }
     function test_deleteAsksWhich() {
         setLibrary([uhd, hd], 1)
         actions.removeMenu("movie", 7, "Heat")

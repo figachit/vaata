@@ -91,6 +91,18 @@ TestCase {
         keyClick(Qt.Key_Return)
         compare(picked, ["Cancel"])
     }
+    function test_aHoldActionIgnoresATap() {
+        const l = make([act("Cancel"), act("Hold to delete", { hold: true, holdTime: 200 })])
+        l.focusFirst()
+        l.currentIndex = 1
+        keyClick(Qt.Key_Return)
+        mouseClick(l.currentItem)
+        wait(300)
+        compare(picked, [])
+        keyPress(Qt.Key_Return)
+        tryCompare(tc, "picked", ["Hold to delete"])
+        keyRelease(Qt.Key_Return)
+    }
     function test_stackUsesUpDown() {
         const l = make([act("One"), act("Two"), act("Three")])
         l.focusFirst()

@@ -163,9 +163,9 @@ private slots:
     {
         PhoneEntry e;
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        const QString first = e.url();
+        const QString first = QUrl(e.url()).path();
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        QVERIFY(e.url() != first);
+        QVERIFY(QUrl(e.url()).path() != first); // the port is new too
     }
 
     void lanAddressIsPrivateAndNotLoopback()

@@ -18,6 +18,7 @@ class FakeService : public QTcpServer {
 public:
     QString fileName = QStringLiteral("a.srt");
     QByteArray content = "new";
+    QByteArrayList requests;
     bool silent = false;
 
     FakeService()
@@ -28,6 +29,7 @@ public:
                 const QByteArray asked = s->readAll();
                 if (!asked.startsWith("GET") && !asked.startsWith("POST"))
                     return;
+                requests.append(asked);
                 const bool file = asked.startsWith("GET");
                 const QJsonObject link{{"link", base() + "/file"}, {"file_name", fileName}};
                 const QByteArray body = file ? content : QJsonDocument(link).toJson();
@@ -86,6 +88,20 @@ private slots:
         QCOMPARE(contentOf(dir.filePath("Movie.en.srt")), QByteArray("new"));
         QCOMPARE(contentOf(dir.filePath("Movie.en.2.srt")), QByteArray("other"));
         QCOMPARE(contentOf(dir.filePath("Movie.en.3.srt")), QByteArray("third"));
+    }
+
+    void onlyTheServiceGetsTheKey()
+    {
+        FakeService service;
+        QTemporaryDir dir;
+        AppSettings settings;
+        settings.setOsApiKey("my-key");
+        const QString saved = download(dir);
+        settings.setOsApiKey({});
+        QCOMPARE(saved, QStringLiteral("Movie.en.srt"));
+        QCOMPARE(service.requests.size(), 2);
+        QVERIFY(service.requests.at(0).toLower().contains("api-key: my-key"));
+        QVERIFY(!service.requests.at(1).contains("my-key"));
     }
 
     void downloadIsAlwaysASubtitleFile()

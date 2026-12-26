@@ -129,6 +129,7 @@ public:
                 QVariantMap{{"type", "movie"}, {"id", 2}, {"title", "Alien"}}};
     }
     Q_INVOKABLE void requestFrame(int itemId) { record(QStringLiteral("requestFrame %1").arg(itemId)); }
+    Q_INVOKABLE void markSeen(const QString &type, int id) { record(QStringLiteral("markSeen %1 %2").arg(type).arg(id)); }
     Q_INVOKABLE void setSeasonWatched(int showId, int season, bool watched)
     {
         record(QStringLiteral("setSeasonWatched %1 %2 %3").arg(showId).arg(season).arg(watched ? "true" : "false"));

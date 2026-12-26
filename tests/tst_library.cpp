@@ -2213,7 +2213,7 @@ private slots:
         QCOMPARE(lib.screenSaverBackdrops(1).size(), 1);
     }
 
-    void refreshAllKeepsClipsInOther()
+    void refreshAllStartsOverButKeepsClipsInOther()
     {
         QTemporaryDir data, media;
         AppSettings settings;
@@ -2221,13 +2221,19 @@ private slots:
         settings.setExcludedPaths({});
         write(media.path(), "Birthday party.mp4", 'b');
         write(media.path(), "Heat.1995.mkv", 'h');
+        write(media.path(), "Lost/Season 1/Lost.S01E01.mkv", 'l');
         settings.addRoot(media.path(), "auto");
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
         const int clip = card(lib, "Birthday party").value("id").toInt();
         lib.unmatchMovie(clip);
-        lib.reidentifyAll();
         QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        for (const char *found : {"UPDATE items SET tmdb_id=949, title='Found', meta_state=1 WHERE guess_title='Heat'",
+                                  "UPDATE items SET title='Found', meta_state=1 WHERE kind='episode'",
+                                  "UPDATE shows SET tmdb_id=4607, title='Found', meta_state=1",
+                                  "INSERT INTO seasons(show_id, season, title) SELECT id, 1, 'Found' FROM shows"})
+            QVERIFY(q.exec(QString::fromLatin1(found)));
+        lib.reidentifyAll();
         QVERIFY(q.exec(QStringLiteral("SELECT title, category, locked, meta_state, tmdb_id FROM items WHERE id=%1").arg(clip)));
         QVERIFY(q.next());
         QCOMPARE(q.value(0).toString(), QStringLiteral("Birthday party"));
@@ -2235,9 +2241,13 @@ private slots:
         QCOMPARE(q.value(2).toInt(), 1);
         QCOMPARE(q.value(3).toInt(), 1);
         QCOMPARE(q.value(4).toInt(), 0);
-        QVERIFY(q.exec("SELECT meta_state FROM items WHERE guess_title='Heat'"));
-        QVERIFY(q.next());
-        QVERIFY(q.value(0).toInt() != 1);
+        for (const char *left :
+             {"SELECT COUNT(*) FROM items WHERE title='Found' OR tmdb_id=949",
+              "SELECT COUNT(*) FROM shows WHERE title='Found' OR tmdb_id=4607", "SELECT COUNT(*) FROM seasons"}) {
+            QVERIFY(q.exec(QString::fromLatin1(left)));
+            QVERIFY(q.next());
+            QVERIFY2(q.value(0).toInt() == 0, left);
+        }
     }
 
     void artworkFolderOfLooseShow()

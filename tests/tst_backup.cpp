@@ -152,7 +152,9 @@ private slots:
         QVERIFY(QFile::copy(file, b.data + "/restore.sqlite"));
         QVERIFY(Backup::applyStaged(b.data, b.cache, b.conf));
         QCOMPARE(b.titles(), QStringList{"Heat|1|" + b.data + "/artwork/items-1-poster-5.jpg"});
-        QVERIFY(QFileInfo::exists(b.data + "/artwork/items-1-poster-5.jpg"));
+        QFile cover(b.data + "/artwork/items-1-poster-5.jpg");
+        QVERIFY(cover.open(QIODevice::ReadOnly));
+        QCOMPARE(cover.readAll(), QByteArray("jpeg"));
         QVERIFY(!QFileInfo::exists(b.data + "/artwork/items-1-poster-9.jpg"));
     }
 
@@ -169,6 +171,7 @@ private slots:
         wal.write("old");
         wal.close();
         QVERIFY(Backup::applyStaged(b.data, a.cache, b.conf));
+        QVERIFY(!wal.exists());
         QCOMPARE(b.titles().size(), 1);
         QVERIFY(b.titles().first().startsWith("Heat"));
     }
@@ -199,6 +202,7 @@ private slots:
         QTest::newRow("not ours") << "DROP TABLE vaata_backup";
         QTest::newRow("cut short") << "";
         QTest::newRow("text") << "text";
+        QTest::newRow("damaged") << "damaged";
     }
     void refusesOtherFiles()
     {
@@ -215,6 +219,13 @@ private slots:
             QFile f(file);
             QVERIFY(f.open(QIODevice::WriteOnly));
             f.write("hello");
+            f.close();
+        } else if (change == "damaged") {
+            sql(file, "CREATE TABLE big AS SELECT zeroblob(100000) AS b");
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            QVERIFY(f.seek(f.size() - 50000));
+            f.write(QByteArray(8192, '\xff'));
             f.close();
         } else {
             sql(file, change);
