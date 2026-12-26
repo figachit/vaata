@@ -1,0 +1,471 @@
+#include <QDir>
+#include <QFile>
+#include <QFontDatabase>
+#include <QGuiApplication>
+#include <QJSValue>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QScopeGuard>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <QTest>
+#include <memory>
+
+#include "About.h"
+#include "ArtImageProvider.h"
+#include "FakeTmdb.h"
+#include "LibraryHelpers.h"
+#include "core/AppSettings.h"
+#include "core/Backup.h"
+#include "core/DisplayInfo.h"
+#include "core/Library.h"
+#include "core/PhoneEntry.h"
+#include "core/QrCode.h"
+#include "input/CecDevice.h"
+#include "input/KeyInjector.h"
+#include "player/TrailerResolver.h"
+#include "subs/OpenSubtitlesClient.h"
+
+namespace {
+QStringList qmlWarnings;
+QtMessageHandler before = nullptr;
+void collect(QtMsgType type, const QMessageLogContext &context, const QString &message)
+{
+    if (type != QtDebugMsg && type != QtInfoMsg && message.contains(QLatin1String(".qml:")))
+        qmlWarnings.append(message);
+    before(type, context, message);
+}
+
+class SoundsStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool suppressed MEMBER m_suppressed)
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void input() { }
+    Q_INVOKABLE void play(const QString &) { }
+    Q_INVOKABLE void notify(const QString &) { }
+
+private:
+    bool m_suppressed = false;
+};
+
+class InhibitorStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool active MEMBER m_active NOTIFY activeChanged)
+public:
+    using QObject::QObject;
+signals:
+    void activeChanged();
+
+private:
+    bool m_active = false;
+};
+
+class GamepadStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(bool connected MEMBER m_connected CONSTANT)
+    Q_PROPERTY(QString name MEMBER m_name CONSTANT)
+    Q_PROPERTY(QString style MEMBER m_style CONSTANT)
+public:
+    using QObject::QObject;
+
+private:
+    bool m_connected = true;
+    QString m_name = QStringLiteral("Steam Deck"), m_style = QStringLiteral("deck");
+};
+
+// The real Main.qml on a real library, as main.cpp starts it.
+class App {
+public:
+    explicit App(const QTemporaryDir &data)
+        : library(&settings, data.path() + "/data", data.path() + "/cache")
+        , cec(&keys)
+        , opensubs(&settings)
+        , displayInfo(&settings)
+        , backup(data.path() + "/data", data.path() + "/cache", QSettings().fileName())
+        , about(&settings)
+    {
+        QQmlContext *c = engine.rootContext();
+        const QList<QPair<const char *, QObject *>> objects{
+            {"settings", &settings}, {"about", &about},       {"displayInfo", &displayInfo},
+            {"library", &library},   {"phoneEntry", &phone},  {"qr", &qr},
+            {"backup", &backup},     {"gamepad", &gamepad},   {"cec", &cec},
+            {"keyInjector", &keys},  {"sounds", &sounds},     {"inhibitor", &inhibitor},
+            {"opensubs", &opensubs}, {"trailers", &trailers},
+        };
+        for (const auto &[name, object] : objects)
+            c->setContextProperty(QLatin1String(name), object);
+        c->setContextProperty("appName", "Vaata");
+        c->setContextProperty("appVersion", "1.0");
+        for (const char *no : {"startGallery", "startFullScreen", "gamingMode", "launchedFromSteam"})
+            c->setContextProperty(QLatin1String(no), false);
+        engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library));
+        engine.addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
+        scan(library);
+        engine.loadFromModule("Vaata", "Main");
+        window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst());
+        if (window && QTest::qWaitForWindowExposed(window)) {
+            window->requestActivate();
+            (void)QTest::qWaitForWindowActive(window);
+        }
+    }
+    QObject *find(const QString &type, const QObject *in = nullptr) const
+    {
+        const QList<QObject *> all = (in ? in : window)->findChildren<QObject *>();
+        for (QObject *o : all)
+            if (QString::fromLatin1(o->metaObject()->className()).startsWith(type + QLatin1String("_QMLTYPE")))
+                return o;
+        return nullptr;
+    }
+    QQuickItem *page() const
+    {
+        const QList<QObject *> all = window->findChildren<QObject *>();
+        for (QObject *o : all)
+            if (o->inherits("QQuickStackView"))
+                return qvariant_cast<QQuickItem *>(o->property("currentItem"));
+        return nullptr;
+    }
+    bool at(const QString &type) const
+    {
+        const QQuickItem *p = page();
+        return p && p->hasActiveFocus() && QString::fromLatin1(p->metaObject()->className()).startsWith(type + "_QMLTYPE");
+    }
+    void press(Qt::Key key, int times = 1) const
+    {
+        for (int i = 0; i < times; ++i)
+            QTest::keyClick(window, key);
+    }
+    void type(const QString &text) const
+    {
+        for (const QChar c : text)
+            QTest::keyClick(window, c.toLatin1());
+    }
+    void call(const char *function, const QVariantList &args = {}) const
+    {
+        QJSValueList js;
+        QJSEngine *e = qjsEngine(window);
+        for (const QVariant &a : args)
+            js << e->toScriptValue(a);
+        const QJSValue r = e->newQObject(window).property(QLatin1String(function)).callWithInstance(e->newQObject(window), js);
+        QQmlEngine::setObjectOwnership(window, QQmlEngine::CppOwnership);
+        QVERIFY2(!r.isError(), qPrintable(r.toString()));
+    }
+    QString focusText() const
+    {
+        const QQuickItem *i = window->activeFocusItem();
+        return i ? i->property("text").toString() : QString();
+    }
+
+    bool pressUntil(Qt::Key key, const QString &text) const
+    {
+        for (int i = 0; i < 12 && focusText() != text; ++i) {
+            press(key);
+            QTest::qWait(20);
+        }
+        return focusText() == text;
+    }
+
+    AppSettings settings;
+    Library library;
+    KeyInjector keys;
+    CecDevice cec;
+    OpenSubtitlesClient opensubs;
+    TrailerResolver trailers;
+    DisplayInfo displayInfo;
+    PhoneEntry phone;
+    QrCode qr;
+    Backup backup;
+    About about;
+    SoundsStub sounds;
+    InhibitorStub inhibitor;
+    GamepadStub gamepad;
+    QQmlApplicationEngine engine;
+    QQuickWindow *window = nullptr;
+};
+} // namespace
+
+class TstScreens : public QObject {
+    Q_OBJECT
+    static QVariant value(const QObject *o, const char *name)
+    {
+        const QVariant v = o->property(name);
+        return v.canConvert<QJSValue>() ? v.value<QJSValue>().toVariant() : v;
+    }
+    static int idOf(const QObject *o, const char *name) { return value(o, name).toMap().value("id").toInt(); }
+    QTemporaryDir m_config;
+    std::unique_ptr<QTemporaryDir> m_data, m_media;
+
+    void addMedia() const
+    {
+        write(m_media->path(), "Heat (1995).mkv", 'h');
+        write(m_media->path(), "Alien (1979).mkv", 'a');
+        write(m_media->path(), "Dark/Season 1/Dark.S01E01.mkv", '1');
+        write(m_media->path(), "Dark/Season 1/Dark.S01E02.mkv", '2');
+        write(m_media->path(), "Dark/Season 2/Dark.S02E01.mkv", '3');
+        AppSettings s;
+        s.addRoot(m_media->path(), "auto");
+        s.setSetupDone(true);
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("vaata-tests"));
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, m_config.path());
+        for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"})
+            QVERIFY(QFontDatabase::addApplicationFont(QStringLiteral(VAATA_FONTS_DIR "/Inter-%1.ttf").arg(QLatin1String(f)))
+                    >= 0);
+        before = qInstallMessageHandler(collect);
+    }
+    void init()
+    {
+        QSettings().clear();
+        m_data = std::make_unique<QTemporaryDir>();
+        m_media = std::make_unique<QTemporaryDir>();
+        qmlWarnings.clear();
+    }
+    void cleanup() { QVERIFY2(qmlWarnings.isEmpty(), qPrintable(qmlWarnings.join('\n'))); }
+    void cleanupTestCase() { qInstallMessageHandler(before); }
+
+    void filmPlaysAndResumes()
+    {
+        addMedia();
+        App a(*m_data);
+        QVERIFY(a.window);
+        QTRY_VERIFY(a.at("Home"));
+        const int heat = card(a.library, "Heat").value("id").toInt();
+        a.call("openDetails", {"movie", heat});
+        QTRY_VERIFY(a.at("Details"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Play"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Player"));
+        QObject *mpv = a.find("MpvItem");
+        QCOMPARE(mpv->property("loads").toStringList(), QStringList{m_media->filePath("Heat (1995).mkv") + " 0"});
+        QVERIFY(a.inhibitor.property("active").toBool());
+        mpv->setProperty("duration", 1000);
+        QMetaObject::invokeMethod(mpv, "fileLoaded");
+        mpv->setProperty("position", 400);
+        QTRY_VERIFY(a.find("Osd")->property("shown").toBool());
+        a.press(Qt::Key_Escape);
+        QVERIFY(a.at("Player"));
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(a.at("Details"));
+        QTRY_VERIFY(!a.inhibitor.property("active").toBool());
+        QCOMPARE(a.library.playInfo(heat).value("position").toDouble(), 400.0);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Resume 6:40"));
+    }
+
+    void showOpensOnTheNextEpisode()
+    {
+        addMedia();
+        App a(*m_data);
+        const int show = card(a.library, "Dark").value("id").toInt();
+        const int first = a.library.details("show", show).value("playId").toInt(), second = a.library.nextEpisode(first);
+        a.library.setWatched("episode", first, true);
+        a.call("openDetails", {"show", show});
+        QTRY_VERIFY(a.at("Details"));
+        a.press(Qt::Key_Down, 2);
+        QObject *page = a.page();
+        QTRY_COMPARE(idOf(page, "focusedEpisode"), second);
+        a.press(Qt::Key_PageDown);
+        QTRY_COMPARE(page->property("seasonIndex").toInt(), 1);
+        a.press(Qt::Key_PageUp);
+        QTRY_COMPARE(page->property("seasonIndex").toInt(), 0);
+        a.press(Qt::Key_F2);
+        QTRY_VERIFY(a.library.details("show", show).value("playId").toInt() == a.library.nextEpisode(second));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Player"));
+        a.press(Qt::Key_MediaNext);
+        const QStringList loads = a.find("MpvItem")->property("loads").toStringList();
+        QCOMPARE(loads.size(), 2);
+        QVERIFY(loads.last().contains("S02E01"));
+    }
+
+    void firstStartSetsUp()
+    {
+        const QByteArray home = qgetenv("HOME");
+        const auto back = qScopeGuard([&]() {
+            qputenv("HOME", home);
+            qunsetenv("VAATA_TMDB_BASE");
+        });
+        qputenv("HOME", m_media->path().toUtf8());
+        write(m_media->path(), "Videos/Heat (1995).mkv", 'h');
+        const FakeTmdb tmdb;
+        qputenv("VAATA_TMDB_BASE", tmdb.base());
+        App a(*m_data);
+        QObject *setup = a.find("SetupWizard");
+        QTRY_VERIFY(setup->property("shown").toBool());
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Get started"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("distance"));
+        QVERIFY(a.pressUntil(Qt::Key_Down, "Continue"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("folders"));
+        QVERIFY(!setup->property("canGo").toBool());
+        // By name: the first place may be a real drive of this machine.
+        const QString videos = m_media->filePath("Videos");
+        QMetaObject::invokeMethod(setup, "toggle", QVariant(videos));
+        QVERIFY(a.pressUntil(Qt::Key_Down, "Continue"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("tmdb"));
+        QCOMPARE(a.settings.roots().size(), 1);
+        QCOMPARE(a.settings.roots().first().toMap().value("path").toString(), videos);
+        QVERIFY(!setup->property("canGo").toBool());
+        emit a.phone.received("0123456789abcdef0123456789abcdef", {});
+        QTRY_VERIFY(setup->property("canGo").toBool());
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Continue"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("subs"));
+        a.press(Qt::Key_F1);
+        QCOMPARE(setup->property("name").toString(), QStringLiteral("done"));
+        QVERIFY(!a.settings.setupDone());
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Open library"));
+        a.press(Qt::Key_Return);
+        QVERIFY(a.settings.setupDone());
+        QTRY_VERIFY(a.at("Home"));
+        QTRY_VERIFY(!card(a.library, "Heat").isEmpty());
+    }
+
+    void homeOpensWhatIsFocused()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        QObject *home = a.page();
+        a.press(Qt::Key_Right);
+        const int id = idOf(home, "focusedCard");
+        QVERIFY(id > 0);
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Details"));
+        QCOMPARE(a.page()->property("itemId").toInt(), id);
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(a.at("Home"));
+        QCOMPARE(idOf(home, "focusedCard"), id);
+        a.press(Qt::Key_PageDown);
+        QTRY_VERIFY(home->property("browsing").toBool());
+        const QString category = home->property("category").toString();
+        a.press(Qt::Key_PageDown);
+        QTRY_VERIFY(home->property("category").toString() != category);
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!home->property("browsing").toBool());
+        QObject *dialog = a.find("ConfirmDialog");
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(dialog->property("shown").toBool());
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!dialog->property("shown").toBool());
+        QTRY_VERIFY(a.at("Home"));
+    }
+
+    void detailsButtonsDoWhatTheySay()
+    {
+        addMedia();
+        App a(*m_data);
+        const int heat = card(a.library, "Heat").value("id").toInt();
+        a.call("openDetails", {"movie", heat});
+        QTRY_VERIFY(a.at("Details"));
+        QVERIFY(a.pressUntil(Qt::Key_Right, "Mark watched"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(a.focusText(), QStringLiteral("Watched"));
+        QVERIFY(a.library.details("movie", heat).value("watched").toBool());
+        QVERIFY(a.pressUntil(Qt::Key_Right, "Add to favorites"));
+        a.press(Qt::Key_Return);
+        QCOMPARE(a.focusText(), QStringLiteral("Remove from favorites"));
+        QVERIFY(a.library.details("movie", heat).value("favorite").toBool());
+    }
+
+    void searchFindsWhileTyping()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        a.type("ali");
+        QTRY_VERIFY(a.at("Search"));
+        QObject *grid = a.find("CoverGrid", a.page());
+        QTRY_COMPARE(grid->property("count").toInt(), 1);
+        for (int i = 0; i < 12 && !qobject_cast<QQuickItem *>(grid)->hasActiveFocus(); ++i)
+            a.press(Qt::Key_Down);
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Details"));
+        QCOMPARE(a.page()->property("itemId").toInt(), card(a.library, "Alien").value("id").toInt());
+        QCOMPARE(a.settings.recentSearches(), QStringList{"ali"});
+    }
+
+    void everySettingCanBeReached()
+    {
+        addMedia();
+        App a(*m_data);
+        a.settings.setDeveloperMode(true);
+        a.call("openSettings");
+        QTRY_VERIFY(a.at("Settings"));
+        QObject *page = a.page(), *list = a.find("FormList", page);
+        const qsizetype sections = value(page, "sections").toList().size();
+        QVERIFY(sections > 8);
+        for (int i = 0; i < sections; ++i) {
+            QTRY_COMPARE(page->property("section").toInt(), i);
+            const qsizetype rows = value(page, "current").toMap().value("rows").toList().size();
+            QVERIFY(rows > 0);
+            a.press(Qt::Key_Right);
+            QTRY_VERIFY(qobject_cast<QQuickItem *>(list)->hasActiveFocus());
+            a.press(Qt::Key_Down, int(rows));
+            QCOMPARE(list->property("currentIndex").toInt(), int(rows) - 1);
+            a.press(Qt::Key_Escape);
+            QTRY_VERIFY(!qobject_cast<QQuickItem *>(list)->hasActiveFocus());
+            a.press(Qt::Key_Down);
+        }
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(a.at("Home"));
+    }
+
+    void pagesOpenAndClose_data()
+    {
+        QTest::addColumn<QByteArray>("function");
+        QTest::addColumn<QVariantList>("args");
+        QTest::addColumn<QString>("page");
+        QTest::newRow("hidden") << QByteArray("openHidden") << QVariantList() << "HiddenTitles";
+        QTest::newRow("removed") << QByteArray("openRemoved") << QVariantList() << "RemovedTitles";
+        QTest::newRow("identify") << QByteArray("openIdentify") << QVariantList{"movie", 1, "Heat", 1995} << "Identify";
+        QTest::newRow("artwork") << QByteArray("openArtwork") << QVariantList{"movie", 1, "Heat"} << "ArtworkPicker";
+        QTest::newRow("folders") << QByteArray("openFolderPicker") << QVariantList() << "FolderPicker";
+        QTest::newRow("backup") << QByteArray("openBackupFolder") << QVariantList() << "FolderPicker";
+    }
+    void pagesOpenAndClose()
+    {
+        QFETCH(const QByteArray, function);
+        QFETCH(const QVariantList, args);
+        QFETCH(const QString, page);
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        a.call(function.constData(), args);
+        QTRY_VERIFY(a.at(page));
+        for (int i = 0; i < 4 && !a.at("Home"); ++i) {
+            a.press(Qt::Key_Escape);
+            QTest::qWait(300);
+        }
+        QTRY_VERIFY(a.at("Home"));
+    }
+
+    void missingVideoSaysSo()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const int heat = card(a.library, "Heat").value("id").toInt();
+        QVERIFY(QFile::remove(m_media->filePath("Heat (1995).mkv")));
+        a.call("startPlayer", {heat, 0});
+        QObject *dialog = a.find("ConfirmDialog");
+        QTRY_VERIFY(dialog->property("shown").toBool());
+        QCOMPARE(dialog->property("title").toString(), QStringLiteral("Can't find this video"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Update library"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(card(a.library, "Heat").isEmpty());
+        QVERIFY(!card(a.library, "Alien").isEmpty());
+    }
+};
+
+QTEST_MAIN(TstScreens)
+#include "tst_screens.moc"

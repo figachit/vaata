@@ -145,7 +145,8 @@ Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that i
   with `// qmllint disable <category>`; for a clang-tidy false alarm, `// NOLINT(<check>): reason`.
 - No qmlformat: it can't keep the compact QML style below.
 
-- Tests: each `tests/qml/tst_*.qml` is a ctest of its own (`ctest -R qml_tst_button`), and a QML warning fails it: a test
+- Tests: `tests/tst_screens.cpp` starts the real `Main.qml` on a small library and drives it with keys; a new page goes
+  in its `pagesOpenAndClose`. Each `tests/qml/tst_*.qml` is a ctest of its own (`ctest -R qml_tst_button`), and a QML warning fails it: a test
   that means to cause one calls `ignoreWarning()`. Break the code once to see a new test fail. A parser of outside input
   gets a sample in `tests/tst_damagedinput.cpp`; work that could lose watch state when cut off, a case in
   `tests/tst_interruptedscan.cpp`.
