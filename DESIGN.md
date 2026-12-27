@@ -856,8 +856,9 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **The TMDB key comes from a phone first**, with a QR code, and typing is the fallback: typing 32 characters with a
   controller is the worst moment of first run.
 - **The phone code always uses port 27480** (the next two when it is taken), so a firewall can allow it once. After 20
-  seconds without a phone the panel names the Wi-Fi and the port, since the app can't see a firewall itself. No server on
-  the internet in between: keys never leave the home network.
+  seconds without a phone the panel names the Wi-Fi and the port. The app doesn't read the firewall's rules first: that
+  needs access to all of `/etc` and to firewalld, only to show the hint sooner. No server on the internet in between:
+  keys never leave the home network.
 - **Run again from Settings, About** ("Run setup again"). It starts from what is set and never removes a folder or a key.
 - **Opens only on a fresh install.** An install that already has a folder or a key is marked done and never sees it.
 
