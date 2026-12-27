@@ -12,8 +12,8 @@
 #include <QVersionNumber>
 
 namespace {
-const QString service = QStringLiteral("org.freedesktop.portal.Flatpak");
-const QString monitorInterface = QStringLiteral("org.freedesktop.portal.Flatpak.UpdateMonitor");
+constexpr char service[] = "org.freedesktop.portal.Flatpak";
+constexpr char monitorInterface[] = "org.freedesktop.portal.Flatpak.UpdateMonitor";
 } // namespace
 
 Updates::Updates(AppSettings *settings, const QString &url, const QString &current, QNetworkAccessManager *nam, QObject *parent)
@@ -114,7 +114,7 @@ void Updates::startUpdate()
         qWarning() << "Update failed:" << w->error().message();
         end("failed");
     });
-}
+} // NOLINT(clang-analyzer-cplusplus.NewDeleteLeaks): the watcher is the object's child and deletes itself when done
 
 void Updates::onProgress(const QVariantMap &info)
 {
