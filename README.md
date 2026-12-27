@@ -66,6 +66,8 @@ This also downloads the KDE runtime (about 1 GB). A bundle runs only on the CPU 
    hero, logo in the middle of the hero). Steam shows it after its library refreshes. Artwork you set yourself
    is kept.
 3. Switch to Gaming Mode and launch it. The default **Gamepad** layout works as is.
+4. On a TV: open the app's page in Steam, then **Properties** and set **Game Resolution** to **Native**. Otherwise Steam can
+   give the app a lower resolution than the TV has, and the picture looks soft.
 
 Artwork lives in `steam/assets/` (`Capsule.png` 600×900, `Wide capsule.png` 920×430, `Hero.png` 3840×1240, `Logo.png`,
 `Icon.png`). Set it by hand with right-click → Properties → Set custom artwork.
@@ -85,6 +87,16 @@ VAATA_TMDB_KEY=your_key flatpak run io.github.figachit.Vaata
 flatpak override --user --env=VAATA_TMDB_KEY=your_key io.github.figachit.Vaata
 ```
 
+Setup and Settings can take a key from your phone with a QR code. If the page doesn't open on the phone, check that both are on
+the same Wi-Fi, and that a firewall doesn't block TCP port 27480. The app listens on it only while the code is on screen.
+
+```sh
+# ufw (CachyOS and others)
+sudo ufw allow 27480/tcp
+# firewalld (Fedora, Bazzite and others)
+sudo firewall-cmd --permanent --add-port=27480/tcp && sudo firewall-cmd --reload
+```
+
 To move to another device, or to be safe, use Settings, Backup: one file with your library, watch history and settings
 (keys and the OpenSubtitles account are left out). For a bug report, save Settings, About, Problem report.
 
@@ -93,7 +105,7 @@ To move to another device, or to be safe, use Settings, Backup: one file with yo
 - A `.flatpak` bundle runs only on the CPU architecture it was built on (x86_64 for the Deck).
 - Library folders must exist on the device. Titles on an unplugged drive are hidden, not deleted, and come back with
   the drive.
-- Controller, HDMI-CEC and playback behavior is checked by hand on the Deck. The automated tests cover the core
+- Controller, HDMI-CEC and playback behavior is checked by hand on the Deck (`docs/deck-checklist.md`). The automated tests cover the core
   logic, the input mappings and the QML helpers.
 
 ## Contributing

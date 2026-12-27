@@ -66,6 +66,22 @@ private slots:
         QCOMPARE(got.at(0), got.at(1));
     }
 
+    void savingDoesNotHoldUpTheScreen()
+    {
+        m_nam.hold = true;
+        bool later = false; // one quick save can be done at once
+        for (int i = 0; i < 20; ++i) {
+            QString got;
+            m_cache.fetch(QStringLiteral("https://image.tmdb.org/t/p/w342/slow%1.jpg").arg(i),
+                          [&got](const QString &p) { got = p; });
+            m_nam.release();
+            later |= got.isEmpty();
+            QTRY_VERIFY(!got.isEmpty());
+            QCOMPARE(read(got), QByteArray("IMAGE"));
+        }
+        QVERIFY(later);
+    }
+
     void failureGivesAnEmptyPathAndIsNotCached()
     {
         const QString url = "https://image.tmdb.org/t/p/w342/bad.jpg";
@@ -110,7 +126,7 @@ private slots:
         QCOMPARE(got.at(4), QStringLiteral("-"));
         QCOMPARE(got.at(5), QStringLiteral("-"));
         m_nam.release();
-        QTRY_VERIFY(!got.at(3).isEmpty());
+        QTRY_VERIFY(!got.contains(QString()));
         for (int i = 0; i < 4; ++i)
             QVERIFY(got.at(i).endsWith(QStringLiteral("%1.jpg").arg(i)));
     }

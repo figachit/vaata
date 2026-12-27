@@ -36,6 +36,15 @@ private slots:
         QCOMPARE(LibraryInternal::bestTrailer(d, "de"), QStringLiteral("de-official"));
         QCOMPARE(LibraryInternal::bestTrailer(d, "fr"), QStringLiteral("en"));
         QCOMPARE(LibraryInternal::bestTrailer(json("{}"), "de"), QString());
+        const QString vimeo = QStringLiteral("{\"site\": \"Vimeo\", \"type\": \"Trailer\", \"key\": \"123\"}");
+        const QString youtube = QStringLiteral("{\"site\": \"YouTube\", \"type\": \"%1\", \"key\": \"yt\"}");
+        const auto best = [](const QStringList &videos) {
+            return LibraryInternal::bestTrailer(json(("{\"videos\": {\"results\": [" + videos.join(',') + "]}}").toUtf8()), "de");
+        };
+        QCOMPARE(best({vimeo}), QStringLiteral("vimeo:123"));
+        QCOMPARE(best({vimeo, youtube.arg("Trailer")}), QStringLiteral("yt"));
+        QCOMPARE(best({vimeo, youtube.arg("Teaser")}), QStringLiteral("yt"));
+        QCOMPARE(best({"{\"site\": \"Other\", \"type\": \"Trailer\", \"key\": \"x\"}"}), QString());
     }
 };
 

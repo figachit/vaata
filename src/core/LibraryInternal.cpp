@@ -284,11 +284,14 @@ QString bestTrailer(const QJsonObject &details, const QString &lang)
     for (const auto &v : videos) {
         const QJsonObject o = v.toObject();
         const QString type = o.value("type").toString();
-        if (o.value("site").toString() != QLatin1String("YouTube") || (type != "Trailer" && type != "Teaser"))
+        const bool vimeo = o.value("site").toString() == QLatin1String("Vimeo");
+        if ((!vimeo && o.value("site").toString() != QLatin1String("YouTube")) || (type != "Trailer" && type != "Teaser"))
             continue;
-        const int score = langRank(o, lang) * 4 + (type == "Trailer" ? 0 : 2) + (o.value("official").toBool() ? 0 : 1);
+        // Vimeo often refuses the app, so only when there is nothing else.
+        const int score
+            = langRank(o, lang) * 4 + (type == "Trailer" ? 0 : 2) + (o.value("official").toBool() ? 0 : 1) + (vimeo ? 100 : 0);
         if (score < best) {
-            trailer = o.value("key").toString();
+            trailer = (vimeo ? QStringLiteral("vimeo:") : QString()) + o.value("key").toString();
             best = score;
         }
     }

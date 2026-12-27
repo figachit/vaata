@@ -1,6 +1,7 @@
 #include "DiscInfo.h"
 
 #include "FilenameParser.h"
+#include "MediaProbe.h"
 
 #include <QDir>
 #include <QFile>
@@ -141,6 +142,51 @@ QString playPath(const QString &path)
     if (film.size() == 1 || film.first().contains(QLatin1Char('|')))
         return film.first();
     return QStringLiteral("lavf://concat:") + film.join(QLatin1Char('|'));
+}
+
+bool mayOpenLinks(const QString &url)
+{
+    if (!QFileInfo(url).isFile())
+        return true;
+    // A disc image starts with zeros, a list of links with text.
+    QFile f(url);
+    return isDisc(url) && f.open(QIODevice::ReadOnly) && f.read(16) == QByteArray(16, 0);
+}
+
+bool isDisc(const QString &url)
+{
+    if (url.contains(QLatin1String("://")))
+        return false;
+    const QString kind = QFileInfo(url).suffix().toLower();
+    return kind == QLatin1String("iso") || kind == QLatin1String("img") || QFileInfo(url).isDir();
+}
+
+SideFiles filesBeside(const QString &disc, const SideKinds &kinds)
+{
+    // No stricter than mpv's own match: what is missed here opens unchecked.
+    const auto plain = [](const QString &name) { return name.normalized(QString::NormalizationForm_C).toCaseFolded(); };
+    const QFileInfo film(disc);
+    const QString stem = plain(film.completeBaseName().trimmed());
+    SideFiles out;
+    for (const QString &folder : QStringList{QStringLiteral(".")} + kinds.folders) {
+        const QDir dir(film.absoluteDir().filePath(folder));
+        const QFileInfoList files = dir.entryInfoList(QDir::Files | QDir::Hidden, QDir::Name);
+        for (const QFileInfo &f : files) {
+            const QString kind = f.suffix().toLower();
+            const bool subtitle = kinds.subtitles.contains(kind);
+            if ((!subtitle && !kinds.audio.contains(kind)) || !plain(f.fileName()).contains(stem))
+                continue;
+            // The pictures of an .idx, which mpv opens with it.
+            if (kind == QLatin1String("sub") && QFileInfo::exists(dir.filePath(f.completeBaseName() + ".idx")))
+                continue;
+            const QString path = QDir::cleanPath(f.absoluteFilePath());
+            if (MediaProbe::tracks(path).isEmpty())
+                out.refused = true;
+            else
+                (subtitle ? out.subtitles : out.audio).append(path);
+        }
+    }
+    return out;
 }
 
 } // namespace DiscInfo

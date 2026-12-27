@@ -1,6 +1,7 @@
 #include "JoinedFilm.h"
 
 #include "FilenameParser.h"
+#include "MediaProbe.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -120,6 +121,9 @@ QList<Subtitles> subtitles(const QStringList &parts)
             const QDir dir(part.absoluteDir().filePath(folder));
             for (const QFileInfo &fi : dir.entryInfoList(filters, QDir::Files, QDir::Name)) {
                 if (!fi.fileName().startsWith(base, Qt::CaseInsensitive))
+                    continue;
+                // Damaged, it stops the whole film. A fake one can name a web address.
+                if (MediaProbe::tracks(fi.absoluteFilePath()).isEmpty())
                     continue;
                 QStringList &files = bySuffix[fi.fileName().mid(base.size()).section(QLatin1Char('.'), 0, -2)];
                 files.resize(parts.size());

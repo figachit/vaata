@@ -10,6 +10,8 @@
 #include <QOpenGLFramebufferObject>
 #include <QQuickOpenGLUtils>
 #include <QQuickWindow>
+#include <QThreadPool>
+#include <QtConcurrentRun>
 #include <mpv/client.h>
 #include <mpv/render_gl.h>
 
@@ -125,9 +127,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     // The name in the system's volume mixer.
     opt("audio-client-name", "Vaata");
     opt("title", "${media-title}");
-    opt("sub-auto", "fuzzy");
     opt("sub-file-paths", "subs:Subs:subtitles:Subtitles:Sub:sub");
-    opt("audio-file-auto", "fuzzy");
     opt("demuxer-max-bytes", "150MiB");
     opt("cache", "auto");
     opt("hr-seek", "default");
@@ -140,6 +140,7 @@ MpvItem::MpvItem(QQuickItem *parent)
 
     if (mpv_initialize(m_mpv) < 0)
         qFatal("Could not initialise mpv");
+    m_sideKinds = MpvNode::sideKinds(m_mpv);
 
     mpv_observe_property(m_mpv, 0, "time-pos", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
@@ -155,6 +156,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "aid", MPV_FORMAT_STRING);
     mpv_observe_property(m_mpv, 0, "sub-delay", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "speed", MPV_FORMAT_DOUBLE);
+    mpv_observe_property(m_mpv, 0, "hwdec-current", MPV_FORMAT_STRING);
 
     mpv_request_log_messages(m_mpv, qEnvironmentVariableIsSet("VAATA_MPV_DEBUG") ? "v" : "warn");
     mpv_set_wakeup_callback(m_mpv, MpvItem::onWakeup, this);
@@ -290,6 +292,8 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
     } else if (n == "speed") {
         m_speed = has ? dbl() : 1.0;
         emit speedChanged();
+    } else if (n == "hwdec-current" && has) {
+        qInfo().noquote() << "video decoding:" << (str() == "no" ? QStringLiteral("software") : "hardware, " + str());
     }
 }
 
@@ -350,13 +354,30 @@ void MpvItem::loadFile(const QString &path, double start)
         update(); // so the renderer gets created
         return;
     }
-    setProp("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
-    command({"loadfile", DiscInfo::playPath(path), "replace"});
-    setProp("pause", false);
+    const int load = ++m_load;
+    const QString url = DiscInfo::playPath(path);
+    if (!DiscInfo::isDisc(url)) {
+        MpvNode::load(m_mpv, url, start);
+        setProp("pause", false);
+        return;
+    }
+    command({"stop"});
+    // Not the global pool: a scan can fill it.
+    static QThreadPool pool;
+    QtConcurrent::run(&pool, DiscInfo::filesBeside, url, m_sideKinds)
+        .then(this, [this, load, url, start](const DiscInfo::SideFiles &beside) {
+            if (load != m_load)
+                return;
+            if (beside.refused)
+                qWarning() << "A subtitle or audio file beside the disc can't be read:" << url;
+            MpvNode::load(m_mpv, url, start, beside);
+            setProp("pause", false);
+        });
 }
 
 void MpvItem::stop()
 {
+    ++m_load;
     command({"stop"});
 }
 
@@ -367,8 +388,7 @@ void MpvItem::seek(double seconds, bool absolute)
 
 void MpvItem::command(const QVariantList &args)
 {
-    MpvNode::Builder b(args);
-    mpv_command_node_async(m_mpv, 0, b.node());
+    MpvNode::command(m_mpv, args);
 }
 
 void MpvItem::setProp(const QString &name, const QVariant &value)

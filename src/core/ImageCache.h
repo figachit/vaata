@@ -4,6 +4,7 @@
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QQueue>
+#include <QThreadPool>
 #include <functional>
 
 class ImageCache : public QObject {
@@ -19,10 +20,12 @@ public:
 
 private:
     void pump();
+    void done(const QString &url, const QString &local);
 
     QNetworkAccessManager *m_nam;
     QString m_dir;
     QQueue<QString> m_queue;
     QHash<QString, QList<Callback>> m_waiting;
     int m_inFlight = 0;
+    QThreadPool m_saving;
 };

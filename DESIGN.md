@@ -550,7 +550,11 @@ replaces one, edit its line. Newest changes are in the commit history.
 
 ### Trailers
 
-- **Trailer subtitles and quality come from YouTube only**: Subtitles lists Off, the manual captions and the video's own
+- **Trailers come from YouTube, and from Vimeo when there is no other**: Vimeo's robot check often refuses the app, and it
+  doesn't pose as a browser to get past it. A trailer that can't play says why (not in your country, no longer available,
+  refused, only on its website).
+- **No JavaScript runtime or browser engine for trailers** as long as yt-dlp works without one.
+- **Trailer subtitles and quality are what the site offers**: Subtitles lists Off, the manual captions and the video's own
   language automatic caption (no machine translations), and shows only if captions exist. Quality lists Auto and the
   heights found (up to 1080p, no AV1); a pick lasts for that trailer only.
 
@@ -703,6 +707,8 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
   confirmation), another ◀ goes back to the categories.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
+- **An arrow press always shows the focused tile**: it stops a glide and brings the tile back when it was scrolled away,
+  also when the focus can't move further. Scrolling alone never moves the focus.
 - **Experiments in Settings** hold switches to try before deciding. The section is hidden while there are none (the Favorites tab graduated to a normal feature). Now it holds the empty screen style: Ripple (swaying violet and blue bands, 0.5 speed) or Quiet (grey-blue patches fading toward the edges, 3x faster), both with 5px dots; they were picked from a preview page. All is always there; a switch to hide it was removed as redundant.
 - **The Favorites tab is first on Home, shown only while there are favorites**. All stays where Home starts and where it goes when the last favorite is removed on that tab; Browse all opens All. Named "Favorites", not "Favs".
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
@@ -851,6 +857,13 @@ replaces one, edit its line. Newest changes are in the commit history.
   wizard: chosen over the code always beside the field and a phone icon inside it.
 - **The TMDB key comes from a phone first**, with a QR code, and typing is the fallback: typing 32 characters with a
   controller is the worst moment of first run.
+- **The phone code always uses port 27480** (the next two when it is taken), so a firewall can allow it once. After 20
+  seconds without a phone the panel names the Wi-Fi and the port. The app doesn't read the firewall's rules first: that
+  needs access to all of `/etc` and to firewalld, only to show the hint sooner. No server on the internet in between:
+  keys never leave the home network.
+- **The phone page names Vaata, links to where the key is made and refuses an empty field**, with no JavaScript. "Sent"
+  sends people back to the screen, because only the app can tell if the key works. Once opened, it stays up for 30
+  minutes instead of 5: making an account takes a while.
 - **Run again from Settings, About** ("Run setup again"). It starts from what is set and never removes a folder or a key.
 - **Opens only on a fresh install.** An install that already has a folder or a key is marked done and never sees it.
 

@@ -10,6 +10,7 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
 #include <memory>
@@ -25,6 +26,7 @@
 #include "core/PhoneEntry.h"
 #include "core/QrCode.h"
 #include "input/CecDevice.h"
+#include "input/FocusFollow.h"
 #include "input/KeyInjector.h"
 #include "player/TrailerResolver.h"
 #include "subs/OpenSubtitlesClient.h"
@@ -171,6 +173,7 @@ public:
     AppSettings settings;
     Library library;
     KeyInjector keys;
+    FocusFollow follow;
     CecDevice cec;
     OpenSubtitlesClient opensubs;
     TrailerResolver trailers;
@@ -285,6 +288,37 @@ private slots:
         QVERIFY(loads.last().contains("S02E01"));
     }
 
+    void arrowBringsTheFocusedCoverBack()
+    {
+        for (int i = 0; i < 40; ++i)
+            write(m_media->path(), QStringLiteral("Film %1 (19%2).mkv").arg(i).arg(i + 40), char('a' + i));
+        AppSettings s;
+        s.addRoot(m_media->path(), "auto");
+        s.setSetupDone(true);
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("movies")));
+        auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        QTRY_COMPARE(grid->property("count").toInt(), 40);
+        const auto inView = [grid]() {
+            const auto *cover = qvariant_cast<QQuickItem *>(grid->property("currentItem"));
+            const double top = cover->y() - grid->property("contentY").toDouble();
+            return top >= 0 && top + cover->height() <= grid->height();
+        };
+        grid->forceActiveFocus();
+        grid->setProperty("currentIndex", 39);
+        QTRY_VERIFY(inView());
+        for (const Qt::Key key : {Qt::Key_Down, Qt::Key_Right}) {
+            QTest::qWait(300);
+            grid->setProperty("contentY", grid->property("contentY").toDouble() - 400);
+            QVERIFY(!inView());
+            a.press(key);
+            QTRY_VERIFY(inView());
+            QCOMPARE(grid->property("currentIndex").toInt(), 39);
+        }
+    }
+
     void firstStartSetsUp()
     {
         const QByteArray home = qgetenv("HOME");
@@ -315,6 +349,18 @@ private slots:
         QCOMPARE(a.settings.roots().size(), 1);
         QCOMPARE(a.settings.roots().first().toMap().value("path").toString(), videos);
         QVERIFY(!setup->property("canGo").toBool());
+        // This machine may have no address a phone can reach.
+        setup->setProperty("typing", false);
+        QObject *panel = a.find("PhonePanel", setup);
+        panel->setProperty("hintAfter", 50);
+        QVERIFY(a.phone.startOn(QHostAddress::LocalHost));
+        QCOMPARE(panel->property("status").toString(), QStringLiteral("Waiting for your phone on the same Wi-Fi"));
+        QTRY_VERIFY(panel->property("status").toString().contains(QString::number(a.phone.port())));
+        QTcpSocket phone;
+        phone.connectToHost(QHostAddress::LocalHost, quint16(a.phone.port()));
+        phone.write("GET " + QUrl(a.phone.url()).path().toUtf8() + " HTTP/1.1\r\n\r\n");
+        QTRY_VERIFY(panel->property("status").toString().startsWith(QStringLiteral("Phone connected")));
+        a.phone.stop();
         emit a.phone.received("0123456789abcdef0123456789abcdef", {});
         QTRY_VERIFY(setup->property("canGo").toBool());
         QTRY_COMPARE(a.focusText(), QStringLiteral("Continue"));

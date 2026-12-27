@@ -135,6 +135,10 @@ void GamepadSdl::poll()
                 }
                 if ((m_pads.value(ev.gdevice.which) || m_name.contains("Steam Deck")) && onSteamDeck())
                     m_style = "steamdeck";
+                qInfo().noquote() << "controller:" << m_name
+                                  << QStringLiteral("%1:%2")
+                                         .arg(SDL_GetGamepadVendor(pad), 4, 16, QLatin1Char('0'))
+                                         .arg(SDL_GetGamepadProduct(pad), 4, 16, QLatin1Char('0'));
                 emit connectedChanged();
             }
             break;
@@ -143,6 +147,7 @@ void GamepadSdl::poll()
             if (SDL_Gamepad *pad = SDL_GetGamepadFromID(ev.gdevice.which))
                 SDL_CloseGamepad(pad);
             m_pads.remove(ev.gdevice.which);
+            qInfo() << "controller disconnected";
             m_count = qMax(0, m_count - 1);
             m_keys->releaseAll(kButtons);
             m_keys->releaseAll(kAxes);

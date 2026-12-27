@@ -202,6 +202,12 @@ bool Database::migrate()
                   "ALTER TABLE items ADD COLUMN bitrate INT DEFAULT 0",
                   "ALTER TABLE items ADD COLUMN quality_checked INT DEFAULT 0"}))
         return false;
+    // Ask TMDB again: Vimeo trailers used to be left out.
+    if (version < 17
+        && !step(17,
+                 {"UPDATE items SET extras=0 WHERE COALESCE(trailer, '')=''",
+                  "UPDATE shows SET extras=0 WHERE COALESCE(trailer, '')=''"}))
+        return false;
     return true;
 }
 

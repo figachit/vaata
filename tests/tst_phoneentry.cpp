@@ -1,5 +1,6 @@
 #include <QEventLoop>
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTcpSocket>
 #include <QTest>
 #include <QTimer>
@@ -100,15 +101,66 @@ private slots:
         QCOMPARE(exchange(port, "GET / HTTP/1.1\r\n\r\n"), QByteArray("refused"));
     }
 
-    void emptyFieldsAreEmptyStrings()
+    void oneKeyOfTwoIsEnough()
     {
         PhoneEntry e;
         QVERIFY(e.startOn(QHostAddress::LocalHost));
         QSignalSpy spy(&e, &PhoneEntry::received);
-        QVERIFY(post(e, "tmdb=&os=%20").startsWith("HTTP/1.1 200"));
+        QVERIFY(post(e, "tmdb=&os=abc").startsWith("HTTP/1.1 200"));
         QCOMPARE(spy.count(), 1);
         QVERIFY(spy.first().at(0).toString().isEmpty());
-        QVERIFY(spy.first().at(1).toString().isEmpty());
+        QCOMPARE(spy.first().at(1).toString(), QStringLiteral("abc"));
+    }
+
+    void emptyFormIsAskedAgain()
+    {
+        PhoneEntry e;
+        e.setWants(QStringLiteral("tmdb"));
+        QVERIFY(e.startOn(QHostAddress::LocalHost));
+        QSignalSpy spy(&e, &PhoneEntry::received);
+        QVERIFY(!get(e, QUrl(e.url()).path()).contains("Paste the key first"));
+        for (const QByteArray &body : {QByteArray("tmdb="), QByteArray("tmdb=+%20"), QByteArray()}) {
+            const QByteArray r = post(e, body);
+            QVERIFY(r.startsWith("HTTP/1.1 200"));
+            QVERIFY(r.contains("Paste the key first"));
+            QVERIFY(r.contains("name=\"tmdb\""));
+            QCOMPARE(spy.count(), 0);
+            QVERIFY(e.listening());
+        }
+        QVERIFY(post(e, "tmdb=abc").contains("<h1>Sent</h1>"));
+        QCOMPARE(spy.count(), 1);
+    }
+
+    void pagesNameTheAppAndLinkToTheKey()
+    {
+        const QHash<QString, QByteArray> links{{QStringLiteral("tmdb"), "https://www.themoviedb.org/settings/api"},
+                                               {QStringLiteral("os"), "https://www.opensubtitles.com/consumers"}};
+        for (auto it = links.cbegin(); it != links.cend(); ++it) {
+            PhoneEntry e;
+            e.setWants(it.key());
+            QVERIFY(e.startOn(QHostAddress::LocalHost));
+            const QByteArray form = get(e, QUrl(e.url()).path());
+            QVERIFY(form.contains("<title>Vaata</title>"));
+            QVERIFY(form.contains("key to Vaata</h1>"));
+            // A tab of its own keeps the form open, and the site is not told this address.
+            QVERIFY(form.contains("<a href=\"" + it.value() + "\" target=\"_blank\" rel=\"noreferrer\">"));
+            QCOMPARE(form.count("<a "), 1);
+            // Signed out, TMDB answers this address with "Invalid Permissions".
+            QCOMPARE(form.contains("Sign in there first"), it.key() == QLatin1String("tmdb"));
+            const QByteArray sent = post(e, it.key().toLatin1() + "=abc");
+            QVERIFY(sent.contains("<title>Vaata</title>"));
+            QVERIFY(sent.contains("see if the key works"));
+        }
+    }
+
+    void openPageGetsTimeToFetchAKey()
+    {
+        PhoneEntry e;
+        QVERIFY(e.startOn(QHostAddress::LocalHost, 1000));
+        get(e, QUrl(e.url()).path());
+        QVERIFY(e.opened());
+        QTest::qWait(1300);
+        QVERIFY(e.listening());
     }
 
     void oversizedBodyIs413AndServerSurvives()
@@ -165,7 +217,51 @@ private slots:
         QVERIFY(e.startOn(QHostAddress::LocalHost));
         const QString first = QUrl(e.url()).path();
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        QVERIFY(QUrl(e.url()).path() != first); // the port is new too
+        QVERIFY(QUrl(e.url()).path() != first);
+    }
+
+    void portStaysTheSame()
+    {
+        // An address of its own: other tests use the port at the same time.
+        const QHostAddress here(QStringLiteral("127.0.0.2"));
+        PhoneEntry e;
+        QVERIFY(e.startOn(here));
+        QCOMPARE(QUrl(e.url()).port(), int(PhoneEntry::kPort));
+        QVERIFY(e.startOn(here));
+        QCOMPARE(QUrl(e.url()).port(), int(PhoneEntry::kPort));
+        QCOMPARE(e.port(), int(PhoneEntry::kPort));
+        e.stop();
+        QCOMPARE(e.port(), 0);
+    }
+
+    void takenPortsAreSkipped()
+    {
+        const QHostAddress here(QStringLiteral("127.0.0.3"));
+        QTcpServer other[PhoneEntry::kPorts];
+        for (int i = 0; i < PhoneEntry::kPorts; ++i) {
+            PhoneEntry e;
+            QVERIFY(e.startOn(here));
+            QCOMPARE(e.port(), PhoneEntry::kPort + i);
+            e.stop();
+            QVERIFY(other[i].listen(here, PhoneEntry::kPort + i));
+        }
+        PhoneEntry e;
+        QVERIFY(e.startOn(here));
+        QVERIFY(e.port() > 0);
+    }
+
+    void knowsWhenThePhoneOpenedThePage()
+    {
+        PhoneEntry e;
+        QVERIFY(e.startOn(QHostAddress::LocalHost));
+        QSignalSpy spy(&e, &PhoneEntry::openedChanged);
+        get(e, "/wrong");
+        QVERIFY(!e.opened());
+        get(e, QUrl(e.url()).path());
+        QVERIFY(e.opened());
+        QCOMPARE(spy.count(), 1);
+        QVERIFY(e.startOn(QHostAddress::LocalHost));
+        QVERIFY(!e.opened());
     }
 
     void lanAddressIsPrivateAndNotLoopback()

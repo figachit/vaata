@@ -12,7 +12,7 @@
 
 class Database {
 public:
-    static constexpr int kVersion = 16;
+    static constexpr int kVersion = 17;
 
     bool open(const QString &path);
 

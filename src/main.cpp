@@ -32,7 +32,9 @@
 #include "core/PhoneEntry.h"
 #include "core/QrCode.h"
 #include "input/CecDevice.h"
+#include "input/FocusFollow.h"
 #include "input/GamepadSdl.h"
+#include "input/InputMapping.h"
 #include "input/KeyInjector.h"
 #include "input/TouchpadGlide.h"
 #include "player/TrailerResolver.h"
@@ -40,8 +42,7 @@
 
 int main(int argc, char *argv[])
 {
-    // Xwayland in Gaming Mode: Steam's overlay and focus expect X11 clients.
-    if (qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+    if (InputMapping::steamNeedsX11() && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "xcb");
     // Hardware decoding needs EGL on X11.
     if (qEnvironmentVariableIsEmpty("QT_XCB_GL_INTEGRATION"))
@@ -112,6 +113,7 @@ int main(int argc, char *argv[])
     Library library(&settings, dataDir, cacheDir);
     KeyInjector keys;
     TouchpadGlide touchpadGlide;
+    FocusFollow focusFollow;
     UiSounds sounds(&settings);
     GamepadSdl gamepad(&keys);
     CecDevice cec(&keys);
