@@ -15,7 +15,8 @@ import testapp
 # (name, distance, text size, window)
 SETUPS = [("deck-default", "close", "default", (1280, 800)), ("deck-largest", "close", "largest", (1280, 800)),
           ("deck-smaller", "close", "smaller", (1280, 800)), ("tv-default", "couch", "default", (1920, 1080)),
-          ("tv-largest", "couch", "largest", (1920, 1080))]
+          ("tv-largest", "couch", "largest", (1920, 1080)),
+          ("4k-largest", "couch", "largest", (3840, 2160))]
 # The hidden session doesn't have these services.
 NOT_OURS = ("host portal", "Screen saver inhibit failed")
 SECTIONS = 9

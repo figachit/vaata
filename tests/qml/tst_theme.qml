@@ -203,12 +203,39 @@ TestCase {
         compare(Theme.accentEntry("sky").k, "sky")
     }
 
-    function test_density_data() {
-        return [{ tag: "Deck", handheld: true, scale: 1.0, d: 0 }, { tag: "large handheld", handheld: true, scale: 1.5, d: 0 },
-                { tag: "720p TV", handheld: false, scale: 0.9, d: 1 }, { tag: "1080p TV", handheld: false, scale: 1.35, d: 1 },
-                { tag: "1440p", handheld: false, scale: 1.8, d: 2 }, { tag: "4K", handheld: false, scale: 2.7, d: 2 }]
+    function test_density() { compare(Theme.densityFor(true), 0); compare(Theme.densityFor(false), 1) }
+
+    function cleanup() { Theme.scale = 1; Theme.textScale = 1 }
+    function spaces() { return [2, 4, 8, 12, 14, 18, 24, 48].reduce((all, v) => all.concat(Theme.pad(v), Theme.gap(v), Theme.space(v)), []) }
+
+    function test_deckSpaceFollowsOnlyTheText_data() { return [{ tag: "smaller", text: 0.9 }, { tag: "default", text: 1 }, { tag: "largest", text: 1.2 }] }
+    function test_deckSpaceFollowsOnlyTheText(d) {
+        Theme.textScale = d.text
+        compare(Theme.pad(48), Theme.even(48 * (1 + 0.2 * (d.text - 1))))
+        compare(Theme.gap(48), Theme.even(48 * (1 + 0.6 * (d.text - 1))))
+        compare(Theme.space(48), Theme.even(48 * d.text))
     }
-    function test_density(data) { compare(Theme.densityFor(data.handheld, data.scale), data.d) }
+
+    function test_4kTvIsA1080pTvTwiceAsSharp_data() { return [{ tag: "default", text: 1.1 }, { tag: "largest", text: 1.3 }] }
+    function test_4kTvIsA1080pTvTwiceAsSharp(d) {
+        Theme.textScale = d.text
+        Theme.scale = 1.35
+        const hd = spaces()
+        Theme.scale = 2.7
+        spaces().forEach((v, i) => verify(Math.abs(v - 2 * hd[i]) <= 2, v + " is not twice " + hd[i]))
+    }
+
+    function test_theFocusRingClearsTheTitle_data() { return [0.6, 1, 1.35, 1.8, 2.7].map(s => ({ tag: "scale " + s, scale: s })) }
+    function test_theFocusRingClearsTheTitle(d) {
+        Theme.scale = d.scale
+        verify(Theme.pad(12) >= Theme.px(5) + Theme.px(3), Theme.pad(12) + " under a cover")
+    }
+
+    function test_smallWindowKeepsItsSpace() {
+        Theme.scale = 0.6
+        verify(spaces().every(v => v >= 2))
+        verify(Theme.controlH > Theme.lineBody)
+    }
 
     function test_tabNames_data() {
         return [

@@ -182,13 +182,13 @@ QtObject {
     // Large text reads too loose at Inter's default: -0.02 em from 22 px up.
     function displaySpacing(size) { return -0.02 * size }
 
-    // pad (inside a control) grows least, space (gutters) as much as the type. All whole, even pixels. `px()` only
-    // follows the screen.
-    readonly property real growth: scale * textScale
+    // All follow the screen fully. With the text size pad (inside a control) grows least, space (gutters) as much as
+    // the type, px() not at all. Whole, even pixels.
     function even(v) { return v <= 0 ? 0 : Math.max(2, 2 * Math.round(v / 2)) }
-    function pad(v) { return even(v * (1 + 0.2 * (growth - 1))) }
-    function gap(v) { return even(v * (1 + 0.6 * (growth - 1))) }
-    function space(v) { return even(v * (1 + (growth - 1))) }
+    function spaced(v, share) { return even(v * scale * (1 + share * (textScale - 1))) }
+    function pad(v) { return spaced(v, 0.2) }
+    function gap(v) { return spaced(v, 0.6) }
+    function space(v) { return spaced(v, 1) }
     readonly property int lineBody: even(fontBody * 1.25)
     readonly property int controlH: lineBody + 2 * pad(12)
     readonly property int tabH: lineBody + 2 * pad(10)
@@ -212,11 +212,11 @@ QtObject {
     readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)
     readonly property int ringRowWidth: highContrast ? even(px(2)) : 0
     property int density: 0
-    function densityFor(handheld, scale) { return handheld ? 0 : scale < 1.6 ? 1 : 2 }
-    readonly property int formRowMin: controlH + pad([8, 16, 24][density])
-    readonly property int formRowPad: pad([10, 14, 18][density])
-    readonly property int formRowSpacing: pad([2, 4, 4][density])
-    readonly property int navRowH: controlH + pad([2, 10, 16][density])
+    function densityFor(handheld) { return handheld ? 0 : 1 }
+    readonly property int formRowMin: controlH + pad([8, 16][density])
+    readonly property int formRowPad: pad([10, 14][density])
+    readonly property int formRowSpacing: pad([2, 4][density])
+    readonly property int navRowH: controlH + pad([2, 10][density])
     readonly property int anim: 90
     readonly property var dur: ({
         feedback: 90,

@@ -46,7 +46,7 @@ Window {
     readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && distance !== "couch")
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 0.05 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close", Theme.scale) }
+    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close") }
     Binding { target: Theme; property: "textScale"; value: displayInfo.textScaleFor(app.distance, settings.textSize) }
 
     // An unidentified video has no page worth opening: it plays.

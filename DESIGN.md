@@ -84,7 +84,7 @@ Inter, embedded. Use a role (`Label { role: "body" }`), never a size of your own
 
 ### Space
 
-Space grows with the text, in three steps:
+Space follows the screen size fully, as text does. With the text size setting it grows in three steps:
 
 | Function | For |
 |---|---|
@@ -226,6 +226,11 @@ Motion explains what happened. It never makes you wait. No parallax, no staggere
 ## Deliberate choices
 
 Calls the maintainer made. Don't change one without asking. A later call replaces the line.
+
+### Sizes
+
+- **A 4K TV looks like a 1080p TV**, only sharper. It never shows more.
+- **Space grows evenly with the screen**, with no extra room on a TV, for simplicity.
 
 ### Pictures
 
@@ -384,7 +389,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **A click selects the row**, and its control changes the value.
 - **Plain actions are plain rows** (on trial), except a folder's red trash button. Left past the first folder type
   reaches it.
-- **Rows are compact on the Deck** and roomier on bigger screens.
+- **Rows are compact on the Deck** and roomier on Desk and Couch, whatever the resolution.
 - **Named choices pop out in a list** under their pill, not in a dialog. It shows 6 rows and scrolls, but never for a
   single row more.
 - **Use defaults** shows only when something differs, and asks first.
