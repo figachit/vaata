@@ -117,10 +117,29 @@ Conventional Commit, because each one reaches `main`; the `guard` check enforces
 - Terminal: `gh workflow run release.yml --ref next`
 - Browser: **Actions** -> **release** -> **Run workflow** -> branch `next`
 
-The run tests on every configured system, calculates the version, then creates the tag
-and the GitHub release with its notes. No files are attached yet: build the Flatpak
-for a release with `scripts/build.sh <version>` (it writes `dist/`) and attach it by
-hand if needed.
+The run tests on every configured system, calculates the version, builds the Flatpak
+(`scripts/build.sh`, which also starts it once), signs it (`scripts/sign-release.sh`), creates
+the tag and the GitHub release with its notes and the file, then offers the version to
+installed copies through GitHub Pages. Once there is a stable version, an alpha is only a
+download.
+
+### Signing key
+
+Installed copies take updates only from the key they were installed with. **If it is lost, they
+can never update again**, so keep a backup outside GitHub. Made once, by the maintainer, in `bash`:
+
+```bash
+export GNUPGHOME=$(mktemp -d)
+gpg --batch --passphrase '' --quick-gen-key 'Vaata updates' ed25519 sign never
+gpg --export > packaging/updates.gpg                                        # commit this
+gpg --armor --export-secret-keys | gh secret set VAATA_SIGNING_KEY          # GitHub, for the releases
+(umask 077; gpg --armor --export-secret-keys > ~/vaata-signing-key.asc)     # move this to a safe place
+rm -rf "$GNUPGHOME"; unset GNUPGHOME
+```
+
+The address of the updates, `https://figachit.github.io/vaata/flatpak/`, is in every
+installed copy and must never change. A release replaces the whole site, so a website goes into
+the same `site/` folder in `release.yml`.
 
 ### If a release run fails
 

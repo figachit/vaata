@@ -45,6 +45,18 @@ gh api -X PUT "repos/$repo/actions/permissions/fork-pr-contributor-approval" --s
   echo "MANUAL STEP: Settings > Actions > General: require approval for all external contributors"
 gh api -X PUT "repos/$repo/private-vulnerability-reporting" --silent ||
   echo "MANUAL STEP: Settings > Code security: enable private vulnerability reporting"
+gh api -X POST "repos/$repo/pages" -f build_type=workflow --silent 2>/dev/null ||
+  gh api -X PUT "repos/$repo/pages" -f build_type=workflow --silent ||
+  echo "MANUAL STEP: Settings > Pages: set the source to GitHub Actions (needs a public repository)"
+# Only the default branch may publish otherwise.
+if gh api -X PUT "repos/$repo/environments/github-pages" --silent \
+  -F "deployment_branch_policy[protected_branches]=false" -F "deployment_branch_policy[custom_branch_policies]=true"; then
+  for branch in main next; do
+    gh api -X POST "repos/$repo/environments/github-pages/deployment-branch-policies" -f "name=$branch" --silent 2>/dev/null || true # there already
+  done
+else
+  echo "MANUAL STEP: Settings > Environments > github-pages: allow the branches main and next"
+fi
 gh label create run-full-tests -R "$repo" --force --color 0E8A16 \
   --description "Run the cross-platform test matrix"
 

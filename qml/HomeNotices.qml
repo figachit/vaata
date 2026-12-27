@@ -6,6 +6,15 @@ Item {
     property ListView featuredRow
     readonly property Item drive: drivePill
     readonly property Item keyNotice: keyPill
+    readonly property Item updateNotice: updatePill
+    readonly property bool hidingUpdate: updatePill.onClose
+    // Top to bottom; the focus walks through them.
+    readonly property var stops: [drivePill, keyPill, updatePill].filter(function(p) { return p.visible })
+    function step(from, dir) {
+        const at = stops.indexOf(from) + dir
+        const to = at < 0 ? page.searchBtn : at < stops.length ? stops[at] : featuredRow
+        to.forceActiveFocus()
+    }
     // The same on both sides, so the pills stay centred.
     readonly property real side: Theme.gutter + Theme.px(230)
     readonly property real maxWidth: Math.max(0, notices.page.width - 2 * side)
@@ -15,9 +24,9 @@ Item {
     y: notices.page.cornerY + Math.round((Theme.controlH - Theme.pillH) / 2) + rowsAbove * (Theme.pillH + gap)
     Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.slide); easing.type: Theme.enterEasing } }
     readonly property int gap: Theme.pad(8)
-    readonly property bool open: drivePill.activeFocus || keyPill.activeFocus
-    readonly property Item front: drivePill.visible ? drivePill : keyPill.visible ? keyPill : statusPill.visible ? statusPill : null
-    readonly property int count: (drivePill.visible ? 1 : 0) + (keyPill.visible ? 1 : 0) + (statusPill.visible ? 1 : 0)
+    readonly property bool open: drivePill.activeFocus || keyPill.activeFocus || updatePill.activeFocus
+    readonly property Item front: drivePill.visible ? drivePill : keyPill.visible ? keyPill : updatePill.visible ? updatePill : statusPill.visible ? statusPill : null
+    readonly property int count: (drivePill.visible ? 1 : 0) + (keyPill.visible ? 1 : 0) + (updatePill.visible ? 1 : 0) + (statusPill.visible ? 1 : 0)
     function slot(above) { return open ? above * (Theme.pillH + gap) : 0 }
     function shows(pill) { return open || pill === front }
     height: count === 0 ? 0 : open ? count * (Theme.pillH + gap) - gap : Theme.pillH
@@ -44,7 +53,7 @@ Item {
         visible: library.status !== "" || offline
         width: Math.min(statusText.implicitWidth + Theme.px(24), notices.maxWidth)
         x: Math.round((notices.maxWidth - width) / 2)
-        y: notices.slot((drivePill.visible ? 1 : 0) + (keyPill.visible ? 1 : 0))
+        y: notices.slot(notices.stops.length)
         z: statusPill === notices.front ? 1 : 0
         opacity: notices.shows(statusPill) ? 1 : 0
         Fade on opacity { duration: Theme.dur.change }
@@ -100,8 +109,87 @@ Item {
         }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) app.openSettings("tmdbKey") }
-        Keys.onDownPressed: notices.featuredRow.forceActiveFocus()
-        Keys.onUpPressed: (drivePill.visible ? drivePill : notices.page.searchBtn).forceActiveFocus()
+        Keys.onDownPressed: notices.step(keyPill, 1)
+        Keys.onUpPressed: notices.step(keyPill, -1)
+        Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
+    }
+    FocusScope {
+        id: updatePill
+        property bool onClose: false
+        onActiveFocusChanged: if (activeFocus) onClose = false
+        visible: updates.state === "available" && settings.hiddenUpdate !== updates.version
+        onVisibleChanged: if (!visible && activeFocus) notices.featuredRow.forceActiveFocus()
+        width: updateRow.width
+        x: Math.round((notices.maxWidth - width) / 2)
+        y: notices.slot(notices.stops.indexOf(updatePill))
+        z: updatePill === notices.front ? 1 : 0
+        opacity: notices.shows(updatePill) ? 1 : 0
+        Fade on opacity { duration: Theme.dur.change }
+        Behavior on y { NumberAnimation { duration: Theme.move(Theme.dur.slide); easing.type: Theme.enterEasing } }
+        height: Theme.pillH
+        function press() {
+            if (onClose) settings.hiddenUpdate = updates.version
+            else app.openSettings("updates")
+        }
+        component Half: Rectangle {
+            property bool lit: false
+            property bool hovering: false
+            height: updatePill.height
+            color: lit ? Theme.text : hovering ? Theme.surfaceHi : Theme.glass
+            Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
+        }
+        Row {
+            id: updateRow
+            spacing: Theme.pad(2)
+            Half {
+                width: Math.min(Math.ceil(updateText.implicitWidth) + Theme.px(28), notices.maxWidth - Theme.px(42))
+                topLeftRadius: height / 2
+                bottomLeftRadius: height / 2
+                lit: updatePill.activeFocus && !updatePill.onClose
+                hovering: updateMouse.hovering
+                Label {
+                    id: updateText
+                    role: "caption"
+                    anchors { left: parent.left; leftMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
+                    width: parent.width - Theme.px(28)
+                    elide: Text.ElideRight
+                    text: qsTr("Version %1 is available").arg(updates.version)
+                    color: parent.lit ? Theme.bg : Theme.text
+                }
+                TapArea {
+                    id: updateMouse
+                    anchors.fill: parent
+                    enabled: notices.shows(updatePill)
+                    onClicked: app.openSettings("updates")
+                }
+            }
+            Half {
+                width: Theme.px(40)
+                topRightRadius: height / 2
+                bottomRightRadius: height / 2
+                lit: updatePill.activeFocus && updatePill.onClose
+                hovering: hideMouse.hovering
+                Icon {
+                    anchors.centerIn: parent
+                    anchors.horizontalCenterOffset: -Theme.px(2)
+                    name: "close"
+                    size: Theme.px(14)
+                    color: parent.lit ? Theme.bg : Theme.text
+                }
+                TapArea {
+                    id: hideMouse
+                    anchors.fill: parent
+                    enabled: notices.shows(updatePill)
+                    onClicked: settings.hiddenUpdate = updates.version
+                }
+            }
+        }
+        Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) press() }
+        Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) press() }
+        Keys.onLeftPressed: onClose = false
+        Keys.onRightPressed: onClose = true
+        Keys.onDownPressed: notices.step(updatePill, 1)
+        Keys.onUpPressed: notices.step(updatePill, -1)
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
     FocusScope {
@@ -182,8 +270,8 @@ Item {
         }
         Keys.onReturnPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) dismiss() }
-        Keys.onDownPressed: (keyPill.visible ? keyPill : notices.featuredRow).forceActiveFocus()
-        Keys.onUpPressed: notices.page.searchBtn.forceActiveFocus()
+        Keys.onDownPressed: notices.step(drivePill, 1)
+        Keys.onUpPressed: notices.step(drivePill, -1)
         Keys.onEscapePressed: notices.featuredRow.forceActiveFocus()
     }
 }

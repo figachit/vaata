@@ -5,6 +5,7 @@
 #include <QFont>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QNetworkAccessManager>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -23,6 +24,7 @@
 #include "SingleInstance.h"
 #include "SteamArtwork.h"
 #include "UiSounds.h"
+#include "Updates.h"
 #include "core/AppSettings.h"
 #include "core/Backup.h"
 #include "core/DisplayInfo.h"
@@ -131,11 +133,15 @@ int main(int argc, char *argv[])
     QrCode qr;
     Backup backup(dataDir, cacheDir, QSettings().fileName());
     About about(&settings);
+    QNetworkAccessManager updatesNetwork;
+    Updates updates(&settings, qEnvironmentVariable("VAATA_UPDATE_URL", QStringLiteral(VAATA_UPDATE_URL)),
+                    app.applicationVersion(), &updatesNetwork);
 
     QQmlApplicationEngine engine;
     QQmlContext *ctx = engine.rootContext();
     ctx->setContextProperty("settings", &settings);
     ctx->setContextProperty("about", &about);
+    ctx->setContextProperty("updates", &updates);
     ctx->setContextProperty("displayInfo", &displayInfo);
     ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
     ctx->setContextProperty("startGallery", cli.isSet(gallery));
@@ -184,6 +190,8 @@ int main(int argc, char *argv[])
     });
 
     library.rescan();
+    if (settings.checkUpdates())
+        QTimer::singleShot(3000, &updates, &Updates::check);
     (void)QtConcurrent::run(&SteamArtwork::installForShortcut);
 
     if (cli.isSet(script))

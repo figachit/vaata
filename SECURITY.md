@@ -17,6 +17,7 @@ There is no account, no tracking and no server of our own.
 | `image.tmdb.org` | Covers, backdrops and other pictures are downloaded | Nothing more than the picture's address |
 | `api.opensubtitles.com` | You check your key, or search for or download subtitles | Your key, your account if you added one, the title, and a fingerprint of the file |
 | `www.youtube.com`, `player.vimeo.com` | You play a trailer (through yt-dlp) | The trailer's ID |
+| `figachit.github.io` | The app starts and looks for a new version (a switch in Settings, About), or you allow or install updates | Nothing more than the address |
 
 Subtitles and trailers are then downloaded from the addresses these services give. Like any web request, each one shows
 your IP address.

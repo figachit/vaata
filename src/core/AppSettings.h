@@ -77,6 +77,10 @@ class AppSettings : public QObject {
     KZ_SETTING(QString, backdropSize, BackdropSize, "library/backdropSize", QStringLiteral("w1280"))
     KZ_SETTING(QString, posterSize, PosterSize, "library/posterSize", QStringLiteral("w342"))
     KZ_SETTING(QString, sortOrder, SortOrder, "ui/sort", QStringLiteral("title"))
+    KZ_SETTING(bool, checkUpdates, CheckUpdates, "updates/check", true)
+    // What Flatpak was told: "" (not asked yet), "yes" or "no".
+    KZ_SETTING(QString, updatesAllowed, UpdatesAllowed, "updates/allowed", QString())
+    KZ_SETTING(QString, hiddenUpdate, HiddenUpdate, "updates/hidden", QString())
 
 public:
     explicit AppSettings(QObject *parent = nullptr);

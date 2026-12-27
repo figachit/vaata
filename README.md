@@ -18,10 +18,24 @@ Qt 6 / QML interface on **libmpv**, so every format mpv plays works, with VAAPI 
 ## Install
 
 The app is a per-user **Flatpak** (`io.github.figachit.Vaata`). It brings its own libraries and never touches the
-read-only SteamOS system. Any Linux device with **Flatpak**, **git** and internet can build it.
-To work on the code, see [Set up a development machine](#set-up-a-development-machine).
+read-only SteamOS system. It runs on any x86_64 Linux device with **Flatpak**.
 
-### Build on the device
+1. On the Steam Deck, switch to Desktop Mode (Steam button, Power, Switch to Desktop).
+2. Download the `.flatpak` file from the newest [release](https://github.com/figachit/vaata/releases).
+3. Open the file. Discover shows the app: press **Install**. The first time it also downloads the KDE runtime (about 1 GB).
+4. Start Vaata once in Desktop Mode, so setup can ask to allow updates. Then [add it to Steam](#add-to-steam--gaming-mode).
+
+Without Discover: `flatpak install --user ./vaata-*.flatpak`.
+
+### Updates
+
+The app tells you on Home when there is a new version. Press **Update** in Settings, About, then close the app and open it again.
+Discover and `flatpak update` work too.
+
+### Build it yourself
+
+Needs **Flatpak**, **git** and internet. A copy you build doesn't look for updates.
+To work on the code, see [Set up a development machine](#set-up-a-development-machine).
 
 ```sh
 git clone https://github.com/figachit/vaata.git

@@ -27,7 +27,8 @@ manifest=io.github.figachit.Vaata.yml
 if [ -n "$version" ]; then
     # Next to the original: the app's source path (.) is relative to it.
     manifest=.flatpak-version.yml
-    awk -v v="$version" '{ print } /- -DCMAKE_BUILD_TYPE=RelWithDebInfo/ { sub(/-.*/, ""); print $0 "- -DVAATA_VERSION_STRING=" v }' \
+    awk -v v="$version" -v u="${VAATA_UPDATE_URL:-}" '{ print } /- -DCMAKE_BUILD_TYPE=RelWithDebInfo/ { sub(/-.*/, "")
+        print $0 "- -DVAATA_VERSION_STRING=" v; if (u) print $0 "- -DVAATA_UPDATE_URL=" u }' \
         io.github.figachit.Vaata.yml > "$manifest"
     grep -q "DVAATA_VERSION_STRING=$version" "$manifest" || { echo "Could not add the version to the manifest" >&2; exit 1; }
 fi
