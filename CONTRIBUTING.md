@@ -105,6 +105,8 @@ breaking change since the last release.
 | Everything on `next` shipped as stable | PR `next` -> `main` titled `chore: release X.Y.Z`, **merge commit** | stable `X.Y.Z` |
 | An urgent fix without the unreleased work | `hotfix/<topic>` from `main`, PR to `main` with a `fix:` title, **merge commit** | stable patch |
 
+Before a stable release, go through the [checks on a Steam Deck](docs/deck-checklist.md).
+
 To delay a stable release, leave the release PR open. After every stable release
 or hotfix, do the [back-merge](#back-merge). Hotfixes work only after 1.0.0
 exists; until then everything goes to `next`. Every commit in a hotfix must be a

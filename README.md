@@ -103,7 +103,7 @@ To move to another device, or to be safe, use Settings, Backup: one file with yo
 - A `.flatpak` bundle runs only on the CPU architecture it was built on (x86_64 for the Deck).
 - Library folders must exist on the device. Titles on an unplugged drive are hidden, not deleted, and come back with
   the drive.
-- Controller, HDMI-CEC and playback behavior is checked by hand on the Deck. The automated tests cover the core
+- Controller, HDMI-CEC and playback behavior is checked by hand on the Deck (`docs/deck-checklist.md`). The automated tests cover the core
   logic, the input mappings and the QML helpers.
 
 ## Contributing
