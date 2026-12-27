@@ -5,7 +5,6 @@
 
 #include "core/DiscInfo.h"
 
-// What a DVD or Blu-ray kept as files is called, and which of its files are the film.
 class TstDiscInfo : public QObject {
     Q_OBJECT
 
@@ -50,7 +49,7 @@ private slots:
         QCOMPARE(DiscInfo::title(write(tmp, "DISC1.iso", image)), QStringLiteral("CASINO"));
         QCOMPARE(DiscInfo::title(write(tmp, "short.iso", "CD001")), QString());
         QCOMPARE(DiscInfo::title(write(tmp, "zeros.iso", QByteArray(17 * 2048, '\0'))), QString());
-        QCOMPARE(DiscInfo::title(write(tmp, "film.mkv", image)), QString()); // only images are read
+        QCOMPARE(DiscInfo::title(write(tmp, "film.mkv", image)), QString());
         QCOMPARE(DiscInfo::title(tmp.filePath("missing.iso")), QString());
     }
 
@@ -68,8 +67,8 @@ private slots:
     void looseDvd()
     {
         QVERIFY(DiscInfo::isLooseDvd({"VIDEO_TS.VOB", "VTS_01_0.VOB", "VTS_01_1.VOB", "vts_01_2.vob"}));
-        QVERIFY(!DiscInfo::isLooseDvd({"VTS_01_1.VOB", "Holiday.mkv"})); // its folder is not only the disc's
-        QVERIFY(!DiscInfo::isLooseDvd({"VIDEO_TS.VOB", "VTS_01_0.VOB"})); // menus only
+        QVERIFY(!DiscInfo::isLooseDvd({"VTS_01_1.VOB", "Holiday.mkv"}));
+        QVERIFY(!DiscInfo::isLooseDvd({"VIDEO_TS.VOB", "VTS_01_0.VOB"}));
         QVERIFY(!DiscInfo::isLooseDvd({}));
     }
 

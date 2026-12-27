@@ -7,7 +7,6 @@
 
 #include "core/AppSettings.h"
 
-// When the first-run setup opens: only on an install that has no folder, no TMDB key and has not finished it before.
 class TstSetup : public QObject {
     Q_OBJECT
 
@@ -20,14 +19,13 @@ private slots:
     }
     void cleanup() { qunsetenv("VAATA_TMDB_KEY"); }
 
-    // The file holds a password and keys.
     void onlyTheOwnerReadsTheSettings()
     {
         const QString file = QSettings().fileName();
         const auto others = QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther;
         for (const bool there : {false, true}) {
             QFile::remove(file);
-            if (there) { // as versions before this left it
+            if (there) {
                 QFile f(file);
                 QVERIFY(f.open(QIODevice::WriteOnly));
                 QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther));
@@ -35,7 +33,7 @@ private slots:
             AppSettings s;
             QVERIFY(!(QFile::permissions(file) & others));
             s.setOsPassword("pass");
-            QSettings().sync(); // the file is written again
+            QSettings().sync();
             QFile f(file);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QVERIFY(f.readAll().contains("pass"));
@@ -43,7 +41,30 @@ private slots:
         }
     }
 
-    // A setting that looks like a secret by its name must be listed as one, or it would show in a problem report.
+    void foldersAreChangedAndRemoved()
+    {
+        AppSettings s;
+        QVERIFY(s.addRoot("/m/a/", "auto"));
+        QVERIFY(!s.addRoot("/m/a", "movies"));
+        QVERIFY(s.addRoot("/m/b", "auto"));
+        const auto folders = [&s]() {
+            QStringList out;
+            const QVariantList roots = s.roots();
+            for (const QVariant &v : roots)
+                out << v.toMap().value("path").toString() + ' ' + v.toMap().value("kind").toString();
+            return out;
+        };
+        s.setRootKind(1, "shows");
+        QCOMPARE(folders(), (QStringList{"/m/a auto", "/m/b shows"}));
+        for (const int outside : {-1, 2}) {
+            s.setRootKind(outside, "movies");
+            s.removeRoot(outside);
+        }
+        QCOMPARE(folders(), (QStringList{"/m/a auto", "/m/b shows"}));
+        s.removeRoot(1);
+        QCOMPARE(folders(), QStringList{"/m/a auto"});
+    }
+
     void everySecretIsListed()
     {
         static const QRegularExpression secret(QStringLiteral("(Key|User|Password|Token|Secret)$"));
@@ -67,7 +88,7 @@ private slots:
         AppSettings s;
         QVERIFY(!s.setupDone());
         QVERIFY(s.shouldRunSetup());
-        QVERIFY(!s.setupDone()); // asking does not finish it
+        QVERIFY(!s.setupDone());
     }
 
     void existingFolderSettlesDone()
@@ -93,7 +114,6 @@ private slots:
         QVERIFY(!s.shouldRunSetup());
     }
 
-    // Grid options saved with one genre or decade (before they took several) read back as lists.
     void oldSingleFilterBecomesAList()
     {
         AppSettings s;

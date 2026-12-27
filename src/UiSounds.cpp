@@ -10,22 +10,19 @@
 
 namespace {
 
-// Which cue wins when one press raises several: the more it tells, the
-// higher. Unknown cues rank lowest.
 int rank(const QString &cue)
 {
-    static const QStringList order{"edge", "move", "activate", "type", "adjust", "hold", "choose", "switch",
-                                   // Opening or closing outranks the press that did it: one sound, not two.
-                                   "page-close", "menu-close", "page-open", "menu-open", "info", "connect", "toggle-off",
-                                   "toggle-on", "remove", "disconnect", "success", "warning", "error"};
+    static const QStringList order{"edge",       "move",       "activate",   "type",       "adjust",    "hold",    "choose",
+                                   "switch",     "page-close", "menu-close", "page-open",  "menu-open", "info",    "connect",
+                                   "toggle-off", "toggle-on",  "remove",     "disconnect", "success",   "warning", "error"};
     return int(order.indexOf(cue));
 }
 
-constexpr int kGatherMs = 40; // cues from one press arrive within a frame or two
-constexpr int kInputWindowMs = 400; // how long after input a cue still answers it
-constexpr int kRepeatGapMs = 45; // held d-pad: at most one tick per this gap
-constexpr int kQuietAfterInputMs = 1500; // a toast this soon after a press is that press's
-constexpr float kVolume = 0.45f; // under the film's level, never startling
+constexpr int kGatherMs = 40;
+constexpr int kInputWindowMs = 400;
+constexpr int kRepeatGapMs = 45;
+constexpr int kQuietAfterInputMs = 1500;
+constexpr float kVolume = 0.45f;
 
 } // namespace
 
@@ -38,7 +35,7 @@ UiSounds::UiSounds(AppSettings *settings, QObject *parent)
     m_gather.setSingleShot(true);
     m_gather.setInterval(kGatherMs);
     connect(&m_gather, &QTimer::timeout, this, &UiSounds::flush);
-    // Loaded up front: a sound decoded on first use would come late.
+    // A sound decoded on first use would come late.
     for (const QFileInfo &f : QDir(m_dir).entryInfoList({"*.wav"}, QDir::Files))
         effect(f.completeBaseName());
 }
@@ -57,8 +54,7 @@ void UiSounds::play(const QString &cue)
 
 void UiSounds::notify(const QString &cue)
 {
-    // A toast that confirms what was just pressed adds nothing to that
-    // press's own sound; only one that comes by itself is heard.
+    // A toast right after a press belongs to it, and that press has its own sound.
     if (cue == QLatin1String("info") && m_clock.elapsed() - m_lastInput <= kQuietAfterInputMs)
         return;
     queue(cue);
@@ -86,7 +82,7 @@ void UiSounds::flush()
 {
     const QString cue = std::exchange(m_pending, QString());
     const qint64 now = m_clock.elapsed();
-    // A held d-pad repeats fast; a tick per repeat would buzz.
+    // A tick per repeat would buzz.
     if (cue == m_lastCue && now - m_lastPlayed < kRepeatGapMs)
         return;
     if (QSoundEffect *e = effect(cue)) {

@@ -1,4 +1,3 @@
-// Scans the library folders into the database, and background work on files: hashes and stills.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -29,7 +28,6 @@
 
 using namespace LibraryInternal;
 
-// --- Scanning ---
 void Library::rescan()
 {
     if (m_scanning) {
@@ -40,7 +38,7 @@ void Library::rescan()
     emit scanningChanged();
     setStatus(tr("Looking for new titles…"));
     const QList<LibraryRoot> roots = m_settings->libraryRoots();
-    // A new file of a known size may be a moved or renamed file: hash it so applyScan() can tell.
+    // May be a moved file: the hash tells.
     QSet<QString> knownPaths;
     QSet<qint64> knownSizes;
     {
@@ -60,7 +58,6 @@ void Library::rescan()
     }));
 }
 
-// What a scan works with: known rows, and what it changed so far.
 struct ScanState {
     struct Known {
         int id;
@@ -69,37 +66,35 @@ struct ScanState {
         QString hash;
         int showId;
         bool missing;
-        // Skips rows that would not change.
         QString kind;
         int season, episode, episodeEnd;
         QString guessTitle;
         int guessYear;
         bool locked;
-        QString kindLock; // "movie" or "episode": set by convertToMovies / convertToShow
+        QString kindLock;
         int part;
     };
     QHash<QString, Known> known;
-    QHash<QString, int> showIds; // show key -> id
-    // Known files this scan did not find, by size: a new file may be one moved or renamed, and keeps its watch state and metadata.
+    QHash<QString, int> showIds;
+    // A new file may be one of these, moved.
     QHash<qint64, QList<QString>> gone;
-    // Titles arriving after the first scan are new until focused. The first scan's titles are not.
+    // The first scan's titles are not new.
     qint64 newSince = 0;
 
     QSet<QString> seen;
     QSet<int> showsWithNew;
     QHash<int, qint64> showAdded;
     QSet<int> newShows;
-    QSet<int> moved; // item ids that followed their file
-    QHash<int, int> movedFromShow; // item id -> show it belonged to
+    QSet<int> moved;
+    QHash<int, int> movedFromShow;
     int added = 0;
-    QList<int> returnedMovies; // item ids
+    QList<int> returnedMovies;
     QSet<int> returnedShows;
     QString returnedFrom;
-    QList<int> goneMovies; // item ids
+    QList<int> goneMovies;
     QSet<int> goneShows;
     QString goneFrom;
 
-    // The known path a new file was moved from: same size and same content hash, or name when there is no hash yet.
     QString movedFrom(const ScanEntry &e)
     {
         const auto it = gone.find(e.size);
@@ -128,7 +123,6 @@ void Library::applyScan(const QList<ScanEntry> &entries)
             applyScanEntry(st, found);
     for (auto it = st.showAdded.cbegin(); it != st.showAdded.cend(); ++it)
         m_db.write("UPDATE shows SET added_at=? WHERE id=? AND added_at<?", {it.value(), it.key(), it.value()});
-    // New episodes make the show new again.
     if (st.newSince > 0)
         for (const int id : std::as_const(st.showsWithNew))
             m_db.write("UPDATE shows SET new_since=? WHERE id=?", {st.newSince, id});
@@ -164,7 +158,6 @@ void Library::loadScanState(ScanState &st, const QList<ScanEntry> &entries)
     st.newSince = st.known.isEmpty() ? 0 : QDateTime::currentSecsSinceEpoch();
 }
 
-// A user's conversion sticks: a movie from a show's file, or an episode in the show it was put in. The show keeps its key, so applyScanEntry finds it.
 void Library::keepUserKind(ScanEntry &e, const ScanState &st)
 {
     const auto k = st.known.constFind(e.path);
@@ -231,7 +224,6 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
         ++st.added;
         return;
     }
-    // Back after its drive was away: counted once (a show for all its episodes), and the drive noted.
     if (it->missing && !st.moved.contains(it->id)) {
         if (kind == QLatin1String("movie"))
             st.returnedMovies.append(it->id);
@@ -239,12 +231,10 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
             st.returnedShows.insert(showId);
         st.returnedFrom = driveName(e.path);
     }
-    // Unchanged files keep their row.
     const bool same = !it->missing && !st.moved.contains(it->id) && it->kind == kind && it->showId == showId
         && it->season == e.season && it->episode == e.episode && it->episodeEnd == e.episodeEnd && it->size == e.size
         && it->mtime == e.mtime && it->part == e.part && (it->locked || (it->guessTitle == e.title && it->guessYear == e.year));
-    // A file changed in place (new size or time) lets its content hash go: the old one would hide a later move.
-    // hashNext() makes a new one.
+    // The old hash would hide a later move.
     if (!same)
         m_db.write("UPDATE items SET missing=0, kind=?, show_id=?, season=?, episode=?, episode_end=?, "
                    "fhash=CASE WHEN size=? AND mtime=? THEN fhash ELSE NULL END, "
@@ -253,30 +243,26 @@ void Library::applyScanEntry(ScanState &st, const ScanEntry &found)
                    "guess_year=CASE WHEN locked=1 THEN guess_year ELSE ? END WHERE id=?",
                    {kind, showId, e.season, e.episode, e.episodeEnd, e.size, e.mtime, e.size, e.mtime, e.size, e.mtime, e.part,
                     e.title, e.year, it->id});
-    // Read as an episode before and a movie now, or the other way round: what was found for it doesn't apply.
     if (it->kind != kind && !it->locked)
         m_db.write(QLatin1String(kResetMovieSql) + "WHERE id=?", {it->id});
-    // Its number is read differently now: the old number's title and picture are another episode's.
     else if (showId && it->showId && !it->locked && (it->season != e.season || it->episode != e.episode))
         m_db.write(QLatin1String(kResetEpisodesSql) + "WHERE id=?", {it->id});
-    // The name of a loose episode's show is read differently now: keepMovedShows() keeps the show's match and choices.
     if (showId && it->showId && showId != it->showId)
         st.movedFromShow.insert(it->id, it->showId);
-    // Another file in its place: its intro and credits are looked for again.
     if (it->size != e.size || it->mtime != e.mtime)
         m_db.writeQuiet("UPDATE items SET intro_start=-1, intro_end=-1, credits_start=-1, credits_end=-1, intro_votes=-1, "
                         "credits_votes=-1, segments_checked=0 "
                         "WHERE id=?",
                         {it->id});
-    // A clip too short for its film that has grown (a download) or been renamed is looked up again.
+    // It may have grown (a download).
     if (it->size != e.size || it->mtime != e.mtime || it->guessTitle != e.title || it->guessYear != e.year)
         m_db.write("UPDATE items SET meta_state=0, length_check=0 WHERE id=? AND length_check=2 AND locked=0", {it->id});
 }
 
-// Not seen in this scan means missing, and the watch state stays. Titles of a drive that went away are counted.
+// Missing, never deleted: the watch state stays.
 void Library::markMissing(ScanState &st)
 {
-    QHash<QString, bool> rootThere; // one check per drive, not per file
+    QHash<QString, bool> rootThere;
     for (auto it = st.known.cbegin(); it != st.known.cend(); ++it) {
         if (it->missing || st.seen.contains(it.key()) || st.moved.contains(it->id))
             continue;
@@ -295,7 +281,7 @@ void Library::markMissing(ScanState &st)
     }
 }
 
-// A moved or renamed show folder: the new show holds only episodes from one old show, which has nothing left on disk. The old show keeps its favorite, hidden, category, artwork and match.
+// A moved show folder keeps its match and choices.
 void Library::keepMovedShows(const ScanState &st)
 {
     for (int newId : std::as_const(st.newShows)) {
@@ -312,7 +298,7 @@ void Library::keepMovedShows(const ScanState &st)
         if (!allMoved || oldId == 0
             || m_db.scalar("SELECT COUNT(*) FROM items WHERE show_id=? AND missing=0", {oldId}).toInt() > 0)
             continue;
-        // Not a show but the "TV Shows" folder itself, taken for one by an earlier version: what was found for it is wrong.
+        // An earlier version took the "TV Shows" folder itself for a show.
         const QVariantMap old = showRow(oldId);
         if (!old.value("locked").toBool()
             && !FilenameParser::kindOfFolder(QFileInfo(old.value("dir").toString()).fileName()).isEmpty()) {
@@ -327,7 +313,6 @@ void Library::keepMovedShows(const ScanState &st)
     }
 }
 
-// Saved: report what changed, then start the work that follows a scan.
 void Library::finishScan(const ScanState &st)
 {
     setStatus(st.added == 0 ? QString() : st.added == 1 ? tr("Added 1 new title") : tr("Added %1 new titles").arg(st.added));
@@ -345,7 +330,6 @@ void Library::finishScan(const ScanState &st)
     resizeBackdrops();
     fetchExtras();
 
-    // Titles unmatched before get another try: the matching rules improved.
     constexpr int kMatcherVersion = 5;
     if (m_settings->matcherVersion() < kMatcherVersion && m_tmdb.isConfigured()) {
         m_settings->setMatcherVersion(kMatcherVersion);
@@ -353,7 +337,6 @@ void Library::finishScan(const ScanState &st)
     }
 }
 
-// Hashes for files known before hashes existed, a batch at a time in the background, so they survive a move.
 void Library::hashNext()
 {
     if (m_hashing || m_playing)
@@ -373,7 +356,7 @@ void Library::hashNext()
         const bool saved = m_db.commit();
         watcher->deleteLater();
         m_hashing = false;
-        // A failed save stops here: the next batch would fail the same way.
+        // The next batch would fail the same way.
         if (saved)
             QTimer::singleShot(200, this, &Library::hashNext);
     });
@@ -385,7 +368,6 @@ void Library::hashNext()
     }));
 }
 
-// A title on screen needs a picture: its frame goes first.
 void Library::requestFrame(int itemId)
 {
     if (itemId <= 0 || itemId == m_frameId || m_frameWanted.contains(itemId))
@@ -394,9 +376,7 @@ void Library::requestFrame(int itemId)
     nextFrame();
 }
 
-// Takes a still for the next title the screen asked about (requestFrame): an episode without a still, a part of a film, a
-// film with no picture. Only those: a library's worth of frames nobody may look at is minutes of decoding. Waits while a
-// video plays.
+// Only on request: a whole library is minutes of decoding.
 void Library::nextFrame()
 {
     if (m_frameId != 0 || m_playing)
@@ -412,10 +392,8 @@ void Library::nextFrame()
     m_frameFile = m_framesDir + QStringLiteral("/%1.jpg").arg(m_frameId);
     const QString out = m_frameFile;
     const quint32 seed = qHash(path);
-    m_frameWatcher.setFuture(QtConcurrent::run(&m_framePool, [path, out, seed]() {
-        // Large enough for a backdrop.
-        return FrameGrabber::grab(path, out, seed, 960);
-    }));
+    m_frameWatcher.setFuture(
+        QtConcurrent::run(&m_framePool, [path, out, seed]() { return FrameGrabber::grab(path, out, seed, 960); }));
 }
 
 QString Library::chapterThumb(const QString &videoPath, double seconds)

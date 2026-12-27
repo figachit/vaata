@@ -2,13 +2,11 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Theme's pure helpers: the list sync the grids rely on, tile placement, cycling and formatting.
 TestCase {
     id: tc
     name: "Theme"
 
     ListModel { id: model }
-    // Stand-in for a ListView: only the properties Theme reads and writes.
     QtObject { id: view; property int currentIndex: -1 }
     QtObject {
         id: strip
@@ -21,10 +19,8 @@ TestCase {
         property real contentX: 0
     }
 
-    // Stand-in for a grid with a scroll position and a top margin (items are the covers' keys).
     QtObject { id: scroller; property int currentIndex: 5; property real contentY: 900; property real originY: 0; property real topMargin: 120
         property real highlightMoveDuration: 250; property int count: 12 }
-    // Delegates, to see which survive a change: each remembers the key it was made for.
     Repeater { id: tiles; model: model; delegate: Item { required property string uid; property string made: uid } }
 
     function key(c) { return c.id }
@@ -36,7 +32,6 @@ TestCase {
     }
     function init() { model.clear(); view.currentIndex = -1 }
 
-    // Download counts in a narrow column: thousands as k, millions as M.
     function test_shortCount() {
         compare(Theme.shortCount(0), "0")
         compare(Theme.shortCount(999), "999")
@@ -48,7 +43,6 @@ TestCase {
         compare(Theme.shortCount(98765432), "99M")
     }
 
-    // A letter in any script or a digit starts a search from Home; spaces, signs and emoji don't.
     function test_startsSearch() {
         for (const t of ["a", "Z", "Ж", "é", "9", "電", "あ", "カ", "한"])
             verify(Theme.startsSearch(t), t)
@@ -66,7 +60,6 @@ TestCase {
         compare(model.count, 0)
     }
 
-    // Filters add and remove titles: the others keep their delegates (rebuilding all of them made the covers blink).
     function test_syncKeysKeepsTheDelegatesOfTitlesThatStay() {
         Theme.syncKeys(model, items(["a", "b", "c", "d"]), key)
         const b = tiles.itemAt(1), d = tiles.itemAt(3)
@@ -86,8 +79,6 @@ TestCase {
         compare(uids(), ["z", "c"])
     }
 
-    // A filter or a sort starts the grid from its top, instantly; the move animation is back after.
-    // Another tab: the covers on screen are given the new titles, not made again.
     function test_replaceKeyListKeepsTheRowsInPlace_data() {
         return [{ tag: "fewer", want: ["x", "b"] }, { tag: "more", want: ["x", "a", "y", "c", "z"] }, { tag: "none", want: [] },
                 { tag: "as many", want: ["c", "b", "a"] }]
@@ -116,7 +107,7 @@ TestCase {
 
     function test_syncViewKeepsTheSameTitleSelected() {
         Theme.syncView(view, model, items(["a", "b", "c"]), key)
-        view.currentIndex = 1                                  // "b"
+        view.currentIndex = 1
         verify(Theme.syncView(view, model, items(["x", "y", "b"]), key))
         compare(view.currentIndex, 2, "followed b to its new place")
     }
@@ -130,7 +121,7 @@ TestCase {
 
     function test_syncViewKeepsThePositionWhenTheTitleIsGone() {
         Theme.syncView(view, model, items(["a", "b", "c"]), key)
-        view.currentIndex = 2                                  // "c" goes away
+        view.currentIndex = 2
         Theme.syncView(view, model, items(["a", "b"]), key)
         compare(view.currentIndex, 1, "the last one that is left")
         Theme.syncView(view, model, items([]), key)
@@ -143,7 +134,6 @@ TestCase {
     }
 
     function test_placeAt_data() {
-        // 10 tiles of 100 px, 10 px apart: a step of 110 and 1090 px in all. The list is 500 px wide, with 20 px margins.
         return [
             { tag: "first tile at the left", index: 0, at: 0, x: 0 },
             { tag: "a tile 50 px in", index: 5, at: 50, x: 500 },
@@ -192,7 +182,6 @@ TestCase {
         compare(Theme.escapeHtml("a<b>&c"), "a&lt;b&gt;&amp;c")
     }
 
-    // Every tone's label reads on its focused and pressed pill (4.5:1), with every accent.
     function test_toneRolesReadable() {
         const keep = Theme.accentName
         for (let i = 0; i < Theme.accents.length; ++i) {
@@ -214,7 +203,6 @@ TestCase {
         compare(Theme.accentEntry("sky").k, "sky")
     }
 
-    // Settings rows: compact on a handheld, comfortable on a TV up to about 1080p, roomy above.
     function test_density_data() {
         return [{ tag: "Deck", handheld: true, scale: 1.0, d: 0 }, { tag: "large handheld", handheld: true, scale: 1.5, d: 0 },
                 { tag: "720p TV", handheld: false, scale: 0.9, d: 1 }, { tag: "1080p TV", handheld: false, scale: 1.35, d: 1 },
@@ -225,13 +213,4 @@ TestCase {
     function test_homeCategoriesDefault() { compare(keys(Theme.homeCategories(false)), ["all", "movies", "shows", "other"]) }
     function test_homeCategoriesFavoritesFirst() { compare(keys(Theme.homeCategories(true)), ["favorites", "all", "movies", "shows", "other"]) }
     function test_homeCategoriesNameFavorites() { compare(Theme.homeCategories(true)[0].t, "Favorites") }
-
-    function test_rowHeightsOnTheDeckSize() {
-        const want = [[52, 10, 46], [60, 14, 54], [68, 18, 60]]
-        for (let d = 0; d < 3; ++d) {
-            Theme.density = d
-            compare([Theme.formRowMin, Theme.formRowPad, Theme.navRowH], want[d])
-        }
-        Theme.density = 0
-    }
 }

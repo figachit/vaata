@@ -1,13 +1,11 @@
 import QtQuick
 
-// The volume level over the volume button while it has focus (or the mouse
-// is on it): ▲▼ change it, a click or drag on the bar sets it.
 Rectangle {
     id: volumePop
-    property var overlay        // the Osd: volume, muted, volumeStep(), volumeSet()
-    property Button button          // the volume button it belongs to
+    property var overlay
+    property Button button
     readonly property bool shown: volumePop.button.activeFocus || volumePop.button.hoverLook || volMouse.containsMouse || hoverGap.running
-    // The pointer crossing the gap from the button up to the popup: it stays a moment, so it can be reached.
+    // Stays a moment, so the pointer can cross the gap.
     Timer { id: hoverGap; interval: 300 }
     Connections { target: volumePop.button; function onHoveredChanged() { if (!volumePop.button.hoverLook) hoverGap.restart() } }
     anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.top; bottomMargin: Theme.pad(10) }
@@ -32,7 +30,6 @@ Rectangle {
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
-    // The level: muted shows the track empty, the set level kept faint.
     Rectangle {
         id: volTrack
         anchors { top: volText.bottom; topMargin: Theme.pad(8); bottom: parent.bottom; bottomMargin: Theme.pad(16)
@@ -48,7 +45,6 @@ Rectangle {
             Behavior on height { NumberAnimation { duration: Theme.dur.exitQuick } }
         }
     }
-    // Mouse: click or drag along the bar to set it.
     MouseArea {
         id: volMouse
         anchors.fill: parent

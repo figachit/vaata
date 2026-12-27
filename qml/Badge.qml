@@ -1,6 +1,5 @@
 import QtQuick
 
-// A badge on a tile. One size and shape (22 px pill, 12 px semi-bold, even-width digits). Kinds: "current" (accent: in use), "new" (amber: arrived since last looked; the word says which), "favorite" (red circle, white heart), "neutral" (dark with a hairline, white text: information). Placement: state at the top right, with the heart in the corner; facts at the bottom right; never the top left. `shown` pops it in and fades it out.
 Rectangle {
     id: root
     property string kind: "neutral"
@@ -33,7 +32,7 @@ Rectangle {
         font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
-    // 14 in 22 keeps the heart on whole pixels. Centred by its box: measured, its ink is then centred in the circle too. Only a shown favourite makes its heart; every cover has a hidden one.
+    // 14 in 22 keeps the heart on whole pixels.
     Loader {
         active: root.isFavorite && root.visible
         x: Math.round((parent.width - width) / 2)

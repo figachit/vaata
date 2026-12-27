@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Menu: opens under its anchor with the first item current, ▲ ▼ move (stopping at the ends), A, Enter or Space (once,
-// on release) pick and close, B or Escape close; either way the focus goes back to what opened it.
 TestCase {
     id: tc
     name: "Menu"
@@ -105,7 +103,6 @@ TestCase {
         verify(Qt.colorEqual(menu.itemAt(2).textColor, Theme.danger))
     }
 
-    // A click on another control closes the menu and leaves the focus there: the person chose to go elsewhere.
     function test_aClickElsewhereKeepsTheFocusThere() {
         openMenu()
         mouseClick(other)
@@ -114,7 +111,6 @@ TestCase {
         verify(!opener.activeFocus)
         compare(picks.count, 0)
     }
-    // The width follows the items: a shorter list makes a narrower menu.
     function test_theWidthFollowsTheItems() {
         const m = createTemporaryObject(changingComp, tc)
         m.open(null)

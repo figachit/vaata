@@ -9,25 +9,22 @@
 
 namespace {
 
-// A pixel of rounding is not a fault.
 constexpr qreal kSlack = 1.5;
-// Two texts have to overlap by this much each way: line boxes have air around the letters.
+// Line boxes have air around the letters.
 constexpr qreal kOverlap = 4;
-// Texts are compared when they meet within this many parents: farther apart, one is a layer over the other (a menu or a
-// dialog over a page).
+// Farther apart, one is a layer over the other (a menu over a page).
 constexpr int kNearby = 5;
-// A wrapped text is squeezed when it takes this many lines, or is cut, in a column narrower than this many letter heights.
 constexpr int kSqueezedLines = 4;
 constexpr qreal kSqueezedEms = 8;
 
 struct DrawnText {
     const QQuickItem *item;
-    QRectF glyphs; // in root's coordinates, clipped to what shows
+    QRectF glyphs;
 };
 
 struct Context {
-    QRectF clip; // what can show, in root's coordinates
-    const QQuickItem *control = nullptr; // the button, row or switch around the item
+    QRectF clip;
+    const QQuickItem *control = nullptr;
     bool scrollsSideways = false;
 };
 
@@ -40,7 +37,6 @@ QString nameOf(const QQuickItem *item)
     return item->objectName().isEmpty() ? name : name + QLatin1Char('#') + item->objectName();
 }
 
-// "Row > Button > Label "Play"": the nearest parents that are components of the app, then the text.
 QString where(const QQuickItem *item)
 {
     QStringList parts;
@@ -51,7 +47,6 @@ QString where(const QQuickItem *item)
     return parts.join(QLatin1String(" > "));
 }
 
-// The letters' own rectangle in the item, by the text's alignment.
 QRectF glyphRect(const QQuickItem *t)
 {
     const qreal w = t->property("contentWidth").toReal(), h = t->property("contentHeight").toReal();
@@ -64,7 +59,6 @@ QRectF glyphRect(const QQuickItem *t)
     return {left + x, top + y, w, h};
 }
 
-// How many parents up from each the two items first meet (the larger of the two counts).
 int distance(const QQuickItem *a, const QQuickItem *b)
 {
     int up = 0;
@@ -92,7 +86,7 @@ struct Audit {
 
     void text(const QQuickItem *t, const Context &in)
     {
-        const bool wraps = t->property("wrapMode").toInt() != 0; // Text.NoWrap
+        const bool wraps = t->property("wrapMode").toInt() != 0;
         const bool elides = t->property("elide").toInt() != Qt::ElideNone;
         const QRectF glyphs = glyphRect(t);
         const qreal room = t->width() - t->property("leftPadding").toReal() - t->property("rightPadding").toReal();
@@ -113,7 +107,7 @@ struct Audit {
             say(QStringLiteral("text cut off at the side"), t);
         if (in.control) {
             const QRectF box = in.control->mapRectToItem(root, QRectF(0, 0, in.control->width(), in.control->height()));
-            // On the control's own line: a caption under a round button may be wider than it.
+            // A caption under a round button may be wider than it.
             if (box.top() <= drawn.center().y() && drawn.center().y() <= box.bottom()
                 && (drawn.left() < box.left() - kSlack || drawn.right() > box.right() + kSlack))
                 say(QStringLiteral("text sticks out of its control"), t);

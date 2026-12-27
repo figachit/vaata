@@ -6,8 +6,6 @@
 #include "FakeNetwork.h"
 #include "core/TmdbClient.h"
 
-// The TMDB client against a fake network: the requests it builds (key or
-// token, language, extras), what it makes of the answers, and its queue.
 class TstTmdb : public QObject {
     Q_OBJECT
 
@@ -15,7 +13,6 @@ class TstTmdb : public QObject {
     TmdbClient m_tmdb{&m_nam};
 
     static QUrlQuery queryOf(const QNetworkRequest &r) { return QUrlQuery(r.url()); }
-    // Blocks until the callback ran; returns what it was given.
     struct Answer {
         bool done = false, ok = false;
         QJsonObject json;
@@ -35,7 +32,7 @@ private slots:
         m_nam.requests.clear();
         m_nam.hold = false;
         m_nam.handler = [](const QNetworkRequest &) { return FakeResponse{200, R"({"id": 1})"}; };
-        m_tmdb.setApiKey(QStringLiteral("0123456789abcdef0123456789abcdef")); // 32 characters: a v3 key
+        m_tmdb.setApiKey(QStringLiteral("0123456789abcdef0123456789abcdef")); // a v3 key
         m_tmdb.setLanguage(QStringLiteral("en-US"));
     }
 
@@ -51,7 +48,7 @@ private slots:
         QVERIFY(!m_tmdb.isConfigured());
         Answer a;
         m_tmdb.searchMovie("Heat", 0, into(a));
-        QVERIFY(a.done && !a.ok); // no waiting, no request
+        QVERIFY(a.done && !a.ok);
         QVERIFY(m_nam.requests.isEmpty());
     }
 
@@ -72,7 +69,6 @@ private slots:
         QVERIFY(!r.hasRawHeader("Authorization"));
     }
 
-    // A server reads "+" in a query as a space: "Romeo + Juliet" must arrive as typed, "&" and "#" too.
     void searchTitleArrivesAsTyped()
     {
         const QString title = QStringLiteral("Romeo + Juliet & Co #1 100%");
@@ -83,13 +79,12 @@ private slots:
         for (const QString &pair : m_nam.requests.constFirst().url().query(QUrl::FullyEncoded).split(u'&'))
             if (pair.startsWith(QLatin1String("query=")))
                 raw = pair.mid(6);
-        // As a server decodes a form value.
         QCOMPARE(QUrl::fromPercentEncoding(raw.replace(u'+', u' ').toUtf8()), title);
     }
 
     void v4TokenGoesInTheHeader()
     {
-        const QString token = QString(60, QLatin1Char('x')); // longer than 40: a v4 read access token
+        const QString token = QString(60, QLatin1Char('x')); // a v4 read access token
         m_tmdb.setApiKey(token);
         Answer a;
         m_tmdb.tv(7, into(a));
@@ -119,7 +114,7 @@ private slots:
         QTRY_VERIFY(a.done && b.done && c.done);
         const QUrlQuery movie = queryOf(m_nam.requests.at(0));
         QCOMPARE(m_nam.requests.at(0).url().path(), QStringLiteral("/3/movie/603"));
-        QCOMPARE(movie.queryItemValue("append_to_response"), QStringLiteral("images,videos,credits")); // credits: the director
+        QCOMPARE(movie.queryItemValue("append_to_response"), QStringLiteral("images,videos,credits"));
         QCOMPARE(movie.queryItemValue("include_image_language"), QStringLiteral("en,null"));
         QCOMPARE(queryOf(m_nam.requests.at(1)).queryItemValue("append_to_response"), QStringLiteral("images,videos"));
         QCOMPARE(m_nam.requests.at(2).url().path(), QStringLiteral("/3/tv/1396/season/2"));
@@ -135,18 +130,17 @@ private slots:
         QTRY_VERIFY(a.done && b.done && c.done);
         const QUrlQuery q = queryOf(m_nam.requests.at(0));
         QCOMPARE(q.queryItemValue("language"), QStringLiteral("de-DE"));
-        QCOMPARE(q.queryItemValue("include_image_language"), QStringLiteral("de,en,null")); // then English, then textless
+        QCOMPARE(q.queryItemValue("include_image_language"), QStringLiteral("de,en,null"));
         QCOMPARE(q.queryItemValue("include_video_language"), QStringLiteral("de,en,null"));
         QCOMPARE(m_nam.requests.at(1).url().path(), QStringLiteral("/3/tv/5/images"));
         QCOMPARE(queryOf(m_nam.requests.at(1)).queryItemValue("include_image_language"), QStringLiteral("de,en,null"));
-        // An episode's stills, which mostly have no language at all.
         QCOMPARE(m_nam.requests.at(2).url().path(), QStringLiteral("/3/tv/5/season/1/episode/2/images"));
         QCOMPARE(queryOf(m_nam.requests.at(2)).queryItemValue("include_image_language"), QStringLiteral("de,en,null"));
     }
 
     void failuresAreNotOk()
     {
-        m_nam.handler = [](const QNetworkRequest &) { return FakeResponse{200, "{}"}; }; // nothing in it
+        m_nam.handler = [](const QNetworkRequest &) { return FakeResponse{200, "{}"}; };
         Answer empty;
         m_tmdb.movie(1, into(empty));
         QTRY_VERIFY(empty.done);
@@ -175,7 +169,6 @@ private slots:
         QCOMPARE(calls, 2);
     }
 
-    // Rate limited with a wait: the retry goes after it, not before.
     void rateLimitWaitsAsTold()
     {
         int calls = 0;
@@ -200,7 +193,7 @@ private slots:
         for (int i = 0; i < 6; ++i)
             m_tmdb.movie(i, into(a[i]));
         QCOMPARE(m_nam.pending(), 4);
-        m_nam.release(); // four answered: the other two go out
+        m_nam.release();
         QTRY_COMPARE(m_nam.pending(), 2);
         m_nam.release();
         QTRY_VERIFY(a[5].done);
@@ -208,8 +201,6 @@ private slots:
             QVERIFY(x.ok);
     }
 
-    // A search the user waits for goes out at once, past the background queue (hundreds of titles on a first run) and
-    // past the four in flight, which may each wait 15 s on a dead server.
     void urgentRequestsGoOutAtOnce()
     {
         m_nam.hold = true;
@@ -221,7 +212,7 @@ private slots:
         QCOMPARE(m_nam.requests.at(4).url().path(), QStringLiteral("/3/search/movie"));
         m_nam.release();
         QTRY_VERIFY(search.done);
-        QTRY_COMPARE(m_nam.pending(), 2); // the other two background ones
+        QTRY_COMPARE(m_nam.pending(), 2);
         m_nam.release();
         QTRY_VERIFY(a[5].done);
     }
@@ -238,11 +229,10 @@ private slots:
         status = -1;
         m_nam.handler = [](const QNetworkRequest &) { return FakeResponse{0, {}, QNetworkReply::HostNotFoundError}; };
         m_tmdb.verify(QString(60, QLatin1Char('t')), [&status](int s) { status = s; });
-        QTRY_COMPARE(status, 0); // no network
+        QTRY_COMPARE(status, 0);
         QVERIFY(m_nam.requests.constLast().hasRawHeader("Authorization"));
     }
 
-    // A test hook: the run-through of the first-run setup points the client at a fake server.
     void baseCanBeOverridden()
     {
         qputenv("VAATA_TMDB_BASE", "http://127.0.0.1:1/3");

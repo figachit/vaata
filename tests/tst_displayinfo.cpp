@@ -8,7 +8,6 @@
 #include <QSettings>
 #include <QStandardPaths>
 
-// Handheld or TV, worked out from a copy of the kernel's display connectors made here.
 class TstDisplayInfo : public QObject {
     Q_OBJECT
 
@@ -37,7 +36,6 @@ class TstDisplayInfo : public QObject {
 private slots:
     void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
 
-    // How far you sit: what you set wins, and Auto follows the screen check (Close or Couch, never Desk).
     void distanceFollowsTheSetting()
     {
         for (const bool tv : {false, true}) {
@@ -55,7 +53,6 @@ private slots:
         }
     }
 
-    // The text scale is the distance's base plus the size's step, kept in range.
     void textScaleByDistanceAndSize()
     {
         QCOMPARE(DisplayInfo::textScaleFor("close", "default"), 1.0);
@@ -75,7 +72,6 @@ private slots:
         }
     }
 
-    // Interface size was Auto, Default, Large or Larger (absolute); it is now a step from the distance's base, once.
     void oldTextSizesMigrate()
     {
         const QList<QPair<QString, QString>> cases{
@@ -100,7 +96,6 @@ private slots:
         QCOMPARE(fresh.textSize(), QStringLiteral("default"));
     }
 
-    // What the old Display setting held becomes the distance it meant, once.
     void oldDisplayValuesMigrate()
     {
         {
@@ -134,10 +129,10 @@ private slots:
         connector(root, "DP-1", "disconnected", "disabled");
         const auto outs = DisplayInfo::readOutputs(root.path());
         QCOMPARE(outs.size(), 2);
-        QVERIFY(outs[1].internal); // sorted by name: DP-1, eDP-1
+        QVERIFY(outs[1].internal);
         QCOMPARE(outs[1].widthCm, 10);
         QCOMPARE(outs[1].heightCm, 15);
-        QVERIFY(!DisplayInfo::classify(outs, QSize(1920, 1080)).tv); // not the screen size that decides
+        QVERIFY(!DisplayInfo::classify(outs, QSize(1920, 1080)).tv);
         QVERIFY(DisplayInfo::classify(outs, QSize(1920, 1080)).certain);
     }
 
@@ -147,14 +142,14 @@ private slots:
         connector(root, "eDP-1", "connected", "disabled", 10, 15);
         connector(root, "HDMI-A-1", "connected", "enabled", 121, 68);
         const auto v = DisplayInfo::classify(DisplayInfo::readOutputs(root.path()), QSize(1280, 800));
-        QVERIFY(v.tv); // even at the Deck's own resolution
+        QVERIFY(v.tv);
         QVERIFY(v.certain);
         QVERIFY(v.reason.contains("HDMI-A-1"));
     }
 
     void aSleepingPanelStillCountsAsPresent()
     {
-        QTemporaryDir root; // a handheld at 1080p with its screen blanked: enabled reads "disabled"
+        QTemporaryDir root; // a handheld with its screen blanked: enabled reads "disabled"
         connector(root, "eDP-1", "connected", "disabled", 10, 15);
         connector(root, "DP-1", "disconnected", "disabled");
         const auto v = DisplayInfo::classify(DisplayInfo::readOutputs(root.path()), QSize(1920, 1080));
@@ -173,7 +168,7 @@ private slots:
 
     void bothConnectedAndUnclearIsAGuessFromTheScreenSize()
     {
-        for (const char *state : {"enabled", "disabled"}) { // both showing, or both asleep
+        for (const char *state : {"enabled", "disabled"}) {
             QTemporaryDir root;
             connector(root, "eDP-1", "connected", state);
             connector(root, "DP-1", "connected", state);

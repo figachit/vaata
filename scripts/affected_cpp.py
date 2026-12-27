@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-"""The .cpp files (src/, tests/) that include a changed header, directly or through other headers.
+"""Usage: scripts/affected_cpp.py <changed header>...
 
-Usage: scripts/affected_cpp.py <changed header>...   (run from the repo root; prints one path a line)
-
-Matches `#include "..."` by file name only, so it may name a file too many (two headers with one name), never too few.
-clang-tidy and clazy use it to check what a header change can reach, instead of every file.
+The .cpp files that include a changed header, directly or not. By file name only: maybe one too many, never too few.
 """
 import re
 import subprocess
@@ -21,7 +18,7 @@ def tracked():
 
 
 def affected(changed, files):
-    includers = defaultdict(set)  # header file name -> files that include it
+    includers = defaultdict(set)
     for f in files:
         for inc in INCLUDE.findall(f.read_text(encoding="utf-8", errors="replace")):
             includers[Path(inc).name].add(f)

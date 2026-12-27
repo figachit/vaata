@@ -1,6 +1,4 @@
 name: full-tests
-# The whole check (scripts/lint.sh and scripts/test.sh) on every system in FULL_TEST_OS: for a pull request into main,
-# one labelled run-full-tests, and every release. The app is Linux only, so the default is Ubuntu alone.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -18,17 +16,16 @@ jobs:
       matrix:
         os: ${{ fromJSON(vars.FULL_TEST_OS || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
-    # The CI image (see checks.yml): Linux only, as the app is.
-    container: ghcr.io/figachit/vaata-ci@sha256:130df9afddf52cf0a88d5dbb853430c50de2d7ed15d0164bf85419ff40fc26f0
+    container: ghcr.io/figachit/vaata-ci@sha256:b24e90dff8b43b73363db456ccf1191659f19d264cb08e9b44d20821efc1fabf
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ccache
       - run: scripts/lint.sh
         shell: bash
       - run: scripts/test.sh
         shell: bash
-  # The one check branch rules require, so the OS list can change without editing them.
+  # The one check branch rules require, so the OS list can change.
   full-tests-result:   # no toolchain
     needs: full-tests
     if: always()

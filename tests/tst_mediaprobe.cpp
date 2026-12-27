@@ -6,8 +6,6 @@
 #include "core/FrameGrabber.h"
 #include "core/MediaProbe.h"
 
-// What the File info dialog shows, read by FFmpeg from a file made here: one
-// second of silent stereo WAV, so no sample media is needed.
 class TstMediaProbe : public QObject {
     Q_OBJECT
 
@@ -22,7 +20,6 @@ class TstMediaProbe : public QObject {
         return path;
     }
 
-    // 16-bit PCM, 8 kHz, stereo, `seconds` long.
     static QByteArray wav(int seconds)
     {
         const quint32 rate = 8000, channels = 2, bytes = rate * channels * 2 * seconds;
@@ -49,7 +46,7 @@ private slots:
         QCOMPARE(m.value("size").toLongLong(), QFileInfo(path).size());
         QVERIFY(m.value("container").toString().contains("WAV"));
         QVERIFY(qAbs(m.value("duration").toDouble() - 1.0) < 0.05);
-        QVERIFY(qAbs(m.value("bitrate").toDouble() - 256000) < 2560); // within 1%: FFmpeg counts the header too
+        QVERIFY(qAbs(m.value("bitrate").toDouble() - 256000) < 2560); // FFmpeg counts the header too
         QVERIFY(m.value("video").toList().isEmpty());
         QVERIFY(m.value("subtitles").toList().isEmpty());
         const QVariantList audio = m.value("audio").toList();
@@ -58,8 +55,6 @@ private slots:
         QVERIFY(!audio.first().toMap().value("codec").toString().isEmpty());
     }
 
-    // Interlaced video holds two moments in alternate lines, here one white and one black. A still shows one of them, not a
-    // comb of both; video that isn't interlaced keeps every line.
     void stillOfInterlacedVideo_data()
     {
         QTest::addColumn<QByteArray>("scan");
@@ -75,7 +70,7 @@ private slots:
         QByteArray frame = "FRAME\n";
         for (int y = 0; y < h; ++y)
             frame += QByteArray(w, char(y % 2 ? 16 : 235));
-        frame += QByteArray(w * h / 2, char(128)); // no color
+        frame += QByteArray(w * h / 2, char(128));
         const QString path = write("film.y4m", "YUV4MPEG2 W64 H64 F1:1 " + scan + " A1:1 C420jpeg\n" + frame.repeated(20));
         const QString still = m_dir.filePath("still.jpg");
         QVERIFY(FrameGrabber::grabAt(path, still, 0, w));

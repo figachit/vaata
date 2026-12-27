@@ -1,15 +1,12 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// The chapter row under the player's controls: a frame from the start of
-// each chapter (taken in the background), the playing one marked by its progress bar. A (or a
-// click) jumps to a chapter.
 FocusList {
     id: chapterList
-    property var overlay        // the Osd
-    property var bar             // its bottom block: baseH, stripH
-    property Item buttonsRow     // the row above: the strip sits under it
-    // Under the buttons and their caption, and never above the bar's own height: closed, the strip must lie wholly below the screen edge.
+    property var overlay
+    property var bar
+    property Item buttonsRow
+    // Closed, the strip must lie wholly below the screen edge.
     y: Math.max(chapterList.buttonsRow.y + chapterList.buttonsRow.height + Theme.px(28), chapterList.bar.baseH)
     width: parent.width
     height: chapterList.bar.stripH - Theme.px(36)
@@ -20,13 +17,11 @@ FocusList {
     clip: false
     visible: chapterList.overlay.hasChapters
     model: chapterList.overlay.chaptersLoaded && chapterList.overlay.mpv ? chapterList.overlay.mpv.chapters : []
-    // New chapters (first peek with the wheel, next episode): start at the playing one.
     onCountChanged: if (count > 0 && !activeFocus) {
         currentIndex = Math.max(0, Math.min(count - 1, chapterList.overlay.mpv ? chapterList.overlay.mpv.chapter : 0))
         positionViewAtIndex(currentIndex, ListView.Center)
     }
-    // The list moves itself on ◀▶, so the controls never hear those keys: moving from tile to tile is activity, and keeps
-    // them up. They go away after a rest, as everywhere else.
+    // The list takes Left/Right itself, so tell the controls: they stay up.
     onCurrentIndexChanged: if (activeFocus) chapterList.overlay.activity()
     preferredHighlightBegin: Theme.gutter
     preferredHighlightEnd: width - Theme.gutter - Theme.px(220)
@@ -37,7 +32,6 @@ FocusList {
         required property var modelData
         readonly property bool isCurrent: ListView.isCurrentItem && chapterList.activeFocus
         readonly property bool isPlaying: chapterList.overlay.mpv && chapterList.overlay.mpv.chapter === index
-        // How far the playing chapter has come: from its start to the next chapter's (or the end).
         readonly property real chapterEnd: chapterList.overlay.mpv ? (index + 1 < chapterList.count ? chapterList.model[index + 1].time : chapterList.overlay.mpv.duration) : 0
         readonly property real fraction: !isPlaying || chapterEnd <= modelData.time ? 0
             : Math.max(0, Math.min(1, (chapterList.overlay.mpv.position - modelData.time) / (chapterEnd - modelData.time)))
@@ -64,9 +58,8 @@ FocusList {
                 anchors.fill: parent
                 source: chapterTile.thumb
                 fillMode: Image.PreserveAspectCrop
-                decodeWidth: width * Screen.devicePixelRatio // not the full video frame
+                decodeWidth: width * Screen.devicePixelRatio
             }
-            // How far into the playing chapter (the same bar as on the covers).
             EdgeProgress {
                 visible: chapterTile.isPlaying
                 value: chapterTile.fraction

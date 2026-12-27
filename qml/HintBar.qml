@@ -1,20 +1,12 @@
 import QtQuick
 
-// Bottom hint strip: [{btn: "A", text: "Play"}, ...]. Glyphs follow the
-// last input used (see ButtonGlyph): controller, keyboard or TV remote.
-// The mouse gets the bar only over an item with a hold action (app.mouseHints, set by HoldMouseArea).
 Row {
     id: root
     property var hints: []
-    // Hidden unless the app decided hints would help (see Main.qml); set for
-    // hints that are the only prompt for an action (e.g. "Next episode").
     property bool always: false
     readonly property bool mouseMode: keyInjector.mouseActive
-    // The mouse's words last seen. Between two tiles the pointer is over nothing for a moment and app.mouseHints is empty:
-    // the bar fades and keeps its words, so the next item's replace them without a blink.
+    // Between two tiles the pointer is over nothing: keep the last words, so they don't blink.
     property var lastMouseHints: []
-    // The pointer has rested on an item long enough (Theme.mouseHintDelay) for the bar to show. It stays ready while the
-    // pointer only crosses between items, and drops after Theme.mouseHintGrace over nothing.
     property bool mouseReady: false
     Component.onCompleted: lastMouseHints = app.mouseHints
     Connections {
@@ -35,11 +27,8 @@ Row {
     readonly property bool shown: mouseMode ? app.mouseHints.length > 0 && mouseReady : (always || app.hintsShown)
     opacity: shown ? 1 : 0
     Fade on opacity { duration: Theme.dur.fade }
-    // While hidden (and faded out) there are no hint items to rebuild: the
-    // hints of a page change on every step of a list.
     readonly property bool built: shown || opacity > 0
-    // The pages anchor to the bar, so it always has the height it has with items (a glyph's, or a line of text when the
-    // Interface size makes that taller): showing or hiding it moves nothing.
+    // Always as tall as with items, so showing it moves nothing.
     FontMetrics { id: lineMetrics; font.family: Theme.font; font.pixelSize: Theme.fontCaption }
     height: Math.max(Theme.px(24), Math.ceil(lineMetrics.height))
     spacing: Theme.pad(22)
@@ -58,13 +47,12 @@ Row {
             Accessible.name: ({ "click": qsTr("Click"), "hold": qsTr("Hold click"), "right": qsTr("Right-click") })[modelData.btn] ?
                              ({ "click": qsTr("Click"), "hold": qsTr("Hold click"), "right": qsTr("Right-click") })[modelData.btn] + " " + hintText
                              : isHold ? qsTr("Hold") + " " + hintText : hintText
-            // A hold entry: "Hold" before its button.
             Label {
                 id: holdWord
                 role: "caption"
                 visible: hint.isHold
                 text: qsTr("Hold")
-                color: Theme.textSoft   // a notch below its label
+                color: Theme.textSoft
                 anchors.verticalCenter: parent.verticalCenter
             }
             ButtonGlyph {
@@ -74,7 +62,7 @@ Row {
             Label {
                 role: "caption"
                 text: hint.hintText
-                color: Theme.text   // white: read over frost, artwork and video
+                color: Theme.text
                 anchors.verticalCenter: parent.verticalCenter
             }
         }

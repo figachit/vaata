@@ -1,13 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Home's featured row: what you're watching and what just arrived (wide
-// tiles), then the Browse all tile. A (or a click) opens a tile, holding it
-// (or ☰) shows its menu; ▲ goes to a drive notice when there is one.
 FocusList {
     id: row
-    property var page       // Home
-    property var backdrop   // Home's ImmersiveBackdrop: which way the next picture slides in
+    property var page
+    property var backdrop
     onCurrentIndexChanged: {
         row.backdrop.direction = currentIndex >= row.page.lastRowIndex ? 1 : -1
         row.page.lastRowIndex = currentIndex
@@ -21,8 +18,7 @@ FocusList {
     clip: false
     visible: count > 0
     leftMargin: Theme.gutter
-    // The gutter follows the screen size and text scale, which settle a moment after start (the distance is read
-    // from the display). Without this the first tile stayed at the old gutter until the next refresh pulled it over.
+    // The gutter settles a moment after start; without this the first tile stayed at the old one.
     onLeftMarginChanged: if (currentIndex <= 0 && !moving) Qt.callLater(function() { row.contentX = row.originX - row.leftMargin })
     rightMargin: Theme.gutter
     cacheBuffer: Theme.px(1200)
@@ -37,7 +33,6 @@ FocusList {
         readonly property var card: row.page.featured[index] || ({})
         readonly property bool wide: index === 0 && card.type !== "more"
         readonly property bool isFocused: ListView.isCurrentItem && row.activeFocus
-        // Focused or under the pointer: a new title has been looked at.
         readonly property bool looked: isFocused || (tileMouse.hovering)
         onLookedChanged: if (looked && card.isNew === true) row.page.discover(card)
         width: wide ? row.tileH * 16 / 9 : row.tileH * 2 / 3
@@ -56,7 +51,6 @@ FocusList {
             pressed: tileMouse.pressedLook
             hovered: tileMouse.containsMouse
         }
-        // "Browse all" tile at the end of the row.
         Rectangle {
             id: moreTile
             visible: tile.card.type === "more"
@@ -90,12 +84,11 @@ FocusList {
         }
     }
 
-    // Tap A opens, hold A (or ☰) shows the title menu.
     HoldAction {
         id: rowHold
         scope: row
         onTap: if (row.currentIndex >= 0) row.page.openFeatured(row.page.featured[row.currentIndex])
-        // Browse all has no title menu: holding it opens it like a tap.
+        // Browse all has no menu: holding it opens it.
         onHeld: {
             let c = row.page.featured[row.currentIndex]
             if (c && c.type === "more") row.page.openFeatured(c)
@@ -109,8 +102,7 @@ FocusList {
     Keys.onUpPressed: (row.page.noticeFocus || row.page.searchBtn).forceActiveFocus()
     Keys.onPressed: (e) => {
         let c = row.page.featured[currentIndex]
-        // ☰ on Browse all does nothing (it has no menu) rather
-        // than falling through to Settings.
+        // Taken here, or it falls through to Settings.
         if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
             if (c.type !== "more") app.titleMenu(c, false, true)
             e.accepted = true

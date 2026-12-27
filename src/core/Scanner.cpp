@@ -19,7 +19,6 @@ bool isSample(const QFileInfo &fi)
     return fi.size() < kSampleMaxSize && re.match(fi.completeBaseName()).hasMatch();
 }
 
-// "Breaking.Bad.S01.1080p.WEB" or "Show Name Season 2 Complete" style folders.
 int seasonPackNumber(const QString &folder)
 {
     static const QRegularExpression re(R"((?:^|[\s._\-\[])(?:s|season[\s._]?)(\d{1,2})(?:$|[\s._\-\]])(?!.*\be\d))",
@@ -37,16 +36,15 @@ QString stripSeasonPack(const QString &folder)
     return s;
 }
 
-// Left by a NAS or a trash can, or a picture that proves a release: never titles.
+// Left by a NAS or a trash can, or proof of a release.
 bool isIgnoredFolder(const QString &name, bool atTop)
 {
     static const QRegularExpression system(R"(^(?:@eadir|[@#]recycle|\$recycle\.bin)$)",
                                            QRegularExpression::CaseInsensitiveOption);
-    // At the top it may be the film "Proof".
+    // May be the film "Proof".
     return system.match(name).hasMatch() || (!atTop && name.compare(QLatin1String("proof"), Qt::CaseInsensitive) == 0);
 }
 
-// "Heat part a", "Heat (1995)B": the part number of a lettered file and, in `rest`, its name without the letter. 0: none.
 int letteredPart(const QString &baseName, QString *rest)
 {
     static const QRegularExpression word(R"(^(.+?)[\s._\-(\[]+(?:cd|dvd|dis[ck]|part|pt)[\s._\-]*([a-d])(?=$|[\s._\-)\]])(.*)$)",
@@ -63,13 +61,11 @@ int letteredPart(const QString &baseName, QString *rest)
 
 const QRegularExpression &numberPrefixRe()
 {
-    // 1-3 digits then a separator (or nothing): "001_", "02 - ", "3.". Four digits are left alone, so "1917.mkv" stays a movie.
+    // Not four digits: "1917.mkv".
     static const QRegularExpression re(R"(^\s*(\d{1,3})(?:[\s._\-]+|$))");
     return re;
 }
 
-// file name -> episode number, when most videos in the folder start with
-// distinct numbers. Empty when the folder doesn't look like a collection.
 QHash<QString, int> numberedCollection(const QFileInfoList &files, int minFiles)
 {
     QHash<QString, int> out;
@@ -82,18 +78,16 @@ QHash<QString, int> numberedCollection(const QFileInfoList &files, int minFiles)
             continue;
         const int n = m.captured(1).toInt();
         if (seen.contains(n))
-            // Repeated numbers: not an episode sequence.
             return {};
         seen.insert(n);
         out.insert(fi.fileName(), n);
     }
-    // At least 80% of the files have a number.
     if (out.size() < minFiles || out.size() * 5 < files.size() * 4)
         return {};
     return out;
 }
 
-// The same for files that are episodes already, however few: "03.mkv", "03 - Title.mkv", "03. Title.mkv". Not "24 Hours.mkv".
+// Not "24 Hours.mkv".
 QHash<QString, int> ownNumbers(const QFileInfoList &files)
 {
     static const QRegularExpression re(R"(^\s*(\d{1,3})(?:$|\s+-\s|[.)_\-]\s|(?<=0\d)[\s._\-]))");
@@ -103,7 +97,7 @@ QHash<QString, int> ownNumbers(const QFileInfoList &files)
         const auto m = re.match(fi.completeBaseName());
         if (!m.hasMatch())
             continue;
-        if (seen.contains(m.captured(1).toInt())) // "24 - Day 1", "24 - Day 2": the show's name
+        if (seen.contains(m.captured(1).toInt())) // "24 - Day 1": the show's name
             return {};
         seen.insert(m.captured(1).toInt());
         out.insert(fi.fileName(), m.captured(1).toInt());
@@ -111,7 +105,7 @@ QHash<QString, int> ownNumbers(const QFileInfoList &files)
     return out;
 }
 
-// "Season 1/101.mkv", "102.mkv": the season is in the numbers.
+// "Season 1/101.mkv"
 void dropSeasonDigit(QHash<QString, int> &numbers, int season)
 {
     if (season <= 0 || !std::all_of(numbers.cbegin(), numbers.cend(), [=](int n) { return n / 100 == season && n % 100 > 0; }))
@@ -120,19 +114,18 @@ void dropSeasonDigit(QHash<QString, int> &numbers, int season)
         n %= 100;
 }
 
-// Numbers that place films in a series ("01 Rocky", "02 Rocky II"), not titles that start with one ("12 Angry Men",
-// "21 Grams"): they start at 1 and hardly leave gaps.
+// "01 Rocky", not "12 Angry Men".
 bool isFilmOrder(const QHash<QString, int> &numbers)
 {
     return !numbers.isEmpty() && std::find(numbers.cbegin(), numbers.cend(), 1) != numbers.cend()
         && *std::max_element(numbers.cbegin(), numbers.cend()) <= numbers.size() * 3 / 2;
 }
 
-// Parts of one movie, not episodes: "Title - 1.mkv", "Title - 2.mkv" (or "1.avi", "2.avi" in "Title (2004)/", or "Title a", "Title b"). Two to four files numbered 1..n, same title, and a year in the names or folder. Explicit tokens ("CD2", "Part 2") are the parser's job.
+// "Title - 1.mkv", "Title a.mkv", or "1.avi" in "Title (2004)/".
 QHash<QString, int> movieParts(const QFileInfoList &files, const QString &folderName)
 {
     const ParsedName folder = FilenameParser::parse(folderName);
-    QHash<QString, QList<QPair<QString, int>>> groups; // title -> (file, number)
+    QHash<QString, QList<QPair<QString, int>>> groups;
     bool year = folder.year > 0;
     for (const QFileInfo &fi : files) {
         ParsedName p = FilenameParser::parse(fi.fileName());
@@ -146,7 +139,6 @@ QHash<QString, int> movieParts(const QFileInfoList &files, const QString &folder
         }
         QString title = FilenameParser::normalized(p.title);
         if (n < 0) {
-            // A bare number: "1.avi".
             static const QRegularExpression bare(R"(^\s*(\d)\s*$)");
             const auto m = bare.match(fi.completeBaseName());
             if (!m.hasMatch())
@@ -157,7 +149,7 @@ QHash<QString, int> movieParts(const QFileInfoList &files, const QString &folder
         year |= p.year > 0;
         groups[title].append({fi.fileName(), n});
     }
-    QHash<QString, int> out; // file -> part number
+    QHash<QString, int> out;
     if (!year)
         return out;
     for (auto it = groups.cbegin(); it != groups.cend(); ++it) {
@@ -181,18 +173,16 @@ struct Walker {
     LibraryRoot root;
     QString rootPath;
     QList<ScanEntry> out;
-    QStringList folders; // every folder looked in
-    QSet<QString> walked; // the same, with links resolved
-    QList<std::pair<QString, int>> links; // linked folders and their depth
+    QStringList folders;
+    QSet<QString> walked;
+    QList<std::pair<QString, int>> links;
 
     bool isRoot(const QString &dir) const { return QDir::cleanPath(dir) == rootPath; }
-    // The library folder, or a "Movies" or "TV Shows" one in it: it holds titles and isn't named after one.
     bool isTop(const QString &dir) const
     {
         return isRoot(dir) || !FilenameParser::kindOfFolder(QFileInfo(dir).fileName()).isEmpty();
     }
 
-    // The kind the nearest "Movies" or "TV Shows" folder gives, the library folder included.
     QString kindFromFolders(const QString &dir) const
     {
         for (QString d = dir;; d = QFileInfo(d).absolutePath()) {
@@ -216,7 +206,6 @@ struct Walker {
         if (QString rest; part > 0 && letteredPart(fi.completeBaseName(), &rest) == part)
             p = FilenameParser::parse(rest);
         QString parentDir = fi.absolutePath();
-        // "Heat (1995)/CD1/video.avi", "Heat CD1/video.avi": the only video in a folder for one disc is that part.
         if (const auto cd = DiscInfo::cdFolder(QFileInfo(parentDir).fileName()); alone && cd.part > 0 && !isRoot(parentDir)) {
             const QString film = QFileInfo(parentDir).absolutePath();
             const QString filmName = !cd.title.isEmpty() ? cd.title : isTop(film) ? QString() : QFileInfo(film).fileName();
@@ -228,12 +217,11 @@ struct Walker {
         }
         const bool unnamedDisc = (fi.isDir() || fi.suffix().compare(QLatin1String("iso"), Qt::CaseInsensitive) == 0)
             && DiscInfo::isGenericName(fi.isDir() ? fi.fileName() : fi.completeBaseName());
-        // "Casino (1995)/Disc 1", "Casino (1995)/DISC2.iso": a part of the film the folder names.
         if (unnamedDisc && !isRoot(parentDir))
             p.part = FilenameParser::parse(QStringLiteral("x ") + fi.fileName()).part;
         if (!isRoot(parentDir) && (!fi.isDir() || unnamedDisc)) {
             const ParsedName folder = FilenameParser::parse(QFileInfo(parentDir).fileName());
-            // Folder names are usually cleaner ("Heat (1995)/heat.1080p.mkv").
+            // Folder names are usually cleaner.
             if (folder.year > 0 && (p.year == 0 || p.year == folder.year)) {
                 p.title = folder.title;
                 p.year = folder.year;
@@ -250,15 +238,13 @@ struct Walker {
         ScanEntry e;
         e.kind = ScanEntry::Episode;
         e.path = fi.absoluteFilePath();
-        e.size = fi.isDir() ? 0 : fi.size(); // a disc's folder, as for a movie
+        e.size = fi.isDir() ? 0 : fi.size();
         e.mtime = fi.lastModified().toSecsSinceEpoch();
         e.part = p.episodePart;
-        // -1: no number; numbered after the walk.
         e.episode = p.episode;
         e.episodeEnd = p.episodeEnd;
         e.season = p.season >= 0 ? p.season : (folderSeason >= 0 ? folderSeason : 1);
 
-        // Find the show folder: climb out of "Season N", "Disc N" and season-pack folders.
         QDir dir(fi.absolutePath());
         QString showDir;
         QString packTitle;
@@ -266,7 +252,7 @@ struct Walker {
             const QString name = dir.dirName();
             const int s = FilenameParser::seasonFromFolder(name);
             const int pack = s < 0 ? seasonPackNumber(name) : -1;
-            const auto cd = DiscInfo::cdFolder(name); // "Season 1/Disc 2"
+            const auto cd = DiscInfo::cdFolder(name);
             if (s < 0 && pack < 0 && (cd.part == 0 || !cd.title.isEmpty())) {
                 showDir = dir.absolutePath();
                 break;
@@ -292,7 +278,7 @@ struct Walker {
             e.showTitle = p.title;
             e.showKey = rootPath + "#" + FilenameParser::normalized(p.title);
         }
-        // Release junk follows the SxxEyy marker, so the title is left empty for metadata to fill. Numbered collections ("001_The.Pink.Phink.avi") keep a real title.
+        // Release junk follows SxxEyy; "001_The.Pink.Phink.avi" has a real title.
         e.title = title;
         out.append(e);
     }
@@ -302,18 +288,17 @@ struct Walker {
         if (depth > kMaxDepth)
             return;
         QDir dir(dirPath);
-        // A link may lead back to a folder above it, or to one that is in the library already.
+        // A link may lead back up, or into the library.
         const QString real = dir.canonicalPath();
         if (walked.contains(real))
             return;
         walked.insert(real);
         folders.append(dirPath);
 
-        // "Not media", as phones and other players read it. The library folder itself was chosen by the user.
+        // "Not media", as phones read it. The user chose the library folder itself.
         if (!isRoot(dirPath) && dir.exists(".nomedia"))
             return;
 
-        // Disc structures play as a single item.
         if (!isRoot(dirPath) && (dir.exists("VIDEO_TS") || dir.exists("BDMV"))) {
             const QFileInfo disc(dirPath);
             const ParsedName p = FilenameParser::parse(disc.fileName());
@@ -325,12 +310,11 @@ struct Walker {
             return;
         }
 
-        // What the folders say decides only where the names don't: a type set by the user, a marker with a season ("S01E02")
-        // and a season folder come first.
+        // The folder decides only where the name doesn't.
         const QString hint = root.kind == "movies" || root.kind == "tv" ? root.kind : kindFromFolders(dirPath);
         const int folderSeason = isRoot(dirPath) ? -1 : FilenameParser::seasonFromFolder(dir.dirName());
         QFileInfoList videos;
-        QStringList videoNames; // removed ones too: a removed movie's trailer doesn't take its place
+        QStringList videoNames; // a removed movie's trailer must not take its place
         for (const QFileInfo &fi : dir.entryInfoList(QDir::Files | QDir::Readable, QDir::Name))
             if (FilenameParser::isVideoFile(fi.fileName()) && !isSample(fi)) {
                 videos.append(fi);
@@ -341,8 +325,6 @@ struct Walker {
             if (!isExcluded(fi.absoluteFilePath()) && !FilenameParser::isBonusClip(fi.fileName(), videoNames, !isTop(dirPath)))
                 files.append(fi);
 
-        // A DVD's files without their VIDEO_TS folder: one movie too, when the folder holds nothing else (it is played, and
-        // deleted, as a whole).
         QStringList names;
         for (const QFileInfo &fi : files)
             names << fi.fileName();
@@ -352,7 +334,6 @@ struct Walker {
             return;
         }
 
-        // A folder of numbered files ("001_Title.avi", "02 - Title.mkv", "03.mkv") is a series even without markers. Parts of a movie stay movies (see movieParts).
         const QHash<QString, int> parts
             = hint == "tv" || isRoot(dirPath) ? QHash<QString, int>() : movieParts(files, dir.dirName());
         QHash<QString, int> numbered
@@ -365,7 +346,7 @@ struct Walker {
 
         for (const QFileInfo &fi : files) {
             const ParsedName p = FilenameParser::parse(fi.fileName());
-            // In a show's folder in "TV Shows". A year is a film's ("Firefly/Serenity.2005.mkv").
+            // A year is a film's ("Firefly/Serenity.2005.mkv").
             const bool inShow = hint == "tv" && !isTop(dirPath) && p.year <= 0;
             if (root.kind != "tv" && ((p.part > 0 && !inShow) || parts.contains(fi.fileName()))) {
                 addMovie(fi, fi.size(), fi.absoluteFilePath(), parts.value(fi.fileName()), files.size() == 1);
@@ -419,7 +400,7 @@ QList<ScanEntry> scanRoot(const LibraryRoot &root, QStringList *folders)
     w.rootPath = QDir::cleanPath(QFileInfo(root.path).absoluteFilePath());
     if (QFileInfo(w.rootPath).isDir())
         w.walk(w.rootPath, 0);
-    // Links last, so a title keeps its real path when a link leads to it too. Walking one may find more.
+    // Links last, so a title keeps its real path.
     while (!w.links.isEmpty()) {
         const auto [path, depth] = w.links.takeFirst();
         w.walk(path, depth);
@@ -427,7 +408,7 @@ QList<ScanEntry> scanRoot(const LibraryRoot &root, QStringList *folders)
     if (folders)
         *folders += w.folders;
 
-    // Files without numbers get the next free episode numbers of their show and season. A real episode 0 ("S01E00") keeps its number.
+    // "S01E00" is a real number.
     QHash<QString, QSet<int>> used;
     for (const ScanEntry &e : std::as_const(w.out))
         if (e.kind == ScanEntry::Episode && e.episode >= 0)

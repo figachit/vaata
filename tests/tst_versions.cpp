@@ -11,10 +11,10 @@
 #include <memory>
 
 #include "FakeTmdb.h"
+#include "Permissions.h"
 #include "core/AppSettings.h"
 #include "core/Library.h"
 
-// Several files of one movie (4K and 1080p): one title, whose files keep a place each and share everything else.
 namespace {
 
 void write(const QString &path, const QByteArray &content)
@@ -25,7 +25,7 @@ void write(const QString &path, const QByteArray &content)
     f.write(content);
 }
 
-// A file FFmpeg can read: silence of so many seconds, 8 samples each (it looks at the content, not the name).
+// FFmpeg looks at the content, not the name.
 QByteArray sound(int seconds)
 {
     const quint32 rate = 8, bytes = rate * quint32(seconds);
@@ -39,7 +39,6 @@ QByteArray sound(int seconds)
         + le(8, 2) + "data" + le(bytes, 4) + QByteArray(bytes, char(0x80));
 }
 
-// A library over a folder of its own. Files are matched by SQL, as TMDB would.
 class Case {
 public:
     AppSettings settings;
@@ -61,7 +60,7 @@ public:
         settings.setExcludedPaths({});
     }
     QString path(const QString &rel) const { return QDir(media.path()).filePath(rel); }
-    // `kb`: files differ in size and content, or a removed one would be taken for a moved one.
+    // Sizes differ, or a removed file would be taken for a moved one.
     void add(const QString &rel, int kb = 300) { write(path(rel), QByteArray(kb * 1024, char(kb % 251))); }
     void scan()
     {
@@ -78,7 +77,7 @@ public:
             qWarning() << q.lastError() << query;
         const QVariant out = q.next() ? q.value(0) : QVariant();
         q.finish();
-        // A change of the library's own, to a show without episodes, so it reads again.
+        // Any change will do, so the library reads again.
         q.exec("INSERT OR IGNORE INTO shows(id, key) VALUES(9999, 'none')");
         lib->setCategory("show", 9999, "");
         return out;
@@ -94,7 +93,6 @@ public:
         sql(QStringLiteral("UPDATE items SET tmdb_id=%1, title='%2', meta_state=1 WHERE id=%3").arg(tmdb).arg(title).arg(item));
         return item;
     }
-    // Two files of Heat in two folders.
     QPair<int, int> twoCopies()
     {
         add("Heat (1995)/Heat.1995.1080p.mkv", 300);
@@ -103,7 +101,6 @@ public:
         const int a = match("Heat (1995)/Heat.1995.1080p.mkv", 949), b = match("Heat 4K (1995)/Heat.1995.2160p.mkv", 949);
         return {qMin(a, b), qMax(a, b)};
     }
-    // Deletes what the confirmation names, as the app does.
     bool erase(const QString &type, int item)
     {
         return lib->removeTitle(type, item, true, lib->removalInfo(type, item).value("paths").toStringList());
@@ -166,7 +163,7 @@ private slots:
         QVERIFY(!c.of(a, "watched").toBool());
         c.settings.setGroupVersions(true);
         QCOMPARE(c.movies().size(), 1);
-        QVERIFY(c.card().value("watched").toBool()); // any copy's
+        QVERIFY(c.card().value("watched").toBool());
     }
 
     void splitCopyIsOne()
@@ -180,14 +177,12 @@ private slots:
              {"Heat (1995)/Heat.1995.CD1.avi", "Heat (1995)/Heat.1995.CD2.avi", "Heat 4K (1995)/Heat.1995.2160p.mkv"})
             c.match(f, 949);
         QCOMPARE(c.movies().size(), 1);
-        // One part watched is not the movie.
         c.sql(QStringLiteral("UPDATE items SET watched=1 WHERE id=%1").arg(c.id("Heat (1995)/Heat.1995.CD1.avi")));
         QVERIFY(!c.card().value("watched").toBool());
         c.lib->setWatched("movie", c.card().value("id").toInt(), true);
         QCOMPARE(c.sql("SELECT SUM(watched) FROM items").toInt(), 3);
     }
 
-    // The page stays when the file it was opened with goes away with its drive.
     void awayCopy()
     {
         Case c;
@@ -231,7 +226,6 @@ private slots:
         QVERIFY(d.value("resume").toBool());
         QCOMPARE(c.card().value("progress").toDouble(), 0.2);
         QCOMPARE(ids(c.lib->featured(20)), QList<int>{a});
-        // Its drive goes: the other one, at its own place.
         QVERIFY(QFile::remove(c.pathOf(b)));
         c.scan();
         d = c.page(a);
@@ -239,7 +233,6 @@ private slots:
         QCOMPARE(d.value("position").toDouble(), 600.0);
     }
 
-    // The movie is watched, the other file's place stays, and the movie is done with: nothing to continue.
     void finishingOne()
     {
         Case c;
@@ -253,9 +246,7 @@ private slots:
         QVERIFY(c.of(a, "watched").toBool());
         QVERIFY(!c.page(a).value("resume").toBool());
         QVERIFY(c.lib->featured(20).isEmpty());
-        // Watched again to the end: not newly watched.
         QVERIFY(!c.lib->saveProgress(b, 5990, 6000));
-        // Back to the other: it continues, and the movie stays watched.
         c.sql(QStringLiteral("UPDATE items SET last_played=last_played-30 WHERE id=%1").arg(b));
         c.lib->saveProgress(a, 700, 6000);
         QVERIFY(c.page(a).value("resume").toBool());
@@ -316,9 +307,8 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(c.of(good, "quality_checked").toInt(), 1, 5000);
         QTRY_COMPARE_WITH_TIMEOUT(c.of(bad, "quality_checked").toInt(), 2, 5000);
         QCOMPARE(c.of(good, "duration").toInt(), 120);
-        QCOMPARE(c.of(single, "quality_checked").toInt(), 0); // nothing to tell it apart from
+        QCOMPARE(c.of(single, "quality_checked").toInt(), 0);
 
-        // Not again after a scan, but for a file that changed.
         c.sql("UPDATE items SET duration=7");
         c.scan();
         QTest::qWait(300);
@@ -328,7 +318,6 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(c.of(good, "duration").toInt(), 240, 5000);
     }
 
-    // The disk is full: the quality can't be saved, and isn't read over and over.
     void unsavedQualityDoesNotLoop()
     {
         Case c;
@@ -340,7 +329,7 @@ private slots:
         c.page(a);
         QTest::qWait(1500);
         qInstallMessageHandler(before);
-        QVERIFY2(failed >= 1 && failed <= 4, qPrintable(QString::number(failed))); // once a file
+        QVERIFY2(failed >= 1 && failed <= 4, qPrintable(QString::number(failed)));
         c.sql("DROP TRIGGER full");
         Q_UNUSED(b)
     }
@@ -380,18 +369,16 @@ private slots:
         QCOMPARE(split.value("runtime").toString(), QStringLiteral("3h 5m"));
         QCOMPARE(split.value("bytes").toInt(), 610 * 1024);
         QCOMPARE(split.value("progress").toDouble(), 0.0);
-        QCOMPARE(unread.value("code").toString(), QStringLiteral("some file")); // nothing else is known of it
+        QCOMPARE(unread.value("code").toString(), QStringLiteral("some file"));
         QCOMPARE(unread.value("runtime").toString(), QString());
         for (const QVariant &t : tiles)
             QVERIFY(!t.toMap().value("watched").toBool());
 
-        // One left: no tiles, the page of any film.
         c.lib->setHidden("version", uhd, true);
         c.lib->setHidden("version", odd, true);
         QVERIFY(!c.page(uhd).contains("versions"));
         QCOMPARE(c.page(uhd).value("id").toInt(), cd1);
         QCOMPARE(ids(c.movies()), QList<int>{cd1});
-        // The hidden ones say which version they are, and come back one by one.
         const QVariantList hidden = c.lib->hiddenTitles();
         QCOMPARE(hidden.size(), 2);
         for (const QVariant &h : hidden)
@@ -402,7 +389,6 @@ private slots:
             }
         c.lib->setHidden("version", uhd, false);
         QCOMPARE(c.page(cd1).value("versions").toList().size(), 2);
-        // The whole movie, with the one that was hidden already: one cover.
         c.lib->setHidden("movie", cd1, true);
         QVERIFY(c.movies().isEmpty());
         QCOMPARE(c.lib->hiddenTitles().size(), 1);
@@ -427,8 +413,6 @@ private slots:
                 QCOMPARE(t.toMap().value("code").toString(), QStringLiteral("Disc"));
     }
 
-    // Deleting one of two files in one folder leaves the other with everything of its own, also when one name starts with the
-    // other's.
     void deleteOneOfTwoInOneFolder_data()
     {
         QTest::addColumn<QString>("goes");
@@ -484,7 +468,7 @@ private slots:
     {
         Case c;
         c.add("Heat (1995)/Heat.1995.1080p.mkv", 300);
-        c.add("Heat (1995)/4K/Heat.1995.2160p.mkv", 400); // a folder in the other's
+        c.add("Heat (1995)/4K/Heat.1995.2160p.mkv", 400);
         c.add("Mixed/Heat.1995.720p.mkv", 200);
         c.add("Mixed/Alien.1979.mkv", 210);
         c.scan();
@@ -523,7 +507,120 @@ private slots:
         QCOMPARE(ids(c.movies()), QList<int>{uhd});
     }
 
-    // A copy on a drive that isn't connected can't be deleted, and isn't forgotten.
+    void deleteKeepsOtherFiles_data()
+    {
+        QTest::addColumn<QString>("other");
+        QTest::newRow("a document") << "taxes.pdf";
+        QTest::newRow("a photo") << "IMG_0042.jpg";
+        QTest::newRow("a hidden file") << ".notes";
+        QTest::newRow("in a folder") << "Work/plan.odt";
+    }
+    void deleteKeepsOtherFiles()
+    {
+        QFETCH(QString, other);
+        Case c;
+        c.add("Documents/Heat.1995.mkv", 300);
+        c.add("Documents/Heat.1995.en.srt", 1);
+        c.add("Documents/" + other, 2);
+        c.scan();
+        const int heat = c.match("Documents/Heat.1995.mkv", 949);
+        const QVariantMap info = c.lib->removalInfo("movie", heat);
+        QCOMPARE(info.value("paths").toStringList(), QStringList{c.path("Documents/Heat.1995.mkv")});
+        QCOMPARE(info.value("files").toInt(), 2);
+        QVERIFY(c.erase("movie", heat));
+        QVERIFY(QFileInfo::exists(c.path("Documents/" + other)));
+        QVERIFY(!QFileInfo::exists(c.path("Documents/Heat.1995.mkv")));
+        QVERIFY(!QFileInfo::exists(c.path("Documents/Heat.1995.en.srt")));
+        QVERIFY(c.movies().isEmpty());
+    }
+
+    void deleteTakesWhatBelongsToTheMovie()
+    {
+        Case c;
+        c.add("Heat (1995)/Heat.1995.mkv", 300);
+        for (const char *f : {"poster.jpg", "fanart1.jpg", "movie.nfo", "Heat.1995-thumb.jpg", "Heat (1995)-trailer.mkv",
+                              "Subs/2_English.srt", "extrafanart/a1b2.jpg", ".DS_Store", "._Heat.1995.mkv"})
+            c.add(QStringLiteral("Heat (1995)/") + f, 1);
+        c.scan();
+        const int heat = c.match("Heat (1995)/Heat.1995.mkv", 949);
+        QCOMPARE(c.lib->removalInfo("movie", heat).value("paths").toStringList(), QStringList{c.path("Heat (1995)")});
+        QVERIFY(c.erase("movie", heat));
+        QVERIFY(!QFileInfo::exists(c.path("Heat (1995)")));
+    }
+
+    void deleteDiscKeepsOtherFiles_data()
+    {
+        QTest::addColumn<QStringList>("disc");
+        QTest::addColumn<QStringList>("paths");
+        QTest::newRow("DVD") << QStringList{"VIDEO_TS/VIDEO_TS.IFO", "VIDEO_TS/VTS_01_1.VOB", "AUDIO_TS/a"}
+                             << QStringList{"AUDIO_TS", "VIDEO_TS"};
+        QTest::newRow("Blu-ray") << QStringList{"BDMV/index.bdmv", "BDMV/STREAM/00001.m2ts", "CERTIFICATE/id.bdmv"}
+                                 << QStringList{"BDMV", "CERTIFICATE"};
+        QTest::newRow("loose DVD") << QStringList{"VIDEO_TS.IFO", "VIDEO_TS.BUP", "VTS_01_0.IFO", "VTS_01_0.VOB", "VTS_01_1.VOB"}
+                                   << QStringList{"VIDEO_TS.BUP", "VTS_01_0.VOB", "VTS_01_1.VOB"};
+    }
+    void deleteDiscKeepsOtherFiles()
+    {
+        QFETCH(QStringList, disc);
+        QFETCH(QStringList, paths);
+        for (const bool shared : {true, false}) {
+            Case c;
+            for (int i = 0; i < disc.size(); ++i)
+                c.add("Heat (1995)/" + disc.at(i), 10 + i);
+            c.add("Heat (1995)/poster.jpg", 1);
+            if (shared)
+                c.add("Heat (1995)/letter.odt", 2);
+            c.scan();
+            const int heat = c.match("Heat (1995)", 949);
+            QVERIFY(heat > 0);
+            const QVariantMap info = c.lib->removalInfo("movie", heat);
+            QStringList want;
+            for (const QString &p : std::as_const(paths))
+                want << c.path("Heat (1995)/" + p);
+            QCOMPARE(info.value("paths").toStringList(), shared ? want : QStringList{c.path("Heat (1995)")});
+            QCOMPARE(info.value("files").toInt(), int(disc.size()) + (shared ? 0 : 1));
+            QVERIFY(c.erase("movie", heat));
+            QCOMPARE(QFileInfo::exists(c.path("Heat (1995)")), shared);
+            if (shared)
+                QCOMPARE(QDir(c.path("Heat (1995)")).entryList(QDir::AllEntries | QDir::NoDotAndDotDot),
+                         (QStringList{"letter.odt", "poster.jpg"}));
+            QVERIFY(c.movies().isEmpty());
+        }
+    }
+
+    void deleteShowKeepsOtherFiles()
+    {
+        for (const bool shared : {true, false}) {
+            Case c;
+            c.add("Lost/Season 1/Lost.S01E01.mkv", 300);
+            c.add("Lost/Season 1/Lost.S01E02.mkv", 310);
+            c.add("Lost/tvshow.nfo", 1);
+            c.add("Lost/season01-poster.jpg", 2);
+            if (shared)
+                c.add("Lost/contract.pdf", 3);
+            c.scan();
+            const int show = c.sql("SELECT id FROM shows WHERE key<>'none'").toInt();
+            const QStringList paths = c.lib->removalInfo("show", show).value("paths").toStringList();
+            QCOMPARE(paths,
+                     shared ? (QStringList{c.path("Lost/Season 1/Lost.S01E01.mkv"), c.path("Lost/Season 1/Lost.S01E02.mkv")})
+                            : QStringList{c.path("Lost")});
+            QVERIFY(c.erase("show", show));
+            QCOMPARE(QFileInfo::exists(c.path("Lost/contract.pdf")), shared);
+            QVERIFY(!QFileInfo::exists(c.path("Lost/Season 1/Lost.S01E01.mkv")));
+        }
+    }
+
+    void removeStillTakesTheFolder()
+    {
+        Case c;
+        c.add("Lost/Season 1/Lost.S01E01.mkv", 300);
+        c.add("Lost/contract.pdf", 3);
+        c.scan();
+        QVERIFY(c.lib->removeTitle("show", c.sql("SELECT id FROM shows WHERE key<>'none'").toInt(), false));
+        QCOMPARE(c.settings.excludedPaths(), QStringList{c.path("Lost")});
+        QVERIFY(QFileInfo::exists(c.path("Lost/Season 1/Lost.S01E01.mkv")));
+    }
+
     void deleteWithOneAway()
     {
         Case c;
@@ -548,11 +645,9 @@ private slots:
         const auto [a, b] = c.twoCopies();
         const QString fileA = c.pathOf(a), fileB = c.pathOf(b), gone = "/run/media/nobody/Gone/Movies/Heat.1995.mkv";
         c.sql(QStringLiteral("INSERT INTO items(path, kind, tmdb_id, missing) VALUES('%1', 'movie', 949, 1)").arg(gone));
-        // One of them.
         QVERIFY(c.lib->removeTitle("version", a, false));
         c.scan();
         QCOMPARE(ids(c.movies()), QList<int>{b});
-        // The rest: the one that is away by its file, as nobody can see what else its folder holds.
         QVERIFY(c.lib->removeTitle("movie", b, false));
         c.scan();
         QVERIFY(c.movies().isEmpty());
@@ -567,19 +662,18 @@ private slots:
         const auto [a, b] = c.twoCopies();
         c.lib->setWatched("movie", a, true);
         const QString dir = QFileInfo(c.pathOf(b)).absolutePath();
+        obeyPermissions();
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);
-        if (QFile(dir + "/probe").open(QIODevice::WriteOnly))
-            QSKIP("running as root: permissions are not enforced");
+        QVERIFY(!QFile(dir + "/probe").open(QIODevice::WriteOnly));
         const bool removed = c.erase("movie", a);
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QVERIFY(!removed);
         QVERIFY(QFileInfo::exists(c.pathOf(b)));
         QCOMPARE(ids(c.movies()), QList<int>{b});
         QVERIFY(c.card().value("watched").toBool());
-        QCOMPARE(c.sql("SELECT COUNT(*) FROM items WHERE kind='movie'").toInt(), 1); // the deleted one is gone for good
+        QCOMPARE(c.sql("SELECT COUNT(*) FROM items WHERE kind='movie'").toInt(), 1);
     }
 
-    // A copy that turns up while the question is open is not deleted along.
     void deletesOnlyWhatWasConfirmed()
     {
         Case c;
@@ -592,7 +686,6 @@ private slots:
         QCOMPARE(c.movies().size(), 1);
     }
 
-    // Nothing was named, as every drive was away: once they are back, that is no yes to deleting.
     void namingNothingDeletesNothing()
     {
         Case c;
@@ -610,7 +703,6 @@ private slots:
         QCOMPARE(c.movies().size(), 1);
     }
 
-    // One file reached by two paths (a second library folder with a link): deleting "one version" would take both.
     void linkedCopyIsNotDeletedAlone()
     {
         Case c;
@@ -635,7 +727,6 @@ private slots:
         QVERIFY(c.movies().isEmpty());
     }
 
-    // A hidden version is one of those that a delete of the movie takes: it is listed, and says so.
     void choicesNameHiddenVersions()
     {
         Case c;
@@ -659,7 +750,6 @@ private slots:
         QCOMPARE(c.lib->stats().value("moviesPlayed").toInt(), 1);
     }
 
-    // "2 titles are gone" is about movies nobody can play now, each once.
     void goneAndBackCountMovies()
     {
         Case c;
@@ -670,7 +760,6 @@ private slots:
         const QString fileA = c.pathOf(a), fileB = c.pathOf(b), fileAlien = c.pathOf(alien);
         QSignalSpy gone(c.lib.get(), &Library::titlesGone), back(c.lib.get(), &Library::titlesReturned);
         const auto move = QStringLiteral("UPDATE items SET path='%1', size=%2 WHERE id=%2");
-        // One copy goes: still there.
         c.sql(move.arg("/run/media/nobody/Gone/a.mkv").arg(a));
         QVERIFY(QFile::rename(fileA, fileA + ".off"));
         c.scan();
@@ -679,7 +768,6 @@ private slots:
         QVERIFY(QFile::rename(fileA + ".off", fileA));
         c.scan();
         QCOMPARE(back.size(), 0);
-        // Both, and another film: two titles.
         for (const auto &[item, file] : {std::pair{a, fileA}, std::pair{b, fileB}, std::pair{alien, fileAlien}}) {
             c.sql(move.arg(QStringLiteral("/run/media/nobody/Gone/%1.mkv").arg(item)).arg(item));
             QVERIFY(QFile::rename(file, file + ".off"));
@@ -696,7 +784,6 @@ private slots:
         QCOMPARE(back.first().at(0).toInt(), 2);
     }
 
-    // A file matched to the wrong movie leaves without that movie's marks, but with what is its own.
     void identifyOneAway_data()
     {
         QTest::addColumn<bool>("played");
@@ -727,13 +814,11 @@ private slots:
         QVERIFY(c.of(b, "poster").toString().isEmpty());
         QCOMPARE(c.of(b, "art_locked").toInt(), 0);
         QCOMPARE(c.of(b, "position").toDouble(), 900.0);
-        // And back.
         c.lib->applyMatch("version", b, 949);
         QCOMPARE(c.movies().size(), 1);
         QVERIFY(c.card().value("watched").toBool());
     }
 
-    // Marked by hand: the mark is the movie's, whichever file Play would have started.
     void handMarkStaysWithTheMovie()
     {
         Case c;
@@ -748,7 +833,6 @@ private slots:
             c.lib->applyMatch("version", goes, 949);
         }
     }
-    // What was watched was the other movie: this one wasn't.
     void playedWrongFileTakesItsMark()
     {
         Case c;
@@ -761,7 +845,6 @@ private slots:
         QVERIFY(!c.of(a, "watched").toBool());
         QCOMPARE(c.of(a, "position").toDouble(), 600.0);
     }
-    // Set while only that file had it (before versions were grouped).
     void leavingFileGivesTheMovieItsChoices()
     {
         Case c;
@@ -775,7 +858,6 @@ private slots:
         QVERIFY(!c.of(b, "favorite").toBool());
     }
 
-    // A title typed by hand names the movie, not two movies.
     void typedTitleKeepsTheVersions()
     {
         Case c;
@@ -813,7 +895,7 @@ private slots:
         QVERIFY(QFile::remove(c.pathOf(a)));
         c.scan();
         QVERIFY(c.card().value("poster").toString().contains("own.jpg"));
-        c.lib->setArtwork("movie", b, "poster", {}); // None
+        c.lib->setArtwork("movie", b, "poster", {});
         QCOMPARE(c.of(a, "poster").toString(), QString());
         QSignalSpy reset(c.lib.get(), &Library::artworkReset);
         c.lib->resetArtwork("movie", b);
@@ -822,7 +904,6 @@ private slots:
         QCOMPARE(c.of(b, "art_locked").toInt(), 0);
     }
 
-    // Matched again (Refresh all titles, or Identify on the movie): the version that was hidden stays the only hidden one.
     void matchedAgainKeepsWhatIsHidden()
     {
         FakeTmdb tmdb;
@@ -883,7 +964,7 @@ private slots:
         c.lib->setHidden("movie", a, hidden);
         c.sql(QStringLiteral("UPDATE items SET added_at=1000, position=500, art_locked=1, poster='/own.jpg' WHERE id=%1").arg(a));
 
-        c.lib.reset(); // opened again with a key, over the fake TMDB
+        c.lib.reset();
         c.settings.setTmdbKey(QStringLiteral("0123456789abcdef0123456789abcdef"));
         qputenv("VAATA_TMDB_BASE", tmdb.base());
         c.lib = std::make_unique<Library>(&c.settings, c.data.path() + "/data", c.data.path() + "/cache");

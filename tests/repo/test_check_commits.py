@@ -1,4 +1,3 @@
-"""Tests for scripts/check-commits.sh, which lints hotfix commit messages."""
 import shutil
 import subprocess
 import sys
@@ -12,7 +11,6 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "check-commits.sh"
 @unittest.skipIf(sys.platform == "win32", "the check runs on Ubuntu runners")
 class CheckCommitsTest(unittest.TestCase):
     def check(self, *subjects):
-        """Commit subjects on top of a base commit and lint that range."""
         with tempfile.TemporaryDirectory() as tmp:
             def git(*args):
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@invalid",
@@ -41,7 +39,6 @@ class CheckCommitsTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
 
     def message(self, text):
-        """Run the commit-msg mode on a message file."""
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
             f.write(text)
         try:

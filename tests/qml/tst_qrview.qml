@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// QrView: the tile is a whole number of even-sized modules, the code plus a 4 module border on each side.
 TestCase {
     id: tc
     name: "QrView"

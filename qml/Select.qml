@@ -1,18 +1,14 @@
 import QtQuick
 import QtQuick.Templates as T
 
-// A choice among named options (`model`, a list of labels), for a Settings row: a pill with the value and a chevron, and a list that pops out under
-// it (above, when there is no room). It is Qt Quick Controls' combo box, so a screen reader hears one. The row keeps the
-// focus while the list is closed (as for the other row controls) and calls openList(); while it is open the list has the
-// keys: ▲ ▼ move, A, Enter or Space pick, B or Escape close. It never changes the setting itself: it says `chosen(index)`.
+// Never changes the setting: it says `chosen(index)`. The row keeps the focus while the list is closed.
 T.ComboBox {
     id: root
     property string accessibleName
-    property var colors: []              // a dot before each option (accent colours); empty for none
+    property var colors: []
     signal chosen(int index)
     readonly property bool listOpen: popup.visible
-    // At most this many rows, then the list scrolls. One row more is shown rather than scrolled: a single hidden row
-    // gets no edge fade (too small to hint), so nothing would say it is there.
+    // One row more is shown rather than scrolled: a single hidden row gets no edge fade.
     readonly property int maxRows: 6
     readonly property int visibleRows: count === maxRows + 1 ? count : maxRows
     readonly property int rowH: Theme.controlH
@@ -22,7 +18,7 @@ T.ComboBox {
     focusPolicy: Qt.NoFocus
     hoverEnabled: true
     padding: 0
-    // Whole even pixels: a pill on a fraction blurs its round edge, and the Remove button beside it with it.
+    // A pill on a fraction blurs its round edge.
     implicitWidth: Theme.even(Math.ceil(Math.max(Theme.px(120), label.implicitWidth + chevron.width + 3 * Theme.pad(14))))
     implicitHeight: Theme.controlH - Theme.pad(10)
     Accessible.role: Accessible.ComboBox
@@ -55,7 +51,7 @@ T.ComboBox {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     TextMetrics { id: metrics; font.family: Theme.font; font.pixelSize: Theme.fontBody; font.weight: Font.DemiBold }
-    // The list's width, worked out each time it opens (measuring changes the metrics' text, so not in a binding).
+    // Not in a binding: measuring changes the metrics' text.
     property real listWidth: width
     function measureList() {
         let w = 0
@@ -120,8 +116,6 @@ T.ComboBox {
         padding: Theme.pad(6)
         width: root.listWidth
         height: Math.min(list.contentHeight, root.visibleRows * root.rowH + (root.visibleRows - 1) * list.spacing) + 2 * padding
-        // Placed when it opens, in the pill's coordinates: under it, right edges level; above it when the list would pass
-        // the window's bottom edge.
         function place() {
             x = root.width - width
             const below = root.height + Theme.pad(6)
@@ -152,7 +146,7 @@ T.ComboBox {
             highlightMoveDuration: 0
             property bool spaceDown: false
             function pick() { if (currentIndex >= 0) { pop.close(); root.chosen(currentIndex) } }
-            // The list takes every key while it is open: nothing leaks to the page under it.
+            // The list takes every key: nothing leaks to the page under it.
             Keys.onPressed: (e) => {
                 e.accepted = true
                 switch (e.key) {

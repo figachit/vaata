@@ -1,17 +1,13 @@
 import QtQuick
 
-// Playback failed: a card that says why (the drive is away, the file moved,
-// or it won't play), with Back and Try again (or Update library). It stays until you
-// choose: no timer closes the player under you.
+// No timer: it stays until you choose.
 Item {
     id: failView
-    property var playback   // the Player: failure, failedDrive, info, load(), exit()
+    property var playback
     function focusCard() { failCard.forceActiveFocus() }
     anchors.fill: parent
     z: 6
     visible: failView.playback.failure !== ""
-    // "No signal": the test card, dimmed enough that the card's text and
-    // buttons stay clear on it.
     TestCard { anchors.fill: parent }
     Rectangle { anchors.fill: parent; color: "#B3000000" }
     MouseArea { anchors.fill: parent }

@@ -10,8 +10,7 @@ constexpr QLatin1StringView kPath("/Vaata");
 constexpr QLatin1StringView kInterface("io.github.figachit.Vaata");
 } // namespace
 
-// A Flatpak may own names under its own ID without asking for it. The folder is part of the name, so a test or a development
-// build with a library of its own still starts beside the installed app.
+// A Flatpak may own names under its own ID. With the folder in it, a test build can run beside the app.
 SingleInstance::SingleInstance(const QString &dataDir, const QDBusConnection &bus)
     : m_bus(bus)
     , m_name(kInterface + QStringLiteral(".Library_")
@@ -36,6 +35,5 @@ bool SingleInstance::claim(const QString &token, int timeoutMs)
     call.setArguments({token});
     if (m_bus.call(call, QDBus::Block, timeoutMs).type() == QDBusMessage::ReplyMessage)
         return false;
-    // No answer: it was closing (opened again right after quitting) and may be gone now.
     return m_bus.registerService(m_name);
 }

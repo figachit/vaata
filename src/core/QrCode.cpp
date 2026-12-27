@@ -11,7 +11,7 @@ bool encode(const QString &text, qrcodegen::QrCode &out)
         return false;
     try {
         out = qrcodegen::QrCode::encodeText(text.toUtf8().constData(), qrcodegen::QrCode::Ecc::MEDIUM);
-    } catch (const std::exception &) { // longer than the biggest code holds
+    } catch (const std::exception &) {
         return false;
     }
     return true;

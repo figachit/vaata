@@ -1,14 +1,7 @@
 import QtQuick
 import QtQuick.Controls as QQC
 
-// The base of the full-screen pages on the stack:
-// - an opaque background, so the page under it doesn't show through while
-//   this one fades in (Details draws its own);
-// - with followLibrary, libraryChanged() when the library changes while the
-//   page is on top, or once it's back on top (the player saves its progress
-//   every few seconds: those wait until the page shows again);
-// - with backKeys, B / Back / Backspace go back. Pages with their own idea
-//   of Back turn it off. (A page's own Keys handlers run after these.)
+// The player saves every few seconds: libraryChanged() waits until the page shows again.
 FocusScope {
     id: page
     property bool opaque: true

@@ -6,7 +6,6 @@
 
 #include "LayoutAudit.h"
 
-// Each fault is found, and the same layout done right is not.
 class TstLayoutAudit : public QObject {
     Q_OBJECT
 

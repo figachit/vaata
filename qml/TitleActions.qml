@@ -1,25 +1,19 @@
 import QtQuick
 
-// The menus for a title, an episode and a file (hold A, ☰, a long press or
-// More… on a title page), and what their choices do. One instance, in Main.
-Item {   // (an Item only to hold the Connections below)
+Item {
     id: actions
 
-    // Everything you can do with a title, from anywhere a poster is shown
-    // (hold A, ☰ on a tile, a long mouse/touch press, or More… on its page). From Home's featured row it can also leave the row.
     function titleMenu(card, fromDetails, fromFeatured) {
-        // Often after a long press: its menu still answers it.
+        // After a long press: its menu still answers it.
         sounds.input()
         if (!card || card.type === "more") return
-        if (card.version) { actions.versionMenu(card); return }   // hidden on its own (Hidden titles)
+        if (card.version) { actions.versionMenu(card); return }
         const type = card.type === "movie" ? "movie" : "show"
         const id = card.type === "episode" ? card.showId : card.id
         const d = library.details(type, id)
         if (d.id === undefined) return
         if (fromDetails) {
-            // The title page's ⋯ button: only what the page has no button for
-            // (play, watched, favorite and Identify are there already), and
-            // the More… items directly, not one menu deeper.
+            // Only what the page has no button for.
             const rest = [{ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } }]
             app.confirm(d.title, d.subtitle || "", rest.concat(actions.moreItems(type, id, d)), null, { plain: true })
             return
@@ -46,18 +40,15 @@ Item {   // (an Item only to hold the Connections below)
                 library.removeFromFeatured(type, id)
                 app.toast(qsTr("“%1” removed from featured. Playing it brings it back.").arg(d.title))
             } })
-        // Also unmatched: the user's own file, the folder's picture or None.
         list.push({ text: qsTr("Change artwork…"), action: function() { app.openArtwork(type, id, d.title) } })
         if (!d.matched)
             list.push({ text: qsTr("Identify…"), action: function() { app.openIdentify(type, id, d.title, d.year) } })
         list.push({ text: qsTr("More…"), action: function() { actions.moreMenu(type, id, d) } })
-        // Without Play the first row is no main action, so none is lit.
+        // Without Play the first row is no main action.
         app.confirm(d.title, d.subtitle || "", list, null, { plain: !(playId > 0) })
     }
-    // One episode: play/resume, watched, favorite (its own, shown in the
-    // show's Favorites tab). Hold A / ☰ on an episode, or a long press.
     function episodeMenu(ep) {
-        // Often after a long press: its menu still answers it.
+        // After a long press: its menu still answers it.
         sounds.input()
         if (!ep || ep.id === undefined) return
         let pos = library.playInfo(ep.id).position || 0
@@ -71,11 +62,9 @@ Item {   // (an Item only to hold the Connections below)
         list.push({ text: ep.watched ? qsTr("Mark unwatched") : qsTr("Mark watched"),
                     action: function() { library.setWatched("episode", ep.id, !ep.watched) } })
         list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(ep.id) } })
-        // Its still (a film's part shows a frame of the film, nothing to pick).
         if (ep.type !== "part")
             list.push({ text: qsTr("Change artwork…"), action: function() {
                 app.openArtwork("still", ep.id, (ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : "")) } })
-        // (A film's part is no episode: the film itself is the favourite.)
         if (ep.type !== "part")
             list.push({ text: ep.episodeFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"),
                         action: function() {
@@ -85,7 +74,6 @@ Item {   // (an Item only to hold the Connections below)
         app.confirm((ep.code || "") + (ep.episodeTitle ? " · " + ep.episodeTitle : ""), ep.title || "", list)
     }
 
-    // One file of a movie in several versions: from its tile, or its cover in Hidden titles.
     function versionMenu(v) {
         sounds.input()
         const pos = library.playInfo(v.id).position || 0
@@ -107,7 +95,6 @@ Item {   // (an Item only to hold the Connections below)
         app.confirm(v.code, v.title || "", list)
     }
 
-    // A season of a show: hold A or ☰ on its tab, or a long press. (The Favorites tab is no season.)
     function seasonMenu(showId, showTitle, season) {
         sounds.input()
         if (!season || season.season < 0) return
@@ -117,8 +104,7 @@ Item {   // (an Item only to hold the Connections below)
             { text: qsTr("Cancel"), action: null } ])
     }
 
-    // File info: the dialog opens at once with a spinner; the probe reads the file in the background and fills it in
-    // when it answers (only for the file asked for last, and only if the dialog is still waiting).
+    // Opens at once: the probe fills it in, if it still waits for this file.
     property int fileInfoId: 0
     function fileTitle(itemId) {
         const p = library.playInfo(itemId)
@@ -138,8 +124,6 @@ Item {   // (an Item only to hold the Connections below)
         }
     }
 
-    // Less frequent actions, behind More… in the title menu (and listed
-    // directly in the title page's ⋯ menu).
     function moreMenu(type, id, d) { app.confirm(d.title, d.subtitle || "", actions.moreItems(type, id, d), null, { plain: true }) }
     function moreItems(type, id, d) {
         let list = []
@@ -150,7 +134,6 @@ Item {   // (an Item only to hold the Connections below)
                 library.refreshTitle(type, id)
                 app.toast(qsTr("Updating “%1”…").arg(d.title))
             } })
-        // A show's file: the episode Play would start; of a movie in several versions, that version.
         const fileId = type === "movie" && !d.versions ? id : (d.playId || 0)
         if (fileId > 0)
             list.push({ text: qsTr("File info…"), action: function() { actions.showFileInfo(fileId) } })
@@ -163,8 +146,6 @@ Item {   // (an Item only to hold the Connections below)
         list.push({ text: qsTr("Remove from library…"), danger: true, action: function() { actions.removeMenu(type, id, d.title) } })
         return list
     }
-    // Remove a title for good: out of the library (files kept, never re-added),
-    // or with its files deleted from disk, a second prompt that is confirmed by holding A.
     function removeMenu(type, id, title) {
         const info = library.removalInfo(type, id)
         const versions = info.choices || []
@@ -174,7 +155,7 @@ Item {   // (an Item only to hold the Connections below)
             app.toast(qsTr("“%1” removed from your library").arg(title))
             app.leaveTitlePage()   // don't stay on the page of a title that no longer exists
         } }]
-        // (No files: they are on a drive that isn't connected.)
+        // No files: they are on a drive that isn't connected.
         if (info.files > 0)
             list.push({ text: versions.length > 1 ? qsTr("Delete files…") : info.files === 1 ? qsTr("Delete the file…") : qsTr("Delete the files…"), danger: true, action: function() {
                 if (versions.length > 1) actions.whichVersionMenu(id, title, versions, info)
@@ -185,7 +166,6 @@ Item {   // (an Item only to hold the Connections below)
                     info.versions > 1 ? qsTr("All %1 versions leave your library and won't come back on their own. Your files stay on the drives. To bring them back, go to Settings, then Removed titles.").arg(info.versions)
                                       : qsTr("It leaves your library and won't come back on its own. Your files stay on the drive. To bring it back, go to Settings, then Removed titles."), list)
     }
-    // Deleting the files of a movie in several versions: one of them, or all.
     function whichVersionMenu(id, title, versions, info) {
         app.confirm(qsTr("Delete which version?"), title, versions.map(function(v) {
             return { text: Theme.versionChoice(v), action: function() { actions.deleteMenu("version", v.id, v.code) } }
@@ -194,7 +174,6 @@ Item {   // (an Item only to hold the Connections below)
             { text: qsTr("Cancel"), action: null },
         ]), null, { plain: true })
     }
-    // Out of the library, or deleted: only this version. The page stays, on the others.
     function removeVersionMenu(v) {
         app.confirm(qsTr("Remove the %1 version?").arg(v.code),
                     qsTr("The other versions stay. The file stays on the drive too, unless you delete it. To bring it back, go to Settings, then Removed titles."), [
@@ -208,7 +187,6 @@ Item {   // (an Item only to hold the Connections below)
             { text: qsTr("Cancel"), action: null },
         ])
     }
-    // name: the title's, or the version's ("4K HDR").
     function deleteMenu(type, id, name) {
         const one = type === "version"
         const info = library.removalInfo(type, id)
@@ -242,8 +220,7 @@ Item {   // (an Item only to hold the Connections below)
         const cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)
         app.confirm(qsTr("Move “%1” to which category?").arg(title), "", cats.map(function(c) {
             return { text: (c.k === current ? "✓  " : "") + c.t, action: function() {
-                // A show moved to Movies is probably a film in parts, or a
-                // movie misread as a show: offer to make it movies for real.
+                // Probably a film in parts, or a movie misread as a show.
                 if (type === "show" && c.k === "movies") actions.showToMoviesMenu(id, title)
                 else if (type === "movie" && c.k === "shows") actions.movieToShowMenu(id, title)
                 else library.setCategory(type, id, c.k)

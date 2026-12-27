@@ -1,13 +1,6 @@
 import QtQuick
 
-// Loading / buffering state for the players: the title's logo (or its name)
-// breathes in the middle of the screen.
-// - Waits before showing, so short stalls (a seek, a slow read) never flash
-//   it: longer while video is playing (`overVideo`), where a stall usually
-//   clears by itself, shorter while opening over a black screen. Then fades
-//   in, and out a little faster.
-// - Over a stalled video frame (`overVideo`) the picture is dimmed so the
-//   logo stays readable; over black there is nothing to dim.
+// Waits before showing, so short stalls never flash it: longer over video.
 Item {
     id: root
     property bool active: false
@@ -45,7 +38,6 @@ Item {
         title: root.title
         logo: root.logo
         centered: true
-        // Breathes only while on screen; starts from full each time.
         SequentialAnimation on opacity {
             running: root.visible
             loops: Animation.Infinite

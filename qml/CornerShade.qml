@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
 
-// A soft dark shade in a top corner of the screen, behind a corner button that has focus, so the button reads over a pale picture. Round and fading to nothing: no edge shows.
 Item {
     id: root
     property bool on: false

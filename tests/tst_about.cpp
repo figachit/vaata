@@ -40,7 +40,6 @@ private slots:
             QVERIFY2(!credit(QLatin1String(name)).value("license").toString().isEmpty(), name);
     }
 
-    // Nothing personal leaves with a problem report, and what helps stays.
     void reportsHideWhatIsPersonal()
     {
         const QString log = QStringLiteral("W Playback failed: no decoder /home/ann/Videos/My Film (2001)/My Film.mkv\n"
@@ -64,7 +63,6 @@ private slots:
                                 "*** crashed, signal 11\n/app/bin/vaata(+0x1234)"));
     }
 
-    // The bundled libraries' versions are written down in About.cpp: they must say what the manifest builds.
     void bundledVersionsMatchTheManifest()
     {
         QFile file(QStringLiteral(VAATA_MANIFEST));
@@ -78,7 +76,7 @@ private slots:
         for (auto it = module.globalMatch(manifest); it.hasNext();) {
             const auto m = it.next();
             const QString name = m.captured(1);
-            if (name == "vaata" || name == "mpv") // the app itself; mpv's version is read from the library
+            if (name == "vaata" || name == "mpv") // mpv's version is read from the library
                 continue;
             const QVariantMap entry = credit(name);
             QVERIFY2(!entry.isEmpty(), qPrintable("no credit for " + name));

@@ -1,4 +1,3 @@
-"""Every workflow job that builds runs in the same CI image, pinned by digest (scripts/ci-local.sh --push sets it)."""
 import re
 import unittest
 from pathlib import Path

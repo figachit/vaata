@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The controls inside a Settings row: Switch and Stepper (‹ value ›). None of
-// them takes the focus (the row keeps it, for the controller); each says what it is to a screen reader.
 TestCase {
     id: tc
     name: "RowControls"
@@ -47,7 +45,6 @@ TestCase {
         verify(sw.Accessible.checked)
     }
 
-    // Every state looks different, on and off; disabled fades the whole switch.
     function test_switchStates() {
         for (const on of [false, true]) {
             const seen = []
@@ -104,7 +101,6 @@ TestCase {
         verify(st.next.hoverLook)
     }
 
-    // At the end of a range that does not wrap, that segment is dimmed and does nothing.
     function test_stepperLimits() {
         const st = createTemporaryObject(stepComp, tc, { canPrevious: false })
         const seen = []

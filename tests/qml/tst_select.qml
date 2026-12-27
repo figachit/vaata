@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Select: the pill and its pop-out list for a named choice. It never changes the setting itself: it says which option
-// was chosen, and the owner decides.
 TestCase {
     id: tc
     name: "Select"
@@ -35,7 +33,6 @@ TestCase {
         other.forceActiveFocus()
     }
 
-    // One row past the limit can't be hinted (no edge fade for a small overflow), so it is shown, not scrolled away.
     function test_oneRowOverShowsAll() {
         make({ model: ["A", "B", "C", "D", "E", "F", "G"], currentIndex: 6 })
         open()
@@ -51,7 +48,6 @@ TestCase {
         make()
         compare(select.displayText, "Large")
     }
-    // The Remove button beside it must land on a whole pixel to stay a circle: a pill of whole even pixels.
     function test_pillIsWholeEvenPixels() {
         make()
         for (var s of [1, 1.25, 1.37, 1.5, 1.8, 2.7]) {
@@ -107,7 +103,6 @@ TestCase {
         tryVerify(function() { return !select.listOpen })
         compare(chosen.count, 0)
     }
-    // A second click on the pill closes the list, as a combo box does.
     function test_secondClickOnThePillCloses() {
         make()
         mouseClick(select)

@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Times the app's busiest moments on a library of 1000 titles: how late its frames are, and how much memory it uses.
+"""Times the app's busiest moments on a library of 1000 titles. Close games and builds first.
 
-    scripts/bench.py                        measures, and compares with this machine's baseline when there is one
-    scripts/bench.py --save                 keeps the result as this machine's baseline (build/bench-baseline.json)
-    scripts/bench.py --env NAME=VALUE       with something set for the app, to try it
-    scripts/bench.py path/to/vaata          default: build/release/vaata (a debug build says nothing about speed)
+    scripts/bench.py                        measures, and compares with this machine's baseline
+    scripts/bench.py --save                 keeps the result as the baseline (build/bench-baseline.json)
+    scripts/bench.py --env NAME=VALUE       with something set for the app
+    scripts/bench.py path/to/vaata          default: build/release/vaata
 
-The app draws on the GPU in a window nobody sees, at 60 Hz (scripts/testapp.py). Close games and builds first. Every
-moment is measured in each of the runs, and the better run counts: another program can only make the app slower.
-Ends with 1 when a moment is clearly worse than the baseline.
+The better of the runs counts: another program can only make the app slower. Ends with 1 when a moment got worse.
 """
 
 import argparse
@@ -20,7 +18,7 @@ import testapp
 
 BASELINE = testapp.ROOT / "build" / "bench-baseline.json"
 RUNS = 2
-# Worse than the baseline by more than this is a regression. The slack is what two runs of one build differ by.
+# Two runs of one build differ by this much.
 SLACK = {"missed": 5, "p99": 34, "worst": 50, "memory": 25}
 UNITS = {"missed": "", "p99": " ms", "worst": " ms", "memory": " MB"}
 
@@ -47,7 +45,6 @@ def best(runs):
 
 
 def regressions(now, before):
-    """What got worse by more than the slack."""
     return [f"{name}: {key} went from {before[name][key]} to {now[name][key]}{UNITS[key]}"
             for name in now if name in before for key, slack in SLACK.items() if now[name][key] > before[name][key] + slack]
 

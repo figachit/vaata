@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// ScrollPane: content taller than its box, scrolled a step at a time by the keys, stopping at the ends.
 TestCase {
     id: tc
     name: "ScrollPane"
@@ -17,12 +16,12 @@ TestCase {
     function test_stepsAndStops() {
         Theme.reduceMotion = true   // no glide: read the result at once
         const p = createTemporaryObject(paneComp, tc)
-        verify(!p.scrollBy(-1))      // at the top already: nothing to do, the key can go on
+        verify(!p.scrollBy(-1))
         verify(p.scrollBy(1))
         compare(p.contentY, 40)
         verify(p.scrollBy(1))
         verify(p.scrollBy(1))
-        compare(p.contentY, 90)      // the end, not past it
+        compare(p.contentY, 90)
         verify(!p.scrollBy(1))
     }
     function test_glides() {

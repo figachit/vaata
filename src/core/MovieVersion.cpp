@@ -8,7 +8,7 @@ struct Class {
     int overWidth, overHeight;
     const char *name;
 };
-// The best first. A picture just over the class below belongs to it: cropped bars make it smaller, never larger.
+// Cropped bars make a picture smaller, never larger.
 constexpr std::array<Class, 6> kClasses{{
     {5000, 2880, "8K"},
     {2560, 1440, "4K"},
@@ -18,7 +18,7 @@ constexpr std::array<Class, 6> kClasses{{
     {1024, 480, "576p"},
 }};
 
-// Index in kClasses, its size for anything smaller. A turned video is measured by its long side.
+// A turned video goes by its long side.
 int classOf(int width, int height)
 {
     const int w = qMax(width, height), h = qMin(width, height);
@@ -31,7 +31,6 @@ int classOf(int width, int height)
     return i;
 }
 
-// Bits a second: as the file says, else from its size and length.
 double bitrateOf(const QVariantMap &r)
 {
     const double said = r.value("bitrate").toDouble(), seconds = r.value("duration").toDouble();

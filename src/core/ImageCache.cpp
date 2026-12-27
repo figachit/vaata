@@ -22,7 +22,6 @@ ImageCache::ImageCache(QNetworkAccessManager *nam, const QString &dir, QObject *
 
 QString ImageCache::localPathFor(const QString &url) const
 {
-    // "https://image.tmdb.org/t/p/w342/abc.jpg" -> "<dir>/w342_abc.jpg"
     const QUrl u(url);
     const QStringList parts = u.path().split('/', Qt::SkipEmptyParts);
     QString name;
@@ -52,7 +51,7 @@ void ImageCache::fetch(const QString &url, Callback cb, bool urgent)
         else
             m_queue.enqueue(url);
         pump();
-    } else if (urgent && m_queue.removeOne(url)) { // still waiting, not running
+    } else if (urgent && m_queue.removeOne(url)) {
         m_queue.prepend(url);
     }
 }

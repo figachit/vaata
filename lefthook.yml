@@ -1,8 +1,5 @@
-# Git hooks (https://github.com/evilmartians/lefthook). Set up once per clone:
-#   see README.md, Set up a development machine
 pre-commit:
   commands:
-    # Format the C++ files being committed and add the result to the commit.
     clang-format:
       glob: "*.{cpp,h}"
       run: scripts/check.sh fix {staged_files}
@@ -10,15 +7,12 @@ pre-commit:
 
 commit-msg:
   commands:
-    # Commit messages are Conventional Commits, as the PR title and the release tool need (AGENTS.md).
     conventional:
       run: scripts/check-commits.sh --message {1}
 
 pre-push:
   commands:
-    # Last line of defence: nothing unformatted leaves this clone.
     clang-format:
       run: scripts/check.sh format
-    # A Qt module or library CI doesn't install fails every CI job.
     dependencies:
       run: scripts/check.sh deps

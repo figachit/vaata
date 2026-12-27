@@ -6,7 +6,6 @@
 #include <QQueue>
 #include <functional>
 
-// Downloads remote artwork once and keeps it on disk.
 class ImageCache : public QObject {
     Q_OBJECT
 public:
@@ -14,12 +13,8 @@ public:
 
     ImageCache(QNetworkAccessManager *nam, const QString &dir, QObject *parent = nullptr);
 
-    // Calls back with the local path (empty on failure). Immediate if cached. An urgent URL (one the screen waits for) goes to
-    // the front of the queue, or moves there if it is already waiting.
     void fetch(const QString &url, Callback cb, bool urgent = false);
     QString localPathFor(const QString &url) const;
-    // Forgets downloads that haven't started (their callbacks get an empty
-    // path); those already running finish and stay cached.
     void dropQueued();
 
 private:

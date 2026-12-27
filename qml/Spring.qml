@@ -1,15 +1,13 @@
 import QtQuick
 
-// A real mass-spring-damper (mass 1) that follows `target`, as in Material 3's motion tokens: `value` is what to bind.
-// Unlike a duration, it keeps its velocity when the target changes mid-flight, so a quick second press or a D-pad
-// repeat bends the motion instead of restarting it. Reduce motion: `value` is the target at once.
+// Keeps its velocity when the target changes, so a quick second press bends the motion.
 QtObject {
     id: root
     property real target: 0
     property real value: 0
     property real stiffness: Theme.spatial.stiffness
-    property real damping: Theme.spatial.damping     // ratio: 1 is no overshoot, below 1 overshoots
-    property real epsilon: 0.001                     // closer than this to the target, and slower than this per second, it stops
+    property real damping: Theme.spatial.damping
+    property real epsilon: 0.001
     property real velocity: 0
     readonly property bool running: loop.running
 

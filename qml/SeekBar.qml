@@ -1,19 +1,16 @@
 import QtQuick
 
-// The seek bar: where playback is, what a held ◀▶ or the mouse is pointing
-// at (a bubble with the time), and a click or drag seeks.
 FocusScope {
     id: barZone
-    property var overlay        // the Osd: mpv, seekPreview, endPreview(), activity()
-    property var bar             // its bottom block: dur, pos
-    property Item timesRow       // the times above it
+    property var overlay
+    property var bar
+    property Item timesRow
     x: Theme.gutter
     y: barZone.timesRow.height + Theme.px(8)
     width: parent.width - Theme.gutter * 2
     height: Theme.even(Theme.px(30))
     activeFocusOnTab: true
 
-    // For a screen reader: where playback is, in words, and a step either way as ◀▶ do (one press, then release to jump).
     Accessible.role: Accessible.Slider
     Accessible.name: qsTr("Seek")
     Accessible.description: qsTr("%1 of %2").arg(Theme.spokenTime(barZone.bar.pos)).arg(Theme.spokenTime(barZone.bar.dur))
@@ -29,15 +26,12 @@ FocusScope {
         id: track
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
         readonly property bool lit: barZone.activeFocus || seekMouse.hovering
-        // Whole, even pixels, so the bar and its pieces centre on whole pixels.
         height: Theme.even(lit ? Theme.px(6) : Theme.px(4))
         readonly property real frac: barZone.bar.dur > 0 ? Math.min(1, barZone.bar.pos / barZone.bar.dur) : 0
         readonly property int gap: Theme.even(Theme.px(2))
         readonly property int lift: Theme.even(Theme.px(4))
         readonly property var chapters: barZone.overlay.mpv ? barZone.overlay.mpv.chapters : []
-        // The bar is one piece per chapter, cut by a small gap at each chapter start (and at each mark). A gap is left out where its piece
-        // would be too narrow, so a very short chapter, or very many, never turn the bar into dust.
-        // Chapter starts, and the overlay's marks (the found intro and credits), in order.
+        // No gap where its piece would be too narrow: many chapters must not turn the bar into dust.
         readonly property var times: chapters.map(function(c) { return c.time }).concat(barZone.overlay.marks || []).sort(function(p, q) { return p - q })
         readonly property var pieces: {
             let w = Math.round(width), dur = barZone.bar.dur, min = Theme.px(8) + gap, cuts = [], last = 0
@@ -50,7 +44,6 @@ FocusScope {
             for (let k = 0; k <= cuts.length; ++k) { const e = k < cuts.length ? cuts[k] : w; out.push({ a: a, b: e }); a = e }
             return out
         }
-        // The piece the selected chapter tile starts in (-1 when the strip isn't being used).
         readonly property int selected: {
             let c = barZone.overlay.chapterFocus, dur = barZone.bar.dur
             if (c < 0 || c >= chapters.length || dur <= 0) return -1
@@ -72,14 +65,12 @@ FocusScope {
                 width: x1 - x0
                 height: h
                 y: Math.round((track.height - h) / 2)
-                // While a chapter tile is selected, its piece grows and brightens.
                 Rectangle {
                     anchors.fill: parent
                     radius: 0
                     color: piece.sel ? Theme.trackLit : Theme.track
                     Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
                 }
-                // White at rest; the accent while the bar is focused (or hovered), when it is the thing being used.
                 Rectangle {
                     width: Math.max(0, Math.min(parent.width, Math.round(track.width * track.frac) - piece.x0))
                     height: parent.height
@@ -99,9 +90,6 @@ FocusScope {
             border.width: barZone.activeFocus ? Theme.px(3) : 0
             border.color: Theme.accent
         }
-        // While scrubbing: the target time, with how far it jumps beside
-        // it in a quieter tone. With a mouse over the bar (not pressed):
-        // the time under the pointer. A small single-line pill.
         Rectangle {
             id: bubble
             readonly property bool scrubbing: barZone.overlay.seekPreview >= 0
@@ -110,8 +98,6 @@ FocusScope {
             visible: scrubbing || hovering
             readonly property real cx: scrubbing ? parent.width * track.frac : seekMouse.mouseX
             x: Math.max(0, Math.min(parent.width - width, Math.round(cx - width / 2)))
-            // Centred 30 px above the bar's middle, level with the times
-            // at its ends (whatever the bar's own height, focused or not).
             y: Math.round(track.height / 2 - Theme.px(30) - height / 2)
             width: bubbleRow.implicitWidth + Theme.px(20)
             height: Theme.px(30)
@@ -134,14 +120,13 @@ FocusScope {
                     role: "caption"
                     anchors.verticalCenter: parent.verticalCenter
                     visible: bubble.scrubbing
-                    // (Only while scrubbing: it needn't follow playback, four times a second, otherwise.)
+                    // Only while scrubbing: it would follow playback four times a second.
                     readonly property real d: bubble.scrubbing && barZone.overlay.mpv ? barZone.overlay.seekPreview - barZone.overlay.mpv.position : 0
                     text: (d >= 0 ? "+" : "−") + Theme.formatTime(Math.abs(d))
                     font.features: { "tnum": 1 }
                 }
             }
         }
-        // Click or drag to seek; the video jumps on release.
         TapArea {
             id: seekMouse
             anchors { fill: parent; topMargin: -Theme.px(12); bottomMargin: -Theme.px(12) }

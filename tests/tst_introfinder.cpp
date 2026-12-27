@@ -1,4 +1,3 @@
-// IntroFinder: the sound two episodes share is found at the right times, and nothing is found when they share none.
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -11,7 +10,6 @@ using namespace IntroFinder;
 namespace {
 constexpr int kTestRate = 11025;
 
-// Seconds of noise from a seed: the same seed is the same sound, as one intro is in every episode.
 QList<float> noise(unsigned seed, double seconds, float gain = 0.3F)
 {
     std::mt19937 rng(seed);
@@ -32,7 +30,6 @@ QList<float> join(std::initializer_list<QList<float>> parts)
         out.append(p);
     return out;
 }
-// A WAV file of 16-bit mono samples.
 void writeWav(const QString &path, const QList<float> &samples)
 {
     QByteArray data;
@@ -82,7 +79,7 @@ private slots:
     {
         const QList<float> intro = noise(99, 40);
         QList<float> quieter = intro;
-        const QList<float> hiss = noise(55, 40, 0.015F); // about 20 dB below the half-loud intro
+        const QList<float> hiss = noise(55, 40, 0.015F);
         for (qsizetype i = 0; i < quieter.size(); ++i)
             quieter[i] = quieter[i] * 0.5F + hiss[i];
         const Print a = fingerprint(join({noise(1, 12), intro, noise(2, 30)}), kTestRate, 0);
@@ -123,11 +120,10 @@ private slots:
         const Match m = found.value_or(Match{}); // QVERIFY returned already when there is none
         const Range r = snap(a, m.a);
         QVERIFY2(qAbs(r.end - 46) < 0.1, qPrintable(QString::number(r.end)));
-        QVERIFY(qAbs(r.start - 5) < 0.3); // no silence near the start: left where it was
+        QVERIFY(qAbs(r.start - 5) < 0.3);
     }
     void snapMovesLittle()
     {
-        // A near-silent scene right after the intro: the skip may land in its first moment, never jump over it.
         const QList<float> intro = noise(99, 40);
         const Print a = fingerprint(join({noise(1, 5), intro, silence(12), noise(2, 30)}), kTestRate, 0);
         const Range r = snap(a, {5, 45});
@@ -135,14 +131,12 @@ private slots:
     }
     void trimmedCopyIsNoIntro()
     {
-        // The same recording, 20 s later in the other file: most of the window, but short enough to pass for an intro.
         const QList<float> s = noise(7, 100);
         const Print a = fingerprint(s, kTestRate, 0);
         const Print b = fingerprint(join({s.mid(qsizetype(20) * kTestRate), noise(8, 20)}), kTestRate, 0);
         bool same = false;
         QVERIFY(!match(a, b, 15, 180, &same));
         QVERIFY(same);
-        // A real intro is not the same recording.
         const QList<float> theme = noise(99, 40);
         QVERIFY(match(fingerprint(join({noise(1, 5), theme, noise(2, 60)}), kTestRate, 0),
                       fingerprint(join({noise(3, 9), theme, noise(4, 60)}), kTestRate, 0), 15, 180, &same));
@@ -156,7 +150,7 @@ private slots:
         const double opens[] = {10, 30, 20};
         QStringList paths;
         for (int i = 0; i < 3; ++i) {
-            const double body = 400 - opens[i] - 40 - 45; // windows of 100 s at each end
+            const double body = 400 - opens[i] - 40 - 45;
             paths << dir.filePath(QString("e%1.wav").arg(i));
             writeWav(paths.last(), join({noise(10 + i, opens[i]), intro, noise(20 + i, body), credits}));
         }
@@ -168,12 +162,10 @@ private slots:
                  qPrintable(QString::number(t.credits.start) + " " + QString::number(t.credits.end)));
         QCOMPARE(t.introVotes, 2);
         QCOMPARE(t.creditsVotes, 2);
-        // The neighbours keep what was found on the way.
         QVERIFY(qAbs(found.value(paths[0]).intro.start - 10) < 0.5);
         QVERIFY(qAbs(found.value(paths[2]).intro.start - 20) < 0.5);
         QCOMPARE(found.value(paths[0]).introVotes, 2);
 
-        // Only the part asked for: the other window isn't read.
         const Found onlyCredits = find(paths[1], {paths[0], paths[2]}, nullptr, Credits).value(paths[1]);
         QVERIFY(!onlyCredits.intro.valid());
         QVERIFY(qAbs(onlyCredits.credits.start - 355) < 0.5);
@@ -188,16 +180,15 @@ private slots:
         QTest::newRow("none") << QStringList{"Part 1", "Part 2", "Part 3"} << 0;
         QTest::newRow("intro") << QStringList{"Cold open", "Opening", "Episode"} << int(Intro);
         QTest::newRow("both") << QStringList{"Intro", "Episode", "Credits"} << int(Intro | Credits);
-        QTest::newRow("credits early") << QStringList{"Credits", "Episode", "More"} << 0; // not in the last 40%
+        QTest::newRow("credits early") << QStringList{"Credits", "Episode", "More"} << 0;
         QTest::newRow("ending") << QStringList{"Episode", "Episode", "Ending"} << int(Credits);
-        // A recap is skipped by its chapter, but the opening after it is still looked for; "op" is a whole word.
         QTest::newRow("recap") << QStringList{"Previously on", "Part 2", "Part 3"} << 0;
         QTest::newRow("operation") << QStringList{"Operation Overlord", "Part 2", "Part 3"} << 0;
         QTest::newRow("op") << QStringList{"OP", "Part 2", "Part 3"} << int(Intro);
     }
     void chapterNames()
     {
-        // Three chapters of 100 s, in FFmpeg's metadata format (a file with chapters and no streams).
+        // FFmpeg's metadata format: chapters and no streams.
         QFETCH(QStringList, titles);
         QFETCH(int, parts);
         QTemporaryDir dir;
@@ -215,7 +206,6 @@ private slots:
     }
     void oneNeighbourIsNotEnoughToKeep()
     {
-        // Only one of two neighbours shares the intro and credits: the episode gets them, the neighbour is left to look itself.
         QTemporaryDir dir;
         const QList<float> intro = noise(99, 40);
         const QList<float> credits = noise(98, 45);
@@ -236,9 +226,8 @@ private slots:
     }
     void spedUpIntroIsMissed()
     {
-        // A copy played 4% faster (a PAL release among NTSC ones) is not matched: it finds nothing, never a wrong range.
         const QList<float> intro = noise(99, 40);
-        QList<float> fast; // shorter and higher, as a PAL speedup
+        QList<float> fast;
         const double speed = 25 / 23.976;
         for (double t = 0; t + 1 < double(intro.size()); t += speed) {
             const auto i = qsizetype(t);

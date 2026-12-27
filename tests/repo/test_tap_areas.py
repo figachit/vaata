@@ -1,5 +1,3 @@
-"""Whether the real pointer is over something is asked in one place, TapArea (qml/TapArea.qml): a tile or row that draws
-its own look uses a TapArea and reads its `hovering`, not containsMouse with app.hoverAt by hand."""
 import unittest
 from pathlib import Path
 

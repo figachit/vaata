@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Checkbox: A, Enter, Space (once, on release) and a click say `toggled`; it never flips itself (the owner binds
-// `checked`); disabled ignores everything; a screen reader hears a check box and its state.
 TestCase {
     id: tc
     name: "Checkbox"
@@ -48,7 +46,6 @@ TestCase {
         keyRelease(Qt.Key_Space)
         compare(toggles.count, 1)
     }
-    // A held Space comes as release and press pairs marked as repeats: still one toggle.
     function test_aHeldSpaceTogglesOnce() {
         make()
         keySender.send(Qt.Key_Space, true, false)
@@ -104,7 +101,7 @@ TestCase {
         verify(texts.indexOf("Movies") >= 0, "label shown: " + texts)
         verify(texts.indexOf("/mnt/data/Movies") >= 0, "detail shown: " + texts)
     }
-    // Made while its page is hidden (the wizard builds every step), then shown: the detail still shows.
+    // Made hidden, as the wizard builds every step.
     Component { id: hiddenComp; Item { visible: false; width: 500; height: 100; property alias box: hb; Checkbox { id: hb; width: 400; label: "Movies"; detail: "/mnt/data/Movies" } } }
     function test_theDetailShowsWhenMadeHidden() {
         const page = createTemporaryObject(hiddenComp, tc)

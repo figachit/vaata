@@ -1,7 +1,5 @@
 import QtQuick
 
-// Titles hidden with the title menu. A (or a click) opens the menu, where
-// Unhide brings a title back.
 LibraryPage {
     id: page
     followLibrary: true
@@ -38,7 +36,7 @@ LibraryPage {
         focus: true
         model: keys
         items: page.items
-        menuOnTap: true    // A: the menu, where Unhide is
+        menuOnTap: true
         cardOpacity: 0.85
     }
 

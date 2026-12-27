@@ -1,12 +1,8 @@
 import QtQuick
 
-// Audio track, night mode, speed and audio delay. Moving only highlights; ◀▶
-// change the track (or the option) in place, A opens the list of tracks when
-// there are several and picks in it. B goes back, then closes.
 SidePanel {
     id: panel
     title: qsTr("Audio")
-    // The hints take room only while they show (they're on demand).
     hintRoom: hint.shown ? hint.height + Theme.px(12) : 0
     bodyHeight: pageHeight + hintRoom
     property MpvItem mpv
@@ -19,7 +15,7 @@ SidePanel {
         rootList.focusStart()
     }
     function close() { open = false; closed() }
-    // keep: coming back down from the title keeps the row you left, not the selected one
+    // keep: from the title, back to the row you left, not the selected one.
     function focusPage(keep) {
         if (!open) return
         if (page === "root") rootList.forceActiveFocus()
@@ -127,7 +123,7 @@ SidePanel {
                                      : [{ btn: "A", text: qsTr("Choose") }, { btn: "B", text: qsTr("Back") }]
     }
 
-    // Space selects here, as Enter does: the player's play and pause is for the video.
+    // As Enter: the player's play and pause is for the video.
     Keys.onReleased: (e) => { if (e.key === Qt.Key_Space) { keyInjector.spaceAsEnter(false, e.isAutoRepeat); e.accepted = true } }
     Keys.onPressed: (e) => {
         if (e.key === Qt.Key_Space) keyInjector.spaceAsEnter(true, e.isAutoRepeat)
@@ -135,7 +131,7 @@ SidePanel {
         else if (e.key === Qt.Key_Up && depth > 0) focusCrumb()
         else if (e.key === Qt.Key_F2) close()
         else app.keyMissed(e)
-        // Keep every key inside the panel (see SubtitlePanel).
+        // Keep every key inside the panel.
         e.accepted = true
     }
 }

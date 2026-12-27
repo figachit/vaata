@@ -1,13 +1,9 @@
 import QtQuick
 
-// The mouse side of HoldAction: a click, or a press held past Theme.holdTime
-// (held(), which opens a menu). After a hold the item stops looking pressed
-// (pressedLook) while that menu is up.
 TapArea {
     id: root
     property bool menuOpened: false
     readonly property bool pressedLook: pressed && !menuOpened
-    // What a click and a hold do here, for the mouse's hint bar (both empty: no hints).
     property string clickText
     property string holdText
     readonly property bool hinting: hovering && keyInjector.mouseActive && !menuOpened && clickText !== "" && holdText !== ""
@@ -25,7 +21,6 @@ TapArea {
     signal held()
     pressAndHoldInterval: Theme.holdTime
     onPressed: menuOpened = false
-    // The menu a hold opened is over once the pointer has moved off: the item may show its hints again.
     onContainsMouseChanged: if (!containsMouse) menuOpened = false
     onPressAndHold: { menuOpened = true; held() }
 }

@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// TapArea: the mouse side of a tile or row that draws its own look. It clicks, shows the hand cursor, and says when the
-// real pointer is over it (Qt's hover alone stays on after a tap on the Deck).
 TestCase {
     id: tc
     name: "TapArea"
@@ -23,7 +21,7 @@ TestCase {
         tryCompare(a, "hovering", true)
         mouseMove(tc, 150, 150)
         tryCompare(a, "hovering", false)
-        app.hoverAll = false   // the pointer is elsewhere (a tap left Qt's hover on)
+        app.hoverAll = false
         mouseMove(a, 50, 50)
         tryVerify(function() { return a.containsMouse })
         compare(a.hovering, false)

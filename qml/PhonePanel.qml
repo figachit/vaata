@@ -1,6 +1,5 @@
 import QtQuick
 
-// The way in from a phone: the code, three lines and the state, with typing as the other way.
 Row {
     id: pp
     property string site
@@ -8,9 +7,8 @@ Row {
     property alias typeButton: ppBtn
     signal typeIt()
     spacing: Theme.gap(24)
-    // Only the panel on screen builds its code: both bind to the same address.
+    // Both bind to the same address: only the one on screen builds its code.
     QrView { id: pqr; path: pp.visible ? qr.pathData(phoneEntry.url) : ""; modules: pp.visible ? qr.modules(phoneEntry.url) : 0 }
-    // The steps start level with the top of the code and the button sits level with its bottom.
     Item {
         width: Math.max(psteps.implicitWidth, ppBtn.implicitWidth)
         height: Math.max(pqr.height, psteps.implicitHeight + Theme.gap(16) + ppBtn.height)
@@ -19,7 +17,6 @@ Row {
             spacing: Theme.pad(8)
             Repeater {
                 model: [qsTr("1. Scan the code with your phone"), qsTr("2. Paste the key from %1").arg(pp.site), qsTr("3. Send. It appears here")]
-                // Tabular figures give every number the same width, so the text after them lines up.
                 Label { required property string modelData; text: modelData; color: Theme.text; role: "body"; font.features: { "tnum": 1 } }
             }
             Row {

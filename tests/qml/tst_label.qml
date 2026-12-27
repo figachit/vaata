@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Label: a Text that takes its size, weight, tracking and colour from a role in Theme.type.
 TestCase {
     id: tc
     name: "Label"
@@ -41,8 +40,7 @@ TestCase {
         verify(Qt.colorEqual(l.color, "red"))
     }
 
-    // Titles, file names and what is typed come from outside: "<b>" in one is shown, not read as formatting (an <img> would
-    // even be loaded).
+    // An <img> would even be loaded.
     readonly property string markup: "A <b>bold</b> name"
     function test_textFromOutsideIsShownAsItIs_data() {
         return [

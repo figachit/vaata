@@ -7,7 +7,6 @@ class TstFrameMeter : public QObject {
     Q_OBJECT
 
 private slots:
-    // 98 frames on time at 60 Hz, one two refreshes long and one long hitch.
     void countsLateFrames()
     {
         QList<double> gaps(98, 16.7);

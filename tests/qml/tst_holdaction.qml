@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// HoldAction tells a tap of A / Enter from a hold, and ends the hold when its item loses focus.
 TestCase {
     id: tc
     name: "HoldAction"
@@ -15,7 +14,6 @@ TestCase {
     Item { id: other; x: 20; width: 10; height: 10 }
     Component { id: holdComp; HoldAction { scope: focusItem } }
 
-    // A key event as a Keys handler gets it.
     function ev(key, auto) { return { key: key, isAutoRepeat: !!auto, accepted: false } }
     property var hold: null
     property var taps: null

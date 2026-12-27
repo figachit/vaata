@@ -1,15 +1,11 @@
 import QtQuick
 
-// D-pad keyboard. Physical and Steam keyboards type directly too. Ctrl+V inserts the clipboard (Paste and Clear are buttons in EntryField). Editing happens at `cursor` (moved by ◀ ▶); EntryField draws the caret there. Moving off an edge emits exitUp, exitDown, exitLeft or exitRight so the parent can move focus.
 FocusScope {
     id: kb
     property string text: ""
     property bool shift: false
-    // Caret position. Text set from outside puts it at the end.
     property int cursor: 0
     property bool editing: false
-    // A selection runs from selAnchor to the caret (-1: none). The mouse, Ctrl+A and Shift+arrows make one; typing,
-    // Backspace, Delete and pasting act on it; moving the caret or setting the text from outside drops it.
     property int selAnchor: -1
     readonly property bool hasSelection: selAnchor >= 0 && selAnchor !== cursor
     readonly property int selStart: hasSelection ? Math.min(selAnchor, cursor) : cursor
@@ -41,13 +37,12 @@ FocusScope {
         edit(before + text.slice(cursor), before.length)
     }
     function moveCursor(d) { selAnchor = -1; cursor = Math.max(0, Math.min(text.length, cursor + d)) }
-    // Shift+arrow: the caret moves and the selection follows it.
+    // Shift+arrow: the selection follows the caret.
     function extendSelection(d) {
         if (selAnchor < 0) selAnchor = cursor
         cursor = Math.max(0, Math.min(text.length, cursor + d))
     }
     function selectAll() { selAnchor = 0; cursor = text.length }
-    // The word around position i (or the blanks, when it is on those).
     function selectWordAt(i) {
         const p = Math.max(0, Math.min(text.length, i))
         if (text.length === 0) return
@@ -60,7 +55,6 @@ FocusScope {
         selAnchor = a
         cursor = b
     }
-    // Copy and cut go through the same hidden editor as paste.
     function copySelection() {
         if (!hasSelection) return
         clip.text = selectedText
@@ -68,10 +62,9 @@ FocusScope {
         clip.copy()
     }
     function cutSelection() { copySelection(); backspace() }
-    // ◀ on a row's first key goes to its last, and ▶ on its last goes to its first. A page that takes ◀ or ▶ off the edge itself (exitLeft, exitRight) turns that side off. Up and down never wrap: rows differ in length, and the pages use them to leave the keyboard.
+    // Up and down never wrap: pages use them to leave the keyboard.
     property bool wrapLeft: true
     property bool wrapRight: true
-    // ☰ (or Enter after typing on a physical keyboard) is the page's main action: the pages decide what it does. There is no key for it.
     signal done()
     signal exitUp()
     signal exitDown()
@@ -80,13 +73,12 @@ FocusScope {
 
     property int row: 1
     property int col: 0
-    // Set while the user types on a physical keyboard; Enter then submits.
     property bool typing: false
 
-    // The keys show only when the built-in keyboard is on (a button in the text field turns it on). Hidden, this item still takes the focus as the field, so a real or Steam keyboard types into it.
+    // Hidden, it still takes the focus, so a real or Steam keyboard types into it.
     property bool shown: app.builtinKeyboard
 
-    // Steam's keyboard, opened through a steam:// link when A is pressed on the field. It closes when focus leaves. Outside Steam there is no keyboard to open, so A does nothing.
+    // Outside Steam there is no keyboard to open.
     property bool steamOpen: false
     function openSteamKeyboard() {
         if (!launchedFromSteam || steamOpen) return
@@ -103,9 +95,9 @@ FocusScope {
     onActiveFocusChanged: if (!activeFocus) closeSteamKeyboard()
     Component.onDestruction: closeSteamKeyboard()
 
-    // A to Z in order, seven to a row. With a D-pad that is fewer moves per letter than QWERTY (about 18% fewer on English text) and no hunting for a key. Digits on top as a row of ten; comma and period either side of Space, as on a phone. Paste is a key only while the clipboard has text.
+    // A to Z: about 18% fewer D-pad moves than QWERTY on English text.
     readonly property var actionKeys: canPaste ? ["⇧", "◀", "▶", ",", "space", ".", "paste", "⌫"] : ["⇧", "◀", "▶", ",", "space", ".", "⌫"]
-    // The character rows never change; kept apart from the action row, so a clipboard change (Paste comes and goes) rebuilds that row's keys only.
+    // Apart from the action row: a clipboard change rebuilds only that one.
     readonly property var charRows: [
         "1234567890".split(""),
         "abcdefg".split(""),
@@ -114,7 +106,6 @@ FocusScope {
         "vwxyz'-".split(""),
     ]
     readonly property var layout: charRows.concat([actionKeys])
-    // Share of a row's width: equal, except in the typing row.
     readonly property var specialWeights: ({ "⇧": 1.2, "space": 3, "paste": 2, "⌫": 1.3 })
     readonly property real keySize: Theme.controlH
     readonly property real gap: Theme.px(6)
@@ -127,7 +118,6 @@ FocusScope {
         if (k === "paste") return qsTr("Paste")
         return shift && k.length === 1 ? k.toUpperCase() : k
     }
-    // The icon on a key; letters, digits, comma and period are text.
     function iconOf(k) {
         return k === "⇧" ? (shift ? "shiftOn" : "shift") : k === "◀" ? "arrowLeft" : k === "▶" ? "arrowRight"
              : k === "⌫" ? "backspace" : k === "space" ? "space" : k === "paste" ? "paste" : ""
@@ -142,18 +132,16 @@ FocusScope {
         else if (k === "paste") paste()
         else { insert(shift ? k.toUpperCase() : k); shift = false }
     }
-    // Clipboard text, read through a hidden text editor.
+    // QML can read the clipboard only through a text editor.
     function paste() {
         clip.text = ""
         clip.paste()
         const t = clip.text.replace(/[\r\n\t]+/g, " ").trim()
         if (t !== "") { insert(t); typing = true }
     }
-    // Whether the clipboard holds text to paste (Qt follows clipboard changes).
     readonly property bool canPaste: clip.canPaste
     TextEdit { id: clip; visible: false }
 
-    // Column in the target row closest to the current key's centre.
     function nearestCol(fromRow, fromCol, toRow) {
         let x = keyCenter(fromRow, fromCol)
         let best = 0, bestD = 1e9
@@ -164,7 +152,6 @@ FocusScope {
         return best
     }
     function weight(k) { return specialWeights[k] || 1 }
-    // Width of the key in the row, so every row fills the keyboard's width.
     function keyWidth(r, k) {
         let keys = layout[r], total = 0
         for (let i = 0; i < keys.length; ++i) total += weight(keys[i])
@@ -175,7 +162,7 @@ FocusScope {
         for (let i = 0; i < c; ++i) x += keyWidth(r, layout[r][i]) + gap
         return x + keyWidth(r, layout[r][c]) / 2
     }
-    // When Paste comes or goes in the typing row, the focus stays on the same key (on Space if its own key went).
+    // On Space if its own key went.
     property string heldKey: ""
     onRowChanged: heldKey = layout[row] ? layout[row][col] || "" : ""
     onColChanged: heldKey = layout[row] ? layout[row][col] || "" : ""
@@ -204,7 +191,6 @@ FocusScope {
                         on: modelData === "⇧" && kb.shift
                         label: kb.label(modelData)
                         iconName: kb.iconOf(modelData)
-                        // Text keys; the Paste key has its name beside its icon.
                         showLabel: iconName === "" || modelData === "paste"
                         labelRole: modelData === "paste" ? "caption" : "body"
                         shortcut: ({ "⌫": "X", "space": "Y" })[modelData] || ""
@@ -220,8 +206,7 @@ FocusScope {
             || (e.key === Qt.Key_Insert && (e.modifiers & Qt.ShiftModifier))) {
             paste(); e.accepted = true; return
         }
-        // While typing on a physical keyboard, arrows and Home/End move the caret.
-        // A modifier on its own is not typing (and must not end it: Shift comes before the arrow it extends the selection with).
+        // Shift alone is not typing, and must not end it.
         if (e.key === Qt.Key_Shift || e.key === Qt.Key_Control || e.key === Qt.Key_Alt || e.key === Qt.Key_Meta || e.key === Qt.Key_AltGr) {
             e.accepted = false
             return
@@ -235,7 +220,7 @@ FocusScope {
         if (typing) {
             const extend = (e.modifiers & Qt.ShiftModifier) !== 0
             switch (e.key) {
-            // Without the keys on screen, the caret at either end lets ◀ ▶ leave (to the keyboard button), so no one walks through the text to get there.
+            // So no one walks through the text to get there.
             case Qt.Key_Left:
                 if (extend) extendSelection(-1)
                 else if (!shown && cursor === 0) exitLeft()
@@ -281,10 +266,10 @@ FocusScope {
             if (e.modifiers & Qt.ControlModifier) deleteWord()
             else backspace()
             break
-        case Qt.Key_F2: backspace(); break                                          // X deletes
-        case Qt.Key_F1: insert(" "); break                                          // Y types space
-        case Qt.Key_PageUp: deleteWord(); break                                     // LB deletes a word
-        case Qt.Key_PageDown: break                                                 // RB: nothing, but kept from the page behind (Settings' next section)
+        case Qt.Key_F2: backspace(); break
+        case Qt.Key_F1: insert(" "); break
+        case Qt.Key_PageUp: deleteWord(); break
+        case Qt.Key_PageDown: break                                                 // kept from the page behind (Settings' next section)
         case Qt.Key_Menu: case Qt.Key_F10: done(); break
         default:
             if (e.text.length === 1 && e.text >= " " && e.modifiers !== Qt.ControlModifier) {

@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// CoverGridLayout on the Deck's 1280 px screen (48 px gutters): how many covers a chosen count really gives.
 TestCase {
     id: tc
     name: "CoverGridLayout"

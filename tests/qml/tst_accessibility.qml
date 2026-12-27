@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Every control in the gallery tells a screen reader what it is and what it is called: the bases (Pressable, EntryField,
-// Switch, Checkbox, Select, Menu) set the role and take the name from their text, so a screen gets it for free.
 TestCase {
     id: tc
     name: "Accessibility"

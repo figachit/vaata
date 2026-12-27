@@ -13,7 +13,7 @@
 namespace DiscInfo {
 
 namespace {
-// VTS_<title set>_<number>.VOB. Number 0 is the set's menu; the film is cut into 1, 2, ... of 1 GB each.
+// Number 0 is the set's menu.
 const QRegularExpression &vobRe()
 {
     static const QRegularExpression re(R"(^VTS_(\d\d)_(\d)\.VOB$)", QRegularExpression::CaseInsensitiveOption);
@@ -22,8 +22,7 @@ const QRegularExpression &vobRe()
 
 QString volumeLabel(const QString &iso)
 {
-    // ISO 9660: the volume descriptor is sector 16, and its name 32 bytes from byte 40. (An image with only UDF, as many
-    // Blu-rays are, has none.)
+    // ISO 9660: sector 16, the name at byte 40. UDF-only images have none.
     constexpr qint64 kDescriptor = 16 * 2048;
     QFile f(iso);
     if (!f.open(QIODevice::ReadOnly) || !f.seek(kDescriptor))
@@ -70,7 +69,6 @@ QString titleFromLabel(const QString &label)
     QString s = label;
     s.replace(QLatin1Char('_'), QLatin1Char(' '));
     s = s.simplified();
-    // Picture shape, region, side and disc number, as studios write them after the title.
     static const QRegularExpression tail(
         R"(\s(?:16 ?x ?9|4 ?x ?3|ws|fs|pal|ntsc|r[1-6]|d\d|dvd ?\d?|dis[ck] ?\d?|side ?[ab\d])$)",
         QRegularExpression::CaseInsensitiveOption);
@@ -124,7 +122,6 @@ QString playPath(const QString &path)
     const QDir dir(folder.exists("VIDEO_TS") ? folder.filePath("VIDEO_TS") : path);
     if (!dir.entryList({"VIDEO_TS.IFO"}, QDir::Files).isEmpty())
         return path; // mpv reads the disc by its index
-    // The film is the biggest title set; the others are extras.
     QHash<QString, qint64> sizes;
     QHash<QString, QStringList> files;
     for (const QFileInfo &fi : dir.entryInfoList({"*.VOB"}, QDir::Files, QDir::Name | QDir::IgnoreCase)) {
@@ -140,7 +137,7 @@ QString playPath(const QString &path)
     std::sort(sets.begin(), sets.end());
     const QStringList film = files.value(
         *std::max_element(sets.cbegin(), sets.cend(), [&](const QString &a, const QString &b) { return sizes[a] < sizes[b]; }));
-    // One stream cut into files: joined byte for byte, it plays and seeks as one. (FFmpeg has no way to write a | in a name.)
+    // Joined byte for byte. FFmpeg has no way to write a | in a name.
     if (film.size() == 1 || film.first().contains(QLatin1Char('|')))
         return film.first();
     return QStringLiteral("lavf://concat:") + film.join(QLatin1Char('|'));

@@ -11,8 +11,7 @@
 namespace MatchScore {
 
 namespace {
-// normalized() with accents dropped and numbers as digits: "Amélie" -> "amelie", "Rocky II" -> "rocky 2". Only for
-// comparing: shows are stored under normalized(), which must not change.
+// Only for comparing: shows are stored under normalized(), which must not change.
 QString folded(const QString &title)
 {
     static const QList<QPair<QString, QString>> letters{{"ß", "ss"}, {"æ", "ae"}, {"œ", "oe"}, {"ø", "o"}, {"ł", "l"},
@@ -31,14 +30,14 @@ QString folded(const QString &title)
     t.remove(accents);
     QStringList words = FilenameParser::normalized(t).split(' ', Qt::SkipEmptyParts);
     for (qsizetype i = 0; i < words.size(); ++i) {
-        // A single letter is a number only after a title ("Rocky V"), not at its start ("X", "V for Vendetta").
+        // Not at the start: "X", "V for Vendetta".
         words[i] = i > 0 ? letterNumbers.value(words[i], words[i]) : words[i];
         words[i] = numbers.value(words[i], words[i]);
     }
     return words.join(' ');
 }
 
-// Equal but for spaces: release names drop apostrophes and hyphens ("Charlottes Web", "Spiderman").
+// Release names drop apostrophes and hyphens ("Spiderman").
 bool sameWithoutSpaces(QString a, QString b)
 {
     return a.remove(' ') == b.remove(' ');
@@ -63,7 +62,6 @@ double titleSimilarity(const QString &a, const QString &b)
     const QSet<QString> sb(wb.cbegin(), wb.cend());
     const qsizetype common = QSet<QString>(sa).intersect(sb).size();
     const qsizetype all = QSet<QString>(sa).unite(sb).size();
-    // Shares of words in common (Jaccard), a little less than equal.
     return all > 0 ? 0.9 * double(common) / double(all) : 0;
 }
 
@@ -72,7 +70,7 @@ bool isShortTitle(const QString &want, const QString &full)
     const QString w = folded(want);
     if (w.isEmpty())
         return false;
-    // Where a subtitle starts: "Borat: ...", "Rogue One - ...", "Birdman or (...)", "Dr. Strangelove or: ...".
+    // "Borat: ...", "Rogue One - ...", "Dr. Strangelove or: ..."
     static const QRegularExpression subtitle(R"(\s+or\s*[:(]|:|\s[-\x{2013}\x{2014}]\s|\s\()",
                                              QRegularExpression::CaseInsensitiveOption);
     auto it = subtitle.globalMatch(full);
@@ -84,11 +82,9 @@ bool isShortTitle(const QString &want, const QString &full)
 
 int score(const QString &want, int wantYear, const QString &name, const QString &original, int year, int rank)
 {
-    // Title: up to 60, the better of the shown and the original title.
     const double sim = std::max(titleSimilarity(want, name), titleSimilarity(want, original));
     double s = 60.0 * sim;
-    // Year: +30 equal, +20 one off (release vs. festival year), +10 when the
-    // file has none (no evidence either way), -10 when it disagrees.
+    // Release and festival years differ by one.
     if (wantYear <= 0)
         s += 10;
     else if (year == wantYear)
@@ -97,7 +93,6 @@ int score(const QString &want, int wantYear, const QString &name, const QString 
         s += 20;
     else
         s -= 10;
-    // TMDB's own ranking: +10 for its first result, +5 for the second.
     s += rank == 0 ? 10 : rank == 1 ? 5 : 0;
     return std::clamp(static_cast<int>(std::lround(s)), 0, 100);
 }

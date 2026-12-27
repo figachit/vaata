@@ -25,7 +25,6 @@ ScriptRunner::ScriptRunner(const QStringList &steps, KeyInjector *keys, QQmlAppl
     , m_engine(engine)
 {
     auto typed = [](const QString &arg) {
-        // A single character is typed as text ("real h").
         return arg.size() == 1 ? arg : arg == QLatin1String("Space") ? QStringLiteral(" ") : QString();
     };
     m_commands = {
@@ -129,7 +128,6 @@ int ScriptRunner::keyFor(const QString &name)
 
 QQuickWindow *ScriptRunner::window() const
 {
-    // Null when QML failed to load: the steps that need it do nothing.
     return qobject_cast<QQuickWindow *>(m_engine->rootObjects().value(0));
 }
 

@@ -1,4 +1,3 @@
-// Matching titles to TMDB: the searches, fixing a wrong match by hand, and turning a show's files into films or the reverse.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -30,7 +29,6 @@
 using namespace LibraryInternal;
 
 namespace {
-// Skips too-short or duplicate searches.
 void addQuery(QList<QPair<QString, int>> &queries, const QString &t, int y, int minLength)
 {
     const QString text = t.simplified();
@@ -112,12 +110,11 @@ void Library::verifyTmdbKey(bool retryUnmatched)
             return;
         set(status == 200 ? "valid" : (status == 401 || status == 403 || status == 404) ? "invalid" : "offline");
         if (status == 200 && retryUnmatched) {
-            // A working key retries unmatched titles.
             m_tmdb.setApiKey(m_settings->effectiveTmdbKey());
             identifyUnmatched();
         }
         if (status == 200)
-            checkOldMatches(); // a scan that ended before the key was known skipped it
+            checkOldMatches(); // skipped by a scan that ended before the key was known
     });
 }
 
@@ -142,8 +139,7 @@ void Library::identifyUnmatched()
 
 void Library::reidentifyAll()
 {
-    // One reset and one pass for the whole library, not one per title.
-    // Not what was set by hand without a match: kept in Other ("Not a film") or renamed, they keep their name and stay out of TMDB.
+    // Not what the user renamed or kept in Other.
     const QString shows
         = QStringLiteral("(SELECT DISTINCT show_id FROM items WHERE kind='episode' AND missing=0 AND show_id NOT IN "
                          "(SELECT id FROM shows WHERE locked=1 AND tmdb_id=0))");
@@ -162,7 +158,7 @@ void Library::updateDetails()
 {
     if (!m_tmdb.isConfigured() || m_tmdbKeyStatus != QLatin1String("valid") || m_detailsRunning)
         return;
-    // Titles already being looked up would be asked for twice; go once they are done.
+    // Titles being looked up would be asked for twice.
     if (m_metaPending > 0 || m_localLookup) {
         m_detailsAgain = true;
         return;
@@ -177,7 +173,6 @@ void Library::updateDetails()
         fetchMovie(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
     for (const QVariant &v : shows)
         fetchShow(v.toMap().value("id").toInt(), v.toMap().value("tmdb_id").toInt(), true);
-    // Nothing to fetch: no lookup will end the run.
     if (m_metaPending == 0)
         m_detailsRunning = false;
 }
@@ -218,7 +213,7 @@ QStringList Library::sourceNames(const QString &type, int id)
 
 void Library::identifySearch(const QString &type, const QString &query, int year)
 {
-    // Tried in turn: as typed, without the year (a wrong year hides the match), then cleaned of release tags, with and without the year.
+    // A wrong year hides the match.
     QList<QPair<QString, int>> queries;
     auto add = [&queries](const QString &t, int y) { addQuery(queries, t, y, 1); };
     if (year > 0)
@@ -256,7 +251,6 @@ void Library::loadIdentifyDirector(int tmdbId)
     m_directorAsked.insert(tmdbId);
     const bool tv = m_identifyKind == QLatin1String("tv");
     const int generation = m_identifyGeneration;
-    // A film's director is in its credits; a series has creators, in its details.
     m_tmdb.get(tv ? QStringLiteral("/tv/%1").arg(tmdbId) : QStringLiteral("/movie/%1/credits").arg(tmdbId), {},
                [this, tmdbId, tv, generation](bool ok, const QJsonObject &json) {
                    if (!ok || generation != m_identifyGeneration)
@@ -286,7 +280,6 @@ void Library::cancelIdentifySearch()
     ++m_identifyGeneration;
 }
 
-// A search result's genres by name, as far as the names are known.
 static QString genreText(const QJsonObject &result, const QHash<int, QString> &names)
 {
     QStringList out;
@@ -336,12 +329,10 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
             }
             m_identifyKind = kind;
             emit identifyResults(out, !ok);
-            // The search answer has no director: the first rows ask for theirs now, the rest when the page reaches them.
             for (int i = 0; i < out.size() && i < 6; ++i)
                 loadIdentifyDirector(out.at(i).toMap().value("tmdbId").toInt());
         };
         finish();
-        // Results name their genres by number. The names are asked once, after the rows show: they fill in when they come.
         if (!ok || json.value("results").toArray().isEmpty() || m_genreNames.contains(kind))
             return;
         loadGenreNames(kind, [this, kind, json, generation]() {
@@ -355,7 +346,6 @@ void Library::runIdentifySearch(const QString &kind, QList<QPair<QString, int>> 
             emit identifyGenres(genres);
         });
     };
-    // Someone waits on the page: ahead of the background work.
     if (tv)
         m_tmdb.searchTv(query, year, handle, true);
     else
@@ -387,7 +377,6 @@ void Library::applyMatch(const QString &type, int id, int tmdbId)
 
 QVariantList Library::convertToMovies(int showId, int tmdbId)
 {
-    // Each file becomes a movie, keeps its watch state and favorite, and stays a movie on rescans (kind_lock).
     const QVariantMap show = m_db.row("SELECT favorite, hidden FROM shows WHERE id=?", {showId});
     QVariantList ids;
     m_db.transaction();
@@ -436,10 +425,9 @@ QList<QVariantMap> Library::moviesIn(const QString &dir)
     return files;
 }
 
-// From the name (S01E02, "Episode 2"); else the next free number in season 1.
 QList<QPair<int, int>> Library::episodeNumbers(const QList<QVariantMap> &files)
 {
-    QSet<int> taken; // season * 10000 + episode
+    QSet<int> taken;
     QList<ParsedName> names;
     for (const QVariantMap &f : files) {
         names.append(FilenameParser::parse(QFileInfo(f.value("path").toString()).fileName()));
@@ -470,10 +458,8 @@ int Library::convertToShow(int movieId, int tmdbId)
     const QString dir = QDir::cleanPath(fi.absolutePath());
     const bool atRoot = isLibraryRoot(dir);
 
-    // Its episodes: the movies in its folder, but not a library folder's top level (unrelated films).
     const QList<QVariantMap> files = atRoot ? QList<QVariantMap>{movie} : moviesIn(dir);
 
-    // Named after its folder, or the movie at the top level.
     const ParsedName folder = FilenameParser::parse(QFileInfo(dir).fileName());
     const QString title = atRoot || folder.title.isEmpty() ? movie.value("guess_title").toString() : folder.title;
     const int year = atRoot ? movie.value("guess_year").toInt() : folder.year;
@@ -513,7 +499,6 @@ int Library::convertToShow(int movieId, int tmdbId)
 
 void Library::unmatchMovie(int id)
 {
-    // The file's own name, locked so rescans and "Identify unmatched" leave it, in Other, with nothing from TMDB left.
     const QFileInfo fi(m_db.scalar("SELECT path FROM items WHERE id=?", {id}).toString());
     const QString name = fi.isDir() ? fi.fileName() : fi.completeBaseName();
     if (name.isEmpty())
@@ -536,7 +521,7 @@ void Library::setManualTitle(const QString &type, int id, const QString &title, 
     if (type == "movie" || type == "version") {
         if (type == "version")
             leaveMovie(id);
-        // The files of one movie stay together under a made-up id, which no code takes for a match: those are above 0.
+        // A made-up id below 0: no code takes it for a match.
         const QList<int> files = type == "movie" && movieOf(id) ? movieIds(id) : QList<int>();
         const int own = files.isEmpty() ? 0 : -*std::min_element(files.cbegin(), files.cend());
         m_db.write("UPDATE items SET guess_title=?, guess_year=?, title=?, year=?, sort_title=?, locked=1, tmdb_id=? "

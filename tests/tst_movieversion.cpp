@@ -43,10 +43,10 @@ private slots:
     {
         using MovieVersion::better;
         const QVariantMap uhd = file(1, 3840, 1600), hd = file(2, 1920, 1080, true, 90'000'000);
-        QVERIFY(better(uhd, hd) && !better(hd, uhd)); // size before everything
-        QVERIFY(better(file(1, 1920, 1080, true), file(2, 1920, 800, false, 9000))); // then HDR
-        QVERIFY(better(file(1, 1920, 800, false, 9000), file(2, 1920, 1080, false, 8000))); // then bitrate, not the bars
-        QVERIFY(better(file(2, 1920, 1080), file(1, 1920, 1080))); // then the last added
+        QVERIFY(better(uhd, hd) && !better(hd, uhd));
+        QVERIFY(better(file(1, 1920, 1080, true), file(2, 1920, 800, false, 9000)));
+        QVERIFY(better(file(1, 1920, 800, false, 9000), file(2, 1920, 1080, false, 8000)));
+        QVERIFY(better(file(2, 1920, 1080), file(1, 1920, 1080)));
         QVERIFY(!better(uhd, uhd));
     }
 
@@ -55,7 +55,7 @@ private slots:
         const QVariantMap small = file(1, 640, 360);
         for (const int checked : {0, 2})
             QVERIFY(MovieVersion::better(small, file(9, 3840, 2160, true, 1, checked)));
-        QVERIFY(MovieVersion::better(small, file(9, 0, 0))); // read, but it has no picture
+        QVERIFY(MovieVersion::better(small, file(9, 0, 0)));
     }
 
     void bitrateFromSizeAndLength()

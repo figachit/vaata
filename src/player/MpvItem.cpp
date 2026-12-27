@@ -40,9 +40,7 @@ public:
     {
     }
 
-    // Runs on the render thread with the GL context current. The renderer
-    // owns the mpv core once it exists: the render context must be freed
-    // before the core is destroyed, and the item may already be gone here.
+    // The renderer owns the core: its context must be freed first, and the item may be gone.
     ~MpvRenderer() override
     {
         if (m_ctx)
@@ -60,7 +58,6 @@ public:
                 {MPV_RENDER_PARAM_INVALID, nullptr},
                 {MPV_RENDER_PARAM_INVALID, nullptr},
             };
-            // Hardware decoding interop needs the native display.
 #if defined(QT_FEATURE_xcb) && QT_CONFIG(xcb)
             if (auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>())
                 params[2] = {MPV_RENDER_PARAM_X11_DISPLAY, x11->display()};
@@ -125,7 +122,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     opt("config", "no");
     opt("load-scripts", "no");
     opt("audio-display", "no");
-    // What the system's volume mixer shows; both say "mpv" otherwise.
+    // The name in the system's volume mixer.
     opt("audio-client-name", "Vaata");
     opt("title", "${media-title}");
     opt("sub-auto", "fuzzy");
@@ -134,12 +131,11 @@ MpvItem::MpvItem(QQuickItem *parent)
     opt("demuxer-max-bytes", "150MiB");
     opt("cache", "auto");
     opt("hr-seek", "default");
-    // DVDs and TV recordings: comb lines on whatever moves without it. Only video marked interlaced is filtered.
+    // Only filters video marked interlaced.
     opt("deinterlace", "auto");
     opt("tone-mapping", "auto");
     opt("target-colorspace-hint", "no");
     opt("screenshot-directory", "~~desktop/");
-    // Fonts shipped for subtitles (Inter), next to the binary's share dir.
     opt("sub-fonts-dir", QByteArray(QCoreApplication::applicationDirPath().toUtf8() + "/../share/vaata/fonts").constData());
 
     if (mpv_initialize(m_mpv) < 0)
@@ -149,8 +145,7 @@ MpvItem::MpvItem(QQuickItem *parent)
     mpv_observe_property(m_mpv, 0, "duration", MPV_FORMAT_DOUBLE);
     mpv_observe_property(m_mpv, 0, "pause", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "paused-for-cache", MPV_FORMAT_FLAG);
-    // A seek in progress, until the first frame at the new spot is decoded
-    // (a jump on a slow drive stalls here, not in the cache).
+    // On a slow drive a jump stalls here, not in the cache.
     mpv_observe_property(m_mpv, 0, "seeking", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "eof-reached", MPV_FORMAT_FLAG);
     mpv_observe_property(m_mpv, 0, "track-list", MPV_FORMAT_NODE);
@@ -170,7 +165,7 @@ MpvItem::~MpvItem()
     mpv_set_wakeup_callback(m_mpv, nullptr, nullptr);
     if (m_gl)
         mpv_render_context_set_update_callback(m_gl, nullptr, nullptr);
-    // Once a renderer exists it owns the core (see ~MpvRenderer).
+    // Else the renderer owns it (see ~MpvRenderer).
     if (!m_rendererCreated)
         mpv_terminate_destroy(m_mpv);
     m_mpv = nullptr;
@@ -255,7 +250,7 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
         emit durationChanged();
     } else if (n == "pause") {
         m_paused = flag();
-        if (m_emittedPosition != m_position) { // show exactly where it stopped
+        if (m_emittedPosition != m_position) {
             m_emittedPosition = m_position;
             emit positionChanged();
         }
@@ -272,9 +267,9 @@ void MpvItem::handlePropertyChange(const char *name, int format, void *data)
     } else if (n == "track-list") {
         m_tracks = has ? MpvNode::toVariant(static_cast<mpv_node *>(data)).toList() : QVariantList();
         emit tracksChanged();
-        // mpv drops a video track it can't decode and plays the sound over a black screen: an error to the viewer.
+        // mpv drops a video it can't decode and plays the sound over a black screen.
         if (m_loaded && MpvNode::videoDropped(m_tracks)) {
-            m_loaded = false; // said once
+            m_loaded = false;
             emit endFile(QStringLiteral("error: the video can't be decoded"));
         }
     } else if (n == "chapter-list") {
@@ -331,8 +326,7 @@ void MpvItem::setRenderContext(mpv_render_context *ctx)
     QMetaObject::invokeMethod(this, ctx ? "onRenderReady" : "onRenderFailed", Qt::QueuedConnection);
 }
 
-// Without a render context nothing can play: end the waiting file as an
-// error, so the player shows why instead of a black screen forever.
+// Without a render context nothing can play: an error, not a black screen forever.
 void MpvItem::onRenderFailed()
 {
     if (!std::exchange(m_pendingPath, QString()).isEmpty())
@@ -353,7 +347,7 @@ void MpvItem::loadFile(const QString &path, double start)
     if (!m_renderReady) {
         m_pendingPath = path;
         m_pendingStart = start;
-        update(); // make sure the renderer gets created
+        update(); // so the renderer gets created
         return;
     }
     setProp("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));

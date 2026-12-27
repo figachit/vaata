@@ -6,15 +6,13 @@
 #include <QTcpSocket>
 #include <QTest>
 
-// A TMDB on this machine: any key is good; everything else is "not found" (as TMDB says it: status code 34), or no answer
-// at all (dropped).
 class FakeTmdb {
 public:
     bool drop = false;
-    QStringList asked; // paths, as asked
-    QHash<QByteArray, QByteArray> found; // path -> the JSON it answers with 200; any other path is not found
-    QByteArray dropPath; // this one path gets no answer
-    QByteArray hold; // a path left unanswered until release()
+    QStringList asked;
+    QHash<QByteArray, QByteArray> found;
+    QByteArray dropPath;
+    QByteArray hold;
     FakeTmdb()
     {
         QVERIFY(m_server.listen(QHostAddress::LocalHost));

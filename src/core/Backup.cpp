@@ -22,13 +22,12 @@
 namespace {
 
 constexpr QLatin1StringView kLibrary("/library.sqlite");
-constexpr QLatin1StringView kStaged("/restore.sqlite"); // checked and wanted: the next start takes it
-constexpr QLatin1StringView kCopy("/restore.part"); // a copy that is not (yet)
+constexpr QLatin1StringView kStaged("/restore.sqlite");
+constexpr QLatin1StringView kCopy("/restore.part");
 constexpr QLatin1StringView kBefore("/before-restore.vaata");
 constexpr QLatin1StringView kSuffix(".vaata");
-constexpr QLatin1StringView kArtwork("/artwork"); // the user's own covers, in the data folder (Library)
+constexpr QLatin1StringView kArtwork("/artwork");
 
-// A connection of its own to one file, for any thread.
 class Connection {
 public:
     explicit Connection(const QString &file, bool readOnly = false)
@@ -60,7 +59,6 @@ public:
         qWarning() << "Backup:" << q.lastError().text();
         return false;
     }
-    // One query, each row to f(QSqlQuery &).
     template <typename F> void each(const QString &sql, F f)
     {
         QSqlQuery q(m_db);
@@ -80,7 +78,7 @@ private:
     bool m_open = false;
 };
 
-// Whole or not at all, and on the drive when it returns: the user may pull it out next.
+// On the drive when it returns: the user may pull it out next.
 bool copyFile(const QString &from, const QString &to)
 {
     QFile in(from);
@@ -128,13 +126,13 @@ QVariantMap Backup::settingsToKeep() const
 QString Backup::write(const QString &library, const QVariantMap &settings, const QString &cacheDir, const QString &file)
 {
     QString failed = tr("Couldn't save the backup. The drive may be full or read-only.");
-    // Made on this device's own disk first: SQLite may not work on every drive.
+    // Made on this device's disk first: SQLite may not work on every drive.
     const QString work = cacheDir + QStringLiteral("/backup.part");
     QDir().mkpath(cacheDir);
     QFile::remove(work);
     const auto clean = qScopeGuard([&work]() { QFile::remove(work); });
     {
-        // VACUUM INTO copies one moment of the library, also while a scan writes to it.
+        // One moment of the library, also while a scan writes to it.
         Connection from(library, true);
         if (!from.run(QStringLiteral("VACUUM INTO ?"), {work}))
             return failed;
@@ -148,7 +146,7 @@ QString Backup::write(const QString &library, const QVariantMap &settings, const
                        {QDateTime::currentSecsSinceEpoch(), cacheDir, QString::fromUtf8(json), artDir})
             || !to.run(QStringLiteral("CREATE TABLE vaata_art(name TEXT, data BLOB)")))
             return failed;
-        // The user's own covers are not in the cache: nothing downloads them again.
+        // Nothing downloads the user's own covers again.
         const QStringList covers = QDir(artDir).entryList({QStringLiteral("*.jpg")}, QDir::Files);
         for (const QString &name : covers) {
             QFile f(artDir + u'/' + name);
@@ -167,7 +165,7 @@ Backup::Info Backup::check(const QString &file)
         return {tr("This isn't a backup, or it is damaged.")};
     if (db.value(QStringLiteral("PRAGMA user_version")).toInt() > Database::kVersion)
         return {tr("This backup is from a newer version. Update the app, then try again.")};
-    // Ours has tables and indexes only. A trigger or a view would run what somebody else wrote.
+    // A trigger or a view would run somebody else's SQL.
     if (db.value(QStringLiteral("PRAGMA quick_check")).toString() != QLatin1String("ok")
         || db.value(QStringLiteral("SELECT COUNT(*) FROM sqlite_master WHERE type NOT IN ('table', 'index')")).toInt() > 0
         || !db.value(QStringLiteral("SELECT COUNT(path) FROM items")).isValid()
@@ -180,11 +178,11 @@ Backup::Info Backup::check(const QString &file)
 
 bool Backup::applyStaged(const QString &dataDir, const QString &cacheDir, const QString &settingsFile)
 {
-    QFile::remove(dataDir + kCopy); // open() found something nobody restored
+    QFile::remove(dataDir + kCopy);
     const QString staged = dataDir + kStaged;
     if (!QFile::exists(staged))
         return false;
-    // Cut off anywhere below, the next start does it all again: the staged file goes last, in one move.
+    // The staged file goes last: cut off anywhere, the next start does it all again.
     {
         Connection db(staged);
         const QByteArray json = db.value(QStringLiteral("SELECT settings FROM vaata_backup")).toString().toUtf8();
@@ -200,10 +198,10 @@ bool Backup::applyStaged(const QString &dataDir, const QString &cacheDir, const 
                 if (!secret.contains(it.key()))
                     s.setValue(it.key(), it.value());
         }
-        // The user's own covers come back first. An old backup has none: the covers here stay.
+        // An old backup has no covers: the ones here stay.
         const QString artDir = dataDir + kArtwork;
         if (db.value(QStringLiteral("SELECT COUNT(*) FROM sqlite_master WHERE name='vaata_art'")).toInt() > 0) {
-            QDir(artDir).removeRecursively(); // the library is replaced, so are its covers (before-restore.vaata has them)
+            QDir(artDir).removeRecursively();
             QDir().mkpath(artDir);
             db.each(QStringLiteral("SELECT name, data FROM vaata_art"), [&artDir](QSqlQuery &q) {
                 QSaveFile out(artDir + u'/' + QFileInfo(q.value(0).toString()).fileName());
@@ -213,7 +211,7 @@ bool Backup::applyStaged(const QString &dataDir, const QString &cacheDir, const 
                 }
             });
         }
-        // Another user's folder: the pictures are looked for (and downloaded again) in this one's.
+        // The backup may be from another user's folder.
         const std::initializer_list<std::pair<const char *, QStringList>> pictures
             = {{"items", {"poster", "fanart", "logo", "still", "frame"}},
                {"shows", {"poster", "fanart", "logo"}},
@@ -230,10 +228,10 @@ bool Backup::applyStaged(const QString &dataDir, const QString &cacheDir, const 
                            {to, from.size() + 1, from.size() + 1, from + u'/'});
         }
         db.run(QStringLiteral("DROP TABLE IF EXISTS vaata_backup"));
-        db.run(QStringLiteral("DROP TABLE IF EXISTS vaata_art")); // the covers are files again; VACUUM keeps the library small
+        db.run(QStringLiteral("DROP TABLE IF EXISTS vaata_art"));
         db.run(QStringLiteral("VACUUM"));
     }
-    // What the old library had not written into its file yet must not be read into the new one.
+    // The old library's unwritten changes must not be read into the new one.
     for (const char *rest : {"-wal", "-shm"})
         QFile::remove(dataDir + kLibrary + QLatin1String(rest));
     std::error_code error;
@@ -271,7 +269,7 @@ void Backup::open(const QString &file)
     if (m_busy)
         return;
     setBusy(true);
-    // What is checked is our copy, so what is restored is what was checked.
+    // Check our copy, so what is restored is what was checked.
     QtConcurrent::run([file, copy = m_dataDir + kCopy]() {
         if (!copyFile(file, copy))
             return Info{tr("Couldn't read this file. The drive may be gone, or this device is full.")};

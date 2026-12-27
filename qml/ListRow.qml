@@ -1,25 +1,18 @@
 import QtQuick
 
-// The base of a list row (SettingRow in the player panels, FormRow in Settings): the states and the fill, once. The list
-// keeps the key focus, so the row is told it is `current` (the list's current item while the list has the focus) instead
-// of taking focus. States: rest, hover (the real pointer only), pressed (only on a row that acts on a click), focus (the
-// current row while keys or the controller are in use: a fill and a ring), clickFocus (current after a click or tap: a
-// fainter fill), disabled (dimmed, ignores input). The gallery pins one with previewState.
+// The list keeps the focus: the row is only told it is `current`.
 Pressable {
     id: row
     property bool current: false
-    // A press shows only on a row that acts on a click; one that only selects (its own control acts) does not flash.
     property bool pressFeedback: true
-    // A thin line under the row (not under the current one).
     property bool divider: false
     holdsFocus: current
     focusPolicy: Qt.NoFocus
     Accessible.role: Accessible.ListItem
-    // Disabled is dimmed; a row that is not clickable by design (a header) turns that off.
     property bool dimmed: !enabled
     opacity: dimmed ? 0.38 : 1
 
-    // Pressable's own order puts hover above a click's focus; a row keeps its clicked fill under the pointer.
+    // Pressable puts hover above a click's focus; a row keeps its clicked fill.
     readonly property string rowLook: previewState !== "" ? previewState
         : !enabled ? "disabled"
         : isPressed && pressFeedback ? "pressed"

@@ -7,14 +7,13 @@
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
 {
-    // The Display setting held "handheld" or "tv" before it became the viewing distance.
+    // The old Display setting held "handheld" or "tv".
     const QString display = m_s.value("ui/display").toString();
     if (display == QLatin1String("handheld"))
         m_s.setValue("ui/display", QStringLiteral("close"));
     else if (display == QLatin1String("tv"))
         m_s.setValue("ui/display", QStringLiteral("couch"));
-    // Interface size was Auto, Default, Large or Larger (absolute sizes); it is now a step from the distance's base: Smaller,
-    // Default, Larger or Largest. Moved over once (the old "larger" is "largest" now, so it must not run twice).
+    // Once only: the old "larger" is "largest" now.
     if (!m_s.value("ui/textSizeMigrated", false).toBool()) {
         const QString size = m_s.value("ui/textSize").toString();
         if (size == QLatin1String("large"))
@@ -25,14 +24,13 @@ AppSettings::AppSettings(QObject *parent)
             m_s.setValue("ui/textSize", QStringLiteral("default"));
         m_s.setValue("ui/textSizeMigrated", true);
     }
-    // Before the position counted from the bottom, it was mpv's sub-pos (100 = bottom, the text 7% above the edge): 7 more for each point lower.
+    // Was mpv's sub-pos: 100 = bottom, with the text 7% above the edge.
     if (m_s.contains("subs/pos")) {
         if (!m_s.contains("subs/lift"))
             m_s.setValue("subs/lift", qBound(0, 100 - m_s.value("subs/pos").toInt() + 7, 50));
         m_s.remove("subs/pos");
     }
-    // It holds the OpenSubtitles password and the keys: for this user's eyes only. QSettings keeps the permissions of a file
-    // it writes again, but makes a new one readable by all, so the file must be there first.
+    // Holds a password and keys. QSettings makes a new file readable by all, so make it first.
     m_s.sync();
     if (!QFile::setPermissions(m_s.fileName(), QFile::ReadOwner | QFile::WriteOwner))
         qWarning() << "Cannot make the settings file private";
@@ -133,7 +131,7 @@ void AppSettings::removeRoot(int index)
 QVariantMap AppSettings::gridOptions(const QString &category) const
 {
     QVariantMap o = m_s.value(QStringLiteral("grid/") + category).toMap();
-    // Saved with one genre or decade, before they took several: the same pick, as a list.
+    // Older versions saved one genre or decade.
     const QString genre = o.take(QStringLiteral("genre")).toString();
     if (!genre.isEmpty() && !o.contains(QStringLiteral("genres")))
         o.insert(QStringLiteral("genres"), QStringList{genre});

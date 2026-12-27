@@ -17,7 +17,6 @@ qreal glideAxis(qreal speed)
     return qAbs(speed) < kMinSpeed ? 0 : qBound(-kMaxSpeed, speed, kMaxSpeed);
 }
 
-// The views under `at` (window coordinates) that this scroll is moving: the ones to flick on.
 void movingViews(QQuickItem *item, const QPointF &at, QList<QPointer<QQuickItem>> &found)
 {
     if (!item->isVisible())
@@ -43,7 +42,6 @@ QPointF GlideSpeed::at(qint64 ms) const
     QPointF sum;
     qint64 first = 0;
     qint64 last = 0;
-    // Newest first. The oldest move in the window only marks where the time starts.
     for (int i = 1; i <= m_count; ++i) {
         const Move &move = m_moves[(m_next - i + size) % size];
         if (ms - move.ms > kWindowMs)
@@ -71,14 +69,13 @@ TouchpadGlide::TouchpadGlide(QObject *parent)
 
 bool TouchpadGlide::eventFilter(QObject *obj, QEvent *event)
 {
-    // A click needs nothing here: a gliding view takes it itself, stops, and keeps it from what is under the pointer.
+    // A gliding view stops itself on a click.
     if (obj->isWindowType() && event->type() == QEvent::Wheel
         && wheel(static_cast<QWindow *>(obj), static_cast<QWheelEvent *>(event)))
         return true;
     return QObject::eventFilter(obj, event);
 }
 
-// True when the event must not reach the views.
 bool TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
 {
     const auto now = qint64(event->timestamp());
@@ -96,7 +93,7 @@ bool TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
         break;
     case Qt::ScrollMomentum: m_systemGlides = true; break;
     case Qt::ScrollEnd: {
-        // The end may be sent twice. A second one after the glide has started would stop it.
+        // The end may be sent twice; the second would stop the glide.
         if (!m_scrolling)
             return !m_gliding.isEmpty();
         m_scrolling = false;
@@ -107,7 +104,6 @@ bool TouchpadGlide::wheel(QWindow *window, const QWheelEvent *event)
             break;
         QList<QPointer<QQuickItem>> views;
         movingViews(quick->contentItem(), event->position(), views);
-        // After the views have taken the end of the scroll themselves.
         QTimer::singleShot(0, this, [this, views, speed]() {
             for (const auto &view : views) {
                 if (view && QMetaObject::invokeMethod(view, "flick", Q_ARG(qreal, speed.x()), Q_ARG(qreal, speed.y())))

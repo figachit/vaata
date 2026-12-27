@@ -1,16 +1,11 @@
 import QtQuick
 
-// A value stepped through a list (Text size, Info language): one pill holding ‹, the value and ›, like the options of
-// a Select. The ‹ › segments are Pressables (same states as every button) that take no focus: the row keeps it, and ◀ ▶ on the
-// row step the value as before.
 Rectangle {
     id: root
     property string value
     property string accessibleName
-    // False at the end of a range that does not wrap: that segment is dimmed and does nothing.
     property bool canPrevious: true
     property bool canNext: true
-    // The value gives way (is cut with …) when the row is short of room; chrome is what the pill adds around it.
     property real maxValueWidth: Number.POSITIVE_INFINITY
     readonly property real chrome: 2 * (implicitHeight - 2 * inset) + 2 * inset + 2 * Theme.pad(6)
     signal step(int dir)

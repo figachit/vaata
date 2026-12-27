@@ -1,6 +1,4 @@
 name: pr
-# The pull request itself: a Conventional Commit title, the right target branch, and no hand edits to versions or the
-# changelog. Seconds of plain Ubuntu: no toolchain, so these jobs skip the setup action (scripts/check.sh deps).
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
@@ -12,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -47,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Lint every hotfix commit

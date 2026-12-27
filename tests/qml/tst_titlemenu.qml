@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// What More... offers on a title: Refresh info for a matched title while TMDB works.
 TestCase {
     name: "TitleMenu"
     width: 200
@@ -16,6 +15,7 @@ TestCase {
         library.calls = []
         library.answers = {}
         app.backs = 0
+        app.opened = []
         library.tmdbKeyStatus = "valid"
     }
     function texts(d) { return actions.moreItems("movie", 7, d).map(function(c) { return c.text }) }
@@ -28,7 +28,6 @@ TestCase {
         library.tmdbKeyStatus = "offline"
         verify(texts({ title: "Heat", matched: true }).indexOf("Refresh info") < 0)
     }
-    // --- A movie in several versions ---
     readonly property var uhd: ({ id: 9, type: "version", code: "4K HDR", quality: "4K HDR", title: "Heat", bytes: 2 * 1073741824, drive: "SanDisk" })
     readonly property var hd: ({ id: 7, type: "version", code: "1080p · Extended", quality: "1080p", edition: "Extended", title: "Heat", bytes: 1073741824, drive: "" })
     function choices() { return app.confirmChoices.map(function(c) { return c.text }) }
@@ -57,7 +56,6 @@ TestCase {
         pick("Hide this version")
         compare(library.calls, ["setHidden version 9 true"])
     }
-    // Hidden titles shows a hidden version with a cover of its own; its menu is the version's.
     function test_hiddenVersion() {
         actions.titleMenu({ type: "movie", id: 9, title: "Heat", code: "4K HDR", version: true, hidden: true })
         compare(app.confirmTitle, "4K HDR")
@@ -76,9 +74,15 @@ TestCase {
         compare(app.confirmTitle, "Delete the 4K HDR version for good?")
         pick("Hold to delete")
         compare(library.calls[1], "removeTitle version 9 true /b")
-        compare(app.backs, 0)   // the page has another version to show
+        compare(app.backs, 0)
     }
-    // From Home: deleting asks which.
+    function test_deletingFilesNeedsAHold() {
+        setLibrary([hd])
+        for (const what of [["movie", 7], ["version", 9]]) {
+            actions.deleteMenu(what[0], what[1], "Heat")
+            verify(app.confirmChoices.filter(function(c) { return c.action }).every(function(c) { return c.hold === true }), what[0])
+        }
+    }
     function test_deleteAsksWhich() {
         setLibrary([uhd, hd], 1)
         actions.removeMenu("movie", 7, "Heat")
@@ -108,7 +112,6 @@ TestCase {
         pick("Delete files…")
         compare(choices()[1], "1080p · 1.0 GB · Internal · Hidden · Extended")
     }
-    // Every file is on a drive that isn't connected.
     function test_nothingToDelete() {
         const answers = {}
         answers["removal movie 7"] = { paths: [], files: 0, bytes: 0, versions: 0, away: 2, choices: [] }
@@ -137,5 +140,53 @@ TestCase {
         const items = actions.moreItems("movie", 7, { title: "Heat", matched: true })
         items.find(function(c) { return c.text === "Refresh info" }).action()
         compare(library.calls, ["refreshTitle movie 7"])
+    }
+
+    readonly property var episode: ({ id: 5, type: "episode", code: "S1 E2", episodeTitle: "Lies", title: "Dark", watched: false, episodeFavorite: false })
+    function test_episodeMenu() {
+        actions.episodeMenu(episode)
+        compare([app.confirmTitle, app.confirmMessage], ["S1 E2 · Lies", "Dark"])
+        compare(choices(), ["Play", "Mark watched", "File info…", "Change artwork…", "Add to favorites"])
+        for (const c of ["Play", "Mark watched", "Change artwork…", "Add to favorites"]) pick(c)
+        compare(library.calls, ["setWatched episode 5 true", "toggleEpisodeFavorite 5"])
+        compare(app.opened, ["player 5 0", "artwork still 5 S1 E2 · Lies"])
+    }
+    function test_episodeMenuTurnsThingsOff() {
+        library.answers = { "play item 5": { position: 90 } }
+        actions.episodeMenu(Object.assign({}, episode, { watched: true, episodeFavorite: true }))
+        compare(choices(), ["Resume 1:30", "Start over", "Mark unwatched", "File info…", "Change artwork…", "Remove from favorites"])
+        for (const c of ["Resume 1:30", "Start over", "Mark unwatched"]) pick(c)
+        compare(library.calls, ["setWatched episode 5 false"])
+        compare(app.opened, ["player 5 90", "player 5 0"])
+    }
+    function test_partMenuHasNoArtwork() {
+        actions.episodeMenu(Object.assign({}, episode, { type: "part" }))
+        compare(choices(), ["Play", "Mark watched", "File info…"])
+    }
+    function test_titleMenuOfAMovie() {
+        library.answers = { "details movie 7": { id: 7, title: "Heat", year: 1995, playId: 7, watched: true, favorite: true, matched: false } }
+        actions.titleMenu({ type: "movie", id: 7 })
+        for (const c of ["Play", "Mark unwatched", "Remove from favorites", "Identify…"]) pick(c)
+        compare(library.calls, ["setWatched movie 7 false", "toggleFavorite movie 7"])
+        compare(app.opened, ["player 7 0", "identify movie 7 Heat 1995"])
+    }
+    function test_titleMenuOfAnEpisodeIsItsShow() {
+        library.answers = { "details show 3": { id: 3, title: "Dark", playId: 8, matched: true }, "play item 5": { position: 90 } }
+        actions.titleMenu({ type: "episode", id: 5, showId: 3, code: "S1 E2" })
+        for (const c of ["Resume S1 E2", "Mark watched"]) pick(c)
+        compare(app.opened, ["player 5 90"])
+        compare(library.calls, ["setWatched show 3 true"])
+    }
+    function test_fileInfoIsOfTheLastFileAsked() {
+        library.answers = { "play item 5": { kind: "episode", code: "S1 E2", episodeTitle: "Lies" }, "play item 9": { kind: "movie", title: "Heat" } }
+        actions.showFileInfo(5)
+        actions.showFileInfo(9)
+        compare(library.calls, ["requestFileInfo 5", "requestFileInfo 9"])
+        library.fileInfoReady(5, { size: 1 })
+        compare(app.opened, ["loading S1 E2 · Lies", "loading Heat"])
+        library.fileInfoReady(9, { size: 2 })
+        compare(app.opened[2], "info Heat 2")
+        library.fileInfoReady(9, { size: 2 })
+        compare(app.opened.length, 3)
     }
 }

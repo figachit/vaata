@@ -1,6 +1,5 @@
 import QtQuick
 
-// The green panel for a key that is set: the key hidden but for its last four characters, and a way to replace it.
 Rectangle {
     id: kp
     property string label
@@ -8,7 +7,6 @@ Rectangle {
     property Item below
     property alias changeButton: kpBtn
     signal change()
-    // "•••• •••• a91f": at most three groups of dots, then the last four characters, so it fits any card.
     function masked(key) {
         const groups = Math.min(3, Math.ceil(Math.max(0, key.length - 4) / 4))
         let g = []

@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// What holding a season tab offers: marking that season watched or unwatched.
 TestCase {
     id: tc
     name: "SeasonMenu"

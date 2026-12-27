@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The seek bar for a screen reader: named, read in words, and moved by its increase and decrease actions.
 TestCase {
     id: tc
     name: "SeekBar"

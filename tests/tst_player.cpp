@@ -1,10 +1,12 @@
+#include <QFile>
 #include <QJsonDocument>
+#include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include "player/MpvNode.h"
 #include "player/TrailerResolver.h"
 
-// mpv node conversions and yt-dlp's answer for trailers.
 class TstPlayer : public QObject {
     Q_OBJECT
 
@@ -15,15 +17,14 @@ class TstPlayer : public QObject {
     }
 
 private slots:
-    // A track's name in the Audio and Subtitles panels: the language, then the title when it says more.
     void trackNames()
     {
         QCOMPARE(MpvNode::languageName("eng"), QStringLiteral("English"));
-        QCOMPARE(MpvNode::languageName("zh-Hans"), QStringLiteral("Chinese")); // a tag with a script or region
+        QCOMPARE(MpvNode::languageName("zh-Hans"), QStringLiteral("Chinese"));
         QCOMPARE(MpvNode::languageName("pt_BR"), QStringLiteral("Portuguese"));
         QCOMPARE(MpvNode::languageName("qqq"), QStringLiteral("qqq"));
         QCOMPARE(MpvNode::trackName("eng", "Commentary"), QStringLiteral("English \u2013 Commentary"));
-        QCOMPARE(MpvNode::trackName("eng", "English"), QStringLiteral("English")); // said once
+        QCOMPARE(MpvNode::trackName("eng", "English"), QStringLiteral("English"));
         QCOMPARE(MpvNode::trackName("eng", " english "), QStringLiteral("English"));
         QCOMPARE(MpvNode::trackName("eng", "eng"), QStringLiteral("English"));
         QCOMPARE(MpvNode::trackName("jpn", "日本語字幕"), QStringLiteral("Japanese \u2013 日本語字幕"));
@@ -31,7 +32,6 @@ private slots:
         QCOMPARE(MpvNode::trackName("", "Director"), QStringLiteral("Unknown \u2013 Director"));
     }
 
-    // A video track mpv couldn't decode is there but not selected.
     void droppedVideo()
     {
         const auto track = [](const char *type, bool selected, bool image = false) {
@@ -39,9 +39,9 @@ private slots:
         };
         QVERIFY(MpvNode::videoDropped({track("video", false), track("audio", true)}));
         QVERIFY(!MpvNode::videoDropped({track("video", true), track("audio", true)}));
-        QVERIFY(!MpvNode::videoDropped({track("video", false), track("video", true)})); // another angle plays
-        QVERIFY(!MpvNode::videoDropped({track("audio", true)})); // sound only
-        QVERIFY(!MpvNode::videoDropped({track("video", false, true), track("audio", true)})); // sound with a cover
+        QVERIFY(!MpvNode::videoDropped({track("video", false), track("video", true)}));
+        QVERIFY(!MpvNode::videoDropped({track("audio", true)}));
+        QVERIFY(!MpvNode::videoDropped({track("video", false, true), track("audio", true)}));
         QVERIFY(!MpvNode::videoDropped({}));
     }
 
@@ -51,8 +51,6 @@ private slots:
         QCOMPARE(roundTrip(true), QVariant(true));
         QCOMPARE(roundTrip(42), QVariant(qlonglong(42)));
         QCOMPARE(roundTrip(1.5), QVariant(1.5));
-        // Whole doubles (all QML numbers) go as integers: mpv's integer
-        // properties (sid, chapter) refuse doubles.
         QCOMPARE(roundTrip(3.0), QVariant(qlonglong(3)));
     }
 
@@ -104,7 +102,6 @@ private slots:
                                       "\"de\": [{\"ext\": \"vtt\", \"url\": \"https://de\"}]}}")
                   .object();
         const auto c = TrailerResolver::captionsFrom(info);
-        // The manual track, then the video's own automatic one; the machine translation (de) is left out.
         QCOMPARE(c.size(), 2);
         QCOMPARE(c[0].toMap().value("url").toString(), QStringLiteral("https://fr"));
         QVERIFY(!c[0].toMap().value("auto").toBool());
@@ -120,7 +117,6 @@ private slots:
                                       "\"automatic_captions\": {\"en-orig\": [{\"ext\": \"vtt\", \"url\": \"https://a\"}]}}")
                   .object();
         QCOMPARE(TrailerResolver::captionsFrom(info).size(), 1);
-        // A regional manual track ("en-US") counts as the same language.
         const auto regional
             = QJsonDocument::fromJson("{\"subtitles\": {\"en-US-x1\": [{\"ext\": \"vtt\", \"url\": \"https://m\"}]},"
                                       "\"automatic_captions\": {\"en-orig\": [{\"ext\": \"vtt\", \"url\": \"https://a\"}]}}")
@@ -150,13 +146,30 @@ private slots:
                                                   "\"m3u8_native\", \"tbr\": 700, \"url\": \"https://hls\"}]}")
                               .object();
         const auto q = TrailerResolver::qualitiesFrom(info);
-        // Largest first; the best bitrate per height; no AV1, no file with its own sound, no stream list, nothing over 1080.
         QCOMPARE(q.size(), 2);
         QCOMPARE(q[0].toMap().value("height").toInt(), 1080);
         QCOMPARE(q[0].toMap().value("url").toString(), QStringLiteral("https://1080v"));
         QCOMPARE(q[1].toMap().value("height").toInt(), 720);
-        // One file with its sound: nothing to swap.
         QVERIFY(TrailerResolver::qualitiesFrom(QJsonDocument::fromJson("{\"url\": \"https://both\"}").object()).isEmpty());
+    }
+
+    void trailersIgnoreTheUsersYtDlpSetup()
+    {
+        QTemporaryDir bin;
+        QFile fake(bin.filePath("yt-dlp"));
+        QVERIFY(fake.open(QIODevice::WriteOnly));
+        fake.write(
+            "#!/bin/sh\n[ \"$1\" = --ignore-config ] && [ -n \"$YTDLP_NO_PLUGINS\" ] && echo '{\"url\": \"https://v\"}'\n");
+        fake.close();
+        QVERIFY(fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        const QByteArray path = qgetenv("PATH");
+        qputenv("PATH", QFile::encodeName(bin.path()) + ':' + path);
+        const auto restore = qScopeGuard([&path]() { qputenv("PATH", path); });
+        TrailerResolver trailers;
+        QSignalSpy spy(&trailers, &TrailerResolver::resolved);
+        trailers.resolve("abc");
+        QVERIFY(spy.wait(10000));
+        QCOMPARE(spy.first().at(1).toString(), QStringLiteral("https://v"));
     }
 };
 

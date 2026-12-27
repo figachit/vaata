@@ -2,13 +2,10 @@ import QtQuick
 
 Rectangle {
     id: root
-    // ms: how long it stays (news that matters, like a drive coming or
-    // going, stays longer than a confirmation).
     function show(msg, ms) {
         sounds.notify("info")
         label.text = msg
         hideTimer.interval = ms || 2600
-        // A new toast drops in; one replacing a toast on screen just swaps text.
         if (root.opacity === 0 && !Theme.reduceMotion) dropAnim.restart()
         root.opacity = 1
         hideTimer.restart()
@@ -24,7 +21,6 @@ Rectangle {
     opacity: 0
     visible: opacity > 0
     Fade on opacity { duration: Theme.dur.change }
-    // Arrives from the top edge it sits under; leaves with a plain fade.
     transform: Translate { id: drop }
     NumberAnimation { id: dropAnim; target: drop; property: "y"; from: -Theme.px(10); to: 0; duration: Theme.dur.travel; easing.type: Theme.enterEasing }
 

@@ -1,20 +1,16 @@
 import QtQuick
 import QtQuick.Effects
 
-// Up next, over the end of an episode when credits start. A plays the next episode now (this one counts as watched), B keeps watching the credits. With autoplay on, the next one starts after a countdown.
-// With nobody there for a few episodes, it asks "Are you still watching?" instead and waits: A goes on, B leaves the player.
-// It takes the focus when it comes up, but not from the controls: A meant for Pause must not start the next episode. From the
-// seek bar ▲ leads here and ▼ back; ◀▶ go between it and the last button.
+// Never takes the focus from the controls: A meant for Pause must not start the next episode.
 Rectangle {
     id: nextCard
-    property var playback      // the Player
-    property MpvItem video         // its MpvItem
-    property var controls      // its Osd
+    property var playback
+    property MpvItem video
+    property var controls
     function focusIn() { cardNext.forceActiveFocus() }
     function takeFocus() {
         if (visible && nextCard.playback.activeFocus && !nextCard.controls.activeFocus && !hasFocus) focusIn()
     }
-    // The controls went, or a panel over the video closed: the focus is the card's again.
     Connections {
         target: nextCard.controls
         function onShownChanged() { if (!nextCard.controls.shown) Qt.callLater(nextCard.takeFocus) }
@@ -24,55 +20,47 @@ Rectangle {
     anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (nextCard.controls.shown ? Theme.space(200) + (nextCard.controls.volumePopupShown ? Theme.space(96) : 0) : Theme.space(48)) + Theme.safeY }
     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
     width: Theme.px(440)
-    // At least the still's 16:9; taller when a long title wraps.
     height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48)) + (asking ? strip.height : 0)
     radius: Theme.shape.md
     color: "#EE161A21"
 
     property int countdown: 15
-    // Kept while the card is up: moving between its buttons is input, but the question still needs its answer.
+    // Moving between its buttons is input, but the question still needs its answer.
     property bool asking: false
     readonly property bool counting: visible && settings.autoplayNext && !asking
     function decline() {
         if (asking) nextCard.playback.exit()
-        else nextCard.playback.nextDismissed = true   // the card goes; the focus goes back to the player (onVisibleChanged)
+        else nextCard.playback.nextDismissed = true
     }
     readonly property bool hasFocus: cardNext.activeFocus || cardCredits.activeFocus
     onVisibleChanged: {
         countdown = 15
         asking = visible && nextCard.playback.nobodyThere
         if (visible) { Qt.callLater(takeFocus); return }
-        // Do not leave focus on a hidden card: back to the controls when they are up, else to the player's own keys.
+        // Focus must not stay on a hidden card.
         const had = hasFocus
         cardNext.focus = cardCredits.focus = false
         if (!had) return
         if (nextCard.controls.shown) nextCard.playback.showOsd("controls")
         else nextCard.playback.forceActiveFocus()
     }
-    // Back to the player's buttons (the card is above their right end).
     function leave() { nextCard.playback.showOsd("controls"); nextCard.controls.focusLastButton() }
     Timer {
         running: nextCard.counting && !nextCard.video.paused
         interval: 1000
         repeat: true
-        // Once, not on every later tick.
         onTriggered: if (--nextCard.countdown === 0) nextCard.playback.autoNext()
     }
-    // Clicks on the card do not pause the video.
     MouseArea { anchors.fill: parent }
 
-    // The next episode's still fills the card, darkening towards the
-    // bottom where the text and buttons sit (no still: the plain card).
     RoundedImage {
-        failedLook: false   // no still: the plain card
+        failedLook: false
         anchors.fill: parent
         radius: nextCard.radius
         source: nextCard.playback.nextInfo.still || ""
         sourceWidth: width * 1.2
         asynchronous: true
     }
-    // Dark enough behind the text (about 80% from where it starts) for
-    // a bright still too.
     Scrim {
         anchors.fill: parent
         radius: nextCard.radius
@@ -82,7 +70,6 @@ Rectangle {
         end: 0.55
     }
 
-    // The question in a strip of its own, in the accent: in the title's place it read as the name of an episode.
     Item {
         id: strip
         visible: nextCard.asking
@@ -106,15 +93,12 @@ Rectangle {
         id: cardCol
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.gap(20) }
         spacing: Theme.pad(4)
-        // "UP NEXT   S1 · E51": the label in amber, the episode dim; the
-        // first episode of a new season says so, in amber too.
         Label {
             role: "caps"
             width: parent.width
             textFormat: Text.StyledText
             text: {
                 const n = nextCard.playback.nextInfo
-                // A film in parts: "UP NEXT   PART 2".
                 const ep = n.part > 0 ? Theme.escapeHtml(qsTr("Part %1").arg(n.part))
                        : n.season > 0 ? (nextCard.newSeason ? "<font color=\"" + Theme.accent + "\">"
                                                                + Theme.escapeHtml(qsTr("Season %1").arg(n.season)) + "</font>"
@@ -132,7 +116,6 @@ Rectangle {
             role: "title"
             width: parent.width
             visible: text !== ""
-            // An episode's title; for a film's next part, the film's.
             text: nextCard.playback.nextInfo.episodeTitle || (nextCard.playback.nextInfo.part > 0 ? nextCard.playback.nextInfo.title || "" : "")
             wrapMode: Text.Wrap
             maximumLineCount: 2
@@ -144,7 +127,7 @@ Rectangle {
             spacing: Theme.pad(10)
             Button {
                 id: cardNext
-                // Lit only while focused: with the seek bar focused, A is the seek bar's.
+                // With the seek bar focused, A is the seek bar's.
                 Keys.onRightPressed: cardCredits.forceActiveFocus()
                 Keys.onLeftPressed: nextCard.leave()
                 Keys.onDownPressed: nextCard.playback.showOsd("bar")
@@ -168,12 +151,11 @@ Rectangle {
             }
         }
     }
-    // Autoplay: a thin accent line along the card's bottom edge drains over the countdown (stopping while paused), masked to the rounded corners. Not a number in the button's label.
     Item {
         id: drain
         anchors.fill: parent
         visible: nextCard.counting
-        property real remaining: 1   // of the countdown, 1 → 0
+        property real remaining: 1
         NumberAnimation on remaining {
             running: nextCard.counting
             paused: running && nextCard.video.paused
@@ -200,6 +182,5 @@ Rectangle {
         layer.enabled: true
         Rectangle { anchors.fill: parent; radius: nextCard.radius; antialiasing: true }
     }
-    // The edge on top of the picture, so the card stays crisp on bright video.
     Rectangle { anchors.fill: parent; radius: nextCard.radius; color: "transparent"; border.width: 1; border.color: Theme.hairline }
 }

@@ -40,17 +40,16 @@
 
 int main(int argc, char *argv[])
 {
-    // In Gaming Mode run under Xwayland like other games: Steam's overlay and
-    // input focus handling expect X11 clients there.
+    // Xwayland in Gaming Mode: Steam's overlay and focus expect X11 clients.
     if (qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
         qputenv("QT_QPA_PLATFORM", "xcb");
-    // Hardware decoding interop needs EGL on X11.
+    // Hardware decoding needs EGL on X11.
     if (qEnvironmentVariableIsEmpty("QT_XCB_GL_INTEGRATION"))
         qputenv("QT_XCB_GL_INTEGRATION", "xcb_egl");
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
 
-    const QString activationToken = qEnvironmentVariable("XDG_ACTIVATION_TOKEN"); // (Qt takes it out of the environment)
+    const QString activationToken = qEnvironmentVariable("XDG_ACTIVATION_TOKEN"); // Qt takes it out of the environment
     QGuiApplication app(argc, argv);
     app.setApplicationName(QString::fromLatin1(kAppName));
     app.setOrganizationName("vaata");
@@ -92,7 +91,7 @@ int main(int argc, char *argv[])
     }
 
     const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-    // Before anything of the app that may be open is touched: its log, settings and library.
+    // Before touching the log, settings and library of an app that is open.
     SingleInstance instance(dataDir);
     if (!instance.claim(activationToken)) {
         qInfo("%s is already open.", kAppName);
@@ -101,7 +100,6 @@ int main(int argc, char *argv[])
     About::installLog(dataDir + "/logs");
     const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
 
-    // Once, in the Flatpak: the library, settings and pictures of the app this one was renamed from.
     if (QFile::exists(QStringLiteral("/.flatpak-info")))
         LegacyMigration::run(LegacyMigration::oldRoot(), dataDir, cacheDir, QSettings().fileName());
 
@@ -140,7 +138,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("appName", QString::fromLatin1(kAppName));
     ctx->setContextProperty("startGallery", cli.isSet(gallery));
 
-    // Larger text (a scale of 1.1 or more) also switches the app font to Inter Medium, which reads better from across a room. Sizes scale in QML (Theme.textScale).
+    // Medium reads better from across a room.
     auto applyTextWeight = [&settings, &displayInfo]() {
         const bool larger = DisplayInfo::textScaleFor(displayInfo.distance(), settings.textSize()) >= 1.1;
         QFont font(QStringLiteral("Inter"));
@@ -164,9 +162,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("opensubs", &opensubs);
     ctx->setContextProperty("trailers", &trailers);
     ctx->setContextProperty("startFullScreen", !cli.isSet(windowed));
-    // Gaming Mode runs under gamescope; Desktop Mode is a normal KDE session.
     ctx->setContextProperty("gamingMode", qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"));
-    // Started by Steam (Gaming Mode or a shortcut): its on-screen keyboard can be opened with a steam:// link.
     ctx->setContextProperty("launchedFromSteam", qEnvironmentVariableIsSet("SteamGameId"));
     ctx->setContextProperty("appVersion", app.applicationVersion());
 
@@ -174,10 +170,9 @@ int main(int argc, char *argv[])
         &engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Vaata", "Main");
 
-    // Opened a second time: this window comes to the front instead.
     QObject::connect(&instance, &SingleInstance::activated, &engine, [&engine](const QString &token) {
         auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QWindow *>(engine.rootObjects().constFirst());
-        if (!window || !window->isVisible()) // still starting: it comes up by itself
+        if (!window || !window->isVisible())
             return;
         if (!token.isEmpty())
             qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8()); // where Qt looks for it on Wayland
@@ -187,8 +182,6 @@ int main(int argc, char *argv[])
     });
 
     library.rescan();
-    // File copies into Steam's folder: in a worker thread, not before the
-    // first frame.
     (void)QtConcurrent::run(&SteamArtwork::installForShortcut);
 
     if (cli.isSet(script))

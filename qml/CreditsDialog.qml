@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// Settings → About → Licenses and credits: the notice TMDB asks for, then what the app is built from as a compact list
-// of name, version and license. ▲▼ scroll a list too long for the screen; A or B closes.
 Dialog {
     id: root
     title: qsTr("Licenses and credits")
@@ -36,7 +34,6 @@ Dialog {
             width: flick.width
             Repeater {
                 model: root.credits
-                // One line each, in three columns that line up down the list.
                 Item {
                     id: row
                     required property var modelData
@@ -73,7 +70,6 @@ Dialog {
         }
     }
 
-    // A hint that more is below, when the list is longer than the box.
     Scrim {
         parent: root.card
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: root.inset + root.actionList.height + root.section }
@@ -84,7 +80,7 @@ Dialog {
         to: 1
     }
 
-    // ▲▼ scroll a list too long for the box. Nothing reaches the page behind: L1 / R1 would change its section.
+    // Nothing reaches the page behind: L1 / R1 would change its section.
     onKeyPressed: (e) => {
         if (e.key === Qt.Key_Up) flick.scrollBy(-1)
         else if (e.key === Qt.Key_Down) flick.scrollBy(1)

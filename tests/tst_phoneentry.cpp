@@ -7,11 +7,9 @@
 
 #include "core/PhoneEntry.h"
 
-// The phone page: a one-time address on the local network that takes a TMDB and an OpenSubtitles key.
 class TstPhoneEntry : public QObject {
     Q_OBJECT
 
-    // One request over a real socket to loopback; the answer is what the server sent before it closed the connection.
     static QByteArray exchange(quint16 port, const QByteArray &request, int timeoutMs = 3000)
     {
         QTcpSocket s;
@@ -55,7 +53,6 @@ private slots:
         QVERIFY(r.contains("name=\"os\""));
     }
 
-    // A screen that asks for one key gets a form with that field alone.
     void formAsksForWhatTheScreenWants()
     {
         for (const QString &wants : {QStringLiteral("tmdb"), QStringLiteral("os")}) {
@@ -68,7 +65,6 @@ private slots:
         }
     }
 
-    // A length that is not a number is a bad request, not an empty form: the page stays open.
     void badContentLengthIs400()
     {
         PhoneEntry e;
@@ -85,7 +81,7 @@ private slots:
         QVERIFY(e.startOn(QHostAddress::LocalHost));
         QVERIFY(get(e, "/nope").startsWith("HTTP/1.1 404"));
         QVERIFY(get(e, "/").startsWith("HTTP/1.1 404"));
-        QVERIFY(e.listening()); // a stranger does not stop it
+        QVERIFY(e.listening());
     }
 
     void postEmitsAndStops()
@@ -139,7 +135,6 @@ private slots:
         PhoneEntry e;
         e.setReadTimeoutMs(100);
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        // Half a request line and then silence: the server closes it, and says nothing.
         QVERIFY(exchange(QUrl(e.url()).port(), "GET /abc", 2000).isEmpty());
         QVERIFY(e.listening());
     }
@@ -160,7 +155,7 @@ private slots:
         e.stop();
         QVERIFY(!e.listening());
         QCOMPARE(spy.count(), 1);
-        e.stop(); // twice is fine, and silent
+        e.stop();
         QCOMPARE(spy.count(), 1);
     }
 
@@ -168,9 +163,9 @@ private slots:
     {
         PhoneEntry e;
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        const QString first = e.url();
+        const QString first = QUrl(e.url()).path();
         QVERIFY(e.startOn(QHostAddress::LocalHost));
-        QVERIFY(e.url() != first);
+        QVERIFY(QUrl(e.url()).path() != first); // the port is new too
     }
 
     void lanAddressIsPrivateAndNotLoopback()

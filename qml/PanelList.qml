@@ -1,11 +1,6 @@
 import QtQuick
 
-// The rows of one side panel page. `rows` is an array of descriptors:
-// { id, kind, label, detail, value, selected, adjustable, chevron }. `kind` is
-// "header", "separator" or "info" for rows focus skips; anything else is
-// focusable. label, detail, value and selected may be functions, so a row
-// follows the setting it shows without the list being rebuilt.
-// Up/Down move (only highlights), A emits activated(), ◀▶ emit adjusted().
+// `kind`: "header", "separator" and "info" are skipped. Fields may be functions, so a row updates without a new list.
 FocusScope {
     id: root
     property var rows: []
@@ -13,7 +8,7 @@ FocusScope {
     readonly property int count: rows.length
     signal activated(var row)
     signal adjusted(var row, int dir, bool fast)
-    signal upAtTop()        // ▲ on the first row: the panel moves focus to its breadcrumb
+    signal upAtTop()
 
     function focusable(r) { return !!r && r.kind !== "header" && r.kind !== "separator" && r.kind !== "info" }
     function val(r, key, fallback) {
@@ -25,7 +20,6 @@ FocusScope {
         for (let i = 0; i < rows.length; ++i) if (rows[i].id === id) return i
         return -1
     }
-    // The row to start on: the picked one, else the first that can be focused.
     function startIndex() {
         for (let i = 0; i < rows.length; ++i) if (focusable(rows[i]) && val(rows[i], "selected", false)) return i
         for (let i = 0; i < rows.length; ++i) if (focusable(rows[i])) return i
@@ -40,7 +34,7 @@ FocusScope {
         forceActiveFocus()
     }
 
-    // A new array (rows came or went) resets a ListView to the top; keep the highlighted row instead.
+    // A new array resets a ListView to the top.
     onRowsChanged: {
         const id = list.currentIndex >= 0 && list.currentIndex < list.count && list.model[list.currentIndex] ? list.model[list.currentIndex].id : ""
         list.model = rows
@@ -49,7 +43,7 @@ FocusScope {
     }
     Component.onCompleted: { list.model = rows; list.currentIndex = startIndex() }
 
-    EdgeMask { id: edges; view: list; vertical: true; fade: Theme.px(24); slack: Theme.px(24) }   // (the list keeps the current row clear of it, below)
+    EdgeMask { id: edges; view: list; vertical: true; fade: Theme.px(24); slack: Theme.px(24) }
 
     FocusList {
         id: list
@@ -58,10 +52,8 @@ FocusScope {
         clip: true
         spacing: Theme.pad(2)
         interactive: contentHeight > height
-        // Rows fade out at the edge where more is hidden, as the title page's text does (nothing where all fits).
         layer.enabled: edges.active
         layer.effect: edges.effect
-        // The current row stays inside the unfaded part: the list scrolls once it comes within a fade's height of an edge. At the very start and end the rows still reach the edges.
         preferredHighlightBegin: edges.fade
         preferredHighlightEnd: height - edges.fade
         cacheBuffer: Theme.px(2000)   // builds every row, so contentHeight (the panel's height) is exact

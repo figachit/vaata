@@ -9,7 +9,6 @@
 
 namespace {
 
-// The memory only this process uses plus its share of what is shared (PSS), in MB; -1 when the kernel doesn't say.
 double memoryMb()
 {
     QFile f(QStringLiteral("/proc/self/smaps_rollup"));

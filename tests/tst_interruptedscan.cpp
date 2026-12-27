@@ -1,5 +1,4 @@
-// A scan cut off (the Deck's battery, Steam closing the app) must not lose what was watched. The scan runs in a process of
-// its own, killed at different moments while every file has moved; the next scan must find each title once, still watched.
+// The scan runs in a child process, killed at different moments while every file has moved.
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -22,8 +21,7 @@ namespace {
 constexpr int kTitles = 60;
 constexpr int kKills = 40;
 
-// The child: one scan of `media` into the library in `data`. It prints how long the scan took, in microseconds; with
-// killAfter it dies that long into the scan, as when the power goes: no destructor, no commit.
+// killAfter: dies as in a power cut, with no destructor and no commit.
 int scanOnce(QCoreApplication &app, const QString &data, const QString &media, qint64 killAfter)
 {
     AppSettings settings;
@@ -54,7 +52,7 @@ class TstInterruptedScan : public QObject {
     Q_OBJECT
     QTemporaryDir m_data, m_media;
 
-    // Runs a whole scan and gives how long it took in microseconds, or -1 when it failed. With killAfter: 0 when it died.
+    // -1: failed, 0: killed.
     qint64 scan(qint64 killAfter = -1)
     {
         QProcess p;
@@ -85,7 +83,6 @@ private slots:
             QCOMPARE(db.scalar("SELECT COUNT(*) FROM items").toInt(), kTitles);
             db.write("UPDATE items SET watched=1, position=42, favorite=1");
         }
-        // How long a scan takes when every file has moved.
         QVERIFY(QDir().rename(m_media.filePath("a"), m_media.filePath("b")));
         const qint64 whole = scan();
         QVERIFY(whole > 0);

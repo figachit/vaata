@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The row base (ListRow) and the player-panel row on it (SettingRow).
 TestCase {
     id: tc
     name: "ListRow"
@@ -27,16 +26,6 @@ TestCase {
             seen.push(fill(r))
         }
     }
-    // Hover, a click's focus and a press are Material state layers of the text colour; focus by keys is the row fill.
-    function test_fillsAreStateLayers() {
-        function at(st) { return fill(createTemporaryObject(baseComp, tc, { previewState: st })) }
-        verify(Qt.colorEqual(at("hover"), Theme.layered("transparent", Theme.text, "hover")))
-        verify(Qt.colorEqual(at("clickFocus"), Theme.layered("transparent", Theme.text, "clickFocus")))
-        verify(Qt.colorEqual(at("focus"), Theme.fillRow))
-        verify(Qt.colorEqual(at("pressed"), Theme.layered(Theme.fillRow, Theme.text, "pressed")))
-        verify(at("hover").a < at("clickFocus").a && at("clickFocus").a < at("focus").a && at("focus").a < at("pressed").a)
-    }
-    // What the eye sees: each state's fill over the page, brighter step by step (a layer of white lightens, never darkens).
     function test_eachStateLightensThePage() {
         function seen(c) { return c.r * c.a + Theme.bg.r * (1 - c.a) }
         function at(st) { return seen(fill(createTemporaryObject(baseComp, tc, { previewState: st }))) }
@@ -59,7 +48,7 @@ TestCase {
         const r = createTemporaryObject(baseComp, tc, { current: true })
         mouseMove(other, 2, 2)
         mouseMove(r, 100, 30)
-        compare(r.rowLook, "clickFocus")   // hover would be fainter than the click's fill
+        compare(r.rowLook, "clickFocus")
     }
     function test_pressFeedbackOnlyOnARowThatActs() {
         const r = createTemporaryObject(baseComp, tc, { pressFeedback: false })

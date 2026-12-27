@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply branch, merge, Actions and ruleset settings to a GitHub repo. Safe to re-run.
+# Applies branch, Actions and ruleset settings to a GitHub repo. Safe to re-run.
 set -euo pipefail
 
 repo=${1:-}
@@ -12,7 +12,6 @@ gh api "repos/$repo" --silent || { echo "cannot reach $repo" >&2; exit 1; }
 
 sha() { gh api "repos/$repo/git/ref/heads/$1" --jq .object.sha 2>/dev/null; }
 
-# Create whichever of main/next is missing from the other one.
 for pair in "main next" "next main"; do
   read -r want from <<<"$pair"
   if ! sha "$want" >/dev/null; then
@@ -21,7 +20,7 @@ for pair in "main next" "next main"; do
   fi
 done
 
-# A template copy made with "Include all branches" gets unrelated branches that cannot be merged.
+# A template copy made with "Include all branches" has unrelated branches that cannot be merged.
 gh api "repos/$repo/compare/main...next" --silent || {
   echo "main and next have no common history (or the comparison failed). Delete one of them and re-run." >&2
   exit 1
@@ -49,7 +48,6 @@ gh api -X PUT "repos/$repo/private-vulnerability-reporting" --silent ||
 gh label create run-full-tests -R "$repo" --force --color 0E8A16 \
   --description "Run the cross-platform test matrix"
 
-# ruleset <branch> <allowed merge methods, JSON> <required check>...
 ruleset() {
   local branch=$1 methods=$2 checks="" check id method=POST path="repos/$repo/rulesets"
   shift 2
@@ -83,7 +81,6 @@ ruleset() {
 JSON
 }
 
-# checks: this repo builds and checks in one job (checks.yml), to bill one build per push.
 base=(pr-title checks guard)
 # main takes merge commits only: a squashed release PR would release nothing.
 ruleset main '["merge"]' "${base[@]}" branch-target full-tests-result

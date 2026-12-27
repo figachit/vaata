@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Modal, the base of the dialogs, on Qt Quick Controls' popup: it opens over everything, takes the focus, gives it back
-// to what opened it, closes on a backdrop click, and leaves B / Escape to each dialog.
 TestCase {
     id: tc
     name: "Modal"
@@ -79,7 +77,6 @@ TestCase {
         compare(keys.count, 1)
     }
 
-    // A dialog that gives the focus to itself (Go to time) gets its keys.
     function test_selfFocusedDialogGetsKeys() {
         var keys = spy(selfFocused, "keyPressed")
         selfFocused.shown = true
@@ -88,7 +85,6 @@ TestCase {
         compare(keys.count, 1)
     }
 
-    // A key no dialog took goes to the app, as before: the edge sound, and hints after a few.
     function test_missedKeysReachTheApp() {
         app.resetMissed()
         dialog.shown = true
@@ -97,7 +93,6 @@ TestCase {
         compare(app.missed(), 1)
     }
 
-    // A Space no item in the dialog took goes on as Enter; the dialog never sees it as a Space.
     function test_unusedSpaceGoesOnAsEnter() {
         keyInjector.spaced = []
         app.resetMissed()
@@ -111,7 +106,6 @@ TestCase {
         compare(app.missed(), 0)
     }
 
-    // A Space a button takes stays the button's.
     function test_buttonKeepsItsSpace() {
         var acts = spy(inner, "activated")
         dialog.shown = true
@@ -131,14 +125,12 @@ TestCase {
 
     function test_heldKeysDoNotPressTheDialog() {
         var innerActs = spy(inner, "activated")
-        // Return opens it on the press; its repeats reach the dialog's first button, which ignores them.
         keyPress(Qt.Key_Return)
         tryVerify(function() { return dialog.opened })
         verify(inner.activeFocus)
         inner.keyDown({ key: Qt.Key_Return, isAutoRepeat: true, accepted: false })
         keyRelease(Qt.Key_Return)
         compare(innerActs.count, 0)
-        // Space opens it on the release, so nothing is left held for the dialog.
         dialog.shown = false
         tryVerify(function() { return !dialog.visible })
         opener.forceActiveFocus()

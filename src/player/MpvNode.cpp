@@ -56,7 +56,7 @@ static char *dupString(const QVariant &v)
 
 void Builder::set(mpv_node *dst, const QVariant &src)
 {
-    // A JavaScript array or object passed from QML (audio-files) arrives wrapped, not as a QVariantList.
+    // A JavaScript array arrives wrapped, not as a QVariantList.
     if (src.metaType() == QMetaType::fromType<QJSValue>()) {
         set(dst, src.value<QJSValue>().toVariant());
         return;
@@ -79,8 +79,7 @@ void Builder::set(mpv_node *dst, const QVariant &src)
         break;
     case QMetaType::Double:
     case QMetaType::Float: {
-        // QML numbers are always doubles; integer properties (sid, chapter)
-        // reject doubles, while double properties accept int64.
+        // QML numbers are doubles, which integer properties (sid, chapter) reject.
         const double d = src.toDouble();
         if (d == std::floor(d) && std::abs(d) < 1e15) {
             dst->format = MPV_FORMAT_INT64;
@@ -155,7 +154,6 @@ QString languageName(const QString &code)
 {
     if (code.isEmpty())
         return {};
-    // Tags with a script or a region ("zh-Hans", "pt_BR") name the language by their first part.
     const QString base = code.section(u'-', 0, 0).section(u'_', 0, 0);
     const QLocale::Language lang = QLocale::codeToLanguage(base, QLocale::AnyLanguageCode);
     if (lang == QLocale::AnyLanguage || lang == QLocale::C)

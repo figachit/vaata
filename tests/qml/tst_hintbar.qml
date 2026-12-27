@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The hint bar: shown only when it would help and keys, a controller or a remote are in use. Never for the mouse, and
-// its hints are text, not buttons.
 TestCase {
     id: tc
     name: "HintBar"
@@ -23,12 +21,10 @@ TestCase {
         app.mouseHints = []
         bar.mouseReady = false
     }
-    // Hover an item: its hints are published, and the bar shows them once the pointer has rested.
     function hover(hints) {
         app.mouseHints = hints
         tryVerify(function() { return bar.shown }, Theme.mouseHintDelay + 1500)
     }
-    // The hint item showing `text`.
     function hint(text) {
         for (var i = 0; i < bar.children.length; ++i)
             if (bar.children[i].hintText === text) return bar.children[i]
@@ -37,8 +33,6 @@ TestCase {
 
     function test_hiddenUntilNeeded() { verify(!bar.shown) }
 
-    // Pages anchor to the bar, so its height must not change when it shows or hides (no layout jump), at any screen
-    // scale or Interface size.
     function test_heightIsTheSameShownOrHidden() {
         const cases = [[1, 1], [0.6, 1], [1.5, 1], [1, 1.3], [1, 1.6], [0.7, 1.6], [2, 1.3]]
         for (const c of cases) {
@@ -55,7 +49,6 @@ TestCase {
         Theme.scale = 1; Theme.textScale = 1
     }
 
-    // With the mouse the bar shows what the hovered item does with it, and nothing else.
     function test_mouseBarShowsTheMouseHints() {
         keyInjector.mouseActive = true
         app.hintsShown = false
@@ -76,8 +69,6 @@ TestCase {
         compare(hint("More options").Accessible.name, "Hold click More options")
         app.mouseHints = []
     }
-    // Moving from one tile to the next leaves the pointer over nothing for a moment: the words stay while the bar fades
-    // (an empty list would blank them at once, and they would pop back in), then the next item's replace them.
     function test_mouseWordsStayWhileTheBarFades() {
         keyInjector.mouseActive = true
         hover([{ btn: "click", text: "Open" }, { btn: "hold", text: "More options" }])
@@ -92,7 +83,6 @@ TestCase {
         verify(hint("Open") === null)
         app.mouseHints = []
     }
-    // Hints under the pointer wait for it to rest, so a pointer crossing the screen does not flash them.
     function test_mouseHintsWaitForTheDelay() {
         keyInjector.mouseActive = true
         app.mouseHints = [{ btn: "click", text: "Open" }]
@@ -101,7 +91,6 @@ TestCase {
         tryVerify(function() { return bar.shown }, Theme.mouseHintDelay + 1500)
         app.mouseHints = []
     }
-    // Once showing, moving to the next item swaps the words with no new wait; after leaving for good it waits again.
     function test_noNewWaitBetweenItemsButOneAfterLeaving() {
         keyInjector.mouseActive = true
         hover([{ btn: "click", text: "Open" }])
@@ -123,7 +112,6 @@ TestCase {
         app.mouseHints = []
     }
 
-    // A hold entry says so with a dim word before its button, and keeps its text.
     function test_holdEntryShowsTheWord() {
         app.hintsShown = true
         bar.hints = [{ btn: "A", text: "Open" }, { btn: "A", text: "More options", hold: true }]

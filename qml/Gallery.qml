@@ -1,20 +1,15 @@
 import QtQuick
 
-// Every shared control in the states that can be shown side by side, for design review (Settings, Experiments,
-// "Component gallery", or `vaata --gallery`). The "Start here" sections are the ones suggested to improve first.
-// A state a component can't be put in from outside (hover, focus on several items at once) is shown as a live copy to
-// point at or move to; Button pins any state with previewState. ▲ ▼ scroll, B goes back. The controls here change nothing in the app.
 FocusScope {
     id: page
 
-    // What the live demos change, so they respond like the real thing.
     property bool demoOn: true
     property bool demoCheck: true
     property string demoPicked: ""
     property int demoStep: 10
     property int demoOption: 1
-    property int artTone: 0          // the illustrations' colour: an accent, or the last for errors (red)
-    property string dotsFull: ""     // the dot screen shown over the whole page, by style
+    property int artTone: 0
+    property string dotsFull: ""
     function openDots(style) { dotsFull = style; dotsOverlay.forceActiveFocus() }
     function closeDots() { dotsFull = ""; page.forceActiveFocus() }
     readonly property var demoOptions: [qsTr("Small"), qsTr("Medium"), qsTr("Large")]
@@ -43,7 +38,7 @@ FocusScope {
 
     ScrollPane {
         id: flick
-        anchors { fill: parent; bottomMargin: Theme.px(72) }   // the hint bar's strip stays clear
+        anchors { fill: parent; bottomMargin: Theme.px(72) }
         contentHeight: content.height + Theme.edgeTop * 2
         step: page.height / 3
 
@@ -65,8 +60,6 @@ FocusScope {
                     color: Theme.textDim; role: "body"
                 }
             }
-
-            // ── Suggested first ──────────────────────────────────────────
 
             Section {
                 title: "Button"
@@ -173,7 +166,6 @@ FocusScope {
                 Tile { label: qsTr("Disabled"); InputDemo { previewState: "disabled"; text: "Blade Runner" } }
                 Tile { label: qsTr("Disabled, empty"); InputDemo { previewState: "disabled"; placeholder: qsTr("Search movies and shows") } }
                 Tile { label: qsTr("Secret"); InputDemo { previewState: "rest"; text: "8f2a91c04d7e"; secret: true } }
-                // The keys and the field's own buttons, each state pinned.
                 Tile {
                     label: qsTr("Key: rest, hover, pressed, focus, Shift on, on + hover")
                     Row {
@@ -251,8 +243,6 @@ FocusScope {
                     Label { required property string modelData; text: "•  " + modelData; color: Theme.textSoft; role: "body" }
                 }
             }
-
-            // ── The rest ──────────────────────────────────────────
 
             Section {
                 title: "Switch"
@@ -486,7 +476,6 @@ FocusScope {
         hints: [{ btn: "B", text: qsTr("Back") }]
     }
 
-    // A dot screen over the whole page, as it would sit behind a screen. A, B or a click closes it.
     Item {
         id: dotsOverlay
         anchors.fill: parent
@@ -504,12 +493,10 @@ FocusScope {
         Keys.onEnterPressed: (e) => { if (!e.isAutoRepeat) page.closeDots() }
     }
 
-    // ▲ ▼ scroll a third of the screen; B leaves.
     Keys.onUpPressed: flick.scrollBy(-1)
     Keys.onDownPressed: flick.scrollBy(1)
     Keys.onEscapePressed: (e) => { if (!e.isAutoRepeat) app.back() }
 
-    // Every tone (a row) in the given states (columns), pinned with previewState.
     component StateGrid: Grid {
         id: grid
         property var looks: []
@@ -551,7 +538,6 @@ FocusScope {
         }
     }
 
-    // A box that travels (or fades) between two ends on a spring token.
     component SpringDemo: Row {
         id: demo
         property var token
@@ -573,8 +559,6 @@ FocusScope {
         }
     }
 
-    // A component and its name under it.
-    // A field pinned to one state: its own hidden board holds the text.
     component InputDemo: Item {
         id: demo
         property string previewState
@@ -607,11 +591,10 @@ FocusScope {
         Label { text: tile.label; color: Theme.textFaint; role: "caption" }
     }
 
-    // A component's title, its "Start here" mark and why, and its states.
     component Section: Column {
         id: sec
         property string title
-        property int priority: 0      // 1, 2, … for the ones suggested first
+        property int priority: 0
         property string why
         default property alias tiles: flow.data
         width: content.width

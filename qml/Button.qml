@@ -1,67 +1,43 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Focusable pill button on Qt Quick Controls' button (hover, pressed, Space, the screen-reader role come from it).
-// Activated with a click, Space, Return or Enter. `icon.name` is an Icon name ("play", "search", …); anything else is
-// shown as text. Without `text` the button is a round icon button.
 Pressable {
     id: root
-    // The colour family: "neutral", "accent" (the main action) or "danger" (destructive). Every tone has the same states.
     property string tone: "neutral"
-    // No fill at rest (over artwork, a Remove in a list row); the states are the tone's as usual.
     property bool quiet: false
     property real iconSize: iconOnly ? Theme.px(24) : Theme.px(20)
-    property real iconStroke: 2        // outline width of the icon (on its 24 grid)
-    property color restFill: Theme.fillControl   // the resting background (a button over artwork can be darker)
-    property string tip                // label shown under the button after resting on it
-    // How long focus or the pointer rests before the tip shows: long enough that moving across controls shows no labels. 0 for tips that carry a live value.
+    property real iconStroke: 2
+    property color restFill: Theme.fillControl
+    property string tip
+    // Long, so moving across controls shows no labels.
     property int tipDelay: 1200
-    // The icon's own colour (Watched: green ✓, Favorite: red ♥); unset, it follows the label. On the light focused pill it
-    // is darkened until it reads (3:1).
     property color iconColor: "transparent"
-    // Gamepad button that triggers this action ("A", "B", "Y", …). Shown as
-    // the device's glyph in place of the icon, like button prompts in games.
     property string hint
-    // Something is under way (a search being answered): a spinner in place of the icon, and presses do nothing.
     property bool busy: false
-    // Show the glyph only as extra help (after unexpected key presses, see
-    // Main.qml); the icon is shown otherwise.
     property bool hintOnDemand: false
     readonly property bool hintShown: hint !== "" && !keyInjector.mouseActive && (!hintOnDemand || app.hintsShown)
-    // A round button (IconButton): its text is its name, shown only when revealLabel brings it out.
     property bool round: false
     readonly property bool iconOnly: text === "" || (round && !revealLabel)
-    // What a screen reader says for an icon button with no text or tip.
     property string accessibleName
     Accessible.name: text || tip || accessibleName
-    // A round button whose label slides out beside the icon while focused or under the pointer (Home's Search and
-    // Settings), with a dim icon at rest.
     property bool revealLabel: false
-    property bool dimResting: true     // the icon is dim at rest (off: full white, over artwork)
-    // (Its glyph hint, when shown, brings the label out too: "Y Search".)
+    property bool dimResting: true
     readonly property bool collapsed: revealLabel && !hintShown && (look === "rest" || look === "disabled")
     signal activated()
-    // A toggle answers with its own sound when flipped, only soon after a press, so a page refreshing its state stays quiet.
+    // Only soon after a press: a page refreshing its state stays quiet.
     property real pressedAt: 0
-    // A click counts too, not only A.
     onActivated: { pressedAt = Date.now(); sounds.play("activate") }
-    // A click or Space (the template's): give the focus, as A would leave it here (unless the button takes none), then act.
     onClicked: { if (root.focusPolicy !== Qt.NoFocus) root.forceActiveFocus(); if (!root.busy) root.activated() }
     focusPolicy: Qt.StrongFocus
     onCheckedChanged: if (Date.now() - pressedAt < 1500) sounds.play(checked ? "toggle-on" : "toggle-off")
 
-    // The state drawn is `look` (Pressable): pressed by the keys or while focused is the tone's pill a step darker; pressed
-    // by a pointer elsewhere is the hover fill (red for danger), with the dip.
-    // Checked is drawn with the tone's tint (see Theme.checkedFill), unless the icon has its own colour: then the icon
-    // says it (Watched, Favorite) and the pill looks as unchecked.
+    // With an icon of its own colour, the icon shows the state, not the pill.
     readonly property bool checkedLook: checked && iconColor.a === 0
     readonly property var roles: Theme.toneRoles(checkedLook ? Theme.checkedTone(tone) : tone)
     readonly property color checkedText: Theme.checkedText(tone)
-    // The tone's solid pill: focused, or pressed while focused.
     readonly property bool solid: look === "focus" || look === "pressed"
     readonly property bool danger: tone === "danger"
 
-    // One quick pop of the icon confirms a toggle. Skipped with Reduce motion; the label and outline still say it.
     function pulse() { if (!Theme.reduceMotion) pulseAnim.restart() }
     SequentialAnimation {
         id: pulseAnim
@@ -69,22 +45,19 @@ Pressable {
         NumberAnimation { target: iconItem; property: "scale"; to: 1; duration: Theme.dur.enter; easing.type: Easing.InOutCubic }
     }
 
-    // Any press dips the pill the moment it's pressed, not on release.
     scale: dip.value
     Spring { id: dip; target: look === "pressed" || look === "pointerPressed" ? 0.97 : 1; stiffness: Theme.spatialFast.stiffness; damping: Theme.spatialFast.damping }
 
     implicitWidth: iconOnly || collapsed ? implicitHeight
                  : revealLabel ? row.x + row.implicitWidth + sidePadding
                  : row.implicitWidth + 2 * sidePadding
-    property real sidePadding: Theme.pad(18)   // between the edge and the content, each side
-    // The label is cut with an ellipsis past this (a button whose width is given).
+    property real sidePadding: Theme.pad(18)
     property real maxLabelWidth: Infinity
     readonly property alias labelWidth: label.width
-    property bool caps: false                  // the label in bold capitals (Home's tabs)
-    property Component trailing: null           // drawn after the label (a tab's count chip)
+    property bool caps: false
+    property Component trailing: null
     implicitHeight: Theme.controlH
     Behavior on implicitWidth { enabled: root.revealLabel; NumberAnimation { duration: Theme.move(Theme.dur.change); easing.type: Easing.OutCubic } }
-    // The label of a revealLabel button is cut off while the pill is narrow.
     clip: revealLabel
 
     background: Rectangle {
@@ -101,8 +74,6 @@ Pressable {
         Behavior on color { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     }
 
-    // The label's colour for the state, matching the pill drawn above.
-    // A dim label at rest (a revealLabel button's icon; the tabs that are not selected).
     property bool dimRest: revealLabel && dimResting
     readonly property color fg: root.checkedLook && root.look === "disabled" ? Qt.rgba(root.checkedText.r, root.checkedText.g, root.checkedText.b, 0.4)
                               : root.look === "disabled" ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.38)
@@ -112,7 +83,7 @@ Pressable {
                               : root.look === "hover" ? root.roles.rest
                               : root.dimRest ? Theme.textDim
                               : root.roles.rest
-    // The label and glyph follow the pill's colour with the same animation, so they never show another state mid-way.
+    // Same animation as the pill, so they never show another state mid-way.
     property color fgNow: fg
     Behavior on fgNow { ColorAnimation { duration: Theme.anim; easing.type: Easing.OutCubic } }
     readonly property color iconTarget: root.iconColor.a === 0 || root.look === "disabled" ? fg
@@ -130,8 +101,6 @@ Pressable {
     contentItem: Item {
     Row {
         id: row
-        // A revealLabel button keeps its icon where it sits in the round pill
-        // and lets the label grow to the right of it.
         x: root.revealLabel ? Math.round((root.implicitHeight - iconItem.size) / 2) : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.pad(8)
@@ -150,8 +119,7 @@ Pressable {
             stroke: root.iconStroke
             anchors.verticalCenter: parent.verticalCenter
         }
-        // Busy: a turning arc where the icon is. It turns with Reduce motion too, as it says that work goes on.
-        // Made only for a busy button: most never are.
+        // Turns with Reduce motion too: it says that work goes on.
         Loader {
             active: root.busy && !root.hintShown
             visible: active
@@ -193,8 +161,7 @@ Pressable {
         }
         Loader {
             active: root.trailing !== null
-            // A trailing item with no width (a tab with no count) takes no room, spacing included. Width, not its own
-            // visible: that follows this Loader's, and it could never come back.
+            // Not its visible: that follows this Loader's, and it could never come back.
             visible: item !== null && (item as Item).width > 0
             sourceComponent: root.trailing
             anchors.verticalCenter: parent.verticalCenter
@@ -211,9 +178,8 @@ Pressable {
     }
     Timer { id: tipTimer; interval: root.tipDelay; onTriggered: root.tipShown = root.tipWanted }
 
-    // The tip is the button's name, set under it as a caption. `tipLeft` starts it at the button's left edge (a long one at the screen's edge runs inwards).
     property bool tipLeft: false
-    property real tipGap: Theme.pad(8)    // from the button; a larger button overhangs its row, so it takes less and its label shares the others' line
+    property real tipGap: Theme.pad(8)
     Label {
         id: tipText
         role: "caption"
@@ -229,7 +195,7 @@ Pressable {
         styleColor: Theme.textShadow
     }
 
-    // Auto-repeat is ignored: a held A that opened a menu must not press its first button. With `holdKeys`, the keys report the press (with repeats) and the release instead, for buttons that act while held. A click still activates.
+    // A held A that opened a menu must not press its first button.
     property bool holdKeys: false
     signal keyHeld(bool autoRepeat)
     signal keyReleased()
@@ -239,11 +205,10 @@ Pressable {
         else if (!e.isAutoRepeat && !root.busy) root.activated()
     }
     onActiveFocusChanged: if (!activeFocus) keyHeldDown = false
-    // Return and Enter are the app's (Qt's buttons take Space only); Space goes to the template.
+    // Qt's buttons take Space only.
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
-    // A held Space comes as release and press pairs marked as repeats: they are kept from the template, which would
-    // click on each, so a held Space is one press. On a button that acts while held, Space is held like Enter.
+    // A held Space comes as release and press pairs: the template would click on each.
     Keys.onSpacePressed: (e) => {
         if (root.holdKeys) { root.keyDown(e); e.accepted = true; return }
         e.accepted = e.isAutoRepeat

@@ -12,15 +12,13 @@
 namespace {
 enum AxisGroup { StickX, StickY, TriggerL, TriggerR };
 
-// Holders (see KeyInjector): buttons, and the stick and triggers, each hold
-// their own keys, so the D-pad and the stick can both hold Up.
+// Separate holders: the D-pad and the stick can both hold Up.
 constexpr QLatin1String kAxes("gamepad-axes");
 
 #ifdef VAATA_HAVE_SDL3
 constexpr QLatin1String kButtons("gamepad");
 constexpr int kPollMs = 8;
-// With no pad connected, only looking out for one: a few checks a second
-// instead of 125 keeps the Deck's CPU asleep.
+// A few checks a second without a pad let the Deck's CPU sleep.
 constexpr int kIdlePollMs = 500;
 
 bool onSteamDeck()
@@ -29,7 +27,7 @@ bool onSteamDeck()
     if (!f.open(QIODevice::ReadOnly))
         return false;
     const QByteArray name = f.readAll().trimmed();
-    return name == "Jupiter" || name == "Galileo"; // LCD and OLED models
+    return name == "Jupiter" || name == "Galileo"; // LCD and OLED
 }
 
 int keyForButton(int button)
@@ -59,9 +57,9 @@ GamepadSdl::GamepadSdl(KeyInjector *keys, QObject *parent)
     , m_keys(keys)
 {
 #ifdef VAATA_HAVE_SDL3
-    // We have no SDL window, so SDL never sees focus; accept events anyway.
+    // SDL has no window here, so it never sees focus.
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    // SDL's HIDAPI drivers write configuration reports that can switch off the Deck's trackpad mouse and keyboard mappings, and Steam may not restore them on exit. The kernel evdev drivers are enough: in Steam the virtual gamepad is evdev too.
+    // SDL's HIDAPI drivers can switch off the Deck's trackpad mouse, also after exit. evdev is enough.
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAM, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_STEAMDECK, "0");
@@ -83,7 +81,6 @@ GamepadSdl::~GamepadSdl()
 {
 #ifdef VAATA_HAVE_SDL3
     if (m_ok) {
-        // Close every pad explicitly so the devices are handed back cleanly.
         int n = 0;
         if (SDL_JoystickID *ids = SDL_GetGamepads(&n)) {
             for (int i = 0; i < n; ++i)
@@ -125,7 +122,7 @@ void GamepadSdl::poll()
         case SDL_EVENT_GAMEPAD_ADDED: {
             if (SDL_Gamepad *pad = SDL_OpenGamepad(ev.gdevice.which)) {
                 ++m_count;
-                // Steam Input virtual gamepad: Valve vendor id, product 0x11ff.
+                // Steam Input's virtual pad.
                 m_pads.insert(ev.gdevice.which, SDL_GetGamepadVendor(pad) == 0x28de && SDL_GetGamepadProduct(pad) == 0x11ff);
                 m_name = QString::fromUtf8(SDL_GetGamepadName(pad));
                 switch (SDL_GetGamepadType(pad)) {
@@ -136,8 +133,6 @@ void GamepadSdl::poll()
                 case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR: m_style = "nintendo"; break;
                 default: m_style = "xbox"; break;
                 }
-                // On a Steam Deck the built-in controls (directly or through
-                // Steam's virtual pad) are labelled A/B/X/Y with L1/R1.
                 if ((m_pads.value(ev.gdevice.which) || m_name.contains("Steam Deck")) && onSteamDeck())
                     m_style = "steamdeck";
                 emit connectedChanged();

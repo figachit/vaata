@@ -8,15 +8,14 @@
 
 namespace {
 constexpr int kMaxInFlight = 4;
-constexpr int kRetryMargin = 250; // ms after the wait TMDB asks for
-constexpr int kRetryDefault = 1500; // ms, when it gives none
+constexpr int kRetryMargin = 250;
+constexpr int kRetryDefault = 1500;
 } // namespace
 
 TmdbClient::TmdbClient(QNetworkAccessManager *nam, QObject *parent)
     : QObject(parent)
     , m_nam(nam)
-    // $VAATA_TMDB_BASE points the client at a fake server (scripts/setup-shots.sh); nothing else sets it. Read once here,
-    // not per request.
+    // Set only by scripts/setup-shots.sh.
     , m_base(qEnvironmentVariable("VAATA_TMDB_BASE", QStringLiteral("https://api.themoviedb.org/3")))
 {
 }
@@ -25,7 +24,7 @@ QString TmdbClient::imageUrl(const QString &path, const QString &size)
 {
     if (path.isEmpty())
         return {};
-    // $VAATA_TMDB_IMAGE_BASE: the fake server's images (scripts/fake-tmdb.py), for timing tests. Read once.
+    // Set only for scripts/fake-tmdb.py.
     static const QString base = qEnvironmentVariable("VAATA_TMDB_IMAGE_BASE", QStringLiteral("https://image.tmdb.org/t/p"));
     return QStringLiteral("%1/%2%3").arg(base, size, path);
 }
@@ -53,7 +52,7 @@ void TmdbClient::images(bool tv, int id, Callback cb, bool urgent)
 
 void TmdbClient::episodeImages(int tvId, int season, int episode, Callback cb, bool urgent)
 {
-    // Most stills have no language: without "null" here, the language every request carries would filter them all out.
+    // Most stills have no language: without "null" they are filtered out.
     const QString lang = m_lang.section('-', 0, 0);
     QUrlQuery q;
     q.addQueryItem("include_image_language", lang == "en" ? "en,null" : lang + ",en,null");
@@ -110,8 +109,6 @@ void TmdbClient::pump()
             --m_inFlight;
             const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             if (status == 429) {
-                // Rate limited: retry after the wait TMDB gives (in seconds) and a little more, at most a minute; without
-                // one, shortly.
                 bool told = false;
                 const int wait = reply->rawHeader("Retry-After").trimmed().toInt(&told);
                 const int delay = told ? std::clamp(wait, 0, 60) * 1000 + kRetryMargin : kRetryDefault;
@@ -120,7 +117,7 @@ void TmdbClient::pump()
                     pump();
                 });
             } else {
-                // A request cut off (the time limit) has no body, and reading its closed reply only logs a warning.
+                // Reading a closed reply only logs a warning.
                 const bool cut
                     = reply->error() == QNetworkReply::OperationCanceledError || reply->error() == QNetworkReply::TimeoutError;
                 const QJsonObject json = cut ? QJsonObject() : QJsonDocument::fromJson(reply->readAll()).object();
@@ -152,8 +149,6 @@ void TmdbClient::searchTv(const QString &title, int year, Callback cb, bool urge
 
 QUrlQuery TmdbClient::withExtras() const
 {
-    // Logos, backdrops and trailers in the metadata language, English and
-    // without text, in the same request.
     const QString lang = m_lang.section('-', 0, 0);
     const QString langs = lang == "en" ? QStringLiteral("en,null") : lang + ",en,null";
     QUrlQuery q;
@@ -165,7 +160,6 @@ QUrlQuery TmdbClient::withExtras() const
 
 void TmdbClient::movie(int id, Callback cb, bool urgent)
 {
-    // Credits too, for the director (watching stats).
     QUrlQuery q = withExtras();
     q.removeAllQueryItems("append_to_response");
     q.addQueryItem("append_to_response", "images,videos,credits");

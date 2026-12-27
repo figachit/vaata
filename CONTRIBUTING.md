@@ -127,8 +127,10 @@ by hand: `gh workflow run release.yml --ref main`.
 
 ### Release tool versions
 
-`release.yml` pins `semantic-release` and its add-ons to major versions.
-Dependabot does not update these pins; raise them together by hand and try a
+`release.yml` installs `semantic-release` and its add-ons from
+`.github/release/package-lock.json`: exact versions with checksums, because those
+jobs can write to the repository. Dependabot does not raise them; run
+`npm update --package-lock-only --ignore-scripts` in `.github/release` and try a
 pre-release. An unpinned preset has already broken a release once.
 
 ## Back-merge

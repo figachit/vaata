@@ -1,7 +1,5 @@
 import QtQuick
 
-// The subtitle Appearance settings as rows for a panel page: size, line spacing, position, color, background and
-// "Use my style". Shared by the player's Subtitles panel and a trailer's.
 QtObject {
     id: root
 
@@ -16,7 +14,6 @@ QtObject {
         return 0
     }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
-    // The one line the parent page shows next to its Appearance row.
     function summary() { return Math.round(settings.subScale * 100) + "% · " + colors[colorIndex()].name }
 
     function styleValue(key) {
@@ -43,13 +40,12 @@ QtObject {
         const keys = [["size", qsTr("Size")], ["leading", qsTr("Line spacing")], ["pos", qsTr("Position")], ["color", qsTr("Color")],
                     ["bg", qsTr("Background")], ["place", qsTr("Use my style")]]
         let r = keys.map(function(k) {
-            if (k[0] === "place") return { id: "place", label: k[1], toggle: function() { return settings.subStandardPlacement } }   // a switch
+            if (k[0] === "place") return { id: "place", label: k[1], toggle: function() { return settings.subStandardPlacement } }
             return { id: k[0], label: k[1], adjustable: true, value: function() { return root.styleValue(k[0]) } }
         })
         r.push({ id: "reset", label: qsTr("Reset to defaults") })
         return r
     }
-    // `mpv` also gets its delay back to 0 (the font is chosen in Settings only).
     function reset(mpv) {
         mpv.setProp("sub-delay", 0)
         settings.subScale = 1.0; settings.subLift = 7

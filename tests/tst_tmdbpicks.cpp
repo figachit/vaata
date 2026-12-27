@@ -3,7 +3,6 @@
 
 #include "core/LibraryInternal.h"
 
-// Which of TMDB's logos and videos a title gets.
 class TstTmdbPicks : public QObject {
     Q_OBJECT
 
@@ -18,8 +17,8 @@ private slots:
                                    "{\"file_path\": \"/en.png\", \"iso_639_1\": \"en\"},"
                                    "{\"file_path\": \"/de.png\", \"iso_639_1\": \"de\"},"
                                    "{\"file_path\": \"/de2.png\", \"iso_639_1\": \"de\"}]}}");
-        QCOMPARE(LibraryInternal::bestLogo(d, "de"), QStringLiteral("/de.png")); // the first (best voted) in the language
-        QCOMPARE(LibraryInternal::bestLogo(d, "fr"), QStringLiteral("/en.png")); // then English, and never SVG
+        QCOMPARE(LibraryInternal::bestLogo(d, "de"), QStringLiteral("/de.png"));
+        QCOMPARE(LibraryInternal::bestLogo(d, "fr"), QStringLiteral("/en.png"));
         QCOMPARE(LibraryInternal::bestLogo(json("{}"), "de"), QString());
     }
 

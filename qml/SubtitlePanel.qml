@@ -1,29 +1,20 @@
 import QtQuick
 
-// Subtitle picker beside the playing video. The first page is short: the
-// track (◀▶ change it in place, A opens the list when there are several),
-// Find online, and, while a subtitle is on, its delay and Appearance. A list
-// or page slides in from the right; moving only highlights, A picks and the
-// panel stays open so the result is visible. B goes back, then closes.
 SidePanel {
     id: panel
     title: qsTr("Subtitles")
-    // The card fits the page on show and grows or shrinks when the page changes.
     hintRoom: hint.shown ? hint.height + Theme.px(12) : 0
     bodyHeight: pageHeight + hintRoom
     property MpvItem mpv
     property var info: ({})
     property var onlineResults: []
     property string onlineStatus: ""
-    // Why there are no online results, for an illustrated state: "nokey",
-    // "none" or "error" ("" while searching, downloading or with results).
     property string onlineKind: ""
     property bool searchedOnline: false
-    property string searchFor: ""       // video the last search was for
-    property string downloadFor: ""     // video the running download is for
+    property string searchFor: ""
+    property string downloadFor: ""
     signal closed()
     signal subtitleAdded(string path)
-    // What they are searched for and named after; a film split over files has a name of its own, not one of the files'.
     readonly property string videoFile: info.subtitlesFor || info.path || ""
     onDismissRequested: close()
 
@@ -36,18 +27,17 @@ SidePanel {
         open = false
         closed()
     }
-    // keep: coming back down from the title keeps the row you left, not the selected one
+    // keep: from the title, back to the row you left, not the selected one.
     function focusPage(keep) {
         if (!open) return
         if (page === "root") rootList.forceActiveFocus()
         else if (page === "tracks") keep ? trackList.forceActiveFocus() : trackList.focusStart()
         else if (page === "look") lookList.forceActiveFocus()
         else if (onlineKind === "" && onlineRows.length > 0) onlineList.forceActiveFocus()
-        else panel.forceActiveFocus()   // nothing to pick: keys still reach the panel (B goes back)
+        else panel.forceActiveFocus()   // nothing to pick: keys still reach the panel
     }
     onPageChanged: Qt.callLater(focusPage)
     onFocusPageRequested: focusPage(true)
-    // A new video (Play next): the old search results are for the old one.
     onInfoChanged: {
         searchedOnline = false
         onlineResults = []
@@ -73,7 +63,6 @@ SidePanel {
         return out
     }
     readonly property bool hasSubs: tracks.length > 1
-    // Delay and Appearance do nothing without a subtitle, so they show only with one.
     readonly property bool subOn: hasSubs && !!mpv && mpv.sid !== "no" && mpv.sid !== ""
     function isPicked(t) { return String(t.id) === mpv.sid || (t.id === "no" && (mpv.sid === "no" || mpv.sid === "")) }
     function trackIndex() {
@@ -83,13 +72,11 @@ SidePanel {
     function pickTrack(t) { mpv.setProp("sid", t.id) }
     function cycleTrack(dir) { pickTrack(tracks[(trackIndex() + dir + tracks.length) % tracks.length]) }
 
-    // --- Root ----------------------------------------------------------------
     SubtitleLook { id: look }
     function delayText() { const d = mpv.subDelay; return (d > 0 ? "+" : "") + d.toFixed(1) + " s" }
 
     readonly property var rootRows: {
         let r = []
-        // Off and one subtitle: ◀▶ or A flips between them, there is no list to open.
         if (!hasSubs) r.push({ id: "track", kind: "info", label: qsTr("Track"), value: qsTr("None in this video") })
         else r.push({ id: "track", label: qsTr("Track"), adjustable: true, chevron: tracks.length > 2,
                       value: function() { return panel.tracks[panel.trackIndex()].label } })
@@ -129,7 +116,6 @@ SidePanel {
         }
     }
 
-    // --- Tracks --------------------------------------------------------------
     readonly property var trackRows: tracks.map(function(t) {
         return { id: "t" + t.id, kind: "opt", label: t.label, detail: t.detail, selected: function() { return panel.isPicked(t) } }
     })
@@ -146,7 +132,6 @@ SidePanel {
         }
     }
 
-    // --- Appearance ----------------------------------------------------------
     PanelPage {
         host: panel
         name: "look"
@@ -167,7 +152,6 @@ SidePanel {
         }
     }
 
-    // --- Online --------------------------------------------------------------
     function searchOnline() {
         searchedOnline = true
         searchFor = videoFile
@@ -181,8 +165,7 @@ SidePanel {
         onlineStatus = qsTr("Searching for subtitles…")
         opensubs.search(videoFile, info.searchTitle || info.title, info.season || 0, info.episode || 0)
     }
-    // Always listening, also while closed: an answer that arrives after B
-    // must still end "Searching…" and add a finished download.
+    // Also while closed: an answer after B must still end "Searching".
     Connections {
         target: opensubs
         function onResults(items) {
@@ -194,8 +177,7 @@ SidePanel {
         }
         function onError(message) {
             if (panel.downloadFor !== "") {
-                // A download's error: the results stay, to pick another one. While the client is still busy it is
-                // only a warning (the login failed, the download goes on anonymously).
+                // While the client is busy it is only a warning: it downloads anonymously.
                 panel.onlineStatus = message
                 if (!opensubs.busy) panel.downloadFor = ""
                 return
@@ -210,7 +192,7 @@ SidePanel {
             if (forVideo !== panel.videoFile) return   // video changed meanwhile; the file is kept next to it
             panel.onlineStatus = qsTr("Downloaded")
             panel.subtitleAdded(path)
-            if (panel.open && panel.page === "online") panel.pop()   // the new subtitle is on; show it on the first page
+            if (panel.open && panel.page === "online") panel.pop()
         }
     }
     readonly property var onlineRows: onlineResults.map(function(res, i) {
@@ -226,11 +208,9 @@ SidePanel {
               : onlineEmpty.visible ? onlineEmpty.height
               : (statusText.visible ? statusText.height + Theme.pad(14) : 0) + onlineList.contentHeight
 
-        // No key: what online subtitles are and how to turn them on.
         Column {
             id: keyCard
             visible: panel.onlineKind === "nokey"
-            // The text lines up with the title above it (the page starts 8 in from the title's edge).
             anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8); rightMargin: Theme.gap(8) }
             spacing: Theme.gap(14)
             Label {
@@ -322,7 +302,7 @@ SidePanel {
 
     HintBar {
         id: hint
-        visible: shown   // takes room only while it shows (hints are on demand)
+        visible: shown
         anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
         hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
              : panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Back") }]
@@ -331,16 +311,15 @@ SidePanel {
              : [{ btn: "A", text: qsTr("Choose") }, { btn: "B", text: qsTr("Back") }]
     }
 
-    // Space selects here, as Enter does: the player's play and pause is for the video.
+    // As Enter: the player's play and pause is for the video.
     Keys.onReleased: (e) => { if (e.key === Qt.Key_Space) { keyInjector.spaceAsEnter(false, e.isAutoRepeat); e.accepted = true } }
     Keys.onPressed: (e) => {
         if (e.key === Qt.Key_Space) keyInjector.spaceAsEnter(true, e.isAutoRepeat)
         else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Back || e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat && !pop()) close() }
-        else if (e.key === Qt.Key_Up && depth > 0) focusCrumb()   // a page with nothing to pick (no key yet)
+        else if (e.key === Qt.Key_Up && depth > 0) focusCrumb()
         else if (e.key === Qt.Key_F1) close()
         else app.keyMissed(e)
-        // Everything else stops here: unhandled arrows must not seek the
-        // video or move focus to the player controls behind the panel.
+        // Arrows must not seek the video behind the panel.
         e.accepted = true
     }
 }

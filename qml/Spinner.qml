@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Something is being read and has no progress to show: a quarter ring turning. With Reduce motion it stands still.
 Item {
     id: root
     property real size: Theme.px(40)

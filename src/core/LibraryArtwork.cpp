@@ -1,4 +1,3 @@
-// Artwork: TMDB images (posters, backdrops, logos, trailers) and the ones a user picks by hand.
 #include "Library.h"
 #include "LibraryInternal.h"
 
@@ -54,7 +53,7 @@ QString Library::artUrl(const QString &table, const QString &id, const QString &
 
 void Library::fetchArt(const QString &spec, bool urgent, const std::function<void(const QString &)> &done)
 {
-    // <table>/<id>/<column>/<size>/<file>; the table and column go into SQL, so only known names pass.
+    // The table and column go into SQL, so only known names pass.
     const QStringList parts = spec.split('/');
     static const QStringList tables{"items", "shows", "seasons"};
     static const QStringList columns{"poster", "fanart", "logo", "still"};
@@ -78,17 +77,13 @@ void Library::fetchArt(const QString &spec, bool urgent, const std::function<voi
     const QString tmdbPath = '/' + parts.mid(4).join('/');
     const QString url = TmdbClient::imageUrl(tmdbPath, parts.at(3));
     const bool isSeason = table == QLatin1String("seasons");
-    // The file the row names now: the same picture, maybe at another size (before a dock, another Covers per row).
     const QString stored = (isSeason ? m_db.scalar("SELECT poster FROM seasons WHERE show_id=? AND season=?", {rowId, seasonNo})
                                      : m_db.scalar(QStringLiteral("SELECT %1 FROM %2 WHERE id=?").arg(column, table), {rowId}))
                                .toString();
     m_images.fetch(
         url,
         [this, table, column, rowId, seasonNo, done, stored, isSeason, tmdbPath](const QString &local) {
-            // Quiet: the cards already name this picture by its image://art URL, so nothing on screen changes. The row keeps
-            // the file so the cache cleanup knows it is in use. Written only when it changes: a picture decoded again
-            // must not write each time.
-            // Only while the row still names this picture: the download may land after "None" or another match.
+            // Quiet: the cards already name this picture. The download may land after "None" or another match.
             const QVariant current = isSeason
                 ? m_db.scalar("SELECT poster_path FROM seasons WHERE show_id=? AND season=?", {rowId, seasonNo})
                 : m_db.scalar(QStringLiteral("SELECT %1_path FROM %2 WHERE id=?").arg(column, table), {rowId});
@@ -98,7 +93,7 @@ void Library::fetchArt(const QString &spec, bool urgent, const std::function<voi
                 else
                     m_db.writeQuiet(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, column), {local, rowId});
             }
-            // This size can't be had (no network): the size on disk stands in rather than nothing.
+            // Offline: the size on disk beats nothing.
             const QString use = !local.isEmpty() || !isCached(stored) || QFileInfo(stored).size() <= 0 ? local : stored;
             if (done)
                 done(use);
@@ -116,7 +111,7 @@ void Library::prefetchArt(const QStringList &urls, bool urgent)
 
 QString Library::backdropSize() const
 {
-    // w1280 fills the Deck. Larger screens (docked to a TV) get the original.
+    // w1280 fills the Deck; a TV gets the original.
     int edge = 0;
     if (qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
         for (QScreen *screen : QGuiApplication::screens()) {
@@ -127,7 +122,6 @@ QString Library::backdropSize() const
     return edge > 1280 ? QStringLiteral("original") : QStringLiteral("w1280");
 }
 
-// From a details reply with images and videos appended.
 void Library::applyExtras(const QString &table, int id, const QJsonObject &json, bool refresh)
 {
     const QVariantMap r = m_db.row(QStringLiteral("SELECT fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table), {id});
@@ -138,7 +132,7 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
     const QString trailer = bestTrailer(json, lang);
     const QJsonObject images = json.value("images").toObject();
 
-    // Older rows do not record their TMDB image, so it is found among the reply's images.
+    // Older rows don't record their TMDB image.
     const QString fanart = r.value("fanart").toString();
     QString path = r.value("fanart_path").toString();
     if (path.isEmpty() && !fanart.isEmpty()) {
@@ -153,13 +147,11 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
     }
     if (fanart.isEmpty() && !(r.value("art_locked").toInt() & 2))
         path = json.value("backdrop_path").toString();
-    // A refresh follows TMDB's backdrop, unless it was picked by hand or is a local fanart.jpg.
     if (refresh && !(r.value("art_locked").toInt() & 2) && (fanart.isEmpty() || isCached(fanart))
         && !json.value("backdrop_path").toString().isEmpty())
         path = json.value("backdrop_path").toString();
     if (!path.isEmpty()) {
         m_db.write(QStringLiteral("UPDATE %1 SET fanart_path=? WHERE id=?").arg(table), {path, id});
-        // Fetched when shown (image://art). A cached copy of another picture is forgotten; the user's own file stays.
         const QString url = TmdbClient::imageUrl(path, backdropSize());
         if (m_images.localPathFor(url) != fanart && isCached(fanart))
             m_db.write(QStringLiteral("UPDATE %1 SET fanart=NULL WHERE id=?").arg(table), {id});
@@ -170,7 +162,6 @@ void Library::applyExtras(const QString &table, int id, const QJsonObject &json,
                {logo, logo, trailer, kExtrasVersion, id});
 }
 
-// Backfills logos, trailers, backdrop paths and credits for titles matched earlier.
 void Library::fetchExtras()
 {
     if (!m_tmdb.isConfigured())
@@ -193,13 +184,12 @@ void Library::fetchExtras()
                 m_extrasPending.remove(key);
                 if (ok) {
                     applyExtras(table, id, json);
-                    // The same request carries the credits, which titles matched before they were kept lack.
                     const bool show = table == QLatin1String("shows");
                     if (const QString names = creditNames(json, show); !names.isEmpty())
                         m_db.write(QStringLiteral("UPDATE %1 SET %2=? WHERE id=?").arg(table, show ? "creators" : "directors"),
                                    {names, id});
                 } else if (tmdbNotFound(json)) {
-                    // Gone from TMDB: nothing to add, and not asked again on every scan.
+                    // Gone from TMDB: not asked again on every scan.
                     m_db.write(QStringLiteral("UPDATE %1 SET extras=? WHERE id=?").arg(table), {kExtrasVersion, id});
                 }
                 scheduleBackgroundChanged();
@@ -212,7 +202,6 @@ void Library::fetchExtras()
     }
 }
 
-// The screen changed size class (docked to a TV): the cards name backdrops at the new size, fetched when shown.
 void Library::resizeBackdrops()
 {
     const QString size = backdropSize();
@@ -232,8 +221,6 @@ QString Library::posterSizeFor(int pixels)
     return pixels <= 342 ? QStringLiteral("w342") : pixels <= 500 ? QStringLiteral("w500") : QStringLiteral("w780");
 }
 
-// The covers now show wider or narrower (Covers per row, another screen): the cards name posters at the size that stays
-// sharp, fetched when shown.
 void Library::setCoverWidth(int pixels)
 {
     const QString size = posterSizeFor(pixels);
@@ -243,7 +230,6 @@ void Library::setCoverWidth(int pixels)
     forgetCards();
 }
 
-// Movies are in items, shows in shows.
 QPair<QString, int> Library::artTarget(const QString &type, int id)
 {
     if (type == QLatin1String("movie") || type == QLatin1String("still"))
@@ -251,15 +237,12 @@ QPair<QString, int> Library::artTarget(const QString &type, int id)
     return {"shows", showIdOf(type, id)};
 }
 
-// For SQL: a movie's picture is for all its copies.
 QString Library::artRows(const QString &type, int row)
 {
     return type == QLatin1String("movie") ? titleIds(type, row) : QString::number(row);
 }
 
-// The user's own copies (<table>-<id>-<kind>-<time>.jpg) of these rows go, except any a row still names: a movie's
-// copies share one picture, and a copy split off by a re-match keeps pointing at the old file. Also for rows that are
-// deleted: their ids can come back, and an old file must not be offered as the new title's.
+// Keeps a file another row still names: copies share one. Deleted rows too, as ids can come back.
 void Library::dropOwnCopies(const QString &table, const QList<int> &rows, const QString &kind)
 {
     QStringList prefixes;
@@ -275,7 +258,7 @@ void Library::dropOwnCopies(const QString &table, const QList<int> &rows, const 
                                          {like, like, like, like, like});
     for (const QVariant &r : named)
         used.insert(r.toMap().cbegin().value().toString());
-    // A few small files on this device's own disk: done at once, so nothing is left to race with.
+    // Done at once, so nothing is left to race with.
     const QDir d(m_artworkDir);
     const QStringList files = d.entryList({QStringLiteral("*.jpg")}, QDir::Files);
     for (const QString &name : files)
@@ -287,7 +270,6 @@ void Library::dropOwnCopies(const QString &table, const QList<int> &rows, const 
 void Library::cancelArtworkOptions()
 {
     ++m_artworkGeneration;
-    // The picker is gone: don't download the rest.
     m_previews.dropQueued();
 }
 
@@ -298,7 +280,6 @@ QString Library::previewFor(const QString &thumbUrl) const
 }
 
 namespace {
-// A picture file with its size, read from its header; {} when there is none.
 QVariantMap pictureInfo(const QString &file)
 {
     if (file.isEmpty())
@@ -307,16 +288,12 @@ QVariantMap pictureInfo(const QString &file)
     return {{"path", file}, {"url", QUrl::fromLocalFile(file).toString()}, {"width", size.width()}, {"height", size.height()}};
 }
 
-// The user's own copy for a cover or backdrop (<table>-<id>-<kind>-<time>.jpg): the newest, there is only one.
 QString ownCopy(const QString &dir, const QString &stem)
 {
     const auto files = QDir(dir).entryInfoList({stem + "-*.jpg"}, QDir::Files, QDir::Time);
     return files.isEmpty() ? QString() : files.first().absoluteFilePath();
 }
 
-// Where a picked picture goes: a movie's or show's cover ("poster") or backdrop ("fanart"), or an episode's still (type
-// "still", which has one picture). `bit` is its flag in art_locked: set by hand.
-// The options without TMDB's (not identified, offline): a picture file in use is still marked, or "None".
 QVariantMap withLocalCurrent(QVariantMap local, const QVariantMap &cur, const QString &cacheDir)
 {
     for (const auto &[key, column, bit] :
@@ -353,12 +330,11 @@ void Library::artworkOptions(const QString &type, int id)
     const bool still = type == QLatin1String("still");
     const QString src
         = m_db.scalar(QStringLiteral("SELECT %1 FROM %2 WHERE id=?").arg(show ? "dir" : "path", table), {row}).toString();
-    // A show without a folder of its own (its episodes loose among others): the browser starts at an episode's folder.
     const QString episode = show && src.isEmpty()
         ? m_db.scalar("SELECT path FROM items WHERE show_id=? AND missing=0 ORDER BY season, episode LIMIT 1", {row}).toString()
         : QString();
     const QString stem = table + '-' + QString::number(row);
-    // The pictures on disk are looked up off the UI thread (a sleeping drive can take seconds), then TMDB is asked.
+    // A sleeping drive can take seconds.
     auto *watcher = new QFutureWatcher<QVariantMap>(this);
     connect(watcher, &QFutureWatcher<QVariantMap>::finished, this, [this, watcher, generation, table, row, still]() {
         watcher->deleteLater();
@@ -366,7 +342,6 @@ void Library::artworkOptions(const QString &type, int id)
             artworkOptionsFromTmdb(table, row, still, generation, watcher->result());
     });
     watcher->setFuture(QtConcurrent::run([src, show, still, episode, stem, dir = m_artworkDir]() {
-        // An episode's still is its one row: the backdrops'.
         if (still)
             return QVariantMap{{"folder", QFileInfo(src).absolutePath()},
                                {"folderBackdrop", pictureInfo(NfoReader::findThumb(src))},
@@ -386,19 +361,17 @@ void Library::artworkOptions(const QString &type, int id)
 
 void Library::artworkOptionsFromTmdb(const QString &table, int row, bool still, int generation, const QVariantMap &local)
 {
-    // An episode is asked for by its show's TMDB id and its numbers.
     const QVariantMap ids = still ? m_db.row("SELECT s.tmdb_id, i.season, i.episode FROM items i JOIN shows s ON s.id=i.show_id "
                                              "WHERE i.id=?",
                                              {row})
                                   : m_db.row(QStringLiteral("SELECT tmdb_id FROM %1 WHERE id=?").arg(table), {row});
-    // A still stands in for the backdrop, its flag (4) for the backdrop's (2).
+    // A still's flag (4) stands in for the backdrop's (2).
     const QVariantMap cur = m_db.row(
         still ? QStringLiteral("SELECT '' AS poster, NULL AS poster_path, still AS fanart, still_path AS fanart_path, "
                                "(art_locked&4)/2 AS art_locked FROM items WHERE id=?")
               : QStringLiteral("SELECT poster, poster_path, fanart, fanart_path, art_locked FROM %1 WHERE id=?").arg(table),
         {row});
     const int tmdbId = ids.value("tmdb_id").toInt();
-    // Not identified, or no TMDB key: no TMDB rows, and nothing wrong. The user's own files and the folder's are there.
     if (tmdbId <= 0 || !m_tmdb.isConfigured()) {
         emit artworkOptionsReady(withLocalCurrent(local, cur, m_imagesDir));
         return;
@@ -431,15 +404,12 @@ void Library::artworkOptionsFromTmdb(const QString &table, int row, bool still, 
         };
         const QVariantList posters = list(json.value("posters").toArray(), "w185");
         const QVariantList backdrops = list(json.value(json.contains("stills") ? "stills" : "backdrops").toArray(), "w300");
-        // "none" when cleared by hand; the TMDB path when it matches the cache; else "" (e.g. a local poster.jpg).
         auto current = [this](const QVariantList &opts, const QString &file, bool none, const QStringList &sizes,
                               const QString &knownPath = {}) -> QString {
             if (none && file.isEmpty())
                 return QStringLiteral("none");
-            // A picture file of the user's (next to the video, or their own copy): named by its path.
             if (!file.isEmpty() && !isCached(file))
                 return file;
-            // Not downloaded yet (fetched when shown): the stored TMDB path is the current one.
             if (!knownPath.isEmpty() && (file.isEmpty() ? !none : isCached(file)))
                 return knownPath;
             for (const QVariant &v : opts) {
@@ -461,7 +431,6 @@ void Library::artworkOptionsFromTmdb(const QString &table, int row, bool still, 
                      current(backdrops, cur.value("fanart").toString(), locked & 2, {"w1280", "original", "w780"},
                              cur.value("fanart_path").toString())}});
         emit artworkOptionsReady(out);
-        // Thumbnails download four at a time, in display order.
         for (const QVariantList &list : {posters, backdrops}) {
             for (const QVariant &v : list) {
                 const QString thumb = v.toMap().value("thumb").toString();
@@ -473,7 +442,6 @@ void Library::artworkOptionsFromTmdb(const QString &table, int row, bool still, 
             }
         }
     };
-    // The picker waits for it: ahead of the background work.
     if (still)
         m_tmdb.episodeImages(tmdbId, ids.value("season").toInt(), ids.value("episode").toInt(), answer, true);
     else
@@ -485,7 +453,7 @@ void Library::setArtwork(const QString &type, int id, const QString &kind, const
     const ArtSlot slot = slotFor(artTarget(type, id), type, kind);
     const QString rows = artRows(type, slot.row);
     if (path.isEmpty()) {
-        // "None" stays none across metadata refreshes. The TMDB path goes too: a card would fetch it (artOf).
+        // The TMDB path goes too, or a card would fetch it (artOf).
         m_db.write(QStringLiteral("UPDATE %1 SET %2='', %2_path=NULL, art_locked=art_locked|%3 WHERE id IN (%4)")
                        .arg(slot.table, slot.column)
                        .arg(slot.bit)
@@ -512,7 +480,7 @@ void Library::useArtworkFile(const QString &type, int id, const QString &kind, c
 {
     const ArtSlot slot = slotFor(artTarget(type, id), type, kind);
     const QString rows = artRows(type, slot.row);
-    // The file wins over the TMDB path (artOf), which stays for "Use default".
+    // The TMDB path stays for "Use default".
     m_db.write(QStringLiteral("UPDATE %1 SET %2=?, art_locked=art_locked|%3 WHERE id IN (%4)")
                    .arg(slot.table, slot.column)
                    .arg(slot.bit)
@@ -535,7 +503,6 @@ void Library::importArtwork(const QString &type, int id, const QString &kind, co
             return;
         }
         useArtworkFile(type, id, kind, copy);
-        // One copy of the user's own per cover, backdrop and still; an older one that another title still shows stays.
         dropOwnCopies(slot.table, {slot.row}, slot.column + u'-');
         emit artworkImported(kind, {});
     });
@@ -545,12 +512,11 @@ void Library::importArtwork(const QString &type, int id, const QString &kind, co
         QImage image = reader.read();
         if (image.isNull())
             return {};
-        // No bigger than the largest the app shows: TMDB's original poster and a 4K backdrop.
         const QSize most = poster ? QSize(2000, 3000) : QSize(3840, 2160);
         if (image.width() > most.width() || image.height() > most.height())
             image = image.scaled(most, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         QDir().mkpath(dir);
-        // A new name each time, so a picture already on screen is not taken for the new one.
+        // A new name each time, or the old picture stays on screen.
         QString copy = QStringLiteral("%1/%2-%3.jpg").arg(dir, stem).arg(QDateTime::currentMSecsSinceEpoch());
         if (!image.convertToFormat(QImage::Format_RGB32).save(copy, "JPG", 90))
             return {};
@@ -567,7 +533,7 @@ bool Library::hasCustomArtwork(const QString &type, int id)
 
 void Library::resetArtwork(const QString &type, int id)
 {
-    // Not a structured binding: lambdas below capture these (clang < 16 can't).
+    // Not a structured binding: clang < 16 can't capture one.
     const auto target = artTarget(type, id);
     const QString table = target.first;
     const int row = target.second;
@@ -580,8 +546,7 @@ void Library::resetArtwork(const QString &type, int id)
                        .arg(table, artRows(type, row)));
     const QString src
         = m_db.scalar(QStringLiteral("SELECT %1 FROM %2 WHERE id=?").arg(show ? "dir" : "path", table), {row}).toString();
-    // Off the UI thread: the user's own copies go, and the pictures next to the video are looked up again. The match stays:
-    // only the artwork is the default again, TMDB's coming with the title's details (a rematch could change the title).
+    // Not a rematch: that could change the title.
     auto *watcher = new QFutureWatcher<QPair<QString, QString>>(this);
     connect(watcher, &QFutureWatcher<QPair<QString, QString>>::finished, this, [this, watcher, table, row, type, id, still]() {
         const auto folder = watcher->result();
@@ -593,7 +558,6 @@ void Library::resetArtwork(const QString &type, int id)
         if (!still && !folder.second.isEmpty())
             m_db.write(QStringLiteral("UPDATE %1 SET fanart=? WHERE id=? AND (art_locked&2)=0").arg(table), {folder.second, row});
         refreshTitle(still ? QStringLiteral("episode") : type, id);
-        // A movie's other copies got their pictures from this one: TMDB's again for them too.
         if (type == QLatin1String("movie"))
             for (const int other : movieIds(id))
                 if (other != id)
@@ -601,7 +565,6 @@ void Library::resetArtwork(const QString &type, int id)
         scheduleChanged();
         emit artworkReset();
     });
-    // The rows are cleared above, so what is still named now belongs to a title that kept it.
     dropOwnCopies(table, {row}, still ? QStringLiteral("still-") : QString());
     watcher->setFuture(QtConcurrent::run([src, show, still]() {
         if (still)

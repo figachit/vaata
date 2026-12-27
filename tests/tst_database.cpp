@@ -4,7 +4,6 @@
 
 #include "core/Database.h"
 
-// Schema upgrades and the write counter the card caches rely on.
 class TstDatabase : public QObject {
     Q_OBJECT
     static constexpr int kLatest = 16; // the last step(N) in Database::migrate()
@@ -15,7 +14,7 @@ class TstDatabase : public QObject {
 private slots:
     void cleanup()
     {
-        // Each test's Database is gone by now; free its connection name.
+        // The test's Database is gone: free its connection name.
         QSqlDatabase::removeDatabase(QStringLiteral("vaata"));
     }
 
@@ -24,7 +23,6 @@ private slots:
         Database db;
         QVERIFY(db.open(path("fresh.db")));
         QCOMPARE(db.scalar("PRAGMA user_version").toInt(), kLatest);
-        // The last step's indexes are there.
         QCOMPARE(db.scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='items_resume'").toInt(), 1);
     }
 
@@ -43,8 +41,7 @@ private slots:
 
     void stepCutShortRunsAgain()
     {
-        // A step whose columns were added but whose version wasn't saved (the
-        // app stopped in between) runs again: "duplicate column" counts as done.
+        // The app stopped before the version was saved.
         {
             Database db;
             QVERIFY(db.open(path("redo.db")));
@@ -56,7 +53,6 @@ private slots:
         QCOMPARE(db.scalar("PRAGMA user_version").toInt(), kLatest);
     }
 
-    // The step for a movie's versions, on a library from before it.
     void versionsStepKeepsTheLibrary()
     {
         {
@@ -79,11 +75,11 @@ private slots:
         Database db;
         QVERIFY(db.open(path("writes.db")));
         const quint64 start = db.writes();
-        db.write("UPDATE seasons SET title='x' WHERE show_id=42"); // no such row
+        db.write("UPDATE seasons SET title='x' WHERE show_id=42");
         QCOMPARE(db.writes(), start);
         db.write("INSERT INTO seasons(show_id, season) VALUES(42, 1)");
         QCOMPARE(db.writes(), start + 1);
-        db.writeQuiet("UPDATE seasons SET title='y' WHERE show_id=42"); // a column no cache reads
+        db.writeQuiet("UPDATE seasons SET title='y' WHERE show_id=42");
         QCOMPARE(db.writes(), start + 1);
         QCOMPARE(db.scalar("SELECT title FROM seasons WHERE show_id=42").toString(), QStringLiteral("y"));
     }

@@ -145,7 +145,8 @@ Flatpak SDK reports leaks in the KDE platform theme plugin (`tst_input`); that i
   with `// qmllint disable <category>`; for a clang-tidy false alarm, `// NOLINT(<check>): reason`.
 - No qmlformat: it can't keep the compact QML style below.
 
-- Tests: each `tests/qml/tst_*.qml` is a ctest of its own (`ctest -R qml_tst_button`), and a QML warning fails it: a test
+- Tests: `tests/tst_screens.cpp` starts the real `Main.qml` on a small library and drives it with keys; a new page goes
+  in its `pagesOpenAndClose`. Each `tests/qml/tst_*.qml` is a ctest of its own (`ctest -R qml_tst_button`), and a QML warning fails it: a test
   that means to cause one calls `ignoreWarning()`. Break the code once to see a new test fail. A parser of outside input
   gets a sample in `tests/tst_damagedinput.cpp`; work that could lose watch state when cut off, a case in
   `tests/tst_interruptedscan.cpp`.
@@ -171,7 +172,8 @@ check each finding against the code before fixing it (both report false alarms),
 - Database schema: add a new `step(N, {...})` in `Database::migrate()`; never change an old step.
 - Watch state must survive rescans, moves and unplugged drives (`missing=1` hides, never deletes).
 - User-facing text goes through `tr()` / `qsTr()`; keep it short and plain.
-- Comments explain why, in plain sentences.
+- Comments: as few as possible, one short plain line. Only a quirk, a workaround or a deliberate choice the code can't
+  show; never what the code does. Same for docstrings and test headers.
 - Deliberate choices: when the user makes a specific call about how the app looks, behaves or reads (picks one
   option, overrules a recommendation, rejects a proposal, or states a preference), add one or two lines to
   "Deliberate choices" in `DESIGN.md` in the same commit: what was chosen, and why if they said. When a later call

@@ -2,7 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Every control in the gallery, at each interface size: no text is cut, squeezed, or drawn over another (LayoutAudit).
 TestCase {
     id: tc
     name: "Layout"
@@ -14,7 +13,6 @@ TestCase {
     Component { id: galleryComp; Gallery { width: tc.width; height: tc.height } }
     function cleanup() { Theme.textScale = 1 }
 
-    // The scales DisplayInfo::textScaleFor gives.
     function test_gallery_data() { return [0.9, 1, 1.1, 1.2, 1.3].map(s => ({ tag: "text " + s, scale: s })) }
     function test_gallery(data) {
         Theme.textScale = data.scale
@@ -24,7 +22,6 @@ TestCase {
         compare(audit.run(g), [])
     }
 
-    // A long value leaves the description a sliver, as the audio panel's single track once did: the audit has to see it.
     Component { id: rowComp; SettingRow { width: 420; label: "Audio track"; detail: "EAC3 5.1, external, default"
             value: "English, Some.Movie.2020.1080p.BluRay.x264-RELEASEGROUP" } }
     function test_seesASqueezedDescription() {

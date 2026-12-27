@@ -2,7 +2,7 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// The Material 3 spring: settles on its target, overshoots only when under-damped, keeps its velocity, snaps when motion is reduced.
+// the position first, then the chapter: the intro never ends in between
 TestCase {
     id: tc
     name: "Spring"
@@ -38,7 +38,7 @@ TestCase {
         s.target = 1
         tryVerify(function() { return s.velocity > 0.5 })
         s.target = 2
-        verify(s.velocity > 0.5)   // not restarted from rest
+        verify(s.velocity > 0.5)
         tryCompare(s, "running", false)
         compare(s.value, 2)
     }

@@ -4,7 +4,7 @@ import QtQuick.Templates as T
 
 LibraryPage {
     id: page
-    backKeys: false   // its own Back handling, below
+    backKeys: false
 
     readonly property list<string> languages: ["en-US", "en-GB", "uk-UA", "cs-CZ", "de-DE", "fr-FR", "es-ES", "it-IT", "pl-PL", "pt-BR", "nl-NL", "sv-SE", "ru-RU", "ja-JP", "ko-KR", "zh-CN"]
     readonly property var kinds: [{ k: "auto", t: qsTr("Auto") }, { k: "movies", t: qsTr("Movies") }, { k: "tv", t: qsTr("TV shows") }, { k: "other", t: qsTr("Other") }]
@@ -19,7 +19,6 @@ LibraryPage {
         return subFonts[0].name
     }
     function masked(s) { return s ? "••••••" + s.slice(-4) : qsTr("Not set") }
-    // Line under a key/login row describing the last check.
     function statusText(st, okText, badText, hint) {
         switch (st) {
         case "checking": return qsTr("Checking…")
@@ -30,7 +29,6 @@ LibraryPage {
         }
         return hint
     }
-    // Open on a row (the missing-key notice goes to "tmdbKey"): its section, and the row selected.
     property string startRow: ""
     function openOnRow() {
         for (let i = 0; i < sections.length; ++i) {
@@ -44,15 +42,13 @@ LibraryPage {
     }
     Component.onCompleted: {
         if (startRow !== "") openOnRow()
-        // The Storage row's size, measured in the background.
         library.measureCache()
-        // Re-check on open, e.g. after the network came back.
+        // The network may have come back.
         if (library.tmdbKeyStatus !== "valid") library.verifyTmdbKey()
         if (opensubs.keyStatus !== "valid") opensubs.verify()
     }
 
-    // Every row of every section, in order: a section starts at its header. Each section is its own function, so the binding follows the settings it reads.
-    // The neighbor of cur in list, or null past either end: no wrap, so ◀ on the first value can go back.
+    // No wrap, so Left on the first value can go back.
     function stepKey(list, cur, dir) {
         const i = list.indexOf(cur) + dir
         return i >= 0 && i < list.length ? list[i] : null
@@ -116,7 +112,6 @@ LibraryPage {
                          { text: qsTr("Refresh all"), action: function() { library.reidentifyAll() } },
                          { text: qsTr("Cancel"), action: null } ])
                  } })
-        // Ratings, descriptions, credits and artwork again, keeping every match (quicker than re-identifying, which matches again).
         r.push({ label: qsTr("Update title info"),
                  detail: qsTr("Download ratings, descriptions and artwork again. Every title keeps its match."),
                  action: function() {
@@ -132,8 +127,6 @@ LibraryPage {
                      settings.metadataLanguage = n
                      return true
                  } })
-        // Artwork and video stills kept on the device. Details and artwork
-        // refresh by themselves now and then; clearing just starts over.
         r.push({ label: qsTr("Saved images"), value: function() { return library.cacheBytes < 0 ? "…" : Theme.formatSize(library.cacheBytes) },
                  detail: qsTr("Covers and video previews saved on this device."),
                  action: function() {
@@ -162,7 +155,6 @@ LibraryPage {
         r.push({ label: qsTr("Pause when away"), defaultText: qsTr("On"), changed: function() { return settings.pauseWhenAway !== true }, reset: function() { settings.pauseWhenAway = true }, toggle: function() { return settings.pauseWhenAway },
                  detail: qsTr("Pauses when you open the Steam menu or another app. Resumes when you return. Also pauses when the TV turns off."),
                  action: function() { settings.pauseWhenAway = !settings.pauseWhenAway } })
-        // Plain-text subtitles: size and line height can also change while watching (the Subtitles panel).
         r.push({ label: qsTr("Subtitle font"), defaultText: "DejaVu Sans", changed: function() { return settings.subFont !== "dejavu" }, reset: function() { settings.subFont = "dejavu" }, adjustable: true,
                  value: function() { return page.subFontName() },
                  detail: qsTr("Applies to simple subtitles. Fancy subtitles keep their own font."),
@@ -236,7 +228,7 @@ LibraryPage {
                  action: function() { editor.edit(qsTr("OpenSubtitles password"), "", function(v) { settings.osPassword = v }, true) } })
         return r
     }
-    readonly property var screenSaverTimes: [0, 2, 5, 10, 30]   // minutes, 0 is off
+    readonly property var screenSaverTimes: [0, 2, 5, 10, 30]
     function screenSaverText(n) { return n > 0 ? qsTr("%1 minutes").arg(n) : qsTr("Off") }
     function appearanceRows() {
         let r = []
@@ -344,7 +336,7 @@ LibraryPage {
         r.push({ label: qsTr("Controller"), detail: qsTr("The controller we found. Button hints match it."), value: function() { return gamepad.connected ? gamepad.name : qsTr("None") } })
         return r
     }
-    // The section is hidden while it has no rows. Header: flask icon, "These may change or go away".
+    // Hidden while it has no rows.
     function experimentRows() {
         let r = []
         r.push({ header: true, label: qsTr("Experiments"), icon: "flask", note: qsTr("These may change or go away") })
@@ -401,7 +393,6 @@ LibraryPage {
         r.push({ header: true, label: qsTr("Developer"), icon: "flask", note: qsTr("For finding out why something fails") })
         r.push({ label: qsTr("Logs"), value: function() { return about.lastRunEndedBadly() ? qsTr("Last run crashed") : "" },
                  detail: qsTr("What the app did, to find out why something failed."), action: function() { logDialog.open(false) } })
-        // What the app saw of the screen, for working out why a TV looks wrong.
         r.push({ label: qsTr("Screen"), value: function() { return app.width + " × " + app.height + " px, UI " + Theme.scale.toFixed(2) + ", text " + Theme.textScale.toFixed(1) },
                  detail: qsTr("What Qt reports: %1, %2 ppi.").arg(Screen.name || "?").arg(Math.round(Screen.pixelDensity * 25.4)) })
         r.push({ label: qsTr("Detected display"), value: function() { return displayInfo.detectedTv ? qsTr("External screen") : qsTr("Built-in screen") },
@@ -416,7 +407,7 @@ LibraryPage {
                  action: function() { settings.developerMode = false; page.section = Math.min(page.section, page.sections.length - 1); app.toast(qsTr("Developer mode is off")) } })
         return r
     }
-    // Android's way in: tap the version a few times; a pause starts the count again.
+    // Android's way in: tap the version a few times.
     property int versionTaps: 0
     Timer { id: tapReset; interval: 2000; onTriggered: page.versionTaps = 0 }
     function tapVersion() {
@@ -429,7 +420,6 @@ LibraryPage {
         } else if (page.versionTaps >= 4) app.toast(qsTr("%n more tap(s) to turn on developer mode", "", 7 - page.versionTaps))
     }
 
-    // Sections, as in Plasma's System Settings: categories on the left, the chosen one's settings on the right as a list.
     readonly property var sections: {
         let out = [], cur = null
         for (let i = 0; i < rows.length; ++i) {
@@ -440,7 +430,6 @@ LibraryPage {
     }
     property int section: 0
     readonly property var current: sections[Math.min(section, sections.length - 1)] || ({ title: "", rows: [] })
-    // Rows of the section on show that differ from their default, and putting them back (after asking).
     readonly property var changedRows: current.rows.filter(function(r) { return r.changed && r.changed() })
     function resetSection() {
         const rows = page.changedRows
@@ -461,10 +450,8 @@ LibraryPage {
         rowList.positionViewAtBeginning()
     }
 
-    // --- Categories ---------------------------------------------------------
     Item {
         id: sidebar
-        // As wide as the longest category name needs (icon, gaps and the row's padding with it), never under 300 px.
         property real namesWidth: 0
         width: Math.max(Theme.px(300), namesWidth)
         TextMetrics { id: navMetrics; font.family: Theme.font; font.pixelSize: Theme.fontBody }
@@ -474,8 +461,6 @@ LibraryPage {
                 navMetrics.text = page.sections[i].title
                 w = Math.max(w, navMetrics.width)
             }
-            // The row: its left padding, the icon and the gap, the name, and room to its right as on the left; the sidebar's
-            // own left margin and the gap to the divider.
             namesWidth = w + Theme.gutter - Theme.pad(14) + 2 * Theme.pad(14) + Theme.px(20) + Theme.pad(12) + Theme.pad(14) + Theme.gap(16)
         }
         Component.onCompleted: measureNames()
@@ -497,13 +482,11 @@ LibraryPage {
             spacing: Theme.pad(2)
             model: page.sections
             currentIndex: page.section
-            // A category, on Qt Quick Controls' list row. A click opens it; the list keeps the focus for the controller.
             delegate: T.ItemDelegate {
                 id: navRow
                 required property var modelData
                 required property int index
                 readonly property bool sel: index === page.section
-                // The full look while keys are in use; a click leaves the category's selected fill.
                 readonly property bool lit: sel && nav.activeFocus && !keyInjector.mouseActive
                 width: nav.width
                 height: Theme.navRowH
@@ -545,7 +528,7 @@ LibraryPage {
             Keys.onRightPressed: rowList.forceActiveFocus()
             Keys.onReturnPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
             Keys.onEnterPressed: (e) => { if (e.isAutoRepeat) return; rowList.forceActiveFocus() }
-            // Space acts on its release, once: a held Space opening a dialog must not reach the dialog's buttons.
+            // Space acts on release: a held one must not reach the buttons of the dialog it opens.
             property bool spaceDown: false
             Keys.onSpacePressed: (e) => { if (!e.isAutoRepeat) spaceDown = true }
             Keys.onReleased: (e) => {
@@ -554,7 +537,6 @@ LibraryPage {
                 if (spaceDown) { spaceDown = false; rowList.forceActiveFocus() }
             }
         }
-        // The divider between the two panes.
         Rectangle {
             anchors { right: parent.right; top: nav.top; bottom: parent.bottom }
             width: 1
@@ -562,17 +544,15 @@ LibraryPage {
         }
     }
 
-    // --- The chosen section, as a list ---------------------------------------
     Item {
         id: pane
         anchors { left: sidebar.right; right: parent.right; top: parent.top; bottom: hints.top }
-        // The list starts at the left, a step in from the divider, and ends at the right edge of the safe area; a wide screen caps it so a row's label and control stay within reach of each other.
         readonly property real listX: Theme.px(40)
         readonly property real listWidth: Math.min(width - listX - Theme.gutter, Theme.px(900))
 
         Column {
             id: paneHead
-            x: pane.listX + Theme.px(14)   // level with the rows' text
+            x: pane.listX + Theme.px(14)
             y: Theme.edgeTop + Theme.px(8)
             spacing: Theme.pad(2)
             Label {
@@ -587,12 +567,11 @@ LibraryPage {
             }
         }
 
-        // Back to the defaults, only while something in this section differs.
         Button {
             id: defaultsBtn
             visible: page.changedRows.length > 0
             x: pane.listX + pane.listWidth - width
-            y: paneHead.y + Math.round((paneHead.height - height) / 2)   // level with the title
+            y: paneHead.y + Math.round((paneHead.height - height) / 2)
             text: qsTr("Use defaults")
             onActivated: page.resetSection()
             Keys.onDownPressed: rowList.forceActiveFocus()
@@ -603,8 +582,7 @@ LibraryPage {
             id: rowList
             x: pane.listX
             width: pane.listWidth
-            // The first row starts where the first category's row does, in line across the divider. Never above the title and the
-            // Use defaults button (room kept for it, so the rows do not jump when it shows).
+            // In line with the first category. Room is kept for the button, so the rows don't jump.
             anchors { top: parent.top; topMargin: Math.max(nav.y, paneHead.y + Math.max(paneHead.height, defaultsBtn.height) + Theme.px(8)); bottom: parent.bottom; bottomMargin: Theme.pad(10) }
             clip: true
             model: page.current.rows
@@ -631,13 +609,12 @@ LibraryPage {
                   : (page.current.rows[rowList.currentIndex] || {}).adjust
                   ? [{ btn: "◀▶", text: qsTr("Change") }] : [{ btn: "A", text: qsTr("Change") }])
                  .concat([{ btn: "X", text: qsTr("Remove") }, { btn: "B", text: qsTr("Back") }])
-                 .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })   // only a library folder can go
+                 .filter(function(h) { return h.btn !== "X" || !!(page.current.rows[rowList.currentIndex] || {}).remove })
     }
 
     CreditsDialog { id: creditsDialog; z: 10 }
     LogDialog { id: logDialog; z: 10 }
 
-    // Text editing: a solid card over a dimmed page, so the settings behind never show through the keys.
     Modal {
         id: editor
         z: 10
@@ -645,12 +622,10 @@ LibraryPage {
         accessibleName: title
         property bool secret: false
         property var callback: null
-        // An API key can also come from a phone: "tmdb" or "os" (which form the phone gets), empty for other text.
         property string phoneKind: ""
-        property string mode: "type"      // "type", "phone" (the code shown) or "got" (the phone sent the key)
+        property string mode: "type"
         readonly property string keyStatus: phoneKind === "tmdb" ? library.tmdbKeyStatus : phoneKind === "os" ? opensubs.keyStatus : ""
         readonly property string keyValue: phoneKind === "tmdb" ? settings.tmdbKey : phoneKind === "os" ? settings.osApiKey : ""
-        // As wide as what it shows: the keyboard, or the code with its steps.
         cardWidth: editCol.width + Theme.px(64)
         cardHeight: editCol.height + Theme.px(56)
         onDismissed: finish(false)
@@ -688,7 +663,7 @@ LibraryPage {
             enabled: editor.shown && editor.mode === "phone"
             function onReceived(tmdb, os) {
                 const v = editor.phoneKind === "tmdb" ? tmdb : os
-                // Nothing for this key came: the page has closed, so show a fresh code.
+                // The page has closed without a key: show a fresh code.
                 if (!v) { phoneEntry.start(editor.phoneKind); return }
                 editor.callback(v)
                 editor.mode = "got"
@@ -720,10 +695,8 @@ LibraryPage {
                 visible: editor.mode === "type"
                 onDone: editor.finish(true)
                 onExitDown: (phoneBtn.visible ? phoneBtn : saveBtn).forceActiveFocus()
-                // Shown: the keyboard button is above the keys.
                 onExitUp: if (shown) efield.button.forceActiveFocus()
             }
-            // An API key: send it from a phone instead of typing it. Its own line, so Cancel and Save keep their places.
             Button {
                 id: phoneBtn
                 visible: editor.mode === "type" && editor.phoneKind !== ""
@@ -741,7 +714,6 @@ LibraryPage {
                 below: cancelBtn
                 onTypeIt: editor.typeIt()
             }
-            // The phone sent the key: it is saved, and checked like a typed one.
             KeyPanel {
                 id: gotPanel
                 visible: editor.mode === "got" && editor.keyStatus === "valid"
@@ -769,7 +741,6 @@ LibraryPage {
                 onActivated: editor.keyStatus === "invalid" ? editor.usePhone() : editor.finish(false)
                 Keys.onUpPressed: if (gotPanel.visible) gotPanel.changeButton.forceActiveFocus()
             }
-            // Cancel and Save, side by side under the input (only Cancel while the code shows). ☰ saves too.
             Row {
                 visible: editor.mode !== "got"
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -787,7 +758,6 @@ LibraryPage {
                     visible: editor.mode === "type"
                     width: cancelBtn.width
                     text: qsTr("Save")
-                    // The main action is lit amber while it has focus only, as in the dialogs.
                     tone: activeFocus ? "accent" : "neutral"
                     onActivated: editor.finish(true)
                     KeyNavigation.left: cancelBtn
@@ -803,14 +773,12 @@ LibraryPage {
         onKeyPressed: (e) => {
             if (e.key !== Qt.Key_Escape) return
             e.accepted = true
-            // B on the code goes back to typing; elsewhere it closes.
             if (!e.isAutoRepeat) { if (mode === "phone") typeIt(); else finish(false) }
         }
     }
 
     Keys.onPressed: (e) => {
         if (e.key === Qt.Key_Backspace) { if (!e.isAutoRepeat) keyInjector.tap(Qt.Key_Escape); e.accepted = true }
-        // L1 / R1: the previous / next category, from either pane.
         else if (e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown) {
             page.goSection(page.section + (e.key === Qt.Key_PageUp ? -1 : 1))
             e.accepted = true

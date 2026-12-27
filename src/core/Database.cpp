@@ -55,7 +55,7 @@ QStringList fieldNames(const QSqlQuery &q)
     return names;
 }
 
-// Names are read once per query: building a record per row cost more than reading the row.
+// Building a record per row cost more than reading the row.
 QVariantMap toMap(const QSqlQuery &q, const QStringList &names)
 {
     QVariantMap m;
@@ -101,7 +101,7 @@ bool Database::run(const QString &sql)
     return !q.lastError().isValid();
 }
 
-// A schema step runs in a transaction. user_version moves to `version` only if every statement worked. A column already there (from a step cut short) counts as done.
+// A column already there (a step cut short) counts as done.
 bool Database::step(int version, const QStringList &statements)
 {
     m_db.transaction();
@@ -130,25 +130,22 @@ bool Database::migrate()
         return QStringList{QStringLiteral("ALTER TABLE items ADD COLUMN ") + column,
                            QStringLiteral("ALTER TABLE shows ADD COLUMN ") + column};
     };
-    // v2: category override and hiding.
     if (version < 2 && !step(2, both("category TEXT DEFAULT ''") + both("hidden INT DEFAULT 0")))
         return false;
-    // v3: hand-picked artwork survives re-identifying (bit 1 poster, bit 2 backdrop).
+    // bit 1 poster, bit 2 backdrop
     if (version < 3 && !step(3, both("art_locked INT DEFAULT 0")))
         return false;
-    // v4: stills taken from the video for episodes ("-" = failed).
+    // "-" = failed
     if (version < 4 && !step(4, {"ALTER TABLE items ADD COLUMN frame TEXT"}))
         return false;
-    // v5: TMDB extras (logo, trailer, backdrop path) and a content hash that follows moved files.
     if (version < 5
         && !step(5,
                  both("fanart_path TEXT") + both("logo TEXT") + both("trailer TEXT") + both("extras INT DEFAULT 0")
                      + QStringList{"ALTER TABLE items ADD COLUMN fhash TEXT"}))
         return false;
-    // v6: new titles and episodes, until first focused (0 = not new).
+    // 0 = not new
     if (version < 6 && !step(6, both("new_since INT DEFAULT 0")))
         return false;
-    // v7: watch stats: how a title became watched ("play" or "mark"), viewing sessions, who made it.
     const QString plays = QStringLiteral("CREATE TABLE IF NOT EXISTS plays(id INTEGER PRIMARY KEY, item_id INT NOT NULL, "
                                          "at INT NOT NULL, seconds REAL DEFAULT 0, completed INT DEFAULT 0)");
     if (version < 7
@@ -157,13 +154,11 @@ bool Database::migrate()
                   "ALTER TABLE shows ADD COLUMN creators TEXT", plays, "CREATE INDEX IF NOT EXISTS plays_item ON plays(item_id)",
                   "UPDATE items SET watched_via=CASE WHEN watched=0 THEN '' WHEN play_count>0 THEN 'play' ELSE 'mark' END"}))
         return false;
-    // v8: what the user said a file is, so a rescan keeps it. "" = as the scan finds it.
-    // v8 also: part number of a film split over files (0 = whole film).
+    // "" = as the scan finds it; part 0 = whole film
     if (version < 8
         && !step(8,
                  {"ALTER TABLE items ADD COLUMN kind_lock TEXT DEFAULT ''", "ALTER TABLE items ADD COLUMN part INT DEFAULT 0"}))
         return false;
-    // v9: freshness data: each image's TMDB path, when details were fetched, whether a show is still airing.
     if (version < 9
         && !step(9,
                  both("poster_path TEXT") + both("logo_path TEXT") + both("refreshed_at INT DEFAULT 0")
@@ -171,7 +166,6 @@ bool Database::migrate()
                                    "ALTER TABLE shows ADD COLUMN ongoing INT DEFAULT 0",
                                    "ALTER TABLE seasons ADD COLUMN poster_path TEXT"}))
         return false;
-    // v10: partial indexes for background queries (files to hash, videos needing a still, the resume row, unplugged files).
     if (version < 10
         && !step(10,
                  {"CREATE INDEX IF NOT EXISTS items_unhashed ON items(id) WHERE fhash IS NULL",
@@ -179,17 +173,12 @@ bool Database::migrate()
                   "CREATE INDEX IF NOT EXISTS items_resume ON items(last_played) WHERE position>30",
                   "CREATE INDEX IF NOT EXISTS items_missing ON items(path) WHERE missing=1"}))
         return false;
-    // v11: Fit or Fill in the player.
     if (version < 11 && !step(11, both("fill INT DEFAULT 0")))
         return false;
-    // v12: when the title was removed from Home's featured row (seconds); a later play or arrival brings it back.
     if (version < 12 && !step(12, both("featured_off INT DEFAULT 0")))
         return false;
-    // v13: whether the file is long enough for the film it was matched to (LengthCheck).
     if (version < 13 && !step(13, {"ALTER TABLE items ADD COLUMN length_check INT DEFAULT 0"}))
         return false;
-    // v14: an episode's intro and credits found by sound (IntroFinder), -1 when none; how many episodes its season had
-    // when it was looked for (0: not yet).
     if (version < 14
         && !step(14,
                  {"ALTER TABLE items ADD COLUMN intro_start REAL DEFAULT -1",
@@ -198,15 +187,14 @@ bool Database::migrate()
                   "ALTER TABLE items ADD COLUMN credits_end REAL DEFAULT -1",
                   "ALTER TABLE items ADD COLUMN segments_checked INT DEFAULT 0"}))
         return false;
-    // v15: for the intro and the credits, how many compared episodes found it (-1: not looked for, 0: nothing found), and
-    // the version of the finder that did (IntroFinder::kVersion), so a newer one looks again.
+    // Votes: -1 not looked for, 0 nothing found.
     if (version < 15
         && !step(15,
                  {"ALTER TABLE items ADD COLUMN intro_votes INT DEFAULT -1",
                   "ALTER TABLE items ADD COLUMN credits_votes INT DEFAULT -1",
                   "ALTER TABLE items ADD COLUMN segments_version INT DEFAULT 0"}))
         return false;
-    // v16: the quality of a file that is one of a movie's versions. quality_checked: 0 not read yet, 1 read, 2 can't be read.
+    // quality_checked: 0 not read, 1 read, 2 can't be read
     if (version < 16
         && !step(16,
                  {"ALTER TABLE items ADD COLUMN video_width INT DEFAULT 0",
@@ -269,7 +257,7 @@ QVariant Database::change(const QString &sql, const QVariantList &binds, bool co
     QSqlQuery *q = cached(sql, binds);
     if (!q)
         return {};
-    // Only a statement that changed something makes caches stale. Scans run many updates that change nothing.
+    // Scans run many updates that change nothing.
     if (counted && q->numRowsAffected() > 0)
         ++m_writes;
     const QVariant id = q->lastInsertId();

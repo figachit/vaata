@@ -1,4 +1,3 @@
-"""scripts/soak.py tells memory that settles from memory that keeps growing."""
 import importlib.util
 import sys
 import unittest

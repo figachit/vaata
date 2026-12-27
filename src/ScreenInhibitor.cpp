@@ -17,7 +17,7 @@ QDBusMessage screenSaverCall(const QString &method)
 
 ScreenInhibitor::~ScreenInhibitor()
 {
-    if (m_held) { // no reply needed: the app is going away
+    if (m_held) {
         QDBusMessage msg = screenSaverCall("UnInhibit");
         msg << m_cookie;
         QDBusConnection::sessionBus().send(msg);
@@ -37,7 +37,7 @@ void ScreenInhibitor::setActive(bool on)
 void ScreenInhibitor::sync()
 {
     if (m_pending)
-        return; // sync() runs again when the reply arrives
+        return;
     if (m_wanted && !m_held) {
         QDBusMessage msg = screenSaverCall("Inhibit");
         msg << QString::fromLatin1(kAppName) << QStringLiteral("Playing video");
@@ -49,11 +49,11 @@ void ScreenInhibitor::sync()
             const QDBusPendingReply<uint> reply = *w;
             if (reply.isError()) {
                 qWarning() << "Screen saver inhibit failed:" << reply.error().message();
-                return; // no retry: the service is missing or refused
+                return;
             }
             m_held = true;
             m_cookie = reply.value();
-            sync(); // perhaps no longer wanted
+            sync();
         });
     } else if (!m_wanted && m_held) {
         QDBusMessage msg = screenSaverCall("UnInhibit");

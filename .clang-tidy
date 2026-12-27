@@ -1,7 +1,4 @@
-# Bug and performance checks; style is left to clang-format and review.
-# cplusplus.NewDelete is off: it reports a use-after-free inside Qt's own
-# QWeakPointer (QPointer) that isn't one.
-# Run: scripts/check.sh tidy   (needs a build dir with compile_commands.json)
+# cplusplus.NewDelete is off: a false alarm inside Qt's own QWeakPointer.
 Checks: >
   -*,
   bugprone-*,
@@ -26,7 +23,6 @@ Checks: >
   readability-container-size-empty,
   readability-redundant-string-init,
   readability-misleading-indentation
-# Our headers only: not Qt's, and not the generated ones in the build folder
-# (a checkout under some ~/src/ would otherwise match those too).
+# Not Qt's, nor the build folder's generated ones.
 HeaderFilterRegex: '.*/src/(core|input|player|subs)/[^/]+\.h$|.*/src/[^/]+\.h$'
 WarningsAsErrors: ''

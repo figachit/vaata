@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Sort and filter: Genre and Decade open a page that slides in from the right (as the player's audio tracks do) and take
-// several picks; the other rows change in place.
 TestCase {
     id: tc
     name: "GridOptions"
@@ -29,7 +27,6 @@ TestCase {
     }
     function cleanup() { dlg.close() }
     function saved() { return settings.gridOptions("movies") }
-    // Moves down to a row by its place in the list: sort 0, order 1, show 2, genre 3, decade 4, reset 5.
     function toRow(n) { for (let i = 0; i < n; ++i) keyClick(Qt.Key_Down) }
 
     function test_opensOnSortAndTheOtherRowsChangeInPlace() {
@@ -37,7 +34,7 @@ TestCase {
         keyClick(Qt.Key_Right)
         compare(saved().sort, "year")
         compare(dlg.page, "root")
-        toRow(2)   // Show
+        toRow(2)
         keyClick(Qt.Key_Return)
         compare(saved().show, "unwatched")
     }
@@ -46,12 +43,11 @@ TestCase {
         toRow(3)
         keyClick(Qt.Key_Return)
         tryCompare(dlg, "page", "genres")
-        // The first row is "Any genre"; Drama and Crime ticked.
         keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
         keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
         compare(saved().genres, ["Drama", "Crime"])
-        compare(dlg.page, "genres")   // stays to tick more
-        keyClick(Qt.Key_Up); keyClick(Qt.Key_Up); keyClick(Qt.Key_Return)   // Drama again: off
+        compare(dlg.page, "genres")
+        keyClick(Qt.Key_Up); keyClick(Qt.Key_Up); keyClick(Qt.Key_Return)
         compare(saved().genres, ["Crime"])
         compare(dlg.genreText(), "Crime")
     }
@@ -62,7 +58,7 @@ TestCase {
         toRow(3)
         keyClick(Qt.Key_Return)
         tryCompare(dlg, "page", "genres")
-        keyClick(Qt.Key_Up)   // the page starts on the first ticked row (Drama); "Any genre" is above it
+        keyClick(Qt.Key_Up)
         keyClick(Qt.Key_Return)
         verify(saved().genres === undefined)
     }
@@ -71,8 +67,8 @@ TestCase {
         toRow(4)
         keyClick(Qt.Key_Return)
         tryCompare(dlg, "page", "decades")
-        keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)                      // 2000s
-        keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return) // 1970s
+        keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
+        keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); keyClick(Qt.Key_Return)
         compare(saved().decades, [2000, 1970])
         compare(dlg.decadeText(), "2000s, 1970s")
     }
@@ -118,9 +114,8 @@ TestCase {
         compare(saved().show, "unwatched")
     }
 
-    // How the dialog looks: the options, and a page of picks, on its card (rewrite with VAATA_UPDATE_GOLDENS=1).
     function look(name) {
-        wait(700)   // the page has slid in and the card has settled
+        wait(700)   // the slide and the card's spring
         const path = golden.tempPath(name)
         grabImage(dlg.card).save(path)
         const r = golden.check(path, name)

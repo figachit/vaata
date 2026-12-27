@@ -1,4 +1,3 @@
-"""Tests for scripts/setup-repo.sh against a fake gh that records every call."""
 import json
 import os
 import shutil
@@ -37,7 +36,6 @@ if path.split("?")[0] == "repos/o/r/rulesets" and "-X" not in args:
 @unittest.skipIf(sys.platform == "win32", "the setup script is run from Linux or macOS")
 class SetupRepoTest(unittest.TestCase):
     def run_script(self, *args, branches="main next", **env):
-        """Run setup-repo.sh with the fake gh first on PATH; return (result, calls)."""
         with tempfile.TemporaryDirectory() as tmp:
             gh = Path(tmp) / "gh"
             gh.write_text(FAKE_GH)
@@ -54,7 +52,6 @@ class SetupRepoTest(unittest.TestCase):
 
     @staticmethod
     def writes(calls):
-        """Calls that change something."""
         return [c for c in calls if {"POST", "PUT", "PATCH"} & set(c["args"]) or c["args"][0] == "label"]
 
     def test_no_argument(self):
@@ -89,7 +86,6 @@ class SetupRepoTest(unittest.TestCase):
         self.assertTrue(all("PUT" in args for args, _ in targets))
 
     def test_organization_rulesets_are_not_looked_up(self):
-        """An organization ruleset with the same name must never be picked for update."""
         _, calls = self.run_script("o/r")
         lookups = [a for c in calls if "--jq" in c["args"] for a in c["args"] if "/rulesets" in a]
         self.assertEqual(lookups, ["repos/o/r/rulesets?includes_parents=false"] * 2)

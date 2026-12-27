@@ -1,9 +1,6 @@
 import QtQuick
 
-// A check box on a row-sized pill: the box, a label, and an optional detail on the right (a path, a size). It never flips
-// itself: the owner binds `checked` and changes its data on `toggled()`, so the box always shows the real state (as
-// Switch). A, Enter or a click toggle on press, Space once on release; a held key toggles once. States come from
-// Pressable; the gallery pins one with `previewState`.
+// Never flips itself: the owner changes its data on toggled().
 Pressable {
     id: root
     property string label
@@ -15,7 +12,7 @@ Pressable {
         : look === "focus" ? roles.container
         : look === "hover" || look === "pointerPressed" ? Theme.fillStrong
         : look === "clickFocus" ? Theme.fillSelected
-        : Theme.fillControl   // as Button: rest, a click's faint focus, hover, each a step up
+        : Theme.fillControl
     readonly property color ink: solid ? Theme.accentInk : Theme.text
 
     implicitWidth: Theme.px(360)
@@ -29,7 +26,6 @@ Pressable {
     Accessible.checkable: true
     Accessible.checked: checked
 
-    // Return and Enter act on press (not on repeats); Space goes to the template, which clicks on release.
     function keyDown(e) {
         if (!e.isAutoRepeat) root.keyHeldDown = true
         if (!e.isAutoRepeat && root.enabled) root.toggled()
@@ -38,7 +34,7 @@ Pressable {
     onActiveFocusChanged: if (!activeFocus) keyHeldDown = false
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
-    // A held Space comes as release and press pairs marked as repeats: kept from the template, so it is one press.
+    // A held Space comes as release and press pairs: the template would click on each.
     Keys.onSpacePressed: (e) => { e.accepted = e.isAutoRepeat }
     Keys.onReleased: (e) => {
         if (!e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) root.keyHeldDown = false

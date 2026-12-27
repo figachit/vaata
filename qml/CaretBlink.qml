@@ -1,7 +1,5 @@
 import QtQuick
 
-// The blink of a text caret: `lit` goes on and off every `interval` while `active`. wake() shows it at once and starts
-// the wait over, so it stays solid while someone types or moves it. Steady with Reduce motion.
 Item {
     id: root
     property bool active: false

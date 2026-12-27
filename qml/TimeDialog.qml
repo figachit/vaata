@@ -1,24 +1,18 @@
 import QtQuick
 
-// "Go to time": hours : minutes : seconds pickers.
-//   ◀▶ choose a field, ▲▼ change it, A jumps, B cancels.
-//   Digits typed on a keyboard fill the time from the right (1-3-0 → 1:30).
-//   Mouse: click ▲/▼ or scroll over a field, then Go.
 Dialog {
     id: root
     title: qsTr("Go to time")
     cancelKeys: false   // Backspace edits the typed digits first
     bodyHeight: col.implicitHeight
-    // Cancel on the left, Go on the right (the layout of every dialog); ◀▶ reach them after the fields, and the focus
-    // stays on the dialog, so the button under the cursor is drawn as selected.
     actions: [{ text: qsTr("Go"), action: function() { root.go() } }, { text: qsTr("Cancel"), action: null }]
     actionList.highlighted: root.field >= 3 && root.activeFocus ? (root.field === 4 ? 0 : 1) : -1
     property real duration: 0
-    property int field: 1              // 0 h, 1 m, 2 s, 3 Cancel, 4 Go (left to right)
+    property int field: 1
     property list<int> parts: [0, 0, 0]
     property string typed: ""
     signal accepted(real seconds)
-    signal finished()   // closed by any way (the popup has a closed() of its own, sent after its fade)
+    signal finished()   // the popup's own closed() comes after its fade
 
     readonly property int total: parts[0] * 3600 + parts[1] * 60 + parts[2]
     readonly property bool showHours: duration >= 3600
@@ -31,11 +25,10 @@ Dialog {
         shown = true
         forceActiveFocus()
     }
-    backdrop: Theme.dimVideo   // over the video
+    backdrop: Theme.dimVideo
     onCancelled: close()
     onPicked: (act) => { if (act) act(); else close() }
-    // Give up focus when closing, or the player's FocusScope would hand it
-    // straight back to this (now hidden) dialog.
+    // Or the player's FocusScope hands it back to this hidden dialog.
     function close() { shown = false; focus = false; finished() }
     function go() {
         const t = Math.min(total, Math.max(0, duration - 1))
@@ -151,9 +144,8 @@ Dialog {
             break
         default:
             if (e.text >= "0" && e.text <= "9" && e.text.length === 1) typeDigit(e.text)
-            // Counts towards showing the button hints.
             else app.keyMissed(e)
         }
-        e.accepted = true   // nothing reaches the player while open
+        e.accepted = true
     }
 }

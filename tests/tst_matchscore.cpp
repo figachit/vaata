@@ -2,8 +2,6 @@
 
 #include "core/MatchScore.h"
 
-// The confidence score that decides whether a TMDB result is taken. Each case
-// is a file's title/year against a result.
 class TstMatchScore : public QObject {
     Q_OBJECT
 private slots:

@@ -24,7 +24,6 @@ const char kOs[]
     = R"(<label for="o">OpenSubtitles key</label><input id="o" name="os" autocomplete="off" autocapitalize="off" spellcheck="false">)";
 const char kTail[] = R"(<button type="submit">Send</button></form></html>)";
 
-// The form for what the screen asks for: "tmdb", "os", or both when it asks for neither in particular.
 QByteArray formFor(const QString &wants)
 {
     const bool t = wants != QLatin1String("os"), o = wants != QLatin1String("tmdb");
@@ -61,7 +60,7 @@ PhoneEntry::PhoneEntry(QObject *parent)
 
 QHostAddress PhoneEntry::lanAddress()
 {
-    // Containers, virtual machines and VPNs have private addresses too, but a phone on the Wi-Fi cannot reach them.
+    // Containers and VPNs have private addresses too, but a phone can't reach them.
     static const QStringList virtualPrefixes{QStringLiteral("docker"), QStringLiteral("br-"),       QStringLiteral("virbr"),
                                              QStringLiteral("veth"),   QStringLiteral("tun"),       QStringLiteral("tap"),
                                              QStringLiteral("wg"),     QStringLiteral("tailscale"), QStringLiteral("zt")};
@@ -77,7 +76,7 @@ QHostAddress PhoneEntry::lanAddress()
             || std::any_of(virtualPrefixes.cbegin(), virtualPrefixes.cend(),
                            [&i](const QString &p) { return i.name().startsWith(p); }))
             continue;
-        // Wi-Fi first (the phone is on it), then wired, then anything else.
+        // The phone is on the Wi-Fi.
         const int rank = type == QNetworkInterface::Wifi ? 3 : type == QNetworkInterface::Ethernet ? 2 : 1;
         if (rank <= bestRank)
             continue;
@@ -114,7 +113,7 @@ bool PhoneEntry::startOn(const QHostAddress &address, int timeoutMs)
     m_token = QString::fromLatin1(raw.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
     m_url = QStringLiteral("http://%1:%2/%3").arg(address.toString()).arg(m_server.serverPort()).arg(m_token);
     m_timeout.start(timeoutMs);
-    // Whoever has the address can fill in the form, so it stays out of the log. scripts/setup-shots.sh needs it.
+    // Whoever has the address can fill in the form: keep it out of the log. scripts/setup-shots.sh needs it.
     if (qEnvironmentVariableIsSet("VAATA_PHONE_DEBUG"))
         qInfo().noquote() << "phone entry:" << m_url;
     emit urlChanged();
@@ -137,7 +136,7 @@ void PhoneEntry::onConnection()
     while (QTcpSocket *s = m_server.nextPendingConnection()) {
         s->setParent(this);
         connect(s, &QTcpSocket::disconnected, s, &QObject::deleteLater);
-        // Whoever has not finished a request in time is dropped, so a stalled client cannot hold the page.
+        // A stalled client must not hold the page.
         QTimer::singleShot(m_readTimeoutMs, s, [s]() { s->abort(); });
         connect(s, &QTcpSocket::readyRead, this, [this, s]() { onData(s); });
     }
@@ -157,7 +156,7 @@ void PhoneEntry::reply(QTcpSocket *s, int status, const QByteArray &body)
 void PhoneEntry::onData(QTcpSocket *s)
 {
     if (s->property("replied").toBool()) {
-        s->readAll(); // a client that goes on sending after our answer gets nothing more read
+        s->readAll();
         return;
     }
     const QByteArray buf = s->property("buf").toByteArray() + s->readAll();
@@ -197,11 +196,11 @@ void PhoneEntry::onData(QTcpSocket *s)
     }
     const QByteArray body = buf.mid(end + 4);
     if (body.size() < length)
-        return; // the rest is still coming
+        return;
     // A form sends a space as "+", which QUrlQuery leaves alone.
     const QUrlQuery q(QString::fromLatin1(body.left(length)).replace(QLatin1Char('+'), QLatin1Char(' ')));
     const QString tmdb = field(q, QStringLiteral("tmdb")), os = field(q, QStringLiteral("os"));
     reply(s, 200, kSent);
-    stop(); // before the signal: the receiver may start the next check at once
+    stop(); // first: the receiver may start the next check at once
     emit received(tmdb, os);
 }

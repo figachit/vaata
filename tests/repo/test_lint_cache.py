@@ -1,4 +1,3 @@
-"""scripts/lint_cache.py: a file is due again when it, or a repo header it includes (however deep), changes."""
 import importlib.util
 import json
 import os

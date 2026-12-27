@@ -18,7 +18,6 @@ QString tag(const AVStream *s, const char *key)
     return e ? QString::fromUtf8(e->value) : QString();
 }
 
-// The names people know, not FFmpeg's internal ones.
 QString codecName(AVCodecID id)
 {
     static const QHash<int, QString> known{
@@ -48,7 +47,6 @@ QString codecName(AVCodecID id)
     return d ? QString::fromUtf8(d->name).toUpper() : QStringLiteral("?");
 }
 
-// "rus" → "Russian" (as the player's track lists say it); the code when unknown.
 QString languageName(const QString &code)
 {
     if (code.isEmpty())
@@ -78,7 +76,6 @@ QVariantMap MediaProbe::probe(const QString &path)
     AVFormatContext *ctx = nullptr;
     if (avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, nullptr) < 0)
         return out;
-    // Enough to know the frame rate; the codecs come from the headers.
     ctx->max_analyze_duration = 2 * AV_TIME_BASE;
     if (avformat_find_stream_info(ctx, nullptr) < 0) {
         avformat_close_input(&ctx);
@@ -95,7 +92,7 @@ QVariantMap MediaProbe::probe(const QString &path)
         const AVStream *s = ctx->streams[i];
         const AVCodecParameters *p = s->codecpar;
         if (s->disposition & AV_DISPOSITION_ATTACHED_PIC)
-            continue; // cover art, not a video track
+            continue; // cover art
         const QString lang = tag(s, "language");
         QVariantMap m{{"codec", codecName(p->codec_id)},
                       {"language", lang},
@@ -133,7 +130,7 @@ QVariantList MediaProbe::tracks(const QString &path)
     if (avformat_open_input(&ctx, path.toUtf8().constData(), nullptr, nullptr) < 0)
         return out;
     ctx->max_analyze_duration = 2 * AV_TIME_BASE;
-    avformat_find_stream_info(ctx, nullptr); // without it, still what the headers say
+    avformat_find_stream_info(ctx, nullptr);
     for (unsigned i = 0; i < ctx->nb_streams; ++i) {
         const AVStream *s = ctx->streams[i];
         const AVCodecParameters *p = s->codecpar;
@@ -161,7 +158,7 @@ double MediaProbe::duration(const QString &path)
         return 0;
     double seconds = ctx->duration > 0 ? double(ctx->duration) / AV_TIME_BASE : -1;
     if (seconds < 0) {
-        // Some containers (AVI) give it per stream.
+        // AVI gives it per stream.
         ctx->max_analyze_duration = 2 * AV_TIME_BASE;
         if (avformat_find_stream_info(ctx, nullptr) >= 0 && ctx->duration > 0
             && ctx->duration_estimation_method == AVFMT_DURATION_FROM_STREAM)

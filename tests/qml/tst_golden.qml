@@ -2,9 +2,7 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Golden image tests: each shared control in each state, drawn and compared with tests/qml/goldens/<name>.png. A pixel is
-// off when a channel differs by more than 40; at most 0.5 % may be off. A missing golden is written and the test fails,
-// so a person looks at the new picture; VAATA_UPDATE_GOLDENS=1 rewrites them all after a deliberate change.
+// VAATA_UPDATE_GOLDENS=1 rewrites the pictures.
 TestCase {
     id: tc
     name: "Golden"
@@ -15,7 +13,6 @@ TestCase {
 
     function init() { keyInjector.mouseActive = false; app.hoverAll = true }
 
-    // The comparer: the same picture is 0 off; a 10×10 block changed in 100×100 is 1 % off, over the 0.5 % allowed.
     Component { id: plainComp; Rectangle { width: 100; height: 100; color: "#336699" } }
     Component { id: markedComp; Rectangle { width: 100; height: 100; color: "#336699"; Rectangle { width: 10; height: 10; color: "#FFCC00" } } }
     Component { id: nearComp; Rectangle { width: 100; height: 100; color: "#3A6C9F" } }
@@ -28,9 +25,7 @@ TestCase {
         compare(golden.offShare(path, path), 0, "saved " + path)
         return path
     }
-    // Every state of a control side by side, compared with goldens/<name>.png. Colour animations settle before the grab.
     readonly property var looks: ["rest", "hover", "clickFocus", "focus", "pressed", "disabled"]
-    // On the app's background, as the controls are drawn to be seen.
     Component { id: flowComp; Rectangle { color: Theme.bg; width: 1360; height: flow.height + 32; property alias flow: flow
             Flow { id: flow; x: 16; y: 16; width: parent.width - 32; spacing: 16 } } }
     function match(comp, props, name) {
@@ -79,13 +74,10 @@ TestCase {
         compare(golden.offShare(a, c), 0, "a shade within 40 is not off")
         verify(golden.offShare(a, b) > golden.tolerance)
     }
-    // A size change is not a hard failure: the part outside the overlap counts as off (10 of 100 rows here).
     function test_aSizeChangeCountsAsOffPixels() {
         const a = saved(plainComp, "plain"), d = saved(shorterComp, "shorter")
         fuzzyCompare(golden.offShare(a, d), 0.10, 0.0001)
     }
-    // A faint change over a large area (a fill a few steps lighter) stays under the per-pixel threshold but moves the
-    // average: that is caught too.
     function test_aFaintWideChangeIsCaught() {
         const a = saved(plainComp, "plain"), c = saved(nearComp, "near")
         compare(golden.meanDiff(a, a), 0)

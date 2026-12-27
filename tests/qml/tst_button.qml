@@ -2,8 +2,6 @@ import QtQuick
 import QtTest
 import AppUnderTest
 
-// Button: activation by click, Return, Enter and Space, the focus look per input, hover through the real pointer, and
-// what a screen reader hears.
 TestCase {
     id: tc
     name: "Button"
@@ -51,7 +49,6 @@ TestCase {
         btn.keyDown({ key: Qt.Key_Return, isAutoRepeat: true, accepted: false })
         btn.keyDown({ key: Qt.Key_Return, isAutoRepeat: true, accepted: false })
         compare(acts.count, 1)
-        // Space held down: one press, however long.
         keyPress(Qt.Key_Space)
         keyPress(Qt.Key_Space)
         keyPress(Qt.Key_Space)
@@ -59,7 +56,7 @@ TestCase {
         compare(acts.count, 2)
     }
 
-    // A held Space arrives as press, then release and press pairs marked as repeats, then the release: one activation.
+    // A held Space arrives as release and press pairs marked as repeats.
     function test_heldSpaceActsOnce() {
         make()
         keySender.send(Qt.Key_Space, true, false)
@@ -85,7 +82,6 @@ TestCase {
         compare(acts.count, 0)
     }
 
-    // A button that acts while held (Hold to delete) takes Space as it takes Enter.
     function test_holdKeysTakeSpace() {
         make({ text: "Hold to delete", holdKeys: true })
         var held = spy("keyHeld")
@@ -124,7 +120,6 @@ TestCase {
         verify(btn.hoverLook)
     }
 
-    // The round Search and Settings buttons show their label under the pointer, as they do when focused.
     function test_revealLabelOpensUnderThePointer() {
         make({ text: "Search", revealLabel: true })
         other.forceActiveFocus()
@@ -155,7 +150,6 @@ TestCase {
         compare(acts.count, 0)
     }
 
-    // One look at a time: pressed by A or Return shows until the key is released, disabled wins over everything.
     function test_lookFollowsInput() {
         make()
         compare(btn.look, "focus")
@@ -176,20 +170,18 @@ TestCase {
         compare(acts.count, 0)
     }
 
-    // A tone's focused pill is its container colour, pressed a step darker; checked keeps its ring while focused.
     function test_toneColours() {
         make({ text: "Remove", tone: "danger" })
         tryCompare(btn.background, "color", Theme.dangerFill)
         make({ text: "Favorite", checkable: true, checked: true })
-        tryCompare(btn.background, "color", Theme.text)   // checked and focused: the neutral white pill
+        tryCompare(btn.background, "color", Theme.text)
         keyInjector.mouseActive = true
         compare(btn.fg, Theme.checkedText("neutral"), "checked, clicked: a white label on the white wash")
         keyInjector.mouseActive = false
         make({ text: "Remove", tone: "danger", checkable: true, checked: true })
-        tryCompare(btn.background, "color", Theme.dangerFill)   // a checked danger button stays red
+        tryCompare(btn.background, "color", Theme.dangerFill)
     }
 
-    // A toggle whose icon has its own colour (Favorite) shows "on" with the icon only; it is still checked for a screen reader.
     function test_iconColourIsTheCheckedLook() {
         make({ text: "Favorite", checkable: true, checked: true, iconColor: Theme.danger })
         keyInjector.mouseActive = true
@@ -199,7 +191,6 @@ TestCase {
         keyInjector.mouseActive = false
     }
 
-    // Qt fades each channel on its own: from "transparent" (clear black) a white wash would pass through dark grey.
     function test_quietFadesWithoutDarkening() {
         make({ text: "Remove", quiet: true, previewState: "rest" })
         btn.previewState = "hover"
@@ -209,8 +200,6 @@ TestCase {
         verify(mid.r > 0.95 && mid.g > 0.95 && mid.b > 0.95, "still white: " + mid)
     }
 
-    // The busy arc exists only on a busy button, and rests while the button is hidden (an animation that runs unseen
-    // keeps the window drawing).
     function test_busyArcOnlyTurnsWhileSeen() {
         make({ text: "Search" })
         btn.icon.name = "search"
@@ -226,7 +215,6 @@ TestCase {
         compare(arc.rotation, at)
     }
 
-    // An icon colour too faint on the light focused pill is darkened until it reads.
     function test_iconColourReadsWhenFocused() {
         make({ text: "Watched", iconColor: Theme.good })
         verify(Theme.contrast(btn.iconTarget, Theme.text) >= 3)

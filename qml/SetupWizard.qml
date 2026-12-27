@@ -1,10 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 
-// First-run setup: one question a screen. How you watch, the library folders, the TMDB key (sent from a phone with a
-// QR code, or typed), an optional OpenSubtitles key, and a last screen. It opens on a fresh install and from
-// Settings, About ("Run setup again"); run again it starts from what is set and never removes a folder or a key.
-// The name of the app is not in it.
 Modal {
     id: root
     z: 800
@@ -13,24 +9,23 @@ Modal {
     cardHeight: col.implicitHeight + 2 * inset
     onDismissed: back()
     onShownChanged: if (!shown) phoneEntry.stop()
-    // At startup the page below takes the focus after this opens, so it is given again once the dialog is up.
+    // The page below takes the focus after this opens, so take it back.
     onOpened: focusStep()
 
     readonly property var steps: ["welcome", "distance", "folders", "tmdb", "subs", "done"]
     property int step: 0
     readonly property string name: steps[step]
     property string distance: "close"
-    property var picked: ({})              // path -> true, the suggested folders ticked
-    property var places: []                // suggested folders not in the library yet: {name, path, icon}
-    property bool typing: false            // TMDB step: typing the key instead of waiting for the phone
+    property var picked: ({})
+    property var places: []
+    property bool typing: false
     property Item returnFocus: null
     readonly property bool keyOk: library.tmdbKeyStatus === "valid"
     readonly property int pickedCount: Object.keys(picked).length
-    property bool replacing: false         // a key is set and the screen asks for another
+    property bool replacing: false
     readonly property bool haveOs: settings.osApiKey !== ""
     readonly property bool needKey: name === "tmdb" ? !keyOk || replacing : name === "subs" ? !haveOs || replacing : false
     readonly property bool entryShown: (name === "tmdb" || name === "subs") && typing
-    // Where Up goes from the buttons at the bottom: the last control of the step.
     readonly property Item upTarget: name === "distance" ? distRep.itemAt(Math.max(0, distances.findIndex(function(d) { return d.k === distance })))
         : name === "folders" ? (browsing ? browseList : browseBtn)
         : entryShown ? (ekb.shown ? ekb : efield.button)
@@ -40,9 +35,8 @@ Modal {
     function typeIt() { phoneEntry.stop(); ekb.text = ""; typing = true; Qt.callLater(focusStep) }
     function usePhone() { typing = false; if (!phoneEntry.start(wanted())) typing = true; Qt.callLater(focusStep) }
     function replaceKey() { replacing = true; oldKey = name === "tmdb" ? settings.tmdbKey : ""; keptOld = false; usePhone() }
-    property string oldKey: ""             // the TMDB key that worked before "Use a different key": back if the new one is refused
-    property bool keptOld: false           // it came back, so say why
-    // Continue needs: some folder (ticked now or already in the library) and a working key.
+    property string oldKey: ""             // back if the new one is refused
+    property bool keptOld: false
     readonly property bool canGo: name === "tmdb" ? keyOk || (library.tmdbKeyStatus !== "invalid" && library.tmdbKeyStatus !== "checking" && settings.tmdbKey !== "") || (typing && ekb.text.trim() !== "") : name === "folders" ? pickedCount > 0 || settings.roots.length > 0 : true
     readonly property string detectedDistance: displayInfo.detectedTv ? "couch" : "close"
     readonly property var distances: [
@@ -82,7 +76,7 @@ Modal {
         else p[path] = true
         picked = p
     }
-    // The step's effects happen when you move on from it, so Back leaves nothing half done.
+    // Applied on moving on, so Back leaves nothing half done.
     function leave() {
         if (name === "distance") settings.display = distance === detectedDistance && settings.display === "auto" ? "auto" : distance
         else if (name === "folders") { const live = library.quickLocations().map(function(q) { return q.path }); for (const p of Object.keys(picked)) if (live.indexOf(p) >= 0 || extra[p]) settings.addRoot(p, "auto") }
@@ -132,10 +126,9 @@ Modal {
         else nextBtn.forceActiveFocus()
     }
     onKeyOkChanged: if (shown && name === "tmdb") Qt.callLater(focusStep)
-    // Browsing for another folder happens in this dialog, on the same list as the library folder page.
     property bool browsing: false
     property string browsePath: ""
-    property var extra: ({})               // folders chosen by browsing: they exist, so Continue adds them
+    property var extra: ({})
     readonly property var browseEntries: {
         const out = []
         if (browsePath === "") {
@@ -172,14 +165,13 @@ Modal {
             if (!root.shown) return
             if (os) { settings.osApiKey = os; if (root.name === "subs") root.replacing = false }
             if (tmdb) { settings.tmdbKey = tmdb; if (root.name === "tmdb") root.replacing = false }
-            // What this screen asked for did not come: the page has closed, so offer a fresh code.
             else if (root.name === "tmdb" && root.needKey) phoneEntry.start("tmdb")
             else if (root.name === "subs" && !os && root.needKey) phoneEntry.start("os")
             if (root.shown) Qt.callLater(root.focusStep)
         }
     }
 
-    // A key the phone sent was refused (or could not be checked): the page has closed, so offer a fresh code to try again.
+    // The page has closed after one key: offer a fresh code.
     Connections {
         target: library
         function onTmdbKeyStatusChanged() {
@@ -202,14 +194,13 @@ Modal {
         wrapMode: Text.Wrap
     }
     component Body: Label {
-        width: Math.min(parent.width, Theme.px(720))   // about 75 characters a line
+        width: Math.min(parent.width, Theme.px(720))
         color: Theme.textDim
         role: "body"
-        lineHeight: 1.3                                 // light text on dark wants a little more air
+        lineHeight: 1.3
         wrapMode: Text.Wrap
     }
 
-    // The D-pad moves between the step's controls by where they are (FocusGroup); the bar is a group of its own.
     FocusGroup {
         id: stepGroup
         x: root.inset
@@ -221,7 +212,6 @@ Modal {
             width: parent.width
             spacing: root.section
 
-            // Progress: the four questions (not the welcome and the last screen).
             Row {
                 visible: root.step >= 1 && root.step <= 4
                 spacing: Theme.pad(8)
@@ -242,7 +232,6 @@ Modal {
                 }
             }
 
-            // 0 Welcome
             Column {
                 visible: root.name === "welcome"
                 width: parent.width
@@ -258,7 +247,6 @@ Modal {
                 Body { text: qsTr("Four quick questions: where you watch, where your films are, and keys so we can fetch posters and subtitles. About two minutes. Everything can be changed later in Settings.") }
             }
 
-            // 1 How you watch
             Column {
                 visible: root.name === "distance"
                 width: parent.width
@@ -281,7 +269,6 @@ Modal {
                             width: Math.floor((distRow.parent.width - 2 * distRow.spacing) / 3)
                             height: Theme.even(Math.max(Theme.px(210), cardCol.implicitHeight + tagBox.height + 3 * Theme.pad(16)))
                             radius: Theme.shape.lg
-                            // The chosen card is plain white with dark text, as a focused primary button is: no tinted fill.
                             color: lit ? Theme.text : hov ? Theme.fillStrong : Theme.fillSelected
                             activeFocusOnTab: true
                             onActiveFocusChanged: if (activeFocus) root.distance = modelData.k
@@ -331,7 +318,6 @@ Modal {
                 }
             }
 
-            // 2 Folders
             Column {
                 visible: root.name === "folders"
                 width: parent.width
@@ -408,7 +394,6 @@ Modal {
                 }
             }
 
-            // 3 TMDB key
             Column {
                 visible: root.name === "tmdb"
                 width: parent.width
@@ -431,7 +416,6 @@ Modal {
                 }
 
                 Body { visible: root.keptOld && root.keyOk && !root.replacing; color: Theme.danger; text: qsTr("TMDB didn't accept the new key, so the one that works is kept.") }
-                // How the last check went.
                 Body {
                     visible: root.needKey && !root.keyOk && settings.tmdbKey !== "" && library.tmdbKeyStatus !== "none"
                     color: library.tmdbKeyStatus === "invalid" ? Theme.danger : Theme.textDim
@@ -457,7 +441,6 @@ Modal {
                 }
             }
 
-            // 4 OpenSubtitles key: optional, the same ways in.
             Column {
                 visible: root.name === "subs"
                 width: parent.width
@@ -503,7 +486,6 @@ Modal {
                 }
             }
 
-            // The text entry for the TMDB and OpenSubtitles keys (as in Settings).
             Column {
                 visible: root.entryShown
                 width: parent.width
@@ -524,7 +506,6 @@ Modal {
                 }
             }
 
-            // 5 Done: the same kind of page as the welcome: a label, a title, a line, and what was set as small chips.
             Column {
                 visible: root.name === "done"
                 width: parent.width
@@ -590,12 +571,11 @@ Modal {
                 }
             }
 
-            // The buttons: Down from the step lands on the main one; Up goes back to the step's control in use.
             FocusGroup {
                 width: parent.width
                 height: nextBtn.height
                 entry: nextBtn
-                restore: false   // Down from the step always lands on the main button, as before
+                restore: false   // Down from the step always lands on the main button
                 upExit: root.upTarget
                 Row {
                     anchors.right: parent.right
@@ -625,7 +605,6 @@ Modal {
                 }
             }
 
-            // At the bottom of the screen, as on the pages, and always shown: this is the first thing the controller does.
             HintBar {
                 parent: root.card.parent
                 always: true
@@ -638,7 +617,6 @@ Modal {
         }
     }
 
-    // Typing: the check is the Continue button's job while the key is not yet known to work.
     function checkTyped() {
         const v = ekb.text.trim()
         if (v === "") return
@@ -648,9 +626,9 @@ Modal {
         Qt.callLater(focusStep)
     }
 
-    // B, as on every panel: Escape (the gamepad) and Back; Backspace too, except where it deletes a character.
+    // Backspace too, except where it deletes a character.
     onKeyPressed: (e) => {
-        if (e.key === Qt.Key_F1) {   // Y
+        if (e.key === Qt.Key_F1) {
             e.accepted = true
             if (e.isAutoRepeat || name === "done") return
             if (name === "subs") { ekb.text = ""; next() } else skipSetup()

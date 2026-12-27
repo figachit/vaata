@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QNetworkReply>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrlQuery>
@@ -20,7 +21,34 @@
 
 namespace {
 constexpr char kUserAgent[] = "Vaata v" VAATA_VERSION;
+constexpr qint64 kMaxFile = 10 * 1024 * 1024; // the largest styled subtitles are a few MB
+
+// Language and ending come from outside.
+QString subtitleName(const QString &videoPath, const QString &language, const QString &serverName)
+{
+    static const QRegularExpression code(QStringLiteral("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$"));
+    static const QStringList kinds{"srt", "ass", "ssa", "vtt", "sub"};
+    const QString kind = QFileInfo(serverName).suffix().toLower();
+    return QStringLiteral("%1.%2.%3")
+        .arg(QFileInfo(videoPath).completeBaseName(), code.match(language).hasMatch() ? language : QStringLiteral("sub"),
+             kinds.contains(kind) ? kind : QStringLiteral("srt"));
 }
+
+// Never over what is there.
+QString saveBeside(const QDir &dir, const QString &name, const QByteArray &data)
+{
+    const QFileInfo wanted(name);
+    QString path = dir.filePath(name);
+    for (int n = 2; QFileInfo::exists(path); ++n) {
+        QFile there(path);
+        if (there.size() == data.size() && there.open(QIODevice::ReadOnly) && there.readAll() == data)
+            return path;
+        path = dir.filePath(QStringLiteral("%1.%2.%3").arg(wanted.completeBaseName()).arg(n).arg(wanted.suffix()));
+    }
+    QSaveFile out(path);
+    return out.open(QIODevice::WriteOnly) && out.write(data) == data.size() && out.commit() ? path : QString();
+}
+} // namespace
 
 OpenSubtitlesClient::OpenSubtitlesClient(AppSettings *settings, QObject *parent)
     : QObject(parent)
@@ -55,8 +83,7 @@ void OpenSubtitlesClient::verify()
     m_loginStatus = m_settings->osUser().trimmed().isEmpty() ? "none" : "checking";
     emit statusChanged();
 
-    // A search the server must check the key for. /infos/formats answers 200 to any key, and a repeated search is served from a
-    // cache without the check; a fresh, unused IMDb id is checked, finds nothing, and comes back small.
+    // /infos/formats takes any key, and a repeated search is cached. A fresh IMDb id gets the key checked.
     const quint32 probeId = QRandomGenerator::global()->bounded(50000000U, 99999999U);
     QNetworkReply *keyReply = m_nam.get(request(QStringLiteral("/subtitles?imdb_id=%1").arg(probeId)));
     connect(keyReply, &QNetworkReply::finished, this, [this, keyReply, serial, classify]() {
@@ -65,11 +92,10 @@ void OpenSubtitlesClient::verify()
             return;
         m_keyStatus = classify(keyReply);
         if (m_keyStatus != "valid" && m_loginStatus == "checking")
-            m_loginStatus = m_keyStatus == "invalid" ? "none" : m_keyStatus; // can't log in without a key
+            m_loginStatus = m_keyStatus == "invalid" ? "none" : m_keyStatus;
         emit statusChanged();
         if (m_keyStatus != "valid" || m_loginStatus != "checking")
             return;
-        // Then the account, by logging in (the token is kept for downloads).
         login([this, serial, classify](QNetworkReply *reply) {
             if (serial != m_verifySerial)
                 return;
@@ -103,14 +129,12 @@ QString OpenSubtitlesClient::statusOf(int httpStatus)
         return QStringLiteral("valid");
     if (httpStatus == 401 || httpStatus == 403)
         return QStringLiteral("invalid");
-    // An answer that isn't yes or no (too many requests, a server fault)
-    // says nothing about the key; no answer at all means no connection.
+    // Too many requests or a server fault says nothing about the key.
     return httpStatus > 0 ? QStringLiteral("error") : QStringLiteral("offline");
 }
 
 QString OpenSubtitlesClient::languagesFor(const QString &setting)
 {
-    // API wants ISO 639-1 codes: "en,eng,de" -> "de,en"
     QStringList out;
     for (QString l : setting.split(',', Qt::SkipEmptyParts)) {
         l = l.trimmed().toLower();
@@ -154,8 +178,7 @@ void OpenSubtitlesClient::search(const QString &videoPath, const QString &title,
     }
     setBusy(true);
     const int serial = ++m_searchSerial;
-    // The hash reads 128 KiB of the video: from a sleeping drive that can take
-    // seconds, so it is worked out in a worker thread.
+    // Hashing on a sleeping drive can take seconds.
     auto *watcher = new QFutureWatcher<QString>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [=, this]() {
         watcher->deleteLater();
@@ -186,7 +209,7 @@ void OpenSubtitlesClient::searchWithHash(const QString &hash, const QString &tit
     connect(reply, &QNetworkReply::finished, this, [this, reply, serial]() {
         reply->deleteLater();
         if (serial != m_searchSerial)
-            return; // a newer search is under way
+            return;
         setBusy(false);
         if (reply->error() != QNetworkReply::NoError) {
             emit error(tr("Couldn't find subtitles. Check your connection, then try again."));
@@ -250,7 +273,7 @@ void OpenSubtitlesClient::withToken(const std::function<void()> &next)
     }
     login([this, next](QNetworkReply *reply) {
         if (m_token.isEmpty()) {
-            // No answer at all (offline, timeout) is not a wrong password.
+            // Offline is not a wrong password.
             const bool noAnswer = reply->error() != QNetworkReply::NoError && reply->bytesAvailable() == 0;
             emit error(
                 noAnswer ? tr("Couldn't sign in to OpenSubtitles. Searching without an account.")
@@ -272,7 +295,7 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
     QNetworkReply *reply = m_nam.post(request("/download"), QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(reply, &QNetworkReply::finished, this, [this, reply, fileId, videoPath, language, retry]() {
         reply->deleteLater();
-        // The login token expires after a while: log in again, once.
+        // The login token expires: log in again, once.
         if (retry && !m_token.isEmpty() && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 401) {
             m_token.clear();
             withToken([this, fileId, videoPath, language]() { doDownload(fileId, videoPath, language, false); });
@@ -283,41 +306,39 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
         const QString link = o.value("link").toString();
         if (link.isEmpty()) {
             setBusy(false);
-            // The server's own message (e.g. the daily limit) is the most
-            // useful; else the network error; else a generic one.
+            // The server's own message (the daily limit) says the most.
             QString msg = o.value("message").toString();
             if (msg.isEmpty() && netError)
                 msg = tr("Couldn't download the subtitles. Check your connection, then try again.");
             emit error(msg.isEmpty() ? tr("Couldn't download the subtitles. Try again in a moment.") : msg);
             return;
         }
-        QString ext = QFileInfo(o.value("file_name").toString()).suffix().toLower();
-        if (ext.isEmpty())
-            ext = "srt";
+        const QString name = subtitleName(videoPath, language, o.value("file_name").toString());
 
         QNetworkRequest req{QUrl(link)};
         req.setRawHeader("User-Agent", kUserAgent);
+        req.setTransferTimeout(m_downloadTimeoutMs);
         QNetworkReply *file = m_nam.get(req);
-        connect(file, &QNetworkReply::finished, this, [this, file, videoPath, language, ext]() {
+        connect(file, &QNetworkReply::downloadProgress, file, [file](qint64 received, qint64 total) {
+            if (qMax(received, total) > kMaxFile)
+                file->abort();
+        });
+        connect(file, &QNetworkReply::finished, this, [this, file, videoPath, name]() {
             file->deleteLater();
             setBusy(false);
-            if (file->error() != QNetworkReply::NoError) {
+            // A fast download may end before its progress is told.
+            if (file->error() != QNetworkReply::NoError || file->bytesAvailable() > kMaxFile) {
                 emit error(tr("Couldn't download the subtitles. Check your connection, then try again."));
                 return;
             }
             const QByteArray data = file->readAll();
-            const QFileInfo vi(videoPath);
-            const QString name
-                = QStringLiteral("%1.%2.%3").arg(vi.completeBaseName(), language.isEmpty() ? "sub" : language, ext);
-            // Prefer next to the video; fall back to our cache for read-only media.
-            QStringList targets{vi.absoluteDir().filePath(name)};
+            // Read-only media: our cache.
             const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/subtitles";
             QDir().mkpath(cache);
-            targets << QDir(cache).filePath(name);
-            for (const QString &t : targets) {
-                QSaveFile out(t);
-                if (out.open(QIODevice::WriteOnly) && out.write(data) == data.size() && out.commit()) {
-                    emit downloaded(t);
+            for (const QDir &dir : {QFileInfo(videoPath).absoluteDir(), QDir(cache)}) {
+                const QString saved = saveBeside(dir, name, data);
+                if (!saved.isEmpty()) {
+                    emit downloaded(saved);
                     return;
                 }
             }

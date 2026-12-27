@@ -9,7 +9,6 @@ extern "C" {
 #include <libavformat/avformat.h>
 }
 
-// Black borders inside a video, which Fill leaves out. The videos are made here (raw Y4M), so no sample media is needed.
 class TstBlackBorders : public QObject {
     Q_OBJECT
 
@@ -24,7 +23,6 @@ class TstBlackBorders : public QObject {
         return path;
     }
 
-    // 64x36, 10 frames a second; `picture` is bright, the rest black.
     static QByteArray y4m(int frames, const QRect &picture, const char *aspect = "1:1")
     {
         QByteArray out = QByteArray("YUV4MPEG2 W64 H36 F10:1 Ip A") + aspect + " C420jpeg\n";
@@ -37,7 +35,6 @@ class TstBlackBorders : public QObject {
         return out;
     }
 
-    // The same video, but frames [from, to) show `other` instead.
     static QByteArray y4mWith(int frames, const QRect &picture, int from, int to, const QRect &other)
     {
         const QByteArray usual = y4m(1, picture), special = y4m(1, other);
@@ -48,7 +45,7 @@ class TstBlackBorders : public QObject {
         return out;
     }
 
-    // Copies a video into NUT with every timestamp moved later, as a TV recording starts hours in.
+    // As a TV recording, which starts hours in.
     QString startingLate(const QString &source, const QString &name, int seconds)
     {
         const QString path = m_dir.filePath(name);
@@ -107,7 +104,6 @@ private slots:
 
     void thinBordersStay() { QCOMPARE(BlackBorders::crop({QRect(2, 0, 636, 360)}, QSize(640, 360)), QString()); }
 
-    // Rounded outward to even numbers: nothing of the picture is lost.
     void oddEdgesRoundOutward()
     {
         QCOMPARE(BlackBorders::crop({QRect(81, 45, 479, 269)}, QSize(640, 360)), QStringLiteral("480x270+80+44"));
@@ -126,21 +122,18 @@ private slots:
         QCOMPARE(BlackBorders::detect(write("bars.y4m", y4m(50, QRect(0, 6, 64, 24)))), QStringLiteral("64x24+0+6"));
     }
 
-    // mpv crops stored pixels, so a stretched pixel shape changes nothing.
+    // mpv crops stored pixels, so a stretched shape changes nothing.
     void detectUsesStoredPixels()
     {
         QCOMPARE(BlackBorders::detect(write("wide.y4m", y4m(50, QRect(0, 6, 64, 24), "64:45"))), QStringLiteral("64x24+0+6"));
     }
 
-    // Frames are sampled from across the file also when its clock does not start at zero: the narrow opening
-    // picture must not decide the crop for the rest.
     void samplesFollowTheStartTime()
     {
         const QString plain = write("late-source.y4m", y4mWith(50, QRect(0, 6, 64, 24), 0, 3, QRect(0, 10, 64, 16)));
         QCOMPARE(BlackBorders::detect(startingLate(plain, "late.nut", 20000)), QStringLiteral("64x24+0+6"));
     }
 
-    // One bright frame among dark ones is too little to cut by: its own dark edges would be lost for the whole file.
     void oneUsableFrameIsNotEnough()
     {
         const QString path = write("mostlydark.y4m", y4mWith(50, QRect(), 20, 25, QRect(0, 6, 64, 24)));
