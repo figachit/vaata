@@ -14,7 +14,7 @@ body:
       required: true
   - type: textarea
     attributes:
-      label: Expected and actual behaviour
+      label: Expected and actual behavior
     validations:
       required: true
   - type: textarea
