@@ -66,6 +66,8 @@ This also downloads the KDE runtime (about 1 GB). A bundle runs only on the CPU 
    hero, logo in the middle of the hero). Steam shows it after its library refreshes. Artwork you set yourself
    is kept.
 3. Switch to Gaming Mode and launch it. The default **Gamepad** layout works as is.
+4. On a TV: open the app's page in Steam, then **Properties** and set **Game Resolution** to **Native**. Otherwise Steam can
+   give the app a lower resolution than the TV has, and the picture looks soft.
 
 Artwork lives in `steam/assets/` (`Capsule.png` 600×900, `Wide capsule.png` 920×430, `Hero.png` 3840×1240, `Logo.png`,
 `Icon.png`). Set it by hand with right-click → Properties → Set custom artwork.
