@@ -6,11 +6,18 @@
 #include <QNetworkReply>
 #include <QSaveFile>
 #include <QUrl>
+#include <QtConcurrentRun>
 #include <utility>
 
 namespace {
 constexpr int kMaxInFlight = 4;
+
+QString save(const QString &path, const QByteArray &data)
+{
+    QSaveFile f(path);
+    return f.open(QIODevice::WriteOnly) && f.write(data) == data.size() && f.commit() ? path : QString();
 }
+} // namespace
 
 ImageCache::ImageCache(QNetworkAccessManager *nam, const QString &dir, QObject *parent)
     : QObject(parent)
@@ -18,6 +25,7 @@ ImageCache::ImageCache(QNetworkAccessManager *nam, const QString &dir, QObject *
     , m_dir(dir)
 {
     QDir().mkpath(m_dir);
+    m_saving.setMaxThreadCount(kMaxInFlight);
 }
 
 QString ImageCache::localPathFor(const QString &url) const
@@ -77,20 +85,21 @@ void ImageCache::pump()
         connect(reply, &QNetworkReply::finished, this, [this, reply, url]() {
             reply->deleteLater();
             --m_inFlight;
-            QString result;
             if (reply->error() == QNetworkReply::NoError) {
-                const QString local = localPathFor(url);
-                QSaveFile f(local);
-                if (f.open(QIODevice::WriteOnly)) {
-                    f.write(reply->readAll());
-                    if (f.commit())
-                        result = local;
-                }
+                // QSaveFile waits for the disk: here, each picture made the page stutter.
+                QtConcurrent::run(&m_saving, save, localPathFor(url), reply->readAll())
+                    .then(this, [this, url](const QString &local) { done(url, local); });
+            } else {
+                done(url, {});
             }
-            const auto callbacks = m_waiting.take(url);
-            for (const auto &cb : callbacks)
-                cb(result);
             pump();
         });
     }
+}
+
+void ImageCache::done(const QString &url, const QString &local)
+{
+    const auto callbacks = m_waiting.take(url);
+    for (const auto &cb : callbacks)
+        cb(local);
 }

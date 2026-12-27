@@ -66,6 +66,17 @@ private slots:
         QCOMPARE(got.at(0), got.at(1));
     }
 
+    void savingDoesNotHoldUpTheScreen()
+    {
+        m_nam.hold = true;
+        QString got;
+        m_cache.fetch("https://image.tmdb.org/t/p/w342/slow.jpg", [&got](const QString &p) { got = p; });
+        m_nam.release();
+        QVERIFY(got.isEmpty()); // still being saved, on another thread
+        QTRY_VERIFY(!got.isEmpty());
+        QCOMPARE(read(got), QByteArray("IMAGE"));
+    }
+
     void failureGivesAnEmptyPathAndIsNotCached()
     {
         const QString url = "https://image.tmdb.org/t/p/w342/bad.jpg";
