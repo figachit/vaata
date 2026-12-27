@@ -859,6 +859,9 @@ replaces one, edit its line. Newest changes are in the commit history.
   seconds without a phone the panel names the Wi-Fi and the port. The app doesn't read the firewall's rules first: that
   needs access to all of `/etc` and to firewalld, only to show the hint sooner. No server on the internet in between:
   keys never leave the home network.
+- **The phone page names Vaata, links to where the key is made and refuses an empty field**, with no JavaScript. "Sent"
+  sends people back to the screen, because only the app can tell if the key works. Once opened, it stays up for 30
+  minutes instead of 5: making an account takes a while.
 - **Run again from Settings, About** ("Run setup again"). It starts from what is set and never removes a folder or a key.
 - **Opens only on a fresh install.** An install that already has a folder or a key is marked done and never sees it.
 

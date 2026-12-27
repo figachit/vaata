@@ -101,15 +101,66 @@ private slots:
         QCOMPARE(exchange(port, "GET / HTTP/1.1\r\n\r\n"), QByteArray("refused"));
     }
 
-    void emptyFieldsAreEmptyStrings()
+    void oneKeyOfTwoIsEnough()
     {
         PhoneEntry e;
         QVERIFY(e.startOn(QHostAddress::LocalHost));
         QSignalSpy spy(&e, &PhoneEntry::received);
-        QVERIFY(post(e, "tmdb=&os=%20").startsWith("HTTP/1.1 200"));
+        QVERIFY(post(e, "tmdb=&os=abc").startsWith("HTTP/1.1 200"));
         QCOMPARE(spy.count(), 1);
         QVERIFY(spy.first().at(0).toString().isEmpty());
-        QVERIFY(spy.first().at(1).toString().isEmpty());
+        QCOMPARE(spy.first().at(1).toString(), QStringLiteral("abc"));
+    }
+
+    void emptyFormIsAskedAgain()
+    {
+        PhoneEntry e;
+        e.setWants(QStringLiteral("tmdb"));
+        QVERIFY(e.startOn(QHostAddress::LocalHost));
+        QSignalSpy spy(&e, &PhoneEntry::received);
+        QVERIFY(!get(e, QUrl(e.url()).path()).contains("Paste the key first"));
+        for (const QByteArray &body : {QByteArray("tmdb="), QByteArray("tmdb=+%20"), QByteArray()}) {
+            const QByteArray r = post(e, body);
+            QVERIFY(r.startsWith("HTTP/1.1 200"));
+            QVERIFY(r.contains("Paste the key first"));
+            QVERIFY(r.contains("name=\"tmdb\""));
+            QCOMPARE(spy.count(), 0);
+            QVERIFY(e.listening());
+        }
+        QVERIFY(post(e, "tmdb=abc").contains("<h1>Sent</h1>"));
+        QCOMPARE(spy.count(), 1);
+    }
+
+    void pagesNameTheAppAndLinkToTheKey()
+    {
+        const QHash<QString, QByteArray> links{{QStringLiteral("tmdb"), "https://www.themoviedb.org/settings/api"},
+                                               {QStringLiteral("os"), "https://www.opensubtitles.com/consumers"}};
+        for (auto it = links.cbegin(); it != links.cend(); ++it) {
+            PhoneEntry e;
+            e.setWants(it.key());
+            QVERIFY(e.startOn(QHostAddress::LocalHost));
+            const QByteArray form = get(e, QUrl(e.url()).path());
+            QVERIFY(form.contains("<title>Vaata</title>"));
+            QVERIFY(form.contains("key to Vaata</h1>"));
+            // A tab of its own keeps the form open, and the site is not told this address.
+            QVERIFY(form.contains("<a href=\"" + it.value() + "\" target=\"_blank\" rel=\"noreferrer\">"));
+            QCOMPARE(form.count("<a "), 1);
+            // Signed out, TMDB answers this address with "Invalid Permissions".
+            QCOMPARE(form.contains("Sign in there first"), it.key() == QLatin1String("tmdb"));
+            const QByteArray sent = post(e, it.key().toLatin1() + "=abc");
+            QVERIFY(sent.contains("<title>Vaata</title>"));
+            QVERIFY(sent.contains("see if the key works"));
+        }
+    }
+
+    void openPageGetsTimeToFetchAKey()
+    {
+        PhoneEntry e;
+        QVERIFY(e.startOn(QHostAddress::LocalHost, 1000));
+        get(e, QUrl(e.url()).path());
+        QVERIFY(e.opened());
+        QTest::qWait(1300);
+        QVERIFY(e.listening());
     }
 
     void oversizedBodyIs413AndServerSurvives()

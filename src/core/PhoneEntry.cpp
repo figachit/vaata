@@ -10,26 +10,38 @@
 namespace {
 constexpr int kMaxBody = 4096;
 constexpr int kMaxHead = 8192;
+// Making an account for a key takes a while.
+constexpr int kKeyTimeMs = 30 * 60 * 1000;
 
 const char kHead[] = R"(<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Key</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Vaata</title>
 <style>body{margin:0;padding:24px;background:#0B0D11;color:#F2F4F7;font:20px system-ui,sans-serif}
 label{display:block;margin:20px 0 8px;color:#BEC5CF}
 input{width:100%;box-sizing:border-box;height:56px;padding:0 16px;border-radius:12px;border:1px solid #555;background:#161A21;color:#F2F4F7;font:inherit}
 button{margin-top:28px;width:100%;height:56px;border:0;border-radius:28px;background:#F5A524;color:#1A1205;font:inherit;font-weight:700}
-small{display:block;margin-top:6px;color:#A3ACB9;font-size:16px}</style>)";
+small{display:block;color:#A3ACB9;font-size:16px}
+a{display:inline-block;padding:12px 0;color:#F5A524}
+.error{color:#FF8A80}</style>)";
+// noreferrer: the site must not learn this page's address.
 const char kTmdb[]
-    = R"(<label for="t">TMDB key</label><input id="t" name="tmdb" autocomplete="off" autocapitalize="off" spellcheck="false">)";
+    = R"(<label for="t">TMDB key</label><input id="t" name="tmdb" autocomplete="off" autocapitalize="off" spellcheck="false">
+<a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">Get a free key at themoviedb.org</a>
+<small>Sign in there first, then tap this link again.</small>)";
 const char kOs[]
-    = R"(<label for="o">OpenSubtitles key</label><input id="o" name="os" autocomplete="off" autocapitalize="off" spellcheck="false">)";
+    = R"(<label for="o">OpenSubtitles key</label><input id="o" name="os" autocomplete="off" autocapitalize="off" spellcheck="false">
+<a href="https://www.opensubtitles.com/consumers" target="_blank" rel="noreferrer">Get a free key at opensubtitles.com</a>)";
 const char kTail[] = R"(<button type="submit">Send</button></form></html>)";
 
-QByteArray formFor(const QString &wants)
+QByteArray formFor(const QString &wants, bool empty = false)
 {
     const bool t = wants != QLatin1String("os"), o = wants != QLatin1String("tmdb");
     QByteArray f = kHead;
-    f += t && o ? "<h1>Send your keys</h1>" : t ? "<h1>Send your TMDB key</h1>" : "<h1>Send your OpenSubtitles key</h1>";
+    f += t && o ? "<h1>Send your keys to Vaata</h1>"
+        : t     ? "<h1>Send your TMDB key to Vaata</h1>"
+                : "<h1>Send your OpenSubtitles key to Vaata</h1>";
     f += "<form method=\"post\">";
+    if (empty)
+        f += "<p class=\"error\" role=\"alert\">Paste the key first.</p>";
     if (t)
         f += kTmdb;
     if (o)
@@ -39,10 +51,7 @@ QByteArray formFor(const QString &wants)
     return f + kTail;
 }
 
-const char kSent[]
-    = "<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-      "<body style=\"margin:0;padding:24px;background:#0B0D11;color:#F2F4F7;font:22px system-ui,sans-serif\">"
-      "<h1>Sent</h1><p>You can close this page and go back to the screen.</p>";
+const char kSent[] = "<h1>Sent</h1><p>Check the screen to see if the key works. You can close this page.</p></html>";
 
 QString field(const QUrlQuery &q, const QString &name)
 {
@@ -191,6 +200,7 @@ void PhoneEntry::onData(QTcpSocket *s)
     }
     if (parts[0] == "GET") {
         reply(s, 200, formFor(m_wants));
+        m_timeout.start(kKeyTimeMs);
         setOpened(true);
         return;
     }
@@ -213,7 +223,11 @@ void PhoneEntry::onData(QTcpSocket *s)
     // A form sends a space as "+", which QUrlQuery leaves alone.
     const QUrlQuery q(QString::fromLatin1(body.left(length)).replace(QLatin1Char('+'), QLatin1Char(' ')));
     const QString tmdb = field(q, QStringLiteral("tmdb")), os = field(q, QStringLiteral("os"));
-    reply(s, 200, kSent);
+    if (tmdb.isEmpty() && os.isEmpty()) {
+        reply(s, 200, formFor(m_wants, true));
+        return;
+    }
+    reply(s, 200, QByteArray(kHead) + kSent);
     stop(); // first: the receiver may start the next check at once
     emit received(tmdb, os);
 }
