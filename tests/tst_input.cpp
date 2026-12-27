@@ -123,6 +123,36 @@ class TstInput : public QObject {
     }
 
 private slots:
+    void steamGetsAnX11Window_data()
+    {
+        QTest::addColumn<QByteArray>("gamescope");
+        QTest::addColumn<QByteArray>("steamInput");
+        QTest::addColumn<QByteArray>("display");
+        QTest::addColumn<bool>("x11");
+        QTest::newRow("Gaming Mode") << QByteArray("gamescope-0") << QByteArray("1") << QByteArray(":0") << true;
+        QTest::newRow("desktop, from Steam") << QByteArray() << QByteArray("1") << QByteArray(":0") << true;
+        QTest::newRow("desktop, Steam Input off") << QByteArray() << QByteArray("0") << QByteArray(":0") << false;
+        QTest::newRow("desktop, no X11") << QByteArray() << QByteArray("1") << QByteArray() << false;
+        QTest::newRow("desktop, not from Steam") << QByteArray() << QByteArray() << QByteArray(":0") << false;
+    }
+    void steamGetsAnX11Window()
+    {
+        const QList<QPair<const char *, const char *>> names{{"GAMESCOPE_WAYLAND_DISPLAY", "gamescope"},
+                                                             {"SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD", "steamInput"},
+                                                             {"DISPLAY", "display"}};
+        QHash<const char *, QByteArray> before;
+        for (const auto &[name, column] : names) {
+            before.insert(name, qgetenv(name));
+            const QByteArray value = *static_cast<QByteArray *>(QTest::qData(column, QMetaType::QByteArray));
+            value.isEmpty() ? qunsetenv(name) : qputenv(name, value);
+        }
+        const bool got = InputMapping::steamNeedsX11();
+        for (auto it = before.cbegin(); it != before.cend(); ++it)
+            it->isEmpty() ? qunsetenv(it.key()) : qputenv(it.key(), *it);
+        QFETCH(bool, x11);
+        QCOMPARE(got, x11);
+    }
+
     // 0x0f: everyone. 5: an amplifier, not the TV.
     void tvTurnedOff()
     {

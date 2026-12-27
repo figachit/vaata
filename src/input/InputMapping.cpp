@@ -1,5 +1,7 @@
 #include "InputMapping.h"
 
+#include <QByteArray>
+#include <QtEnvironmentVariables>
 #include <qnamespace.h>
 
 namespace InputMapping {
@@ -52,6 +54,14 @@ int stickKey(int value, int heldKey, int negKey, int posKey)
 int triggerKey(int value, int key)
 {
     return value > kTriggerThreshold ? key : 0;
+}
+
+bool steamNeedsX11()
+{
+    if (qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"))
+        return true;
+    const QByteArray steamInput = qgetenv("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD").toLower();
+    return !steamInput.isEmpty() && steamInput != "0" && steamInput != "false" && !qEnvironmentVariableIsEmpty("DISPLAY");
 }
 
 } // namespace InputMapping
