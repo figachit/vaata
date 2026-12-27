@@ -112,6 +112,7 @@ add_library(vaata_app STATIC
     src/input/CecDevice.cpp
     src/input/KeyInjector.cpp
     src/input/TouchpadGlide.cpp
+    src/input/FocusFollow.cpp
     src/subs/OpenSubtitlesClient.cpp
     src/About.cpp
     src/ArtImageProvider.cpp

@@ -12,6 +12,7 @@
 
 #include "ScriptRunner.h"
 #include "input/CecDevice.h"
+#include "input/FocusFollow.h"
 #include "input/InputMapping.h"
 #include "input/KeyInjector.h"
 #include "input/TouchpadGlide.h"
@@ -31,6 +32,15 @@ protected:
     void keyReleaseEvent(QKeyEvent *e) override { events.append({e->key(), false}); }
 };
 
+class FocusGiver : public QQuickItem {
+public:
+    using QQuickItem::QQuickItem;
+    QQuickItem *to = nullptr;
+
+protected:
+    void keyPressEvent(QKeyEvent *) override { to->forceActiveFocus(); }
+};
+
 class ScrollView {
 public:
     QQuickWindow window;
@@ -43,11 +53,13 @@ public:
     bool open()
     {
         QQmlComponent component(&m_engine);
-        component.setData("import QtQuick\n"
-                          "ListView { id: view; width: 400; height: 400; model: 500; highlightRangeMode: ListView.ApplyRange\n"
-                          "preferredHighlightBegin: 40; preferredHighlightEnd: 360; property int clicks: 0\n"
-                          "delegate: MouseArea { width: 400; height: 40; onClicked: view.clicks++ } }",
-                          {});
+        component.setData(
+            "import QtQuick\n"
+            "ListView { id: view; width: 400; height: 400; model: 500; highlightRangeMode: ListView.ApplyRange\n"
+            "preferredHighlightBegin: 40; preferredHighlightEnd: 360; highlightMoveDuration: 100; property int clicks: 0\n"
+            "property bool across: orientation === ListView.Horizontal\n"
+            "delegate: MouseArea { width: across ? 40 : 400; height: across ? 400 : 40; onClicked: view.clicks++ } }",
+            {});
         list = qobject_cast<QQuickItem *>(component.create());
         if (!list)
             return false;
@@ -71,6 +83,25 @@ public:
         send(Qt::ScrollBegin);
         for (int i = 0; i < 8; ++i)
             send(Qt::ScrollUpdate, -25);
+    }
+    void flickDown()
+    {
+        send(Qt::ScrollBegin);
+        for (int i = 0; i < 8; ++i)
+            send(Qt::ScrollUpdate, 25);
+    }
+    void focus(int index)
+    {
+        list->forceActiveFocus();
+        list->setProperty("currentIndex", index);
+        QTRY_VERIFY(inRange());
+        QTest::qWait(300);
+    }
+    // As the highlight range says: 40 to 360.
+    bool inRange() const
+    {
+        const auto *item = qvariant_cast<QQuickItem *>(list->property("currentItem"));
+        return item && item->y() - y() >= 39 && item->y() + item->height() - y() <= 361;
     }
     qreal y() const { return list->property("contentY").toReal(); }
     bool moving() const { return list->property("moving").toBool(); }
@@ -275,6 +306,136 @@ private slots:
         const qreal then = view.y();
         QTest::qWait(120);
         QVERIFY2(view.y() > then + 50, qPrintable(QString::number(view.y() - then)));
+    }
+
+    void keyAtTheEndBringsTheFocusBack()
+    {
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.list->setProperty("bottomMargin", 40);
+        view.focus(499);
+        view.flickDown();
+        view.send(Qt::ScrollEnd);
+        QTRY_VERIFY(!view.moving());
+        QVERIFY(!view.inRange());
+        QTest::qWait(300);
+        QVERIFY(!view.inRange()); // a scroll alone moves freely
+        QTest::keyClick(&view.window, Qt::Key_Down);
+        QTRY_VERIFY(view.inRange());
+        QCOMPARE(view.list->property("currentIndex").toInt(), 499);
+    }
+
+    void everyKindOfListShowsItsFocus_data()
+    {
+        QTest::addColumn<bool>("across");
+        QTest::addColumn<int>("range");
+        QTest::addColumn<int>("shown"); // the last item's place in the view
+        QTest::newRow("sideways row") << true << 1 << 320;
+        QTest::newRow("sideways row without a range") << true << 0 << 360;
+        QTest::newRow("list without a range") << false << 0 << 360;
+    }
+    void everyKindOfListShowsItsFocus()
+    {
+        QFETCH(bool, across);
+        QFETCH(int, range);
+        QFETCH(int, shown);
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.list->setProperty("orientation", across ? 1 : 2);
+        view.list->setProperty("highlightRangeMode", range);
+        view.list->setProperty(across ? "rightMargin" : "bottomMargin", 40);
+        view.list->forceActiveFocus();
+        view.list->setProperty("currentIndex", 499);
+        QTest::qWait(300);
+        const char *content = across ? "contentX" : "contentY";
+        view.list->setProperty(content, view.list->property(content).toReal() - 1000);
+        QTest::keyClick(&view.window, across ? Qt::Key_Right : Qt::Key_Down);
+        const auto at = [&]() {
+            const auto *item = qvariant_cast<QQuickItem *>(view.list->property("currentItem"));
+            return qRound((across ? item->x() : item->y()) - view.list->property(content).toReal());
+        };
+        QTRY_COMPARE(at(), shown);
+    }
+
+    void keyStopsTheGlide()
+    {
+        TouchpadGlide glide;
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.focus(250);
+        view.flickDown();
+        view.send(Qt::ScrollEnd);
+        QTest::qWait(40);
+        QVERIFY(view.moving());
+        QTest::keyClick(&view.window, Qt::Key_Down);
+        QTest::keyClick(&view.window, Qt::Key_Down);
+        QTRY_VERIFY(view.inRange());
+        QCOMPARE(view.list->property("currentIndex").toInt(), 252);
+        QVERIFY(!view.moving());
+        QTest::qWait(300);
+        QVERIFY(view.inRange());
+    }
+
+    void keyWithFingersOnTheTouchpad()
+    {
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.focus(250);
+        view.flickDown();
+        QTest::keyClick(&view.window, Qt::Key_Down);
+        QTRY_VERIFY(view.inRange());
+        view.send(Qt::ScrollEnd);
+    }
+
+    void scrollAfterAKeyWins()
+    {
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.focus(250);
+        view.flickDown();
+        view.send(Qt::ScrollEnd);
+        QTest::keyClick(&view.window, Qt::Key_Down);
+        view.flickDown();
+        view.flickDown();
+        view.send(Qt::ScrollEnd);
+        const qreal there = view.y();
+        QTest::qWait(600);
+        QCOMPARE(view.y(), there);
+    }
+
+    void keyLeavesAFocusInViewAlone()
+    {
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.focus(250);
+        const qreal there = view.y();
+        QTest::keyClick(&view.window, Qt::Key_Right);
+        QTest::qWait(300);
+        QCOMPARE(view.y(), there);
+    }
+
+    void focusComingInIsBroughtIntoView()
+    {
+        FocusFollow follow;
+        ScrollView view;
+        QVERIFY(view.open());
+        view.focus(250);
+        FocusGiver other(view.window.contentItem());
+        other.to = view.list;
+        other.forceActiveFocus();
+        view.flickDown();
+        view.send(Qt::ScrollEnd);
+        QVERIFY(!view.inRange());
+        QTest::keyClick(&view.window, Qt::Key_Down);
+        QVERIFY(view.list->hasActiveFocus());
+        QTRY_VERIFY(view.inRange());
+        QCOMPARE(view.list->property("currentIndex").toInt(), 250);
     }
 
     void cursorHidesAndComesBack()

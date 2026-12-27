@@ -26,6 +26,7 @@
 #include "core/PhoneEntry.h"
 #include "core/QrCode.h"
 #include "input/CecDevice.h"
+#include "input/FocusFollow.h"
 #include "input/KeyInjector.h"
 #include "player/TrailerResolver.h"
 #include "subs/OpenSubtitlesClient.h"
@@ -172,6 +173,7 @@ public:
     AppSettings settings;
     Library library;
     KeyInjector keys;
+    FocusFollow follow;
     CecDevice cec;
     OpenSubtitlesClient opensubs;
     TrailerResolver trailers;
@@ -284,6 +286,37 @@ private slots:
         const QStringList loads = a.find("MpvItem")->property("loads").toStringList();
         QCOMPARE(loads.size(), 2);
         QVERIFY(loads.last().contains("S02E01"));
+    }
+
+    void arrowBringsTheFocusedCoverBack()
+    {
+        for (int i = 0; i < 40; ++i)
+            write(m_media->path(), QStringLiteral("Film %1 (19%2).mkv").arg(i).arg(i + 40), char('a' + i));
+        AppSettings s;
+        s.addRoot(m_media->path(), "auto");
+        s.setSetupDone(true);
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("movies")));
+        auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        QTRY_COMPARE(grid->property("count").toInt(), 40);
+        const auto inView = [grid]() {
+            const auto *cover = qvariant_cast<QQuickItem *>(grid->property("currentItem"));
+            const double top = cover->y() - grid->property("contentY").toDouble();
+            return top >= 0 && top + cover->height() <= grid->height();
+        };
+        grid->forceActiveFocus();
+        grid->setProperty("currentIndex", 39);
+        QTRY_VERIFY(inView());
+        for (const Qt::Key key : {Qt::Key_Down, Qt::Key_Right}) {
+            QTest::qWait(300);
+            grid->setProperty("contentY", grid->property("contentY").toDouble() - 400);
+            QVERIFY(!inView());
+            a.press(key);
+            QTRY_VERIFY(inView());
+            QCOMPARE(grid->property("currentIndex").toInt(), 39);
+        }
     }
 
     void firstStartSetsUp()

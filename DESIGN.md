@@ -707,6 +707,8 @@ replaces one, edit its line. Newest changes are in the commit history.
 - **Removing a library folder with ◀ ▶:** ◀ past the first folder type moves to the trash button, A removes (after the
   confirmation), another ◀ goes back to the categories.
 - **Touchpad scrolling glides** and slows to a stop after the fingers lift, on every view that scrolls. A new scroll or a click stops it.
+- **An arrow press always shows the focused tile**: it stops a glide and brings the tile back when it was scrolled away,
+  also when the focus can't move further. Scrolling alone never moves the focus.
 - **Experiments in Settings** hold switches to try before deciding. The section is hidden while there are none (the Favorites tab graduated to a normal feature). Now it holds the empty screen style: Ripple (swaying violet and blue bands, 0.5 speed) or Quiet (grey-blue patches fading toward the edges, 3x faster), both with 5px dots; they were picked from a preview page. All is always there; a switch to hide it was removed as redundant.
 - **The Favorites tab is first on Home, shown only while there are favorites**. All stays where Home starts and where it goes when the last favorite is removed on that tab; Browse all opens All. Named "Favorites", not "Favs".
 - **Viewing distance and Interface size replace TV or handheld.** Close, Desk and Couch (Auto reads the screen and gives Close or Couch, never Desk) set what the guess used to: the base interface size is 1.0, 1.0, 1.1 (Interface size is a step on top of it: Smaller, Default, Larger, Largest, with no Auto); TV safe area Auto is off, off, on; the volume button Auto is shown, shown, hidden; row spacing is compact at Close, by screen size otherwise. Desk is a monitor at arm's length.
