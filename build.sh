@@ -33,8 +33,9 @@ if [ -n "$version" ]; then
     grep -q "DVAATA_VERSION_STRING=$version" "$manifest" || { echo "Could not add the version to the manifest" >&2; exit 1; }
 fi
 
+# GitHub's machines can't mount rofiles-fuse.
 build() {
-    flatpak run org.flatpak.Builder --user --force-clean --ccache --disable-updates \
+    flatpak run org.flatpak.Builder --user --force-clean --ccache --disable-updates ${CI:+--disable-rofiles-fuse} \
         --state-dir="$state" "$@" "$out" "$manifest"
 }
 
