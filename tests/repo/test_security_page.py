@@ -16,6 +16,7 @@ class SecurityPageTest(unittest.TestCase):
 
     def test_every_address_is_listed(self):
         files = [p for d in ("src", "qml") for p in (ROOT / d).rglob("*") if p.suffix in (".cpp", ".h", ".qml")]
+        files.append(ROOT / "scripts/build.sh")
         code = "".join(p.read_text(encoding="utf-8") for p in files)
         hosts = set(re.findall(r"https?://([\w-]+(?:\.[\w-]+)+)", code)) - LINKS_FOR_PEOPLE
         self.assertEqual([h for h in sorted(hosts) if f"`{h}`" not in PAGE], [])
