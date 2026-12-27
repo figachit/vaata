@@ -321,7 +321,7 @@ private slots:
         QObject *panel = a.find("PhonePanel", setup);
         panel->setProperty("hintAfter", 50);
         QVERIFY(a.phone.startOn(QHostAddress::LocalHost));
-        QVERIFY(panel->property("status").toString().startsWith(QStringLiteral("Waiting for your phone")));
+        QCOMPARE(panel->property("status").toString(), QStringLiteral("Waiting for your phone on the same Wi-Fi"));
         QTRY_VERIFY(panel->property("status").toString().contains(QString::number(a.phone.port())));
         QTcpSocket phone;
         phone.connectToHost(QHostAddress::LocalHost, quint16(a.phone.port()));
