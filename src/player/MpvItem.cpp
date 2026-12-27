@@ -350,8 +350,7 @@ void MpvItem::loadFile(const QString &path, double start)
         update(); // so the renderer gets created
         return;
     }
-    setProp("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
-    command({"loadfile", DiscInfo::playPath(path), "replace"});
+    MpvNode::load(m_mpv, DiscInfo::playPath(path), start);
     setProp("pause", false);
 }
 

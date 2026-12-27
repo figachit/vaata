@@ -15,6 +15,9 @@ bool isLooseDvd(const QStringList &videoNames);
 
 QString playPath(const QString &path);
 
+// A fake film can be a list of web addresses. Only discs, joined films and trailers may open what they name.
+bool mayOpenLinks(const QString &url);
+
 struct CdFolder {
     int part = 0;
     QString title;

@@ -1,4 +1,5 @@
 #include "MpvNode.h"
+#include "core/DiscInfo.h"
 
 #include <QCoreApplication>
 #include <QLocale>
@@ -182,6 +183,18 @@ bool videoDropped(const QVariantList &tracks)
         video = true;
     }
     return video;
+}
+
+void load(mpv_handle *mpv, const QString &url, double start)
+{
+    const auto set = [mpv](const char *name, const QVariant &value) {
+        Builder b(value);
+        mpv_set_property_async(mpv, 0, name, MPV_FORMAT_NODE, b.node());
+    };
+    set("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
+    set("access-references", DiscInfo::mayOpenLinks(url));
+    Builder b(QVariantList{"loadfile", url, "replace"});
+    mpv_command_node_async(mpv, 0, b.node());
 }
 
 } // namespace MpvNode

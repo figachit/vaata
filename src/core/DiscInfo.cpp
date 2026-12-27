@@ -143,4 +143,17 @@ QString playPath(const QString &path)
     return QStringLiteral("lavf://concat:") + film.join(QLatin1Char('|'));
 }
 
+bool mayOpenLinks(const QString &url)
+{
+    const QFileInfo file(url);
+    if (!file.isFile())
+        return true;
+    const QString kind = file.suffix().toLower();
+    if (kind != QLatin1String("iso") && kind != QLatin1String("img"))
+        return false;
+    // A disc image starts with zeros, a list of links with text.
+    QFile f(url);
+    return f.open(QIODevice::ReadOnly) && f.read(16) == QByteArray(16, 0);
+}
+
 } // namespace DiscInfo

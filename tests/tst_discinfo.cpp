@@ -19,6 +19,23 @@ class TstDiscInfo : public QObject {
     }
 
 private slots:
+    void onlyDiscsAndOurOwnListsOpenLinks()
+    {
+        QTemporaryDir dir;
+        const auto file = [&dir](const char *name, const QByteArray &content) {
+            QFile f(dir.filePath(QString::fromLatin1(name)));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(content);
+            return f.fileName();
+        };
+        QVERIFY(DiscInfo::mayOpenLinks("edl:///m/a.mkv;/m/b.mkv"));
+        QVERIFY(DiscInfo::mayOpenLinks("https://example.org/trailer.m3u8"));
+        QVERIFY(DiscInfo::mayOpenLinks(dir.path())); // a disc's folder
+        QVERIFY(DiscInfo::mayOpenLinks(file("Disc.ISO", QByteArray(64, 0))));
+        QVERIFY(!DiscInfo::mayOpenLinks(file("Fake.iso", "# mpv EDL v0\nhttp://a/b,0,4\n")));
+        QVERIFY(!DiscInfo::mayOpenLinks(file("Film.mkv", QByteArray(64, 0))));
+    }
+
     void labels_data()
     {
         QTest::addColumn<QString>("label");

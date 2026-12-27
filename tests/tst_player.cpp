@@ -1,8 +1,10 @@
 #include <QFile>
 #include <QJsonDocument>
 #include <QSignalSpy>
+#include <QTcpServer>
 #include <QTemporaryDir>
 #include <QTest>
+#include <clocale>
 
 #include "player/MpvNode.h"
 #include "player/TrailerResolver.h"
@@ -17,6 +19,48 @@ class TstPlayer : public QObject {
     }
 
 private slots:
+    void initTestCase() { std::setlocale(LC_NUMERIC, "C"); } // libmpv requires it
+
+    void fakeFilmsContactNobody_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QByteArray>("content");
+        const QByteArray hls = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\nhttp://HOST/a.ts\n#EXT-X-ENDLIST\n";
+        const QByteArray edl = "# mpv EDL v0\nhttp://HOST/a.ts,0,4\n";
+        QTest::newRow("stream list") << "Film.mkv" << hls;
+        QTest::newRow("playlist") << "Film.mp4" << QByteArray("#EXTM3U\n#EXTINF:4,x\nhttp://HOST/a.ts\n");
+        QTest::newRow("edit list") << "Film.mkv" << edl;
+        QTest::newRow("edit list named as a disc") << "Film.iso" << edl;
+    }
+    void fakeFilmsContactNobody()
+    {
+        QFETCH(QString, name);
+        QFETCH(QByteArray, content);
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir dir;
+        QFile film(dir.filePath(name));
+        QVERIFY(film.open(QIODevice::WriteOnly));
+        film.write(content.replace("HOST", "127.0.0.1:" + QByteArray::number(server.serverPort())));
+        film.close();
+
+        mpv_handle *mpv = mpv_create();
+        const auto end = qScopeGuard([mpv]() { mpv_terminate_destroy(mpv); });
+        for (const char *off : {"vo", "ao"})
+            mpv_set_option_string(mpv, off, "null");
+        QVERIFY(mpv_initialize(mpv) >= 0);
+        MpvNode::load(mpv, film.fileName(), 0);
+        bool ended = false;
+        const auto done = [&]() {
+            ended |= mpv_wait_event(mpv, 0)->event_id == MPV_EVENT_END_FILE;
+            return ended || server.hasPendingConnections();
+        };
+        QTRY_VERIFY(done());
+        QTest::qWait(100);
+        QVERIFY(!server.hasPendingConnections());
+        QVERIFY(ended);
+    }
+
     void trackNames()
     {
         QCOMPARE(MpvNode::languageName("eng"), QStringLiteral("English"));

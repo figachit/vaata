@@ -84,7 +84,13 @@ private slots:
                                  "Film.CD1.idx", "Film.CD10.en.srt", "Other.srt"}) {
             QFile f(d.filePath(QString::fromLatin1(name)));
             QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write(f.fileName().endsWith("ass") ? "[Script Info]\nScriptType: v4.00+\n[Events]\n"
+                                                 : "1\n00:00:01,000 --> 00:00:02,000\nHello\n");
         }
+        QFile fake(d.filePath("Film.CD1.de.srt"));
+        QVERIFY(fake.open(QIODevice::WriteOnly));
+        fake.write("# mpv EDL v0\nhttp://127.0.0.1:1/a.ts,0,4\n");
+        fake.close();
         const QStringList parts{d.filePath("Film.CD1.avi"), d.filePath("Film.CD2.avi")};
         const QList<JoinedFilm::Subtitles> subs = JoinedFilm::subtitles(parts);
         QCOMPARE(subs.size(), 3);

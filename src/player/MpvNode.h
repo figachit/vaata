@@ -15,6 +15,8 @@ QString trackName(const QString &lang, const QString &title);
 // mpv drops a track it can't decode. A cover isn't video.
 bool videoDropped(const QVariantList &tracks);
 
+void load(mpv_handle *mpv, const QString &url, double start);
+
 class Builder {
     Q_DISABLE_COPY_MOVE(Builder)
 public:
