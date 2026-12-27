@@ -18,6 +18,36 @@ class TstPlayer : public QObject {
         return MpvNode::toVariant(b.node());
     }
 
+    static mpv_handle *silentMpv()
+    {
+        mpv_handle *mpv = mpv_create();
+        for (const char *off : {"vo", "ao"})
+            mpv_set_option_string(mpv, off, "null");
+        mpv_initialize(mpv);
+        return mpv;
+    }
+
+    static QString write(const QTemporaryDir &dir, const char *name, const QByteArray &content)
+    {
+        QFile f(dir.filePath(QString::fromLatin1(name)));
+        if (f.open(QIODevice::WriteOnly))
+            f.write(content);
+        return f.fileName();
+    }
+
+    // A WAV file of one second.
+    static QByteArray silence()
+    {
+        return QByteArray::fromHex("52494646641f000057415645666d74201000000001000100401f0000401f00000100080064617461401f0000")
+            + QByteArray(8000, char(0x80));
+    }
+
+    // Or until the server is contacted.
+    static bool waitFor(mpv_handle *mpv, mpv_event_id wanted, const QTcpServer &server)
+    {
+        return QTest::qWaitFor([&]() { return mpv_wait_event(mpv, 0)->event_id == wanted || server.hasPendingConnections(); });
+    }
+
 private slots:
     void initTestCase() { std::setlocale(LC_NUMERIC, "C"); } // libmpv requires it
 
@@ -44,21 +74,59 @@ private slots:
         film.write(content.replace("HOST", "127.0.0.1:" + QByteArray::number(server.serverPort())));
         film.close();
 
-        mpv_handle *mpv = mpv_create();
+        mpv_handle *mpv = silentMpv();
         const auto end = qScopeGuard([mpv]() { mpv_terminate_destroy(mpv); });
-        for (const char *off : {"vo", "ao"})
-            mpv_set_option_string(mpv, off, "null");
-        QVERIFY(mpv_initialize(mpv) >= 0);
         MpvNode::load(mpv, film.fileName(), 0);
-        bool ended = false;
-        const auto done = [&]() {
-            ended |= mpv_wait_event(mpv, 0)->event_id == MPV_EVENT_END_FILE;
-            return ended || server.hasPendingConnections();
-        };
-        QTRY_VERIFY(done());
+        QVERIFY(waitFor(mpv, MPV_EVENT_END_FILE, server));
         QTest::qWait(100);
         QVERIFY(!server.hasPendingConnections());
-        QVERIFY(ended);
+    }
+
+    void mpvSaysWhatItLooksForBesideAFilm()
+    {
+        mpv_handle *mpv = silentMpv();
+        const auto end = qScopeGuard([mpv]() { mpv_terminate_destroy(mpv); });
+        mpv_set_property_string(mpv, "sub-file-paths", "subs:Subs");
+        const DiscInfo::SideKinds kinds = MpvNode::sideKinds(mpv);
+        QCOMPARE(kinds.folders, QStringList({"subs", "Subs"}));
+        QVERIFY(kinds.subtitles.contains("srt"));
+        QVERIFY(kinds.audio.contains("mka"));
+    }
+
+    void theRealSubtitleBesideAFakeOneIsShown()
+    {
+        QTemporaryDir dir;
+        const QString film = write(dir, "a.wav", silence());
+        const QString real = write(dir, "a.en.srt", "1\n00:00:00,000 --> 00:00:01,000\nHello\n");
+        mpv_handle *mpv = silentMpv();
+        const auto end = qScopeGuard([mpv]() { mpv_terminate_destroy(mpv); });
+        mpv_set_property_string(mpv, "pause", "yes");
+        MpvNode::load(mpv, film, 0, {true, {real}, {}});
+        QVERIFY(waitFor(mpv, MPV_EVENT_FILE_LOADED, QTcpServer()));
+        char *sid = mpv_get_property_string(mpv, "sid");
+        const QByteArray shown(sid);
+        mpv_free(sid);
+        QCOMPARE(shown, QByteArray("1"));
+    }
+
+    void aFakeSubtitleAddedToAJoinedFilmContactsNobody()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QTemporaryDir dir;
+        const QString sound = write(dir, "a.wav", silence());
+        const QString fake
+            = write(dir, "a.srt", "# mpv EDL v0\nhttp://127.0.0.1:" + QByteArray::number(server.serverPort()) + "/a.ts,0,4\n");
+
+        mpv_handle *mpv = silentMpv();
+        const auto end = qScopeGuard([mpv]() { mpv_terminate_destroy(mpv); });
+        mpv_set_property_string(mpv, "pause", "yes");
+        MpvNode::load(mpv, "edl://" + sound + ';' + sound, 0);
+        QVERIFY(waitFor(mpv, MPV_EVENT_FILE_LOADED, server));
+        MpvNode::command(mpv, {"sub-add", fake, "select"});
+        QVERIFY(waitFor(mpv, MPV_EVENT_COMMAND_REPLY, server));
+        QTest::qWait(200);
+        QVERIFY(!server.hasPendingConnections());
     }
 
     void trackNames()

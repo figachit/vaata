@@ -53,8 +53,7 @@ but read it before you share it.
 
 Downloaded films and subtitles can be made to do harm.
 
-- A film file can't send the app to a web address. Only discs, films in several parts and trailers may open other files.
+- A film can't send the app to a web address. Only discs, films in several parts and trailers may open other files.
+- Subtitle and audio files can't either: beside a disc or a film in several parts, each is checked before it is used.
 - Films are decoded by mpv and FFmpeg inside the Flatpak, without a further sandbox. A flaw there could reach whatever the
   app can.
-- **Not covered:** a fake subtitle or audio file beside a disc (a DVD or Blu-ray folder or image) can still name a web
-  address, which then sees your IP address.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/DiscInfo.h"
+
 #include <QElapsedTimer>
 #include <QQuickFramebufferObject>
 #include <QVariant>
@@ -99,6 +101,8 @@ private:
     // loadFile() before the render context exists would fail to open the VO.
     QString m_pendingPath;
     double m_pendingStart = 0;
+    int m_load = 0;
+    DiscInfo::SideKinds m_sideKinds;
 
     double m_position = 0;
     // time-pos comes with every frame; a few times a second is enough.

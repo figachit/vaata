@@ -185,16 +185,53 @@ bool videoDropped(const QVariantList &tracks)
     return video;
 }
 
-void load(mpv_handle *mpv, const QString &url, double start)
+namespace {
+void set(mpv_handle *mpv, const char *name, const QVariant &value)
 {
-    const auto set = [mpv](const char *name, const QVariant &value) {
-        Builder b(value);
-        mpv_set_property_async(mpv, 0, name, MPV_FORMAT_NODE, b.node());
-    };
-    set("start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
-    set("access-references", DiscInfo::mayOpenLinks(url));
-    Builder b(QVariantList{"loadfile", url, "replace"});
+    Builder b(value);
+    mpv_set_property_async(mpv, 0, name, MPV_FORMAT_NODE, b.node());
+}
+
+bool fromTheWeb(const QString &url)
+{
+    return url.startsWith(QLatin1String("http://")) || url.startsWith(QLatin1String("https://"));
+}
+} // namespace
+
+void load(mpv_handle *mpv, const QString &url, double start, const DiscInfo::SideFiles &beside)
+{
+    set(mpv, "start", start > 1 ? QStringLiteral("%1").arg(start, 0, 'f', 2) : QStringLiteral("none"));
+    set(mpv, "access-references", DiscInfo::mayOpenLinks(url));
+    if (!fromTheWeb(url)) { // a trailer brings its own
+        // Found by mpv itself they keep their language, so only step in for a fake one.
+        for (const char *search : {"sub-auto", "audio-file-auto"})
+            set(mpv, search, beside.refused ? QStringLiteral("no") : QStringLiteral("fuzzy"));
+        set(mpv, "sub-files", beside.refused ? beside.subtitles : QStringList());
+        set(mpv, "audio-files", beside.refused ? beside.audio : QStringList());
+    }
+    command(mpv, {"loadfile", url, "replace"});
+}
+
+void command(mpv_handle *mpv, const QVariantList &args)
+{
+    // The film itself is open by now.
+    if (args.value(0) == QLatin1String("sub-add") && !fromTheWeb(args.value(1).toString()))
+        set(mpv, "access-references", false);
+    Builder b(args);
     mpv_command_node_async(mpv, 0, b.node());
+}
+
+DiscInfo::SideKinds sideKinds(mpv_handle *mpv)
+{
+    const auto list = [mpv](const char *name) {
+        mpv_node node;
+        if (mpv_get_property(mpv, name, MPV_FORMAT_NODE, &node) < 0)
+            return QStringList();
+        const QStringList out = toVariant(&node).toStringList();
+        mpv_free_node_contents(&node);
+        return out;
+    };
+    return {list("sub-file-paths"), list("sub-auto-exts"), list("audio-file-auto-exts")};
 }
 
 } // namespace MpvNode

@@ -19,6 +19,46 @@ class TstDiscInfo : public QObject {
     }
 
 private slots:
+    void fakeFilesBesideADiscAreFound()
+    {
+        QTemporaryDir dir;
+        const QDir d(dir.path());
+        const auto file = [&d](const QString &name, const QByteArray &content) {
+            QFile f(d.filePath(name));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(content);
+        };
+        const QByteArray srt = "1\n00:00:01,000 --> 00:00:02,000\nHello\n";
+        const QByteArray list = "# mpv EDL v0\nhttp://127.0.0.1:1/a.ts,0,4\n";
+        const DiscInfo::SideKinds kinds{{"Subs"}, {"srt", "idx", "sub"}, {"mka"}};
+        const QString disc = d.filePath(QStringLiteral("Am\u00e9lie.iso"));
+        QVERIFY(d.mkpath("Subs"));
+        file(QStringLiteral("Am\u00e9lie.iso"), QByteArray(64, 0));
+        file(QStringLiteral("Am\u00e9lie.en.srt"), srt);
+        file(QStringLiteral("Subs/am\u00e9lie.de.SRT"), srt);
+        file(QStringLiteral("Am\u00e9lie.nfo"), list);
+        file("Other.srt", list);
+        const DiscInfo::SideFiles good = DiscInfo::filesBeside(disc, kinds);
+        QVERIFY(!good.refused);
+        QCOMPARE(good.subtitles,
+                 QStringList(
+                     {d.filePath(QStringLiteral("Am\u00e9lie.en.srt")), d.filePath(QStringLiteral("Subs/am\u00e9lie.de.SRT"))}));
+
+        for (const QString &fake :
+             {QStringLiteral("Ame\u0301lie.fr.srt"), QStringLiteral("Am\u00e9lie.mka"), QStringLiteral("Subs/Am\u00e9lie.srt")}) {
+            file(fake, list);
+            const DiscInfo::SideFiles found = DiscInfo::filesBeside(disc, kinds);
+            QVERIFY2(found.refused, qPrintable(fake));
+            QCOMPARE(found.subtitles, good.subtitles);
+            QVERIFY(found.audio.isEmpty());
+            QVERIFY(QFile::remove(d.filePath(fake)));
+        }
+        QVERIFY(DiscInfo::isDisc(disc));
+        QVERIFY(DiscInfo::isDisc(dir.path()));
+        QVERIFY(!DiscInfo::isDisc(d.filePath("Other.srt")));
+        QVERIFY(!DiscInfo::isDisc("edl:///m/a.iso"));
+    }
+
     void onlyDiscsAndOurOwnListsOpenLinks()
     {
         QTemporaryDir dir;
