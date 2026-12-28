@@ -12,7 +12,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         spacing: Theme.pad(8)
-        opacity: info.featuredRow.activeFocus && info.page.onBrowseAll ? info.page.rowIn : 0
+        opacity: info.featuredRow.activeFocus && info.page.onBrowseAll ? 1 : 0
         Fade on opacity { duration: Theme.anim; easing: Easing.OutCubic }
         TitleLogo {
             width: parent.width
@@ -32,7 +32,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         spacing: Theme.pad(8)
-        opacity: info.featuredRow.activeFocus && info.page.focusedCard && info.page.infoCard ? info.page.infoIn * info.page.rowIn : 0
+        opacity: info.featuredRow.activeFocus && info.page.focusedCard && info.page.infoCard ? info.page.infoIn : 0
         Fade on opacity { enabled: !info.swapping; duration: Theme.anim; easing: Easing.OutCubic }
         transform: Translate { y: (1 - info.page.infoIn) * (Theme.reduceMotion ? 0 : Theme.px(8)) }
         readonly property var c: info.page.infoCard

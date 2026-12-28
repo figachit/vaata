@@ -205,20 +205,30 @@ FocusScope {
         if (browsing) leaveBrowse()
         if (k === (goingTo || section)) return
         goingTo = k
+        const at = function(key) { return sections.findIndex(function(s) { return s.k === key }) }
+        stepDir = at(k) > at(section) ? 1 : -1
         readyWait.stop()
         rowBack.stop()
         sectionAnim.restart()
     }
     property string goingTo: ""
     property real rowIn: 1
+    // Down in the menu moves the page up, as if the sections lay below each other.
+    property int stepDir: 1
+    property real rowStep: 0
     SequentialAnimation {
         id: sectionAnim
-        NumberAnimation { target: home; property: "rowIn"; to: 0; duration: Theme.dur.exit }
+        ParallelAnimation {
+            NumberAnimation { target: home; property: "rowIn"; to: 0; duration: Theme.dur.exit }
+            NumberAnimation { target: home; property: "rowStep"; to: Theme.reduceMotion ? 0 : -home.stepDir * Theme.px(32); duration: Theme.dur.exit; easing.type: Easing.InQuad }
+        }
         ScriptAction {
             script: {
                 home.enterSection(home.hasSection(home.goingTo) ? home.goingTo : home.sectionToShow())
                 home.goingTo = ""
                 home.loadRow()
+                home.infoCard = home.focusedCard
+                home.rowStep = Theme.reduceMotion ? 0 : home.stepDir * Theme.px(64)
                 home.refreshTabs()
                 hero.swap()
                 readyWait.ticks = 0
@@ -240,7 +250,11 @@ FocusScope {
             rowBack.start()
         }
     }
-    NumberAnimation { id: rowBack; target: home; property: "rowIn"; to: 1; duration: Theme.dur.enter }
+    ParallelAnimation {
+        id: rowBack
+        NumberAnimation { target: home; property: "rowIn"; to: 1; duration: Theme.dur.slide; easing.type: Theme.enterEasing }
+        NumberAnimation { target: home; property: "rowStep"; to: 0; duration: Theme.dur.slide; easing.type: Theme.enterEasing }
+    }
     readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
     property bool stale: false
     onOnTopChanged: if (onTop && stale) refresh()
@@ -403,9 +417,11 @@ FocusScope {
                 page: home
                 featuredRow: row
                 swapping: infoSwap.running
+                opacity: home.rowIn
+                transform: Translate { y: home.rowStep }
             }
 
-            ImmersiveRow { id: row; page: home; backdrop: hero; model: featuredKeys; opacity: home.rowIn }
+            ImmersiveRow { id: row; page: home; backdrop: hero; model: featuredKeys; opacity: home.rowIn; transform: Translate { y: home.rowStep } }
 
             EmptyState {
                 id: emptyState

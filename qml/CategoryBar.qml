@@ -79,6 +79,8 @@ FocusScope {
     Flickable {
         id: tabs
         visible: catBar.featuredRow.count > 0
+        opacity: catBar.page.rowIn
+        transform: Translate { y: catBar.page.rowStep }
         // Even, so centred it stays on whole pixels.
         width: Theme.even(Math.min(contentWidth, catBar.rightEdge - catBar.leftEdge - catBar.plusRoom + 2 * catBar.ringRoom))
         height: Theme.controlH + 2 * catBar.ringRoom
@@ -155,6 +157,8 @@ FocusScope {
     Button {
         id: plus
         visible: tabs.visible
+        opacity: tabs.opacity
+        transform: Translate { y: catBar.page.rowStep }
         anchors { left: tabs.right; leftMargin: Theme.pad(8) - catBar.ringRoom; verticalCenter: barBody.verticalCenter }
         accessibleName: qsTr("Add a tab")
         icon.name: "plus"

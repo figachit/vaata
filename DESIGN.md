@@ -327,6 +327,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
   Left.
 - **Rows of the menu look like those of Settings,** on the color of the dialogs. The section you are in has a white name
   and an icon in the accent color, not a dot. Counts are soft badges that turn solid on the focused row.
+- **A new section arrives with a short step** up or down, in the order of the menu: the title, the row and the tabs move,
+  the backdrop only fades.
 - **The menu button is an icon** at the top left. The section's name shows when it is focused or hovered.
 - **All always shows everything.** Only its order can change.
 - **The other tabs are the user's own:** filters with a name, to add, change, move and remove. Favorites, Unwatched and

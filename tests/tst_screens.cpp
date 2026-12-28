@@ -1,7 +1,9 @@
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QImage>
 #include <QJSValue>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -9,6 +11,8 @@
 #include <QQuickWindow>
 #include <QScopeGuard>
 #include <QSettings>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
@@ -508,6 +512,49 @@ private slots:
         QTRY_VERIFY(open());
         a.press(Qt::Key_F1);
         QTRY_VERIFY(a.at("Search"));
+    }
+
+    // The steps on the way to a section, and whether its title was there from the start.
+    static QList<int> stepsTo(const App &a, const char *section, bool &titled)
+    {
+        QObject *home = a.page();
+        QMetaObject::invokeMethod(home, "goSection", Q_ARG(QVariant, QString::fromLatin1(section)));
+        QList<int> out;
+        titled = true;
+        for (QElapsedTimer t; !t.isValid() || t.elapsed() < 3000; QTest::qWait(4)) {
+            if (!t.isValid())
+                t.start();
+            const int step = qRound(home->property("rowStep").toReal()), sign = (step > 0) - (step < 0);
+            if (sign != 0 && (out.isEmpty() || out.last() != sign))
+                out.append(sign);
+            const bool there = home->property("section").toString() == QLatin1String(section);
+            if (there && value(home, "infoCard").toMap().isEmpty())
+                titled = false;
+            if (there && home->property("rowIn").toReal() == 1 && step == 0)
+                return out;
+        }
+        out.append(99);
+        return out;
+    }
+    void aSectionStepsInTheOrderOfTheMenu()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        // The title must not wait for a backdrop that takes long to load.
+        const QString big = m_data->filePath("big.png");
+        QVERIFY(QImage(6000, 3400, QImage::Format_RGB32).save(big));
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec(QStringLiteral("UPDATE shows SET fanart='%1'").arg(big)));
+        QTRY_VERIFY(idOf(a.page(), "infoCard") > 0);
+        bool titled = false;
+        QCOMPARE(stepsTo(a, "shows", titled), (QList<int>{-1, 1}));
+        QVERIFY(titled);
+        QCOMPARE(stepsTo(a, "movies", titled), (QList<int>{1, -1}));
+        QVERIFY(titled);
+        a.settings.setReduceMotion(true);
+        QCOMPARE(stepsTo(a, "shows", titled), QList<int>{});
+        QVERIFY(titled);
     }
 
     void theMenuHidesHomesHints()
