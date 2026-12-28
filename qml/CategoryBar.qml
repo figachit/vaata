@@ -129,7 +129,6 @@ FocusScope {
                     selFill: catBar.page.browsing
                     pressedLook: tabMouse.pressedLook
                     implicitHeight: Theme.controlH
-                    caps: true
                     sidePadding: Theme.space(22)
                     HoldRing {
                         radius: tabPill.radius

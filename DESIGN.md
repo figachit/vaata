@@ -330,7 +330,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
   Under 90 min are there at the start and can be removed. Removing asks nothing.
 - **Favorites shows only while there are favorites**, and has no hearts.
 - **The plus after the tabs** suggests filters that find something, and ends in "Choose filters yourself".
-- **Home's tabs are bold capitals**, as they were before the menu.
+- **A tab's name shows as it is written**, not in capitals.
 - **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The plus stays, and is dim
   like the tabs until it is focused.
 - **Genre and Decade take several picks.** Genres are listed A to Z, decades newest first.

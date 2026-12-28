@@ -57,7 +57,6 @@ Pressable {
     readonly property alias labelWidth: label.width
     property Component trailing: null
     property bool atLeft: false
-    property bool caps: false
     implicitHeight: Theme.controlH
     Behavior on implicitWidth { enabled: root.revealLabel; NumberAnimation { duration: Theme.move(Theme.dur.change); easing.type: Easing.OutCubic } }
     clip: revealLabel
@@ -157,8 +156,7 @@ Pressable {
             elide: Text.ElideRight
             color: root.fgNow
             role: "body"
-            font.weight: root.caps ? Font.Bold : Font.DemiBold
-            upper: root.caps
+            font.weight: Font.DemiBold
             anchors.verticalCenter: parent.verticalCenter
         }
         Loader {
