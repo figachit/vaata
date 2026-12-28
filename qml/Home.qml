@@ -170,9 +170,9 @@ FocusScope {
         gridStale = true
     }
     function openOptions(row) {
-        if (tabs.length > 0) gridOptions.show(section, sectionName, tab, row, grid.activeFocus ? grid : tabsFocus)
+        if (tabs.length > 0) gridOptions.show(section, tab, row, grid.activeFocus ? grid : tabsFocus)
     }
-    function openAddTab() { addTabPanel.open(section, sectionName, home.Window.activeFocusItem) }
+    function openAddTab() { addTabPanel.open(section, home.Window.activeFocusItem) }
     function addTab(opts) {
         const list = settings.tabs(section)
         let n = 1
@@ -508,7 +508,7 @@ FocusScope {
             Accessible.name: text !== "" ? qsTr("Menu") + ", " + text : qsTr("Menu")
             icon.name: "menu"
             iconStroke: 2.4
-            hint: home.browsing ? "" : "VIEW"
+            hint: home.browsing || Theme.modalsOpen > 0 ? "" : "VIEW"
             hintOnDemand: true
             quiet: home.browsing
             restFill: Theme.panel(0.45)

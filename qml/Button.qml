@@ -56,7 +56,6 @@ Pressable {
     property real maxLabelWidth: Infinity
     readonly property alias labelWidth: label.width
     property Component trailing: null
-    property bool atLeft: false
     implicitHeight: Theme.controlH
     Behavior on implicitWidth { enabled: root.revealLabel; NumberAnimation { duration: Theme.move(Theme.dur.change); easing.type: Easing.OutCubic } }
     clip: revealLabel
@@ -102,9 +101,9 @@ Pressable {
     contentItem: Item {
     Row {
         id: row
-        x: root.revealLabel ? Math.round((root.implicitHeight - iconItem.size) / 2) : root.atLeft ? root.sidePadding : Math.round((parent.width - width) / 2)
+        x: root.revealLabel ? Math.round((root.implicitHeight - iconItem.size) / 2) : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
-        spacing: root.atLeft ? Theme.pad(14) : Theme.pad(8)
+        spacing: Theme.pad(8)
         ButtonGlyph {
             visible: root.hintShown
             btn: root.hint

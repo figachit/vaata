@@ -29,34 +29,6 @@ Modal {
     function choose(key) { close(); chosen(key) }
     onDismissed: close()
 
-    component Entry: Button {
-        property string count
-        property bool here: false
-        width: parent ? parent.width : 0
-        height: Theme.navRowH
-        quiet: true
-        atLeft: true
-        dimRest: !here
-        activeFocusOnTab: true
-        Accessible.role: Accessible.MenuItem
-        Accessible.name: count !== "" ? text + ", " + count : text
-        Rectangle {
-            id: dot
-            visible: parent.here
-            anchors { right: parent.right; rightMargin: Theme.pad(18); verticalCenter: parent.verticalCenter }
-            width: Theme.px(8)
-            height: width
-            radius: height / 2
-            color: Theme.accent
-        }
-        Label {
-            role: "caption"
-            anchors { right: parent.right; rightMargin: Theme.pad(18) + Theme.px(8) + Theme.pad(10); verticalCenter: parent.verticalCenter }
-            text: parent.count
-            color: parent.solid ? Theme.inkOnLight : Theme.textDim
-        }
-    }
-
     // Unseen, only measured.
     Column {
         id: names
@@ -75,23 +47,20 @@ Modal {
         Column {
             width: parent.width
             spacing: Theme.pad(4)
-            Entry {
+            MenuRow {
+                width: parent.width
                 visible: menu.sections.length > 0
                 text: qsTr("Search")
                 icon.name: "search"
+                hint: "Y"
                 onActivated: menu.choose("search")
-                ButtonGlyph {
-                    visible: !keyInjector.mouseActive
-                    anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
-                    btn: "Y"
-                    size: Theme.px(22)
-                }
             }
             Repeater {
                 id: places
                 model: menu.sections
-                Entry {
+                MenuRow {
                     required property var modelData
+                    width: parent ? parent.width : 0
                     text: modelData.t
                     icon.name: menu.icons[modelData.k]
                     count: String(modelData.n)
@@ -100,12 +69,20 @@ Modal {
                 }
             }
         }
-        Entry {
+        MenuRow {
             id: settingsRow
-            anchors.bottom: parent.bottom
+            width: parent.width
+            anchors { bottom: hints.top; bottomMargin: Theme.pad(12) }
             text: qsTr("Settings")
             icon.name: "settings"
             onActivated: menu.choose("settings")
+        }
+        HintBar {
+            id: hints
+            inDialog: true
+            visible: menu.shown
+            anchors { left: parent.left; leftMargin: Theme.pad(18); bottom: parent.bottom }
+            hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Close") }]
         }
     }
 

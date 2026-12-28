@@ -2,7 +2,6 @@ import QtQuick
 
 Modal {
     id: panel
-    property string sectionName
     property var ideas: []
     property Item returnFocus: null
     signal picked(var opts)
@@ -10,8 +9,7 @@ Modal {
     cardWidth: Theme.px(420)
     cardHeight: body.height
 
-    function open(section, name, from) {
-        sectionName = name
+    function open(section, from) {
         returnFocus = from
         ideas = library.tabIdeas(section, settings.tabs(section))
         shown = true
@@ -37,18 +35,17 @@ Modal {
             PanelList {
                 id: list
                 anchors.fill: parent
-                rows: [{ id: "section", kind: "header", label: panel.sectionName }]
-                    .concat(panel.ideas.map(function(idea, i) {
-                        return { id: "idea" + i, label: Theme.tabName(idea), value: String(idea.count), opts: idea.opts }
-                    }))
-                    .concat([{ id: "own", label: qsTr("Choose filters yourself"), chevron: true, opts: {} }])
+                rows: panel.ideas.map(function(idea, i) {
+                    return { id: "idea" + i, label: Theme.tabName(idea), value: String(idea.count), opts: idea.opts }
+                }).concat([{ id: "own", label: qsTr("Choose filters yourself"), chevron: true, opts: {} }])
                 onActivated: (row) => { panel.shown = false; panel.picked(row.opts) }
             }
         }
         HintBar {
             id: hints
+            inDialog: true
             visible: panel.shown
-            anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
+            anchors { left: parent.left; leftMargin: Theme.pad(14); bottom: parent.bottom }
             hints: [{ btn: "A", text: qsTr("Add") }, { btn: "B", text: qsTr("Close") }]
         }
     }

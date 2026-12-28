@@ -324,12 +324,15 @@ Calls the maintainer made. Don't change one without asking. A later call replace
   starts in the one used last, and each remembers its tab.
 - **A hidden menu at the left** leads to Search, the sections and Settings. There is no Home entry, and a section
   without titles is left out. View, the menu button and Left on the first title open it, but not a held Left.
+- **Rows of the menu look like those of Settings,** on the color of the dialogs. The section you are in has a white name
+  and an icon in the accent color, not a dot. Counts are soft badges that turn solid on the focused row.
 - **The menu button is an icon** at the top left. The section's name shows when it is focused or hovered.
 - **All always shows everything.** Only its order can change.
 - **The other tabs are the user's own:** filters with a name, to add, change, move and remove. Favorites, Unwatched and
   Under 90 min are there at the start and can be removed. Removing asks nothing.
 - **Favorites shows only while there are favorites**, and has no hearts.
 - **The plus after the tabs** suggests filters that find something, and ends in "Choose filters yourself".
+- **Edit tab, Sort and Add a tab** don't name the section: you open them inside it.
 - **A tab's name shows as it is written**, not in capitals.
 - **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The plus stays, and is dim
   like the tabs until it is focused.
@@ -352,6 +355,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 ### Focus and controls
 
 - **The D-pad finds controls by position**, not wired one by one.
+- **In a panel or page with a title, the text of the rows lines up with the title.** The fill of a row reaches past it.
 - **Button focus is color only**, no growing. **Row focus is a fill**, not a ring or a white bar.
 - **One Button, three tones** (neutral, accent, danger), filled or quiet. Checked is a tint of the tone. Watched and
   Favorite show "on" with the icon alone.
@@ -399,6 +403,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **For keys always, for the mouse only over an item with a hold action**, and after the pointer rests. Right-click is
   Back.
 - **White labels**, light keys with dark text, "Hold" a notch softer.
+- **An open dialog or menu hides the hints of the page behind it** and shows only its own. The menu shows the key of
+  Search only with them.
 - **The hint bar keeps its height** when hidden, so pages never move.
 
 ### Keyboard and text fields

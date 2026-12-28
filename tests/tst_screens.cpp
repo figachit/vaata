@@ -510,6 +510,32 @@ private slots:
         QTRY_VERIFY(a.at("Search"));
     }
 
+    void theMenuHidesHomesHints()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        a.press(Qt::Key_Down, 2);
+        QTRY_VERIFY(a.page()->property("browsing").toBool());
+        const QObject *menu = a.find("SideMenu"), *own = a.find("HintBar", menu), *hints = nullptr;
+        const QList<QObject *> all = a.page()->findChildren<QObject *>();
+        for (const QObject *o : all)
+            if (value(o, "inDialog") == QVariant(false))
+                hints = o;
+        const QObject *tabs = a.find("CategoryBar", a.page());
+        QVERIFY(own && hints && tabs);
+        a.window->setProperty("hintsShown", true);
+        QVERIFY(hints->property("shown").toBool());
+        QVERIFY(tabs->property("glyphsShown").toBool());
+        a.press(Qt::Key_F3);
+        QTRY_VERIFY(menu->property("shown").toBool());
+        QVERIFY(own->property("shown").toBool());
+        QVERIFY(!hints->property("shown").toBool());
+        QVERIFY(!tabs->property("glyphsShown").toBool());
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(hints->property("shown").toBool());
+    }
+
     void aHeldLeftStopsAtTheFirstTitle()
     {
         addMedia();

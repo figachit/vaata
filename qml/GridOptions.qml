@@ -6,7 +6,6 @@ Modal {
     cardWidth: Theme.px(420)
     cardHeight: pages.height
     property string place
-    property string sectionName
     property var tab: ({ id: "all" })
     // The ids in the row, without All: what Position counts.
     property var order: []
@@ -30,9 +29,8 @@ Modal {
     readonly property var pickedDecades: opts.decades || []
     readonly property int under: opts.under || 0
 
-    function show(where, whereName, id, row, from) {
+    function show(where, id, row, from) {
         place = where
-        sectionName = whereName
         tab = settings.tabs(where).find(function(t) { return t.id === id })
         facets = library.gridFacets(where)
         returnFocus = from || null
@@ -121,12 +119,11 @@ Modal {
         { id: "decade", label: qsTr("Decade"), chevron: panel.decades.length > 0, value: function() { return panel.decadeText() } },
         { id: "under", label: qsTr("Length"), adjustable: true, value: function() { return panel.under > 0 ? Theme.underName(panel.under) : qsTr("Any") } },
     ].filter(function(r) { return r.id !== "under" || panel.place !== "shows" })
-    readonly property var rootRows: [{ id: "section", kind: "header", label: panel.sectionName }]
-        .concat(isAll ? sortRows.concat([{ id: "add", label: qsTr("Add a tab"), detail: qsTr("All shows everything. A tab can have filters.") }])
-                      : filterRows.concat(sortRows, [
+    readonly property var rootRows: isAll ? sortRows.concat([{ id: "add", label: qsTr("Add a tab"), detail: qsTr("All shows everything. A tab can have filters.") }])
+        : filterRows.concat(sortRows, [
             { id: "place", label: qsTr("Position"), adjustable: true,
               value: function() { return qsTr("%1 of %2").arg(panel.order.indexOf(panel.tab.id) + 1).arg(panel.order.length) } },
-            { id: "remove", label: qsTr("Remove tab") }]))
+            { id: "remove", label: qsTr("Remove tab") }])
     // A pick stays listed when its last title is gone, so it can be taken back.
     function withPicked(listed, picked) { return listed.concat(picked.filter(function(p) { return listed.indexOf(p) < 0 })) }
     readonly property var genres: withPicked(facets.genres.map(function(g) { return g.name }), pickedGenres)
@@ -207,8 +204,9 @@ Modal {
 
         HintBar {
             id: boxHints
+            inDialog: true
             visible: panel.shown
-            anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
+            anchors { left: parent.left; leftMargin: Theme.pad(14); bottom: parent.bottom }
             hints: pages.page === "root" ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
                                          : [{ btn: "A", text: qsTr("Pick") }, { btn: "B", text: qsTr("Back") }]
         }

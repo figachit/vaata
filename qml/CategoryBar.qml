@@ -57,7 +57,7 @@ FocusScope {
         Keys.onLeftPressed: if (catBar.page.tabIndex > 0) catBar.page.stepTab(-1); else catBar.page.menuBtn.forceActiveFocus()
         Keys.onRightPressed: if (catBar.page.tabIndex < catBar.page.tabs.length - 1) catBar.page.stepTab(1); else plus.forceActiveFocus()
     }
-    readonly property bool glyphsShown: page.browsing && app.hintsShown && !keyInjector.mouseActive
+    readonly property bool glyphsShown: page.browsing && app.hintsShown && Theme.modalsOpen === 0 && !keyInjector.mouseActive
     // The shoulder buttons keep their room, or the row would jump when their hints show.
     readonly property real leftEdge: page.menuBox.x + page.menuRoom + leftGlyph.width + 2 * Theme.pad(8)
     readonly property real rightEdge: width - Theme.gutter - rightGlyph.width - Theme.pad(8)

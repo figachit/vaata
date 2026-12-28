@@ -68,7 +68,7 @@ SidePanel {
     HintBar {
         id: hint
         visible: shown
-        anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: Theme.pad(14); bottom: parent.bottom }
         hints: panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Back") }]
                                      : [{ btn: "A", text: qsTr("Choose") }, { btn: "B", text: qsTr("Close") }]
     }

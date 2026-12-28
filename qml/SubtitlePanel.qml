@@ -211,7 +211,7 @@ SidePanel {
         Column {
             id: keyCard
             visible: panel.onlineKind === "nokey"
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8); rightMargin: Theme.gap(8) }
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
             spacing: Theme.gap(14)
             Label {
                 role: "body"
@@ -276,7 +276,7 @@ SidePanel {
             id: statusText
             role: "body"
             visible: panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8) }
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
             text: opensubs.busy ? qsTr("Searching…") : panel.onlineStatus
             color: Theme.textDim
             wrapMode: Text.Wrap
@@ -303,7 +303,7 @@ SidePanel {
     HintBar {
         id: hint
         visible: shown
-        anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: Theme.pad(14); bottom: parent.bottom }
         hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
              : panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Back") }]
              : panel.page === "online" && panel.onlineRows.length > 0 ? [{ btn: "A", text: qsTr("Download") }, { btn: "B", text: qsTr("Back") }]

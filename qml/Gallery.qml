@@ -75,8 +75,16 @@ FocusScope {
                 Tile { label: qsTr("IconButton"); IconButton { text: qsTr("Settings"); icon.name: "settings"; focusPolicy: Qt.NoFocus } }
                 Tile { label: qsTr("IconButton, focus"); IconButton { text: qsTr("Settings"); icon.name: "settings"; previewState: "focus"; focusPolicy: Qt.NoFocus } }
                 Tile { label: qsTr("IconButton, disabled"); IconButton { text: qsTr("Settings"); icon.name: "settings"; previewState: "disabled"; focusPolicy: Qt.NoFocus } }
-                Tile { label: qsTr("Menu entry"); Button { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; quiet: true; atLeft: true; focusPolicy: Qt.NoFocus } }
-                Tile { label: qsTr("Menu entry, focus"); Button { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; quiet: true; atLeft: true; previewState: "focus"; focusPolicy: Qt.NoFocus } }
+                Repeater {
+                    model: ["rest", "hover", "clickFocus", "focus", "pressed"]
+                    Tile {
+                        id: menuTile
+                        required property string modelData
+                        label: qsTr("Menu row") + ", " + modelData
+                        MenuRow { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; count: "75"; previewState: menuTile.modelData; focusPolicy: Qt.NoFocus }
+                    }
+                }
+                Tile { label: qsTr("Menu row, current"); MenuRow { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; count: "75"; here: true; focusPolicy: Qt.NoFocus } }
                 Tile {
                     label: qsTr("Tip (focus)")
                     Item {

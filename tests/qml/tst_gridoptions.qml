@@ -34,7 +34,7 @@ TestCase {
     function start(opts, section) {
         settings.setTabs(section || "movies", [{ id: "all" }, { id: "t1", opts: { show: "watched" } }, { id: "t2", opts: opts }, { id: "t3", opts: { under: 60 } }])
         dlg.order = ["t1", "t2", "t3"]
-        dlg.show(section || "movies", "Movies", "t2", "", opener)
+        dlg.show(section || "movies", "t2", "", opener)
     }
     function saved() { return settings.tabs("movies").find(t => t.id === "t2").opts }
     function toRow(id) {
@@ -169,8 +169,8 @@ TestCase {
     }
 
     function test_allOnlyHasAnOrder() {
-        dlg.show("movies", "Movies", "all", "show", opener)
-        compare(dlg.rootRows.map(r => r.id), ["section", "sort", "reverse", "add"])
+        dlg.show("movies", "all", "show", opener)
+        compare(dlg.rootRows.map(r => r.id), ["sort", "reverse", "add"])
         keyClick(Qt.Key_Right)
         compare(settings.tabs("movies")[0].opts.sort, "year")
         toRow("add")
@@ -184,7 +184,7 @@ TestCase {
     }
 
     function test_xOpensOnShow() {
-        dlg.show("movies", "Movies", "t2", "show", opener)
+        dlg.show("movies", "t2", "show", opener)
         keyClick(Qt.Key_Return)
         compare(saved().show, "unwatched")
     }

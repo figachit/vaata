@@ -57,6 +57,8 @@ Label 1.0 Label.qml
 Checkbox 1.0 Checkbox.qml
 Menu 1.0 Menu.qml
 GridOptions 1.0 GridOptions.qml
+MenuRow 1.0 MenuRow.qml
+SideMenu 1.0 SideMenu.qml
 SidePanel 1.0 SidePanel.qml
 PanelPage 1.0 PanelPage.qml
 PanelList 1.0 PanelList.qml

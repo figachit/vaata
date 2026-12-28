@@ -799,6 +799,7 @@ LibraryPage {
                 }
             }
             HintBar {
+                inDialog: true
                 hints: editor.mode === "phone" ? [{ btn: "B", text: qsTr("Type it instead") }]
                      : editor.mode === "got" ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Close") }]
                      : [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word") }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) })

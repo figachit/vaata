@@ -7,6 +7,8 @@ FocusScope {
     property bool inline: false
     property string title
     property real bodyHeight: -1
+    // A row reaches pad(14) past its text.
+    readonly property int textEdge: Theme.gap(28)
     signal dismissRequested()
     default property alias content: body.data
 
@@ -88,7 +90,7 @@ FocusScope {
     function focusCrumb() { if (depth > 0) crumbFocus.forceActiveFocus() }
     Item {
         id: heading
-        anchors { left: parent.left; leftMargin: Theme.gap(28); top: parent.top; topMargin: Theme.gap(28) }
+        anchors { left: parent.left; leftMargin: root.textEdge; top: parent.top; topMargin: Theme.gap(28) }
         height: rootText.implicitHeight
         readonly property bool deep: root.depth > 0
         property real t: deep ? 1 : 0
@@ -147,9 +149,9 @@ FocusScope {
         clip: true
         Item {
             id: body
-            x: Theme.gap(20)
+            x: root.textEdge - Theme.pad(14)
             y: heading.y + heading.height + Theme.gap(16)
-            width: parent.width - 2 * Theme.gap(20)
+            width: parent.width - 2 * x
             height: parent.height - y - Theme.gap(20)
         }
     }
