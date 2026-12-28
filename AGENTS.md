@@ -48,8 +48,8 @@ By hand, only local (they need `kwin_wayland` and ffmpeg):
 - `scripts/layout-audit.py`: text that is cut, squeezed or overlapping, at every interface size. After changing a
   screen.
 - `scripts/bench.py`: the busiest moments with 1000 titles. `--save` on `next` first, then run it on the change.
-- `scripts/soak.py`: 20 minutes of use, fails when memory keeps growing. After a change to caches, pictures, the player
-  or how pages are made and dropped.
+- `scripts/soak.py`: 20 minutes of use, fails when memory (also graphics memory) keeps growing, and shows which kind
+  grew. After a change to caches, pictures, the player or how pages are made and dropped.
 
 ## Branches (strict)
 
