@@ -74,6 +74,64 @@ TestCase {
         compare(q.video.commands, ["sub-add /m/1.en.srt select"])
     }
 
+    function test_mediaControlsShowWhatPlays() {
+        answer(1, { cover: "file:///c.jpg" })
+        const p = play(open(1), 400)
+        compare(mediaControls.now, { id: 1, title: "S1 E1 · Two", from: "Dark", cover: "file:///c.jpg", next: true, previous: true,
+                                     duration: 1000, paused: false, speed: 1, volume: 1 })
+        compare(mediaControls.position, 400)
+        p.video.paused = true
+        app.muted = true
+        compare([mediaControls.now.paused, mediaControls.now.volume], [true, 0])
+        p.playNext()
+        compare(mediaControls.now.id, 2)
+        ignoreWarning(/Playback failed/)
+        p.video.endFile("error: x")
+        compare(mediaControls.now, {})
+    }
+    function test_mediaControlsPlay() {
+        const p = play(open(1), 400)
+        p.hideOsd()
+        mediaControls.asked("playPause", 0)
+        verify(p.video.paused)
+        mediaControls.asked("play", 0)
+        mediaControls.asked("play", 0)
+        verify(!p.video.paused)
+        mediaControls.asked("pause", 0)
+        verify(p.video.paused)
+        mediaControls.asked("seek", -30)
+        compare(p.video.position, 370)
+        mediaControls.asked("position", 100)
+        mediaControls.asked("seek", 5)
+        compare(p.video.position, 105)
+        mediaControls.asked("volume", 0.62)
+        compare(app.volume, 62)
+        mediaControls.asked("previous", 0)
+        compare(p.video.position, 0)
+        mediaControls.asked("seek", 5)
+        compare(p.video.position, 5)
+        mediaControls.asked("next", 0)
+        compare(p.itemId, 2)
+        mediaControls.asked("stop", 0)
+        compare(app.backs, 1)
+        compare(mediaControls.now, {})
+    }
+    // Paused by leaving the window, it plays on when that comes back, unless a button outside the app said otherwise.
+    function test_mediaControlsPauseStays() {
+        const p = play(open(1), 400)
+        p.pausedAway = true
+        mediaControls.asked("seek", 10)
+        verify(p.pausedAway)
+        mediaControls.asked("pause", 0)
+        verify(!p.pausedAway)
+    }
+    function test_mediaControlsCountAsSomebodyThere() {
+        const p = play(open(1), 400)
+        p.unattended = 2
+        mediaControls.asked("volume", 0.5)
+        compare(p.unattended, 0)
+    }
+
     function test_leavingSavesOnce() {
         const p = play(open(1), 400)
         p.video.setProp("sid", 2)

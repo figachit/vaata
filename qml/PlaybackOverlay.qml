@@ -13,6 +13,12 @@ FocusScope {
     readonly property bool leaving: QQC.StackView.status === QQC.StackView.Deactivating
     onLeavingChanged: if (leaving) osdTimer.stop()
     onAwakeChanged: if (app.playbackOwner === overlay) inhibitor.active = awake
+    // For the controls outside the app: id, title, from, cover, next, previous. Null hides them.
+    property var media: null
+    readonly property var nowPlaying: media && video ? Object.assign({ duration: video.duration, paused: video.paused, speed: video.speed,
+                                                                       volume: app.muted ? 0 : app.volume / 100 }, media) : ({})
+    onNowPlayingChanged: if (app.playbackOwner === overlay) mediaControls.now = nowPlaying
+    signal mediaAsked(string action, real value)
     readonly property bool volumeShown: volumeFlash.running
     signal videoClicked()
     signal videoDoubleClicked()
@@ -43,8 +49,8 @@ FocusScope {
         overlay.forceActiveFocus()
     }
     function restartOsdTimer() { osdTimer.restart() }
-    function setVolume(v) {
-        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / 5) * 5))
+    function setVolume(v, step = 5) {
+        app.volume = Math.max(0, Math.min(Theme.maxVolume, Math.round(v / step) * step))
         app.muted = false
         video.setProp("volume", app.volume)
         video.setProp("mute", false)
@@ -63,6 +69,28 @@ FocusScope {
     }
     Timer { id: volumeFlash; interval: 1500 }
 
+    Connections {
+        target: overlay.video
+        enabled: app.playbackOwner === overlay
+        function onPositionChanged() { mediaControls.position = overlay.video.position }
+    }
+    Connections {
+        target: mediaControls
+        enabled: app.playbackOwner === overlay && !overlay.leaving
+        function onAsked(action, value) {
+            overlay.mediaAsked(action, value)
+            switch (action) {
+            case "play": overlay.video.paused = false; break
+            case "pause": overlay.video.paused = true; break
+            case "playPause": overlay.video.togglePause(); break
+            case "position": overlay.video.seek(value, true); break
+            case "volume": overlay.setVolume(value * 100, 1); return
+            case "stop": return
+            }
+            overlay.showOsd()
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
@@ -80,6 +108,7 @@ FocusScope {
         video.setProp("mute", app.muted)
         app.playbackOwner = overlay
         inhibitor.active = awake
+        mediaControls.now = nowPlaying
         library.playing = true
     }
     // The next page may be up already (B, then Play within the fade).
@@ -88,6 +117,7 @@ FocusScope {
         app.playbackOwner = null
         sounds.suppressed = false   // a Binding going away doesn't put the old value back
         inhibitor.active = false
+        mediaControls.now = ({})
         library.playing = false
     }
 }

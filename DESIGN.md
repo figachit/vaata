@@ -305,6 +305,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
   answer.
 - **The TV turning off pauses the video**, and it stays paused.
 - **The back arrow stays** for touch and mouse.
+- **Media keys, the desktop's panel and KDE Connect** control a film or trailer. Vaata is there only while one plays, so
+  the keys go to a music player the rest of the time.
 
 ### Trailers
 

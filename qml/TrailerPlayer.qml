@@ -7,6 +7,11 @@ PlaybackOverlay {
     controls: osd
     osdAllowed: started && panel === ""
     awake: !mpv.paused && error === ""
+    media: started && error === "" && !exiting ? { id: "trailer", title: title, from: qsTr("Trailer") } : null
+    onMediaAsked: (action, value) => {
+        if (action === "seek") mpv.seek(value)
+        else if (action === "stop") leave()
+    }
     onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
     Binding { target: sounds; property: "suppressed"; value: true }
     property string trailerKey

@@ -8,6 +8,19 @@ PlaybackOverlay {
     osdAllowed: panel === ""
     awake: !mpv.paused && failure === "" && !finished
     keepOsd: nextCard.hasFocus
+    media: exiting || failure !== "" || finished ? null
+         : { id: itemId, title: osd.title, from: info.kind === "episode" ? info.title || "" : "", cover: info.cover || "", next: hasNext, previous: true }
+    onMediaAsked: (action, value) => {
+        unattended = 0
+        switch (action) {
+        case "play": case "pause": case "playPause": pausedAway = false; break
+        case "seek": jump(value); break
+        case "position": jumpAt = 0; break
+        case "next": playNext(); break
+        case "previous": toStart(); break
+        case "stop": exit(); break
+        }
+    }
     onScrubCancelled: cancelScrub()
     onVideoClicked: {
         if (player.panel === "subs") subPanel.close()
@@ -241,6 +254,10 @@ PlaybackOverlay {
         jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, base + sec))
         jumpAt = now
         mpv.seek(jumpTarget, true)
+    }
+    function toStart() {
+        jumpAt = 0
+        mpv.seek(0, true)
     }
     function showBar() { showOsd(osd.activeFocus ? undefined : "bar") }
     function seekBy(sec) {
@@ -647,7 +664,7 @@ ShowEndCard {
         on([Qt.Key_F1, Qt.Key_S], function() { player.openPanel("subs") })
         on([Qt.Key_F2, Qt.Key_A], function() { player.openPanel("audio") })
         on([Qt.Key_MediaNext], function() { player.playNext() })
-        on([Qt.Key_MediaPrevious], function() { mpv.seek(0, true); player.showOsd("bar") })
+        on([Qt.Key_MediaPrevious], function() { toStart(); player.showOsd("bar") })
         on([Qt.Key_MediaStop], function() { player.exit() })
         on([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace], function() {
             if (osd.shown) player.hideOsd()

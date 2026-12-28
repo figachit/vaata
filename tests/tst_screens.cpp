@@ -19,6 +19,7 @@
 #include "ArtImageProvider.h"
 #include "FakeTmdb.h"
 #include "LibraryHelpers.h"
+#include "MediaControls.h"
 #include "core/AppSettings.h"
 #include "core/Backup.h"
 #include "core/DisplayInfo.h"
@@ -129,6 +130,7 @@ public:
         };
         for (const auto &[name, object] : objects)
             c->setContextProperty(QLatin1String(name), object);
+        c->setContextProperty("mediaControls", &mediaControls);
         c->setContextProperty("appName", "Vaata");
         c->setContextProperty("appVersion", "1.0");
         c->setContextProperty("gamingMode", gaming);
@@ -214,6 +216,7 @@ public:
     About about;
     SoundsStub sounds;
     InhibitorStub inhibitor;
+    MediaControls mediaControls{QDBusConnection(QStringLiteral("none"))};
     GamepadStub gamepad;
     UpdatesStub updates;
     QQmlApplicationEngine engine;
@@ -280,6 +283,7 @@ private slots:
         QObject *mpv = a.find("MpvItem");
         QCOMPARE(mpv->property("loads").toStringList(), QStringList{m_media->filePath("Heat (1995).mkv") + " 0"});
         QVERIFY(a.inhibitor.property("active").toBool());
+        QCOMPARE(a.mediaControls.now().value("title").toString(), QStringLiteral("Heat"));
         mpv->setProperty("duration", 1000);
         QMetaObject::invokeMethod(mpv, "fileLoaded");
         mpv->setProperty("position", 400);
@@ -289,6 +293,7 @@ private slots:
         a.press(Qt::Key_Escape);
         QTRY_VERIFY(a.at("Details"));
         QTRY_VERIFY(!a.inhibitor.property("active").toBool());
+        QVERIFY(a.mediaControls.now().isEmpty());
         QCOMPARE(a.library.playInfo(heat).value("position").toDouble(), 400.0);
         QTRY_COMPARE(a.focusText(), QStringLiteral("Resume 6:40"));
     }

@@ -354,6 +354,31 @@ private:
     bool m_active = false;
 };
 
+class TrailersStub : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void resolve(const QString &) { }
+    Q_INVOKABLE void cancel() { }
+signals:
+    void resolved(const QString &key, const QString &video, const QString &audio, const QString &userAgent, const QString &error);
+    void detailsResolved(const QString &key, const QVariantList &captions, const QVariantList &sizes, int height);
+};
+
+class MediaControlsStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap now MEMBER m_now)
+    Q_PROPERTY(double position MEMBER m_position)
+public:
+    using QObject::QObject;
+signals:
+    void asked(const QString &action, double value);
+
+private:
+    QVariantMap m_now;
+    double m_position = 0;
+};
+
 class SubtitleServiceStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool configured MEMBER m_configured NOTIFY changed)
@@ -529,6 +554,8 @@ public slots:
         engine->rootContext()->setContextProperty(QStringLiteral("gamepad"), new GamepadStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("cec"), new CecStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("inhibitor"), new InhibitorStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("mediaControls"), new MediaControlsStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("trailers"), new TrailersStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("opensubs"), new SubtitleServiceStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("keySender"), new KeySenderStub(engine));
     }
