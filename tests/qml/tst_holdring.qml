@@ -44,6 +44,26 @@ TestCase {
         verify(!r.visible)
     }
 
+    // The focus ring in red, so any of it that shows is counted.
+    Component { id: bothComp; Rectangle { width: 140; height: 140; color: "black"; property alias ring: r
+            Item { x: 20; y: 20; width: 100; height: 100
+                FocusRing { border.color: "#FF0000" }
+                HoldRing { id: r } } } }
+    function test_itCoversTheFocusRing_data() { return [{ tag: "Deck", scale: 1 }, { tag: "TV", scale: 1.5 }, { tag: "largest", scale: 2 }] }
+    function test_itCoversTheFocusRing(d) {
+        const was = Theme.scale
+        Theme.scale = d.scale
+        const host = createTemporaryObject(bothComp, tc)
+        host.ring.progress = 1
+        const img = grabImage(host)
+        Theme.scale = was
+        let left = 0
+        for (let i = 0; i < 140; ++i)
+            for (const at of [[i, 70], [70, i]])
+                if (img.red(at[0], at[1]) > 90 && img.green(at[0], at[1]) < 60) ++left
+        compare(left, 0, "pixels of the focus ring still show")
+    }
+
     function test_delayIsLessThanTheHold() {
         verify(Theme.mouseRingDelay < Theme.holdTime)
     }

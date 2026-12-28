@@ -219,7 +219,7 @@ Motion explains what happened. It never makes you wait. No parallax, no staggere
 - Animate only opacity, scale and position. Blur stays in the glass bars.
 - **Reduce motion** stops what travels (`Theme.move()`). Fades, the hold ring and the loading pulse stay.
 - **Home's backdrop** changes once the focus rests, so holding the D-pad doesn't fade through every title.
-- **Hold:** a ring is drawn round the item until its menu opens.
+- **Hold:** a ring is drawn round the item until its menu opens. It covers the focus ring fully.
 - **Loading:** the title's logo breathes mid-screen, after 0.6 s while a file opens and 1 s during playback. Short
   stalls show nothing.
 
