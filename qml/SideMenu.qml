@@ -17,9 +17,9 @@ Modal {
     function open(from) {
         returnFocus = from
         shown = true
-        for (let i = 0; i < places.count; ++i)
-            if (menu.sections[i].k === current) { places.itemAt(i).forceActiveFocus(); return }
-        settingsRow.forceActiveFocus()
+        const at = Theme.categories.findIndex(function(c) { return c.k === current })
+        const here = sections.some(function(s) { return s.k === current }) ? places.itemAt(at) : settingsRow
+        here.forceActiveFocus()
     }
     function close() {
         if (!shown) return
@@ -28,6 +28,11 @@ Modal {
     }
     function choose(key) { close(); chosen(key) }
     onDismissed: close()
+    // The row in focus may have gone with its last title.
+    onSectionsChanged: Qt.callLater(keepFocus)
+    function keepFocus() {
+        if (shown && rows.focused && !rows.focused.visible) settingsRow.forceActiveFocus()
+    }
 
     // Unseen, only measured.
     Column {
@@ -44,6 +49,7 @@ Modal {
         anchors { fill: parent; leftMargin: Math.max(Theme.pad(14), Theme.safeX - Theme.pad(18)); rightMargin: Theme.pad(14)
                   topMargin: Theme.edgeTop - Theme.pad(4) }
         restore: false
+        readonly property Item focused: Window.activeFocusItem
         Column {
             width: parent.width
             spacing: Theme.pad(4)
@@ -57,13 +63,16 @@ Modal {
             }
             Repeater {
                 id: places
-                model: menu.sections
+                // Not the sections: a scan changes their numbers, and new rows would lose the focus.
+                model: Theme.categories
                 MenuRow {
                     required property var modelData
+                    readonly property var place: menu.sections.find(function(s) { return s.k === modelData.k })
+                    visible: place !== undefined
                     width: parent ? parent.width : 0
                     text: modelData.t
                     icon.name: menu.icons[modelData.k]
-                    count: String(modelData.n)
+                    count: place ? String(place.n) : ""
                     here: modelData.k === menu.current
                     onActivated: menu.choose(modelData.k)
                 }

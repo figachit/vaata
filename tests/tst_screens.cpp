@@ -668,6 +668,63 @@ private slots:
         QVERIFY(titled);
     }
 
+    void aPressOnTheWayGoesToTheNewSection_data()
+    {
+        QTest::addColumn<int>("wait");
+        for (const int wait : {0, 40, 80, 200})
+            QTest::addRow("%d ms", wait) << wait;
+    }
+    void aPressOnTheWayGoesToTheNewSection()
+    {
+        QFETCH(int, wait);
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page();
+        const auto go = [&a](Qt::Key way, const QString &name) {
+            a.press(Qt::Key_F3);
+            a.press(way);
+            QTRY_COMPARE(a.focusText(), name);
+            a.press(Qt::Key_Return);
+        };
+        // Once there and back: a change in the library would load the covers by itself.
+        go(Qt::Key_Down, QStringLiteral("Series"));
+        QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        QTRY_COMPARE(home->property("section").toString(), QStringLiteral("shows"));
+        QTest::qWait(1500);
+        go(Qt::Key_Up, QStringLiteral("Movies"));
+        QTest::qWait(wait);
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(home->property("browsing").toBool());
+        QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        QCOMPARE(home->property("section").toString(), QStringLiteral("movies"));
+        QCOMPARE(home->property("gridTab").toString(), QStringLiteral("movies/all"));
+    }
+
+    void theMenuKeepsItsFocusWhenTheLibraryChanges()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page(), *menu = a.find("SideMenu");
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        const auto total = [home]() { return home->property("sectionTotal").toInt(); };
+        const int before = total(), film = idOf(home, "focusedCard");
+        a.press(Qt::Key_F3);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Movies"));
+        a.library.setHidden(QStringLiteral("movie"), film, true);
+        QTRY_COMPARE(total(), before - 1);
+        QCOMPARE(a.focusText(), QStringLiteral("Movies"));
+        a.press(Qt::Key_Down);
+        QCOMPARE(a.focusText(), QStringLiteral("Series"));
+
+        const QVariantList shows = a.library.browse(QStringLiteral("shows"), QStringLiteral("title"));
+        for (const QVariant &v : shows)
+            a.library.setHidden(QStringLiteral("show"), v.toMap().value("id").toInt(), true);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Settings"));
+        QVERIFY(menu->property("shown").toBool());
+    }
+
     void theMenuHidesHomesHints()
     {
         addMedia();

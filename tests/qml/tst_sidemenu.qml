@@ -47,7 +47,7 @@ TestCase {
         tryVerify(function() { return glyphs().length === 0 })
     }
     function test_showingTheHintsMovesNothing() {
-        const rows = () => all(menu.card, i => i.here !== undefined).map(r => r.mapToItem(menu.card, 0, 0).y)
+        const rows = () => all(menu.card, i => i.here !== undefined && i.visible).map(r => r.mapToItem(menu.card, 0, 0).y)
         const before = rows()
         compare(before.length, 4)
         app.hintsShown = true

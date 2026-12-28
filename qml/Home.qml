@@ -183,7 +183,7 @@ FocusScope {
     function openOptions(row) {
         if (tabs.length > 0) gridOptions.show(section, tab, row, grid.activeFocus ? grid : tabsFocus)
     }
-    function openAddTab() { addTabPanel.open(section, home.Window.activeFocusItem) }
+    function openAddTab() { arriveNow(); addTabPanel.open(section, home.Window.activeFocusItem) }
     function addTab(opts) {
         const list = settings.tabs(section)
         let n = 1
@@ -222,6 +222,24 @@ FocusScope {
         rowBack.stop()
         sectionAnim.restart()
     }
+    function arrive() {
+        enterSection(hasSection(goingTo) ? goingTo : sectionToShow())
+        goingTo = ""
+        loadRow()
+        infoCard = focusedCard
+        rowStep = Theme.reduceMotion ? 0 : stepDir * Theme.px(64)
+        refreshTabs()
+        hero.swap()
+        readyWait.ticks = 0
+        readyWait.start()
+    }
+    // What is pressed on the way to a section is meant for that one.
+    function arriveNow() {
+        if (goingTo === "") return false
+        sectionAnim.stop()
+        arrive()
+        return true
+    }
     property string goingTo: ""
     property real rowIn: 1
     // Down in the menu moves the page up, as if the sections lay below each other.
@@ -233,19 +251,7 @@ FocusScope {
             NumberAnimation { target: home; property: "rowIn"; to: 0; duration: Theme.dur.exit }
             NumberAnimation { target: home; property: "rowStep"; to: Theme.reduceMotion ? 0 : -home.stepDir * Theme.px(32); duration: Theme.dur.exit; easing.type: Easing.InQuad }
         }
-        ScriptAction {
-            script: {
-                home.enterSection(home.hasSection(home.goingTo) ? home.goingTo : home.sectionToShow())
-                home.goingTo = ""
-                home.loadRow()
-                home.infoCard = home.focusedCard
-                home.rowStep = Theme.reduceMotion ? 0 : home.stepDir * Theme.px(64)
-                home.refreshTabs()
-                hero.swap()
-                readyWait.ticks = 0
-                readyWait.start()
-            }
-        }
+        ScriptAction { script: home.arrive() }
     }
     // The covers show together: nothing loading for two ticks, or 300 ms.
     Timer {
@@ -302,7 +308,7 @@ FocusScope {
     onActiveFocusChanged: if (activeFocus) Qt.callLater(focusContent)
 
     function enterBrowse(id) {
-        if (id !== undefined && id !== tab) { keepTab(id); loadGrid(); grid.currentIndex = 0 }
+        if (!arriveNow() && id !== undefined && id !== tab) { keepTab(id); loadGrid(); grid.currentIndex = 0 }
         browsing = true
         if (gridStale) loadGrid()
         tabsFocus.forceActiveFocus()

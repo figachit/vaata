@@ -340,7 +340,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **Edit collection, Sort and New collection** don't name the section: you open them inside it.
 - **A tab's name shows as it is written**, not in capitals.
 - **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The button for a new one stays,
-  and is dim like the tabs until it is focused.
+  and is dim like the tabs until it is focused. The names and key hints beside the tabs keep their room, also when the
+  tabs could use it.
 - **Genre and Decade take several picks.** Genres are listed A to Z, decades newest first.
 - **A filter or sort adds and removes titles** without rebuilding the grid, and starts from the first title. A library
   change keeps the place.
