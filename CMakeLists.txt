@@ -161,7 +161,7 @@ qt_add_qml_module(vaata
         qml/ImmersiveRow.qml
         qml/AddTab.qml
         qml/CategoryBar.qml
-        qml/NameDialog.qml
+        qml/TextDialog.qml
         qml/SideMenu.qml
         qml/MenuRow.qml
         qml/LibraryGrid.qml

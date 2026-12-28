@@ -498,7 +498,7 @@ FocusScope {
         id: gridOptions
         z: 50
         order: home.tabs.map(function(t) { return t.id }).slice(1)
-        onRenameWanted: nameDialog.ask(qsTr("Name of the collection"), Theme.tabName(gridOptions.tab), function(name) { gridOptions.rename(name) }, gridOptions.rowList)
+        onRenameWanted: nameDialog.ask(qsTr("Name of the collection"), Theme.tabName(gridOptions.tab), function(name) { gridOptions.rename(name.trim()) }, gridOptions.rowList)
         onRemoveWanted: {
             if (home.tab !== gridOptions.tab.id) return
             home.removeTab(gridOptions.tab.id)
@@ -507,7 +507,7 @@ FocusScope {
         onAddWanted: home.openAddTab()
         onFinished: home.optionsClosed()
     }
-    NameDialog { id: nameDialog; z: 60 }
+    TextDialog { id: nameDialog; z: 60 }
     AddTab { id: addTabPanel; z: 50; onPicked: (opts) => home.addTab(opts) }
     SideMenu {
         id: sideMenu

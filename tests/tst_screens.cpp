@@ -812,10 +812,11 @@ private slots:
         QTRY_VERIFY(panel->property("shown").toBool());
         a.press(Qt::Key_Up);
         a.press(Qt::Key_Return);
-        QObject *dialog = a.find("NameDialog");
+        QObject *dialog = a.find("TextDialog");
         QTRY_VERIFY(dialog->property("shown").toBool());
-        QTRY_COMPARE(value(dialog, "typed").toString(), QStringLiteral("Watched"));
-        QVERIFY(dialog->setProperty("typed", QStringLiteral(" Seen ")));
+        QObject *board = value(dialog, "board").value<QObject *>();
+        QTRY_COMPARE(board->property("text").toString(), QStringLiteral("Watched"));
+        QVERIFY(board->setProperty("text", QStringLiteral(" Seen ")));
         QVERIFY(QMetaObject::invokeMethod(dialog, "finish", Q_ARG(QVariant, true)));
         QTRY_COMPARE(value(home, "tabs").toList().last().toMap().value("name").toString(), QStringLiteral("Seen"));
         QObject *rows = value(panel, "rowList").value<QObject *>();
@@ -936,6 +937,71 @@ private slots:
         QTRY_VERIFY(a.at("Details"));
         QCOMPARE(a.page()->property("itemId").toInt(), card(a.library, "Alien").value("id").toInt());
         QCOMPARE(a.settings.recentSearches(), QStringList{"ali"});
+    }
+
+    void aSettingIsTypedOrSentByPhone()
+    {
+        addMedia();
+        const auto back = qScopeGuard([]() { qunsetenv("VAATA_TMDB_BASE"); });
+        const FakeTmdb tmdb;
+        qputenv("VAATA_TMDB_BASE", tmdb.base());
+        App a(*m_data);
+        a.call("openSettings");
+        QTRY_VERIFY(a.at("Settings"));
+        QObject *page = a.page(), *dialog = a.find("TextDialog", page), *board = value(dialog, "board").value<QObject *>();
+        const auto *list = qobject_cast<QQuickItem *>(a.find("FormList", page));
+        const auto shown = [dialog]() { return dialog->property("shown").toBool(); };
+        const auto choose = [&](const QString &label) {
+            const QVariantList sections = value(page, "sections").toList();
+            for (int i = 0; i < sections.size(); ++i) {
+                QMetaObject::invokeMethod(page, "goSection", Q_ARG(QVariant, i));
+                const QVariantList rows = value(page, "current").toMap().value("rows").toList();
+                for (int row = 0; row < rows.size(); ++row) {
+                    if (rows[row].toMap().value("label").toString() != label)
+                        continue;
+                    a.press(Qt::Key_Right);
+                    QTRY_VERIFY(list->hasActiveFocus());
+                    a.press(Qt::Key_Down, row - list->property("currentIndex").toInt());
+                    QTRY_COMPARE(list->property("currentIndex").toInt(), row);
+                    a.press(Qt::Key_Return);
+                    return;
+                }
+            }
+        };
+        choose(QStringLiteral("Audio languages"));
+        QTRY_VERIFY(shown());
+        QCOMPARE(board->property("text").toString(), a.settings.audioLanguages());
+        QVERIFY(board->setProperty("text", QStringLiteral("de, en")));
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!shown() && list->hasActiveFocus());
+        QCOMPARE(a.settings.audioLanguages(), QStringLiteral("en,eng"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(shown());
+        QVERIFY(board->setProperty("text", QStringLiteral("de, en")));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "finish", Q_ARG(QVariant, true)));
+        QCOMPARE(a.settings.audioLanguages(), QStringLiteral("de,en"));
+        QTRY_VERIFY(list->hasActiveFocus());
+
+        a.press(Qt::Key_Escape);
+        choose(QStringLiteral("TMDB API key"));
+        QTRY_VERIFY(shown());
+        const auto usePhone = [&]() {
+            dialog->setProperty("mode", QStringLiteral("phone"));
+            QVERIFY(a.phone.startOn(QHostAddress::LocalHost));
+        };
+        usePhone();
+        a.press(Qt::Key_Escape);
+        QCOMPARE(dialog->property("mode").toString(), QStringLiteral("type"));
+        QTRY_VERIFY(qobject_cast<QQuickItem *>(board)->hasActiveFocus());
+        QVERIFY(shown());
+        usePhone();
+        emit a.phone.received(QStringLiteral("0123456789abcdef0123456789abcdef"), {});
+        QCOMPARE(dialog->property("mode").toString(), QStringLiteral("got"));
+        QCOMPARE(a.settings.tmdbKey(), QStringLiteral("0123456789abcdef0123456789abcdef"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Done"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(!shown() && list->hasActiveFocus());
+        QCOMPARE(a.settings.tmdbKey(), QStringLiteral("0123456789abcdef0123456789abcdef"));
     }
 
     void everySettingCanBeReached()
