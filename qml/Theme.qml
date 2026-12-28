@@ -111,9 +111,33 @@ QtObject {
     readonly property var categories: [{ k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") },
                                        { k: "other", t: qsTr("Other") }]
     readonly property var allCategories: [{ k: "all", t: qsTr("All") }].concat(categories)
-    function homeCategories(favorites) {
-        return (favorites ? [{ k: "favorites", t: qsTr("Favorites") }] : [])
-            .concat(allCategories)
+    function countText(section, n) {
+        switch (section) {
+        case "movies": return n === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(n)
+        case "shows": return n === 1 ? qsTr("1 series") : qsTr("%1 series").arg(n)
+        }
+        return n === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(n)
+    }
+    function showName(show) {
+        switch (show) {
+        case "unwatched": return qsTr("Unwatched")
+        case "watched": return qsTr("Watched")
+        case "favorites": return qsTr("Favorites")
+        }
+        return qsTr("All")
+    }
+    function underName(minutes) { return minutes === 40 ? qsTr("Shorts") : qsTr("Under %1 min").arg(minutes) }
+    // Its own name, else one made from its filters.
+    function tabName(tab) {
+        if (tab.id === "all") return qsTr("All")
+        if (tab.name) return tab.name
+        const o = tab.opts || {}, parts = []
+        function few(list) { return list.length > 2 ? list[0] + " +" + (list.length - 1) : list.join(", ") }
+        if (o.show) parts.push(showName(o.show))
+        if (o.genres && o.genres.length > 0) parts.push(few(o.genres))
+        if (o.decades && o.decades.length > 0) parts.push(few(o.decades.map(function(d) { return d + "s" })))
+        if (o.under > 0) parts.push(underName(o.under))
+        return parts.length > 0 ? parts.join(", ") : qsTr("New tab")
     }
 
     function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }

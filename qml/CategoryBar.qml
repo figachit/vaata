@@ -10,6 +10,8 @@ FocusScope {
     property Item blurSource
     property EmptyState gridEmptyNotice
     readonly property Item tabsItem: tabsFocus
+    readonly property Item plusItem: plus
+    readonly property Flickable tabsView: tabs
     z: 2
     width: parent.width
     readonly property real edgeRoom: Math.max(0, Theme.safeY - Theme.px(12))
@@ -47,73 +49,113 @@ FocusScope {
                 if (catBar.gridView.titles > 0) catBar.gridView.forceActiveFocus()
                 else if (catBar.page.browsing && catBar.gridEmptyNotice.actionText !== "") catBar.gridEmptyNotice.forceActiveFocus()
             }
-            onHeld: catBar.page.openOptions(0)
+            onHeld: catBar.page.openOptions("")
         }
         Keys.onReturnPressed: (e) => tabHold.pressed(e)
         Keys.onEnterPressed: (e) => tabHold.pressed(e)
         Keys.onReleased: (e) => tabHold.keyReleased(e)
-        Keys.onLeftPressed: {
-            if (catBar.page.categoryIndex(catBar.page.category) > 0) catBar.page.switchCategory(-1)
-            else if (catBar.page.searchable) catBar.page.searchBtn.forceActiveFocus()
-        }
-        Keys.onRightPressed: {
-            if (catBar.page.categoryIndex(catBar.page.category) < catBar.page.categories.length - 1) catBar.page.switchCategory(1)
-            else catBar.page.settingsBtn.forceActiveFocus()
-        }
+        Keys.onLeftPressed: if (catBar.page.tabIndex > 0) catBar.page.stepTab(-1); else catBar.page.menuBtn.forceActiveFocus()
+        Keys.onRightPressed: if (catBar.page.tabIndex < catBar.page.tabs.length - 1) catBar.page.stepTab(1); else plus.forceActiveFocus()
     }
+    readonly property bool glyphsShown: page.browsing && app.hintsShown && !keyInjector.mouseActive
+    // The shoulder buttons keep their room, or the row would jump when their hints show.
+    readonly property real leftEdge: page.menuBox.x + page.menuBox.width + leftGlyph.width + 2 * Theme.pad(8)
+    readonly property real rightEdge: width - Theme.gutter - rightGlyph.width - Theme.pad(8)
+    readonly property real plusRoom: Theme.pad(8) + plus.width
     ButtonGlyph {
-        visible: catBar.page.browsing && app.hintsShown && !keyInjector.mouseActive
+        id: leftGlyph
+        opacity: catBar.glyphsShown ? 1 : 0
         btn: "LB"
-        anchors { right: tabs.left; rightMargin: Theme.gap(16); verticalCenter: barBody.verticalCenter }
+        anchors { right: tabs.left; rightMargin: Theme.pad(8); verticalCenter: barBody.verticalCenter }
     }
     ButtonGlyph {
-        visible: catBar.page.browsing && app.hintsShown && !keyInjector.mouseActive
+        id: rightGlyph
+        opacity: catBar.glyphsShown ? 1 : 0
         btn: "RB"
-        anchors { left: tabs.right; leftMargin: Theme.gap(16); verticalCenter: barBody.verticalCenter }
+        anchors { left: plus.right; leftMargin: Theme.pad(8); verticalCenter: barBody.verticalCenter }
     }
-    Row {
+    Flickable {
         id: tabs
         visible: catBar.featuredRow.count > 0
-        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: barBody.verticalCenter }
-        spacing: Theme.pad(10)
-        Repeater {
-            model: catBar.page.categories
-            TabPill {
-                id: tabPill
-                required property var modelData
-                label: modelData.t
-                count: catBar.page.totals[modelData.k] > 0
-                       ? (catBar.page.filtered[modelData.k] ? catBar.page.counts[modelData.k] + "/" + catBar.page.totals[modelData.k] : String(catBar.page.counts[modelData.k]))
-                       : ""
-                sel: catBar.page.category === modelData.k
-                lit: sel && tabsFocus.activeFocus
-                selFill: catBar.page.browsing
-                pressedLook: tabMouse.pressedLook
-                caps: true
-                implicitHeight: Theme.controlH
-                sidePadding: Theme.space(22)
-                HoldRing {
-                    radius: tabPill.radius
-                    active: (tabPill.lit && tabHold.down) || (tabMouse.pressedLook)
-                    delay: tabPill.lit && tabHold.down ? Theme.ringDelay : Theme.mouseRingDelay
-                }
-                HoldMouseArea {
-                    id: tabMouse
-                    anchors.fill: parent
-                    clickText: qsTr("Show")
-                    holdText: catBar.page.browsing ? qsTr("Sort and filter") : ""
-                    onClicked: {
-                        if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.modelData.k)
-                        else { catBar.page.setCategory(tabPill.modelData.k); tabsFocus.forceActiveFocus() }
+        // Even, so centred it stays on whole pixels.
+        width: Theme.even(Math.min(contentWidth, catBar.rightEdge - catBar.leftEdge - catBar.plusRoom))
+        height: Theme.controlH
+        x: Math.max(catBar.leftEdge, Math.round((catBar.width - width - catBar.plusRoom) / 2))
+        anchors.verticalCenter: barBody.verticalCenter
+        contentWidth: tabRow.width
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentWidth > width
+        clip: true
+        layer.enabled: edges.active
+        layer.effect: edges.effect
+        function show(glide) {
+            const it = pills.itemAt(catBar.page.tabIndex)
+            if (!it) return
+            const peek = Math.max(0, Math.min(edges.fade + Theme.px(16), (width - it.width) / 2))
+            const want = Math.max(it.x + it.width + peek - width, Math.min(contentX, it.x - peek))
+            const to = Math.max(0, Math.min(contentWidth - width, want))
+            travel.stop()
+            if (!glide) { contentX = to; return }
+            travel.to = to
+            travel.start()
+        }
+        NumberAnimation { id: travel; target: tabs; property: "contentX"; duration: Theme.move(Theme.dur.travel); easing.type: Theme.enterEasing }
+        onWidthChanged: Qt.callLater(show, false)
+        onContentWidthChanged: Qt.callLater(show, false)
+        Connections { target: catBar.page; function onTabIndexChanged() { tabs.show(true) } }
+
+        Row {
+            id: tabRow
+            spacing: Theme.pad(10)
+            Repeater {
+                id: pills
+                model: catBar.page.tabKeys
+                TabPill {
+                    id: tabPill
+                    required property int index
+                    readonly property var tab: catBar.page.tabs[index] || ({ id: "" })
+                    label: Theme.tabName(tab)
+                    maxLabelWidth: Theme.px(260)
+                    count: catBar.page.counts[tab.id] !== undefined ? String(catBar.page.counts[tab.id]) : ""
+                    sel: catBar.page.tab === tab.id
+                    lit: sel && tabsFocus.activeFocus
+                    selFill: catBar.page.browsing
+                    pressedLook: tabMouse.pressedLook
+                    implicitHeight: Theme.controlH
+                    sidePadding: Theme.space(18)
+                    HoldRing {
+                        radius: tabPill.radius
+                        active: (tabPill.lit && tabHold.down) || (tabMouse.pressedLook)
+                        delay: tabPill.lit && tabHold.down ? Theme.ringDelay : Theme.mouseRingDelay
                     }
-                    onHeld: {
-                        if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.modelData.k)
-                        else { catBar.page.setCategory(tabPill.modelData.k); tabsFocus.forceActiveFocus() }
-                        catBar.page.openOptions(0)
+                    HoldMouseArea {
+                        id: tabMouse
+                        anchors.fill: parent
+                        clickText: qsTr("Show")
+                        holdText: !catBar.page.browsing ? "" : tabPill.tab.id === "all" ? qsTr("Sort") : qsTr("Edit tab")
+                        function go() {
+                            if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.tab.id)
+                            else { catBar.page.setTab(tabPill.tab.id); tabsFocus.forceActiveFocus() }
+                        }
+                        onClicked: go()
+                        onHeld: { go(); catBar.page.openOptions("") }
                     }
                 }
             }
         }
+    }
+    EdgeMask { id: edges; view: tabs }
+    Button {
+        id: plus
+        visible: tabs.visible
+        anchors { left: tabs.right; leftMargin: Theme.pad(8); verticalCenter: barBody.verticalCenter }
+        accessibleName: qsTr("Add a tab")
+        icon.name: "plus"
+        quiet: true
+        onActivated: catBar.page.openAddTab()
+        Keys.onLeftPressed: if (catBar.page.browsing) tabsFocus.forceActiveFocus()
     }
     Keys.onUpPressed: {
         if (catBar.page.browsing) catBar.page.leaveBrowse()
@@ -125,8 +167,6 @@ FocusScope {
         else if (catBar.page.browsing && catBar.gridEmptyNotice.actionText !== "") catBar.gridEmptyNotice.forceActiveFocus()
     }
     Keys.onPressed: (e) => {
-        if (!catBar.page.browsing) return
-        if (e.key === Qt.Key_F2) { catBar.page.openOptions(2); e.accepted = true }
-        else if (e.key === Qt.Key_F1) { catBar.page.openOptions(0); e.accepted = true }
+        if (catBar.page.browsing && e.key === Qt.Key_F2) { catBar.page.openOptions("show"); e.accepted = true }
     }
 }

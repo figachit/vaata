@@ -2,54 +2,76 @@ import QtQuick
 
 Modal {
     id: panel
-    accessibleName: qsTr("Sort and filter")
+    accessibleName: pages.title
     cardWidth: Theme.px(420)
     cardHeight: pages.height
-    property string category
-    property string categoryName
-    property var opts: ({})
+    property string place
+    property string sectionName
+    property var tab: ({ id: "all" })
+    // The ids in the row, without All: what Position counts.
+    property var order: []
     property var facets: ({ genres: [], decades: [] })
     property Item returnFocus: null
     readonly property string page: pages.page
+    readonly property alias rowList: rootList
+    readonly property bool isAll: tab.id === "all"
+    readonly property var opts: tab.opts || ({})
+    signal renameWanted()
+    signal removeWanted()
+    signal addWanted()
+    signal finished()
 
     readonly property var sorts: [
         { k: "title", t: qsTr("Name") }, { k: "year", t: qsTr("Year") }, { k: "added", t: qsTr("Recently added") },
         { k: "unwatched", t: qsTr("Unwatched first") }, { k: "runtime", t: qsTr("Length") },
     ]
     readonly property string sort: opts.sort || "title"
-    readonly property string showFilter: opts.show || (opts.hideWatched ? "unwatched" : "")
     readonly property var pickedGenres: opts.genres || []
     readonly property var pickedDecades: opts.decades || []
-    function showName(k) {
-        switch (k) {
-        case "unwatched": return qsTr("Unwatched")
-        case "watched": return qsTr("Watched")
-        case "favorites": return qsTr("Favorites")
-        }
-        return qsTr("All")
-    }
+    readonly property int under: opts.under || 0
 
-    function show(cat, name, row, from) {
-        category = cat
-        categoryName = name
-        opts = settings.gridOptions(cat)
-        facets = library.gridFacets(cat)
+    function show(where, whereName, id, row, from) {
+        place = where
+        sectionName = whereName
+        tab = settings.tabs(where).find(function(t) { return t.id === id })
+        facets = library.gridFacets(where)
         returnFocus = from || null
         pages.resetPages()
         shown = true
-        rootList.focusRow((row || 0) + 1)
+        const at = rootList.indexOfId(row)
+        if (at >= 0) rootList.focusRow(at); else rootList.focusStart()
     }
     onDismissed: close()
     function close() {
+        if (!shown) return
         shown = false
         if (returnFocus) returnFocus.forceActiveFocus()
+        finished()
+    }
+    function save(changed) {
+        tab = changed
+        settings.setTabs(place, settings.tabs(place).map(function(t) { return t.id === changed.id ? changed : t }))
+    }
+    function rename(name) {
+        const t = Object.assign({}, tab)
+        delete t.name
+        if (name && name !== Theme.tabName(t)) t.name = name
+        save(t)
     }
     function setOpt(key, value) {
-        let o = Object.assign({}, opts)
+        const o = Object.assign({}, opts)
         if (value === undefined || value === "" || value === 0 || value === false || (Array.isArray(value) && value.length === 0)) delete o[key]
         else o[key] = value
-        opts = o
-        settings.setGridOptions(category, o)
+        save(Object.assign({}, tab, { opts: o }))
+    }
+    function move(d) {
+        const to = order[order.indexOf(tab.id) + d]
+        if (to === undefined) return
+        const list = settings.tabs(place).slice()
+        const at = function(id) { return list.findIndex(function(t) { return t.id === id }) }
+        const target = at(to)
+        list.splice(target, 0, list.splice(at(tab.id), 1)[0])
+        settings.setTabs(place, list)
     }
     function togglePick(key, value) {
         const now = (opts[key] || []).slice()
@@ -80,35 +102,42 @@ Modal {
         switch (id) {
         case "sort": setOpt("sort", Theme.cycle(sorts.map(function(x) { return x.k }), sort, d)); break
         case "reverse": setOpt("reverse", !opts.reverse); break
-        case "show": {
-            const from = showFilter   // read before hideWatched goes: it may be what shows "Unwatched"
-            let o = Object.assign({}, opts)
-            delete o.hideWatched
-            opts = o
-            setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], from, d))
-            break
-        }
+        case "show": setOpt("show", Theme.cycle(["", "unwatched", "watched", "favorites"], opts.show || "", d)); break
+        case "under": setOpt("under", Theme.cycle([0, 40, 60, 90, 120], under, d)); break
+        case "place": move(d); break
         }
     }
 
-    readonly property var rootRows: [
-        { id: "category", kind: "header", label: panel.categoryName },
+    readonly property var sortRows: [
         { id: "sort", label: qsTr("Sort by"), adjustable: true, value: function() { return (panel.sorts.filter(function(x) { return x.k === panel.sort })[0] || panel.sorts[0]).t } },
         { id: "reverse", label: qsTr("Order"), adjustable: true, value: function() { return panel.orderText() } },
-        { id: "show", label: qsTr("Show"), adjustable: true, value: function() { return panel.showName(panel.showFilter) } },
-        { id: "genre", label: qsTr("Genre"), chevron: panel.facets.genres.length > 0,
-          detail: panel.facets.genres.length === 0 ? qsTr("No genres yet. They come from TMDB.") : "",
-          value: function() { return panel.genreText() } },
-        { id: "decade", label: qsTr("Decade"), chevron: panel.facets.decades.length > 0, value: function() { return panel.decadeText() } },
-        { id: "reset", label: qsTr("Reset all") },
     ]
+    readonly property var filterRows: [
+        { id: "name", label: qsTr("Name"), chevron: true, value: function() { return Theme.tabName(panel.tab) } },
+        { id: "show", label: qsTr("Show"), adjustable: true, value: function() { return Theme.showName(panel.opts.show) } },
+        { id: "genre", label: qsTr("Genre"), chevron: panel.genres.length > 0,
+          detail: panel.genres.length === 0 ? qsTr("No genres yet. They come from TMDB.") : "",
+          value: function() { return panel.genreText() } },
+        { id: "decade", label: qsTr("Decade"), chevron: panel.decades.length > 0, value: function() { return panel.decadeText() } },
+        { id: "under", label: qsTr("Length"), adjustable: true, value: function() { return panel.under > 0 ? Theme.underName(panel.under) : qsTr("Any") } },
+    ].filter(function(r) { return r.id !== "under" || panel.place !== "shows" })
+    readonly property var rootRows: [{ id: "section", kind: "header", label: panel.sectionName }]
+        .concat(isAll ? sortRows.concat([{ id: "add", label: qsTr("Add a tab"), detail: qsTr("All shows everything. A tab can have filters.") }])
+                      : filterRows.concat(sortRows, [
+            { id: "place", label: qsTr("Position"), adjustable: true,
+              value: function() { return qsTr("%1 of %2").arg(panel.order.indexOf(panel.tab.id) + 1).arg(panel.order.length) } },
+            { id: "remove", label: qsTr("Remove tab") }]))
+    // A pick stays listed when its last title is gone, so it can be taken back.
+    function withPicked(listed, picked) { return listed.concat(picked.filter(function(p) { return listed.indexOf(p) < 0 })) }
+    readonly property var genres: withPicked(facets.genres.map(function(g) { return g.name }), pickedGenres)
+    readonly property var decades: withPicked(facets.decades.map(function(d) { return d.decade }), pickedDecades)
     readonly property var genreRows: [{ id: "any", label: qsTr("Any genre"), selected: function() { return panel.pickedGenres.length === 0 } }]
-        .concat(facets.genres.map(function(g) {
-            return { id: "g:" + g.name, label: g.name, selected: function() { return panel.pickedGenres.indexOf(g.name) >= 0 } }
+        .concat(genres.map(function(g) {
+            return { id: "g:" + g, label: g, selected: function() { return panel.pickedGenres.indexOf(g) >= 0 } }
         }))
     readonly property var decadeRows: [{ id: "any", label: qsTr("Any decade"), selected: function() { return panel.pickedDecades.length === 0 } }]
-        .concat(facets.decades.map(function(d) {
-            return { id: "d:" + d.decade, label: d.decade + "s", selected: function() { return panel.pickedDecades.indexOf(d.decade) >= 0 } }
+        .concat(decades.map(function(d) {
+            return { id: "d:" + d, label: d + "s", selected: function() { return panel.pickedDecades.indexOf(d) >= 0 } }
         }))
 
     // keep: from the title, back to the row you left, not the selected one.
@@ -123,7 +152,7 @@ Modal {
         id: pages
         inline: true
         open: panel.shown
-        title: qsTr("Sort and filter")
+        title: panel.isAll ? qsTr("Sort") : qsTr("Edit tab")
         hintRoom: boxHints.shown ? boxHints.height + Theme.px(12) : 0
         bodyHeight: pageHeight + hintRoom
         onPageChanged: Qt.callLater(panel.focusPage)
@@ -140,9 +169,11 @@ Modal {
                 onUpAtTop: pages.focusCrumb()
                 onActivated: (row) => {
                     switch (row.id) {
-                    case "genre": if (panel.facets.genres.length > 0) pages.push("genres", qsTr("Genre")); break
-                    case "decade": if (panel.facets.decades.length > 0) pages.push("decades", qsTr("Decade")); break
-                    case "reset": panel.opts = {}; settings.setGridOptions(panel.category, {}); break
+                    case "genre": if (panel.genres.length > 0) pages.push("genres", qsTr("Genre")); break
+                    case "decade": if (panel.decades.length > 0) pages.push("decades", qsTr("Decade")); break
+                    case "name": panel.renameWanted(); break
+                    case "add": panel.close(); panel.addWanted(); break
+                    case "remove": panel.close(); panel.removeWanted(); break
                     default: panel.adjust(row.id, 1)
                     }
                 }

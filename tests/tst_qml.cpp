@@ -385,7 +385,6 @@ class SettingsStub : public AppSettings {
     Q_OBJECT
 public:
     SettingsStub() { reset(); }
-    Q_INVOKABLE void forgetGridOptions() { QSettings().remove(QStringLiteral("grid")); }
     Q_INVOKABLE void reset()
     {
         QSettings().clear();

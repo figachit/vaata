@@ -49,8 +49,6 @@ bool matchesCollection(const QVariantMap &card, const QString &what)
 {
     if (what == QLatin1String("all"))
         return true;
-    if (what == QLatin1String("favorites"))
-        return card.value("favorite").toBool();
     return card.value("section").toString() == what;
 }
 } // namespace
@@ -89,6 +87,60 @@ QVariantMap Library::gridCounts(const QVariantMap &optionsByCategory)
                 ++n;
         }
         out.insert(it.key(), n);
+    }
+    return out;
+}
+
+QVariantMap Library::tabCounts(const QString &section, const QVariantList &tabs)
+{
+    QVariantMap out;
+    const QVariantList cards = collect(section);
+    for (const QVariant &v : tabs) {
+        const QVariantMap tab = v.toMap();
+        const QVariantMap opts = tab.value("opts").toMap();
+        out.insert(tab.value("id").toString(), int(std::count_if(cards.cbegin(), cards.cend(), [&](const QVariant &c) {
+                       return passesOptions(c.toMap(), opts);
+                   })));
+    }
+    return out;
+}
+
+QVariantList Library::tabIdeas(const QString &section, const QVariantList &tabs)
+{
+    QVariantList ideas;
+    const auto add = [&ideas](const QVariantMap &opts, int least) {
+        ideas.append(QVariantMap{{"id", QString::number(ideas.size())}, {"opts", opts}, {"least", least}});
+    };
+    add({{"show", "favorites"}}, 1);
+    add({{"show", "unwatched"}}, 1);
+    if (section == QLatin1String("movies")) {
+        add({{"under", 90}}, 2);
+        add({{"under", 40}}, 1);
+    }
+    const QVariantMap facets = gridFacets(section);
+    const auto mostCommon = [&](const QString &list, const QString &name, const QString &option, int max) {
+        QVariantList found = facets.value(list).toList();
+        std::stable_sort(found.begin(), found.end(), [](const QVariant &a, const QVariant &b) {
+            return a.toMap().value("count").toInt() > b.toMap().value("count").toInt();
+        });
+        for (const QVariant &v : found.mid(0, max))
+            add({{option, QVariantList{v.toMap().value(name)}}}, 2);
+    };
+    mostCommon("genres", "name", "genres", 3);
+    mostCommon("decades", "decade", "decades", 2);
+
+    QList<QVariantMap> have;
+    for (const QVariant &v : tabs)
+        have.append(AppSettings::filterOf(v.toMap().value("opts").toMap()));
+    const QVariantMap counts = tabCounts(section, ideas);
+    const qsizetype all = collect(section).size();
+    QVariantList out;
+    for (const QVariant &v : std::as_const(ideas)) {
+        const QVariantMap idea = v.toMap();
+        const int count = counts.value(idea.value("id").toString()).toInt(), least = idea.value("least").toInt();
+        if (count < least || (least > 1 && count == all) || have.contains(AppSettings::filterOf(idea.value("opts").toMap())))
+            continue;
+        out.append(QVariantMap{{"opts", idea.value("opts")}, {"count", count}});
     }
     return out;
 }
@@ -362,11 +414,21 @@ QList<QPair<qint64, QVariantMap>> Library::nextUp(const QSet<int> &excludeShows)
 struct FeaturedRow {
     QList<QPair<qint64, QVariantMap>> tiles;
     QSet<int> movies, shows;
+    // The titles of the section. Null: any.
+    std::unique_ptr<QSet<QString>> only;
+    bool wants(const char *type, int id) const { return !only || only->contains(QLatin1String(type) + QString::number(id)); }
 };
 
-QVariantList Library::featured(int max)
+QVariantList Library::featured(int max, const QString &section)
 {
     FeaturedRow row;
+    if (section != QLatin1String("all")) {
+        row.only = std::make_unique<QSet<QString>>();
+        for (const QVariant &v : collect(section)) {
+            const QVariantMap c = v.toMap();
+            row.only->insert(c.value("type").toString() + c.value("id").toString());
+        }
+    }
     addResumeTiles(row, max);
     addRecentTiles(row, max);
     std::stable_sort(row.tiles.begin(), row.tiles.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
@@ -398,11 +460,15 @@ QStringList Library::screenSaverBackdrops(int max)
 }
 
 // A SQL LIMIT could leave the row short: parts and episodes share a tile.
-void Library::takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add)
+void Library::takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add,
+                       const std::function<bool(int)> &wanted)
 {
     QSqlQuery q = m_db.exec(sql);
     const QSqlRecord rec = q.record();
+    const int idAt = rec.indexOf("id");
     for (int added = 0; added < max && q.next();) {
+        if (wanted && !wanted(q.value(idAt).toInt()))
+            continue;
         QVariantMap r;
         for (int i = 0; i < rec.count(); ++i)
             r.insert(rec.fieldName(i), q.value(i));
@@ -429,7 +495,7 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                  const qint64 played = r.value("last_played").toLongLong();
                  QVariantMap c;
                  if (r.value("kind") == "movie") {
-                     if (played <= r.value("featured_off").toLongLong())
+                     if (played <= r.value("featured_off").toLongLong() || !row.wants("movie", leadOf(r.value("id").toInt())))
                          return false;
                      // Another copy was finished since, or is under way.
                      const QList<int> last = copyPlayedLast(r.value("id").toInt());
@@ -440,7 +506,7 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
                          return false;
                  } else {
                      const int sid = r.value("show_id").toInt();
-                     if (row.shows.contains(sid))
+                     if (row.shows.contains(sid) || !row.wants("show", sid))
                          return false;
                      row.shows.insert(sid);
                      auto show = showRows.find(sid);
@@ -465,7 +531,7 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
     }
     QList<QPair<qint64, QVariantMap>> next = nextUp(skip);
     for (auto &[lp, c] : next) {
-        if (lp <= off.value(c.value("showId").toInt()))
+        if (lp <= off.value(c.value("showId").toInt()) || !row.wants("show", c.value("showId").toInt()))
             continue;
         row.shows.insert(c.value("showId").toInt());
         c["resume"] = true;
@@ -476,29 +542,35 @@ void Library::addResumeTiles(FeaturedRow &row, int max)
 void Library::addRecentTiles(FeaturedRow &row, int max)
 {
     auto arrived = [](const QVariantMap &r) { return qMax(r.value("added_at").toLongLong(), r.value("new_since").toLongLong()); };
-    takeRows("SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND watched=0 "
-             "ORDER BY MAX(added_at, new_since) DESC",
-             max, [&](const QVariantMap &r) {
-                 if (arrived(r) <= r.value("featured_off").toLongLong())
-                     return false;
-                 // Another copy of a movie doesn't make it new.
-                 if (!movieCopies(r.value("id").toInt()).constFirst().ids.contains(r.value("id").toInt()))
-                     return false;
-                 const QVariantMap c = filmTile(row, r.value("id").toInt());
-                 if (c.isEmpty() || c.value("watched").toBool())
-                     return false;
-                 row.tiles.append({arrived(r), c});
-                 return true;
-             });
-    takeRows("SELECT * FROM shows WHERE hidden=0 AND id IN (SELECT show_id FROM items WHERE missing=0 AND watched=0) "
-             "ORDER BY MAX(added_at, new_since) DESC",
-             max, [&](const QVariantMap &r) {
-                 if (row.shows.contains(r.value("id").toInt()) || arrived(r) <= r.value("featured_off").toLongLong())
-                     return false;
-                 const QVariantMap c = cachedCard("show", r.value("id").toInt());
-                 row.tiles.append({arrived(r), c.isEmpty() ? showCard(r) : c});
-                 return true;
-             });
+    takeRows(
+        "SELECT * FROM items WHERE kind='movie' AND missing=0 AND hidden=0 AND watched=0 "
+        "ORDER BY MAX(added_at, new_since) DESC",
+        max,
+        [&](const QVariantMap &r) {
+            if (arrived(r) <= r.value("featured_off").toLongLong())
+                return false;
+            // Another copy of a movie doesn't make it new.
+            if (!movieCopies(r.value("id").toInt()).constFirst().ids.contains(r.value("id").toInt()))
+                return false;
+            const QVariantMap c = filmTile(row, r.value("id").toInt());
+            if (c.isEmpty() || c.value("watched").toBool())
+                return false;
+            row.tiles.append({arrived(r), c});
+            return true;
+        },
+        [&](int id) { return row.wants("movie", leadOf(id)); });
+    takeRows(
+        "SELECT * FROM shows WHERE hidden=0 AND id IN (SELECT show_id FROM items WHERE missing=0 AND watched=0) "
+        "ORDER BY MAX(added_at, new_since) DESC",
+        max,
+        [&](const QVariantMap &r) {
+            if (row.shows.contains(r.value("id").toInt()) || arrived(r) <= r.value("featured_off").toLongLong())
+                return false;
+            const QVariantMap c = cachedCard("show", r.value("id").toInt());
+            row.tiles.append({arrived(r), c.isEmpty() ? showCard(r) : c});
+            return true;
+        },
+        [&](int id) { return row.wants("show", id); });
 }
 
 QVariantList Library::collect(const QString &what, bool hiddenOnly)

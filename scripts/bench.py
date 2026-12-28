@@ -29,8 +29,10 @@ MOMENTS = [
     ("grid scroll", "wait 300", "hold Down 4000; wait 4300"),
     ("open and close a title", "wait 300", "; ".join(["key Return; wait 900; key Escape; wait 700"] * 3)),
     ("change tab", "wait 300", "; ".join(["key PageDown; wait 600"] * 3 + ["key PageUp; wait 600"] * 3)),
+    ("change section", "key Escape; wait 700", "; ".join(["key F3; wait 500; key Down; key Return; wait 1200",
+                                                          "key F3; wait 500; key Up; key Return; wait 1200"])),
     ("search", "key /; wait 800", "real n; wait 500; real i; wait 500; real g; wait 500"),
-    ("settings", "key Escape; wait 400; key Escape; wait 400", "key F3; wait 900; key Escape; wait 700"),
+    ("settings", "key Escape; wait 700", "key F3; wait 500; key Down; key Down; key Down; key Return; wait 900; key Escape; wait 700"),
 ]
 
 

@@ -51,7 +51,7 @@ public:
     int unmatchedCount();
     int hiddenCount();
 
-    Q_INVOKABLE QVariantList featured(int max);
+    Q_INVOKABLE QVariantList featured(int max, const QString &section = QStringLiteral("all"));
     Q_INVOKABLE QStringList screenSaverBackdrops(int max);
     Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort);
     Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
@@ -61,6 +61,10 @@ public:
     Q_INVOKABLE QVariantList browseGrid(const QString &what, const QVariantMap &options);
     Q_INVOKABLE CardList *gridList(const QString &what, const QVariantMap &options);
     Q_INVOKABLE QVariantMap gridCounts(const QVariantMap &optionsByCategory);
+    // {id: how many titles} for tabs as in AppSettings.
+    Q_INVOKABLE QVariantMap tabCounts(const QString &section, const QVariantList &tabs);
+    // Tabs worth adding to these, each {opts, count}.
+    Q_INVOKABLE QVariantList tabIdeas(const QString &section, const QVariantList &tabs);
     Q_INVOKABLE QVariantMap gridFacets(const QString &what);
     Q_INVOKABLE QVariantMap details(const QString &type, int id);
 
@@ -309,7 +313,8 @@ private:
     const QHash<int, QList<int>> &partGroups();
     QList<QVariantMap> moviesIn(const QString &dir);
     static QList<QPair<int, int>> episodeNumbers(const QList<QVariantMap> &files);
-    void takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add);
+    void takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add,
+                  const std::function<bool(int)> &wanted = {});
     QVariantMap filmTile(FeaturedRow &row, int itemId);
     void addResumeTiles(FeaturedRow &row, int max);
     void addRecentTiles(FeaturedRow &row, int max);

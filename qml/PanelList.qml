@@ -6,6 +6,7 @@ FocusScope {
     property var rows: []
     readonly property real contentHeight: list.contentHeight
     readonly property int count: rows.length
+    readonly property int current: list.currentIndex
     signal activated(var row)
     signal adjusted(var row, int dir, bool fast)
     signal upAtTop()

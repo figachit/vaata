@@ -12,7 +12,7 @@ Item {
     readonly property var stops: [drivePill, keyPill, updatePill].filter(function(p) { return p.visible })
     function step(from, dir) {
         const at = stops.indexOf(from) + dir
-        const to = at < 0 ? page.searchBtn : at < stops.length ? stops[at] : featuredRow
+        const to = at < 0 ? page.menuBtn : at < stops.length ? stops[at] : featuredRow
         to.forceActiveFocus()
     }
     // The same on both sides, so the pills stay centred.

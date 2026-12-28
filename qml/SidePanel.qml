@@ -10,7 +10,7 @@ FocusScope {
     signal dismissRequested()
     default property alias content: body.data
 
-    readonly property real maxHeight: Math.min(Math.round((inline ? Window.height : parent.height) * 0.72), Theme.px(600))
+    readonly property real maxHeight: inline ? Math.round(Window.height * 0.9) : Math.min(Math.round(parent.height * 0.72), Theme.px(600))
     width: inline ? parent.width : Math.min(Theme.px(440), Math.round(parent.width * 0.36))
     height: bodyHeight < 0 ? maxHeight : Math.min(maxHeight, body.y + bodyHeight + Theme.px(20))
     Behavior on height { enabled: root.open && root.opacity === 1; NumberAnimation { duration: Theme.move(Theme.dur.change); easing.type: Easing.OutCubic } }

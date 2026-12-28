@@ -288,7 +288,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 
 - **Found by sound when the file has no named chapters**, by comparing neighboring episodes when one is played, not for
   the whole library.
-- **The button looks like Home's Search and Settings**, stays at the bottom right, has no icon and takes the focus when
+- **The button looks like Home's menu button**, stays at the bottom right, has no icon and takes the focus when
   it appears.
 - **An intro found in only one other episode is never skipped by itself**, and such credits don't move Up next.
 - **The found intro and credits cut the seek bar** as chapters do.
@@ -320,9 +320,17 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 
 ### Home and library
 
-- **Favorites is the first tab**, only while there are favorites, and has no hearts. Home starts on All.
+- **Movies, Series and Other are each a full home** with only their own titles: a featured row, tabs and a grid. The app
+  starts in the one used last, and each remembers its tab.
+- **A hidden menu at the left** leads to Search, the sections and Settings. There is no Home entry, and a section
+  without titles is left out. View, the menu button and Left on the first title open it, but not a held Left.
+- **All always shows everything.** Only its order can change.
+- **The other tabs are the user's own:** filters with a name, to add, change, move and remove. Favorites, Unwatched and
+  Under 90 min are there at the start and can be removed. Removing asks nothing.
+- **Favorites shows only while there are favorites**, and has no hearts.
+- **The plus after the tabs** suggests filters that find something, and ends in "Choose filters yourself".
+- **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The plus stays.
 - **Genre and Decade take several picks.** Genres are listed A to Z, decades newest first.
-- **A filtered tab** shows "shown/total".
 - **A filter or sort adds and removes titles** without rebuilding the grid, and starts from the first title. A library
   change keeps the place.
 - **No "Open details" in the title menu:** A already opens the page.

@@ -84,7 +84,6 @@ QString sortKey(const QString &title);
 
 QString sortTitleOf(const QVariantMap &r);
 
-// hideWatched is the older "unwatched".
 bool passesOptions(const QVariantMap &c, const QVariantMap &opts);
 
 void sortCards(QVariantList &cards, const QString &sort, bool reverse = false);

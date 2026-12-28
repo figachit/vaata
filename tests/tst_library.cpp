@@ -232,20 +232,123 @@ private slots:
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
         const int heat = card(lib, "Heat").value("id").toInt();
-        QCOMPARE(lib.browseGrid("favorites", {}).size(), 0);
+        const QVariantMap only{{"show", "favorites"}};
+        const QVariantList tabs{QVariantMap{{"id", "f"}, {"opts", only}}, QVariantMap{{"id", "all"}}};
+        QCOMPARE(lib.browseGrid("movies", only).size(), 0);
         lib.toggleFavorite("movie", heat);
-        const QVariantList favorites = lib.browseGrid("favorites", {});
+        const QVariantList favorites = lib.browseGrid("movies", only);
         QCOMPARE(favorites.size(), 1);
         QCOMPARE(favorites.first().toMap().value("title").toString(), QStringLiteral("Heat"));
-        QVariantMap counts = lib.gridCounts({{"favorites", QVariantMap()}, {"all", QVariantMap()}});
-        QCOMPARE(counts.value("favorites").toInt(), 1);
-        QCOMPARE(counts.value("all").toInt(), 2);
+        QCOMPARE(lib.tabCounts("movies", tabs), (QVariantMap{{"f", 1}, {"all", 2}}));
+        QCOMPARE(lib.tabCounts("shows", tabs), (QVariantMap{{"f", 0}, {"all", 0}}));
         lib.setHidden("movie", heat, true);
-        QCOMPARE(lib.browseGrid("favorites", {}).size(), 0);
-        QCOMPARE(lib.gridCounts({{"favorites", QVariantMap()}}).value("favorites").toInt(), 0);
+        QCOMPARE(lib.browseGrid("movies", only).size(), 0);
+        QCOMPARE(lib.tabCounts("movies", tabs).value("f").toInt(), 0);
         lib.setHidden("movie", heat, false);
         lib.toggleFavorite("movie", heat);
-        QCOMPARE(lib.browseGrid("favorites", {}).size(), 0);
+        QCOMPARE(lib.browseGrid("movies", only).size(), 0);
+    }
+
+    void eachSectionHasItsOwnRow()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat.1995.mkv", 'a');
+        write(media.path(), "Alien.1979.mkv", 'b');
+        write(media.path(), "Lost/Season 1/Lost.S01E01.mkv", 'c');
+        write(media.path(), "Lost/Season 1/Lost.S01E02.mkv", 'd');
+        write(media.path(), "Dark/Season 1/Dark.S01E01.mkv", 'e');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        const auto titles = [&lib](const QString &section, int max = 10) {
+            QStringList out;
+            for (const QVariant &v : lib.featured(max, section))
+                out.append(v.toMap().value("title").toString());
+            out.sort();
+            return out;
+        };
+        QCOMPARE(titles("movies"), (QStringList{"Alien", "Heat"}));
+        QCOMPARE(titles("shows"), (QStringList{"Dark", "Lost"}));
+        QCOMPARE(titles("other"), QStringList());
+        QCOMPARE(titles("all").size(), 4);
+
+        const int episode = lib.details("show", card(lib, "Lost").value("id").toInt()).value("playId").toInt();
+        lib.saveProgress(episode, 600, 2400);
+        QCOMPARE(titles("movies"), (QStringList{"Alien", "Heat"}));
+        QCOMPARE(titles("shows"), (QStringList{"Dark", "Lost"}));
+        // Titles of another section must not use up the places of this one.
+        QCOMPARE(titles("movies", 2).size(), 2);
+
+        lib.setCategory("show", card(lib, "Lost").value("id").toInt(), "other");
+        lib.setCategory("movie", card(lib, "Heat").value("id").toInt(), "other");
+        QCOMPARE(titles("movies"), QStringList{"Alien"});
+        QCOMPARE(titles("shows"), QStringList{"Dark"});
+        QCOMPARE(titles("other"), (QStringList{"Heat", "Lost"}));
+    }
+
+    void ideasLeaveOutWhatIsThereOrUseless()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        const QStringList films{"Heat.1995", "Alien.1979", "Klaus.2019", "Seven.1995", "Fargo.1996"};
+        for (int i = 0; i < films.size(); ++i)
+            write(media.path(), films.at(i) + ".mkv", char('a' + i));
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec("UPDATE items SET runtime=100, genres='Drama'"));
+        QVERIFY(q.exec("UPDATE items SET runtime=20 WHERE guess_title='Klaus'"));
+        QVERIFY(q.exec("UPDATE items SET genres='Drama, Crime' WHERE guess_title IN ('Heat', 'Seven')"));
+        QVERIFY(q.exec("UPDATE items SET genres='Drama, Horror' WHERE guess_title='Alien'"));
+        lib.toggleFavorite("movie", card(lib, "Heat").value("id").toInt());
+        const auto ideas = [&lib](const QVariantList &tabs) {
+            QStringList out;
+            for (const QVariant &v : lib.tabIdeas("movies", tabs)) {
+                const QVariantMap opts = v.toMap().value("opts").toMap();
+                const QVariant &first = opts.first();
+                out.append(opts.firstKey() + ' '
+                           + (first.typeId() == QMetaType::QVariantList ? first.toList().first() : first).toString() + ' '
+                           + v.toMap().value("count").toString());
+            }
+            return out;
+        };
+        // Drama is on every title, Horror and under 90 minutes on one.
+        QCOMPARE(ideas({}),
+                 (QStringList{"show favorites 1", "show unwatched 5", "under 40 1", "genres Crime 2", "decades 1990 3"}));
+        const QVariantMap crime{{"sort", "year"}, {"genres", QVariantList{"Crime"}}};
+        QCOMPARE(ideas({QVariantMap{{"id", "all"}}, QVariantMap{{"id", "x"}, {"opts", crime}},
+                        QVariantMap{{"id", "y"}, {"opts", QVariantMap{{"show", "unwatched"}}}}}),
+                 (QStringList{"show favorites 1", "under 40 1", "decades 1990 3"}));
+        QCOMPARE(lib.tabIdeas("shows", {}).size(), 0);
+    }
+
+    void aLengthTabTakesOnlyKnownLengths()
+    {
+        QTemporaryDir data, media;
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(media.path(), "Heat.1995.mkv", 'a');
+        write(media.path(), "Alien.1979.mkv", 'b');
+        write(media.path(), "Klaus.2019.mkv", 'c');
+        settings.addRoot(media.path(), "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec("UPDATE items SET runtime=0, duration=0"));
+        QVERIFY(q.exec("UPDATE items SET runtime=90 WHERE guess_title='Heat'"));
+        QVERIFY(q.exec("UPDATE items SET runtime=89 WHERE guess_title='Alien'"));
+        lib.toggleFavorite("movie", card(lib, "Klaus").value("id").toInt());
+        const QVariantList under = lib.browseGrid("movies", {{"under", 90}});
+        QCOMPARE(under.size(), 1);
+        QCOMPARE(under.first().toMap().value("title").toString(), QStringLiteral("Alien"));
+        QCOMPARE(lib.browseGrid("movies", {{"under", 0}}).size(), 3);
     }
 
     void cropIsAnsweredForEveryRequest()
@@ -411,7 +514,7 @@ private slots:
 
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
-        const QVariantMap hide{{"hideWatched", true}};
+        const QVariantMap hide{{"show", "unwatched"}};
         QVariantMap counts = lib.gridCounts({{"all", QVariantMap()}, {"movies", hide}, {"shows", QVariantMap()}});
         QCOMPARE(counts.value("all").toInt(), 3);
         QCOMPARE(counts.value("movies").toInt(), 2);

@@ -158,7 +158,10 @@ qt_add_qml_module(vaata
         qml/HomeNotices.qml
         qml/ImmersiveInfo.qml
         qml/ImmersiveRow.qml
+        qml/AddTab.qml
         qml/CategoryBar.qml
+        qml/NameDialog.qml
+        qml/SideMenu.qml
         qml/LibraryGrid.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml

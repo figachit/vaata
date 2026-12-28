@@ -75,6 +75,8 @@ FocusScope {
                 Tile { label: qsTr("IconButton"); IconButton { text: qsTr("Settings"); icon.name: "settings"; focusPolicy: Qt.NoFocus } }
                 Tile { label: qsTr("IconButton, focus"); IconButton { text: qsTr("Settings"); icon.name: "settings"; previewState: "focus"; focusPolicy: Qt.NoFocus } }
                 Tile { label: qsTr("IconButton, disabled"); IconButton { text: qsTr("Settings"); icon.name: "settings"; previewState: "disabled"; focusPolicy: Qt.NoFocus } }
+                Tile { label: qsTr("Menu entry"); Button { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; quiet: true; atLeft: true; focusPolicy: Qt.NoFocus } }
+                Tile { label: qsTr("Menu entry, focus"); Button { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; quiet: true; atLeft: true; previewState: "focus"; focusPolicy: Qt.NoFocus } }
                 Tile {
                     label: qsTr("Tip (focus)")
                     Item {
@@ -223,8 +225,6 @@ FocusScope {
                 Tile { label: qsTr("Selected, not filled (Home's hero)"); TabPill { label: qsTr("Movies"); count: "69"; sel: true; selFill: false } }
                 Tile { label: qsTr("New episodes"); TabPill { label: qsTr("Season 2"); count: "8"; news: 3 } }
                 Tile { label: qsTr("No count"); TabPill { label: qsTr("Specials") } }
-                Tile { label: qsTr("Caps (Home)"); TabPill { label: qsTr("Movies"); count: "69"; caps: true; implicitHeight: Theme.controlH; sidePadding: Theme.space(22) } }
-                Tile { label: qsTr("Caps, focus"); TabPill { label: qsTr("Movies"); count: "69"; caps: true; implicitHeight: Theme.controlH; sidePadding: Theme.space(22); sel: true; lit: true } }
             }
 
             Section {

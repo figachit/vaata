@@ -4,13 +4,17 @@ import QtQuick.Controls as QQC
 FocusScope {
     id: home
     readonly property int maxFeatured: 20
-    property bool hasFavorites: false
-    readonly property var categories: Theme.homeCategories(hasFavorites)
+    property string section: ""
+    property var sections: []   // [{ k, t, n }], only those with titles
+    readonly property string sectionName: nameOf(section)
+    readonly property int sectionTotal: { const s = sections.find(function(x) { return x.k === section }); return s ? s.n : 0 }
+    function hasSection(k) { return sections.some(function(s) { return s.k === k }) }
+    function nameOf(k) { const s = sections.find(function(x) { return x.k === k }); return s ? s.t : "" }
+    property var tabs: []
+    property string tab: "all"
+    readonly property int tabIndex: Math.max(0, tabs.findIndex(function(t) { return t.id === tab }))
     property var featured: []
     property var gridItems: null
-    // Set once the page is made: a binding would read what onCategoryChanged writes.
-    property string category: ""
-    onCategoryChanged: settings.homeCategory = category
     property bool browsing: false
     property int slideDir: 1
 
@@ -32,7 +36,7 @@ FocusScope {
     }
     property int lastRowIndex: 0
 
-    readonly property bool onBrowseAll: !browsing && row.currentIndex > 0 && !!featured[row.currentIndex]
+    readonly property bool onBrowseAll: !browsing && !!featured[row.currentIndex]
                                         && featured[row.currentIndex].type === "more"
     readonly property var backdropCard: focusedCard || (onBrowseAll ? featured[row.currentIndex - 1] || null : null)
     readonly property var focusedCard: browsing
@@ -58,19 +62,48 @@ FocusScope {
             if (i !== at && i >= 0 && i < featured.length && backdropOf(featured[i]) !== "") out.push(backdropOf(featured[i]))
         return out
     }
-    function categoryIndex(k) { for (let i = 0; i < categories.length; ++i) if (categories[i].k === k) return i; return 0 }
-
     // Not on every library change: the check stats each drive.
     property list<string> absentDrives: []
+    function readSections() {
+        const n = library.gridCounts({ movies: {}, shows: {}, other: {} })
+        sections = Theme.categories.filter(function(c) { return n[c.k] > 0 }).map(function(c) { return { k: c.k, t: c.t, n: n[c.k] } })
+    }
+    // While a new library fills, its first section can still change.
+    function sectionToShow() {
+        const chosen = hasSection(settings.homeSection)
+        if (hasSection(section) && (chosen || !firstScan)) return section
+        return chosen ? settings.homeSection : sections.length > 0 ? sections[0].k : ""
+    }
+    function enterSection(k) {
+        section = k
+        tab = settings.homeTabs[k] || "all"
+        featured = []
+        row.currentIndex = -1
+        infoSwap.stop()
+        infoCard = null
+        gridStale = true
+    }
     function refresh() {
         stale = false
-        updateTabs()
+        readSections()
         // A scan changes the library every 400 ms.
         if (!library.scanning) absentDrives = library.absentDrives()
+        const to = sectionToShow()
+        if (to !== section && !sectionAnim.running) {
+            if (browsing) leaveBrowse()
+            enterSection(to)
+        }
+        loadRow()
+        refreshTabs()
+        // Filling the hidden grid on each change of a scan would stall the page: enterBrowse() loads it.
+        if (browsing) loadGrid(); else gridStale = true
+        Qt.callLater(focusContent)
+    }
+    function loadRow() {
         const keep = row.currentIndex >= 0 && featured[row.currentIndex] ? Theme.cardKey(featured[row.currentIndex]) : ""
         const was = row.currentIndex
-        const f = library.featured(maxFeatured)
-        if (f.length > 0) f.push({ type: "more", id: 0, title: qsTr("Browse all titles") })
+        const f = library.featured(maxFeatured, section)
+        if (hasSection(section)) f.push({ type: "more", id: 0, title: qsTr("Browse all titles") })
         featured = f
         Theme.syncKeys(featuredKeys, f, Theme.cardKey)
         let art = []
@@ -87,22 +120,19 @@ FocusScope {
         if (at < 0 && keep !== "") at = Math.max(0, Math.min(was, f.length - 2))
         row.currentIndex = at >= 0 ? at : Math.min(row.currentIndex < 0 ? 0 : row.currentIndex, row.count - 1)
         // positionViewAtIndex ignores the row's margins.
-        if (at === 0) row.contentX = row.originX - row.leftMargin
-        else if (at > 0) row.positionViewAtIndex(at, ListView.Contain)
-        // Filling the hidden grid on each change of a scan would stall the page: enterBrowse() loads it.
-        if (browsing) loadGrid(); else gridStale = true
-        refreshCounts()
-        Qt.callLater(focusContent)
+        if (at <= 0) row.contentX = row.originX - row.leftMargin
+        else row.positionViewAtIndex(at, ListView.Contain)
     }
     property var gridOptionsNow: ({})
     property bool gridStale: true
-    property string gridCategory: ""   // category moves first, while the old covers slide out
+    property string gridTab: ""   // tab moves first, while the old covers slide out
     function loadGrid(fromTop) {
         gridStale = false
-        const otherTab = gridCategory !== category
-        gridCategory = category
-        gridOptionsNow = settings.gridOptions(category)
-        gridItems = library.gridList(category, gridOptionsNow)
+        const now = section + "/" + tab
+        const otherTab = gridTab !== now
+        gridTab = now
+        gridOptionsNow = tabs.length > 0 ? tabs[tabIndex].opts || {} : {}
+        gridItems = library.gridList(section, gridOptionsNow)
         if (!otherTab) Theme.syncViewKeys(grid, gridKeys, gridItems.keys)
         // An empty tab keeps the last covers, hidden: the next tab uses them again.
         else if (gridItems.count > 0) {
@@ -120,24 +150,97 @@ FocusScope {
         gridStale = true
     }
     property var counts: ({})
-    property var totals: ({})
-    property var filtered: ({})
-    function refreshCounts() {
-        let opts = {}, none = {}, on = {}
-        for (let i = 0; i < categories.length; ++i) {
-            let k = categories[i].k, o = settings.gridOptions(k)
-            opts[k] = o
-            none[k] = {}
-            on[k] = !!(o.show || o.hideWatched || (o.genres && o.genres.length) || (o.decades && o.decades.length))
-        }
-        counts = library.gridCounts(opts)
-        totals = library.gridCounts(none)
-        filtered = on
+    property bool anyFavorites: false
+    // A new tab without a filter goes away again when its panel closes.
+    property string newTab: ""
+    function refreshTabs() {
+        const c = library.tabCounts(section, settings.tabs(section).concat([{ id: "?favorites", opts: { show: "favorites" } }]))
+        anyFavorites = c["?favorites"] > 0
+        counts = c
+        readTabs()
+    }
+    function readTabs() {
+        const list = settings.tabs(section).filter(function(t) {
+            return anyFavorites || !t.opts || t.opts.show !== "favorites" || (gridOptions.shown && t.id === tab)
+        })
+        tabs = list
+        Theme.syncKeys(tabKeys, list, function(t) { return t.id })
+        if (list.some(function(t) { return t.id === tab })) return
+        tab = "all"
+        gridStale = true
     }
     function openOptions(row) {
-        const from = grid.activeFocus ? grid : tabsFocus
-        gridOptions.show(category, categories[categoryIndex(category)].t, row, from)
+        if (tabs.length > 0) gridOptions.show(section, sectionName, tab, row, grid.activeFocus ? grid : tabsFocus)
     }
+    function openAddTab() { addTabPanel.open(section, sectionName, home.Window.activeFocusItem) }
+    function addTab(opts) {
+        const list = settings.tabs(section)
+        let n = 1
+        while (list.some(function(t) { return t.id === "t" + n })) ++n
+        settings.setTabs(section, list.concat([{ id: "t" + n, opts: opts }]))
+        refreshTabs()
+        if (browsing) setTab("t" + n); else enterBrowse("t" + n)
+        tabsFocus.forceActiveFocus()
+        if (Object.keys(opts).length > 0) return
+        newTab = tab
+        openOptions("show")
+    }
+    function removeTab(id) {
+        // First, or the tab would be gone before the slide to the next one.
+        if (tab === id) setTab((tabs[tabIndex + 1] || tabs[tabIndex - 1]).id)
+        settings.setTabs(section, settings.tabs(section).filter(function(t) { return t.id !== id }))
+        tabsFocus.forceActiveFocus()
+    }
+    function optionsClosed() {
+        const made = tabs[tabIndex]
+        if (newTab !== "" && newTab === tab && Object.keys(made.opts || {}).every(function(k) { return k === "sort" || k === "reverse" }))
+            removeTab(newTab)
+        newTab = ""
+        refreshTabs()
+        if (browsing && gridStale) loadGrid(true)
+    }
+    function openMenu() { sideMenu.open(home.Window.activeFocusItem) }
+    function goSection(k) {
+        settings.homeSection = k
+        if (browsing) leaveBrowse()
+        if (k === (goingTo || section)) return
+        goingTo = k
+        readyWait.stop()
+        rowBack.stop()
+        sectionAnim.restart()
+    }
+    property string goingTo: ""
+    property real rowIn: 1
+    SequentialAnimation {
+        id: sectionAnim
+        NumberAnimation { target: home; property: "rowIn"; to: 0; duration: Theme.dur.exit }
+        ScriptAction {
+            script: {
+                home.enterSection(home.hasSection(home.goingTo) ? home.goingTo : home.sectionToShow())
+                home.goingTo = ""
+                home.loadRow()
+                home.refreshTabs()
+                hero.swap()
+                readyWait.ticks = 0
+                readyWait.start()
+            }
+        }
+    }
+    // The covers show together: nothing loading for two ticks, or 300 ms.
+    Timer {
+        id: readyWait
+        property int ticks: 0
+        property int quiet: 0
+        interval: 30; repeat: true
+        onRunningChanged: quiet = 0
+        onTriggered: {
+            quiet = ArtKeeper.pending === 0 ? quiet + 1 : 0
+            if (quiet < 2 && ++ticks < 10) return
+            stop()
+            rowBack.start()
+        }
+    }
+    NumberAnimation { id: rowBack; target: home; property: "rowIn"; to: 1; duration: Theme.dur.enter }
     readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
     property bool stale: false
     onOnTopChanged: if (onTop && stale) refresh()
@@ -145,46 +248,36 @@ FocusScope {
         target: library
         function onRevisionChanged() { if (home.onTop) home.refresh(); else home.stale = true }
     }
-    // Never to Favorites: that is only where you put it.
-    function hasTab(k) { return categories.some(function(c) { return c.k === k }) }
-    function updateTabs() {
-        hasFavorites = library.gridCounts({ "favorites": {} }).favorites > 0
-        if (category !== "" && !hasTab(category)) {
-            category = "all"
-            grid.currentIndex = 0
-        }
-    }
     Connections {
         target: settings
         // A held Left/Right changes options many times a second.
-        function onGridOptionsChanged() { optionsTimer.restart() }
+        function onTabsChanged() { home.readTabs(); optionsTimer.restart() }
     }
     Timer { id: optionsTimer; interval: 120; onTriggered: home.reloadNow() }
     function reloadNow() {
         optionsTimer.stop()
-        loadGrid(true)
-        refreshCounts()
+        const now = tabs[tabIndex].opts || {}
+        const sliding = switchAnim.running && gridTab !== section + "/" + tab   // it loads the grid itself
+        if (!sliding && JSON.stringify(now) !== JSON.stringify(gridOptionsNow)) loadGrid(true)
+        refreshTabs()
     }
+    readonly property string editText: tab === "all" ? qsTr("Sort") : qsTr("Edit tab")
     readonly property bool switching: switchAnim.running
     // Out of the window, Qt Quick would still process the covers every frame.
     readonly property bool heroShown: !browsing || content.y > -heroSection.height
     readonly property bool gridShown: browsing || content.y < 0
-    Component.onCompleted: {
-        updateTabs()   // first: the remembered tab may be Favorites
-        category = hasTab(settings.homeCategory) ? settings.homeCategory : "all"
-        refresh()
-    }
+    Component.onCompleted: refresh()
 
     // Rows arrive async, but something must always hold focus.
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible) || settingsBtn.activeFocus || searchBtn.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible) || menuBtn.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
     onActiveFocusChanged: if (activeFocus) Qt.callLater(focusContent)
 
-    function enterBrowse(cat) {
-        if (cat !== undefined && cat !== category) { category = cat; loadGrid(); grid.currentIndex = 0 }
+    function enterBrowse(id) {
+        if (id !== undefined && id !== tab) { keepTab(id); loadGrid(); grid.currentIndex = 0 }
         browsing = true
         if (gridStale) loadGrid()
         tabsFocus.forceActiveFocus()
@@ -198,15 +291,15 @@ FocusScope {
         infoIn = 1
         if (row.count > 0) row.forceActiveFocus(); else emptyState.forceActiveFocus()
     }
-    function switchCategory(delta) {
-        let i = categoryIndex(category) + delta
-        if (i < 0 || i >= categories.length) return
-        setCategory(categories[i].k)
+    function stepTab(delta) { const t = tabs[tabIndex + delta]; if (t) setTab(t.id) }
+    function keepTab(id) {
+        tab = id
+        settings.homeTabs = Object.assign({}, settings.homeTabs, { [section]: id })
     }
-    function setCategory(k) {
-        if (k === category && !switchAnim.running) return
-        slideDir = categoryIndex(k) > categoryIndex(category) ? 1 : -1
-        category = k
+    function setTab(id) {
+        if (id === tab && !switchAnim.running) return
+        slideDir = tabs.findIndex(function(t) { return t.id === id }) > tabIndex ? 1 : -1
+        keepTab(id)
         switchAnim.restart()
     }
     function openFeatured(card) {
@@ -221,15 +314,17 @@ FocusScope {
     readonly property Item topNotice: notices.stops[0] || null
     readonly property Item tabsFocus: catBar.tabsItem
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.controlH) / 2
-    readonly property Item settingsBtn: gear
-    readonly property Item searchBtn: search
-    readonly property bool searchable: row.count > 0
+    readonly property Item menuBtn: menuButton
+    readonly property Item menuBox: menuHolder
+    readonly property bool searchable: sections.length > 0
     readonly property CoverGrid grid: gridSection.gridView
     readonly property Item gridHolder: gridSection.holder
     readonly property EmptyState gridEmpty: gridSection.emptyNotice
 
     ListModel { id: featuredKeys }
     ListModel { id: gridKeys }
+    ListModel { id: keysOfTabs }
+    readonly property ListModel tabKeys: keysOfTabs
 
     ImmersiveBackdrop {
         id: hero
@@ -267,12 +362,7 @@ FocusScope {
         id: welcomeTimer
         interval: 600
         onTriggered: {
-            const n = library.gridCounts({ movies: {}, shows: {}, other: {} })
-            let movies = n.movies, shows = n.shows, other = n.other
-            const parts = []
-            if (movies > 0) parts.push(movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(movies))
-            if (shows > 0) parts.push(shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(shows))
-            if (other > 0) parts.push(other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(other))
+            const parts = home.sections.map(function(s) { return Theme.countText(s.k, s.n) })
             if (parts.length > 0) app.toast(qsTr("Added %1 to your library").arg(parts.join(", ")))
         }
     }
@@ -313,7 +403,7 @@ FocusScope {
                 swapping: infoSwap.running
             }
 
-            ImmersiveRow { id: row; page: home; backdrop: hero; model: featuredKeys }
+            ImmersiveRow { id: row; page: home; backdrop: hero; model: featuredKeys; opacity: home.rowIn }
 
             EmptyState {
                 id: emptyState
@@ -330,7 +420,7 @@ FocusScope {
                 actionText: library.scanning ? "" : away.length > 0 ? "" : qsTr("Add folder")
                 focus: true
                 onAction: app.openFolderPicker()
-                Keys.onUpPressed: (home.searchable ? searchBtn : settingsBtn).forceActiveFocus()
+                Keys.onUpPressed: menuBtn.forceActiveFocus()
             }
         }
 
@@ -355,7 +445,6 @@ FocusScope {
         }
     }
 
-    // A filled button over art, flat in the bar.
     SequentialAnimation {
         id: switchAnim
         ParallelAnimation {
@@ -379,58 +468,49 @@ FocusScope {
     GridOptions {
         id: gridOptions
         z: 50
+        order: home.tabs.map(function(t) { return t.id }).slice(1)
+        onRenameWanted: nameDialog.ask(qsTr("Name of the tab"), Theme.tabName(gridOptions.tab), function(name) { gridOptions.rename(name) }, gridOptions.rowList)
+        onRemoveWanted: {
+            if (home.tab !== gridOptions.tab.id) return
+            home.removeTab(gridOptions.tab.id)
+            app.toast(qsTr("Removed %1").arg(Theme.tabName(gridOptions.tab)))
+        }
+        onAddWanted: home.openAddTab()
+        onFinished: home.optionsClosed()
     }
-
-    CornerShade { z: 2; x: 0; y: 0; on: (search.look === "focus" || search.look === "hover") && !home.browsing }
-    CornerShade { z: 2; x: home.width - width; y: 0; atRight: true; on: (gear.look === "focus" || gear.look === "hover") && !home.browsing }
-    Item {
-        id: searchBox
-        z: 3
-        visible: home.searchable
-        x: Theme.gutter
-        y: home.cornerY
-        width: search.width
-        height: search.height
-        Button {
-            id: search
-            text: qsTr("Search")
-            icon.name: "search"
-            iconStroke: 2.4
-            hint: home.browsing ? "" : "Y"
-            hintOnDemand: true
-            quiet: home.browsing
-            restFill: Theme.panel(0.45)
-            dimResting: home.browsing
-            revealLabel: true
-            onActivated: app.openSearch()
-            Keys.onRightPressed: (home.browsing ? tabsFocus : settingsBtn).forceActiveFocus()
-            Keys.onDownPressed: {
-                if (home.browsing) tabsFocus.forceActiveFocus()
-                else if (home.topNotice) home.topNotice.forceActiveFocus()
-                else if (row.count > 0) row.forceActiveFocus()
-                else emptyState.forceActiveFocus()
-            }
+    NameDialog { id: nameDialog; z: 60 }
+    AddTab { id: addTabPanel; z: 50; onPicked: (opts) => home.addTab(opts) }
+    SideMenu {
+        id: sideMenu
+        z: 50
+        sections: home.sections
+        current: home.goingTo || home.section
+        onChosen: (key) => {
+            if (key === "search") app.openSearch()
+            else if (key === "settings") app.openSettings()
+            else home.goSection(key)
         }
     }
+
+    CornerShade { z: 2; x: 0; y: 0; on: (menuButton.look === "focus" || menuButton.look === "hover") && !home.browsing }
     Item {
-        id: gearBox
+        id: menuHolder
         z: 3
-        x: home.width - Theme.gutter - width
-        y: searchBox.y
-        width: gear.width
-        height: gear.height
+        x: Theme.gutter
+        y: home.cornerY
+        width: menuButton.width
+        height: menuButton.height
         Button {
-            id: gear
-            text: qsTr("Settings")
-            icon.name: "settings"
+            id: menuButton
+            text: home.goingTo !== "" ? home.nameOf(home.goingTo) : home.sectionName
+            Accessible.name: text !== "" ? qsTr("Menu") + ", " + text : qsTr("Menu")
+            icon.name: "menu"
             hint: "VIEW"
             hintOnDemand: true
             quiet: home.browsing
             restFill: Theme.panel(0.45)
-            dimResting: home.browsing
-            revealLabel: true
-            onActivated: app.openSettings()
-            Keys.onLeftPressed: { if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.searchable) searchBtn.forceActiveFocus() }
+            onActivated: home.openMenu()
+            Keys.onRightPressed: if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.topNotice) home.topNotice.forceActiveFocus()
             Keys.onDownPressed: {
                 if (home.browsing) tabsFocus.forceActiveFocus()
                 else if (home.topNotice) home.topNotice.forceActiveFocus()
@@ -463,7 +543,7 @@ FocusScope {
         id: hints
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)
         y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2)
-           : searchBox.y + Math.round((Theme.controlH - height) / 2)
+           : menuHolder.y + Math.round((Theme.controlH - height) / 2)
         visible: home.browsing || row.activeFocus || (keyInjector.mouseActive && (app.mouseHints.length > 0 || hints.opacity > 0)) ||   // stays while it fades: between two tiles the pointer is over nothing
                 (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible)
         hints: drivePill.activeFocus && drivePill.visible
@@ -475,10 +555,10 @@ FocusScope {
                : row.activeFocus
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus
-               ? [{ btn: "A", text: qsTr("Show") }, { btn: "A", text: qsTr("Sort and filter"), hold: true }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Show") }, { btn: "A", text: home.editText, hold: true }, { btn: "B", text: qsTr("Back") }]
                : catBar.activeFocus
-               ? [{ btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
-               : [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: qsTr("Filter") }, { btn: "B", text: qsTr("Back") }]
+               ? [{ btn: "A", text: qsTr("Add a tab") }, { btn: "B", text: qsTr("Back") }]
+               : [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: home.editText }, { btn: "B", text: qsTr("Back") }]
     }
 
     Keys.onPressed: (e) => {
@@ -486,12 +566,15 @@ FocusScope {
         case Qt.Key_F1: case Qt.Key_Slash:
             if (searchable) app.openSearch()
             e.accepted = true; break
-        case Qt.Key_F3:
-            app.openSettings(); e.accepted = true; break
-        case Qt.Key_Menu: case Qt.Key_F10:
-            app.openSettings(); e.accepted = true; break
+        case Qt.Key_F3: case Qt.Key_Menu: case Qt.Key_F10:
+            if (!e.isAutoRepeat) openMenu()
+            e.accepted = true; break
+        case Qt.Key_Left:
+            // Only a new press: a held Left stops at the first title.
+            if (!row.activeFocus || e.isAutoRepeat) break
+            openMenu(); e.accepted = true; break
         case Qt.Key_PageUp: case Qt.Key_PageDown:
-            if (browsing) home.switchCategory(e.key === Qt.Key_PageUp ? -1 : 1)
+            if (browsing) home.stepTab(e.key === Qt.Key_PageUp ? -1 : 1)
             else if (row.count > 0) home.enterBrowse()
             e.accepted = true; break
         case Qt.Key_Backspace:

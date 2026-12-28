@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
+#include <algorithm>
 
 AppSettings::AppSettings(QObject *parent)
     : QObject(parent)
@@ -128,10 +129,32 @@ void AppSettings::removeRoot(int index)
     setRoots(r);
 }
 
-QVariantMap AppSettings::gridOptions(const QString &category) const
+QVariantMap AppSettings::filterOf(const QVariantMap &options)
+{
+    QVariantMap out;
+    if (const QString show = options.value("show").toString(); !show.isEmpty())
+        out.insert("show", show);
+    if (QStringList genres = options.value("genres").toStringList(); !genres.isEmpty()) {
+        genres.sort();
+        out.insert("genres", genres);
+    }
+    QList<int> decades;
+    for (const QVariant &d : options.value("decades").toList())
+        decades.append(d.toInt());
+    std::sort(decades.begin(), decades.end());
+    if (!decades.isEmpty())
+        out.insert("decades", QVariantList(decades.cbegin(), decades.cend()));
+    if (const int under = options.value("under").toInt(); under > 0)
+        out.insert("under", under);
+    return out;
+}
+
+// What versions before the tabs saved for a category.
+QVariantMap AppSettings::oldFilter(const QString &category) const
 {
     QVariantMap o = m_s.value(QStringLiteral("grid/") + category).toMap();
-    // Older versions saved one genre or decade.
+    if (o.take(QStringLiteral("hideWatched")).toBool() && !o.contains(QStringLiteral("show")))
+        o.insert(QStringLiteral("show"), QStringLiteral("unwatched"));
     const QString genre = o.take(QStringLiteral("genre")).toString();
     if (!genre.isEmpty() && !o.contains(QStringLiteral("genres")))
         o.insert(QStringLiteral("genres"), QStringList{genre});
@@ -141,10 +164,41 @@ QVariantMap AppSettings::gridOptions(const QString &category) const
     return o;
 }
 
-void AppSettings::setGridOptions(const QString &category, const QVariantMap &options)
+QVariantList AppSettings::tabs(const QString &section) const
 {
-    m_s.setValue(QStringLiteral("grid/") + category, options);
-    emit gridOptionsChanged();
+    const QString key = QStringLiteral("tabs/") + section;
+    if (m_s.contains(key))
+        return m_s.value(key).toList();
+
+    QVariantMap own = oldFilter(section);
+    QVariantMap order;
+    for (const char *k : {"sort", "reverse"})
+        if (own.contains(QLatin1String(k)))
+            order.insert(QLatin1String(k), own.value(QLatin1String(k)));
+    QVariantList out{QVariantMap{{"id", "all"}, {"opts", order}}};
+    QList<QVariantMap> have;
+    const auto add = [&](const QString &id, const QVariantMap &opts) {
+        const QVariantMap filter = filterOf(opts);
+        if (filter.isEmpty() || have.contains(filter))
+            return;
+        have.append(filter);
+        out.append(QVariantMap{{"id", id}, {"opts", opts}});
+    };
+    if (section != QLatin1String("other"))
+        add("favorites", {{"show", "favorites"}});
+    add("unwatched", {{"show", "unwatched"}});
+    if (section == QLatin1String("movies"))
+        add("short", {{"under", 90}});
+    add("old-" + section, own);
+    if (section != QLatin1String("other"))
+        add("old-all", filterOf(oldFilter("all")));
+    return out;
+}
+
+void AppSettings::setTabs(const QString &section, const QVariantList &tabs)
+{
+    m_s.setValue(QStringLiteral("tabs/") + section, tabs);
+    emit tabsChanged();
 }
 
 void AppSettings::setRootKind(int index, const QString &kind)

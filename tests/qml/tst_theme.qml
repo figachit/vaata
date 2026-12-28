@@ -209,8 +209,18 @@ TestCase {
                 { tag: "1440p", handheld: false, scale: 1.8, d: 2 }, { tag: "4K", handheld: false, scale: 2.7, d: 2 }]
     }
     function test_density(data) { compare(Theme.densityFor(data.handheld, data.scale), data.d) }
-    function keys(list) { return list.map(function(c) { return c.k }) }
-    function test_homeCategoriesDefault() { compare(keys(Theme.homeCategories(false)), ["all", "movies", "shows", "other"]) }
-    function test_homeCategoriesFavoritesFirst() { compare(keys(Theme.homeCategories(true)), ["favorites", "all", "movies", "shows", "other"]) }
-    function test_homeCategoriesNameFavorites() { compare(Theme.homeCategories(true)[0].t, "Favorites") }
+
+    function test_tabNames_data() {
+        return [
+            { tag: "all", tab: { id: "all", opts: { sort: "year" } }, name: "All" },
+            { tag: "show", tab: { opts: { show: "unwatched" } }, name: "Unwatched" },
+            { tag: "two genres and a decade", tab: { opts: { genres: ["Horror", "Crime"], decades: [1980] } }, name: "Horror, Crime, 1980s" },
+            { tag: "many", tab: { opts: { genres: ["Horror", "Crime", "Drama"], decades: [1980, 1990, 2000, 2010] } }, name: "Horror +2, 1980s +3" },
+            { tag: "length", tab: { opts: { show: "watched", under: 90 } }, name: "Watched, Under 90 min" },
+            { tag: "shorts", tab: { opts: { under: 40 } }, name: "Shorts" },
+            { tag: "typed", tab: { name: "Date <b>night</b>", opts: { under: 90 } }, name: "Date <b>night</b>" },
+            { tag: "nothing yet", tab: { id: "t1" }, name: "New tab" },
+        ]
+    }
+    function test_tabNames(row) { compare(Theme.tabName(row.tab), row.name) }
 }
