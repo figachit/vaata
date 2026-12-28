@@ -225,6 +225,8 @@ FocusScope {
                 Tile { label: qsTr("Selected, not filled (Home's hero)"); TabPill { label: qsTr("Movies"); count: "69"; sel: true; selFill: false } }
                 Tile { label: qsTr("New episodes"); TabPill { label: qsTr("Season 2"); count: "8"; news: 3 } }
                 Tile { label: qsTr("No count"); TabPill { label: qsTr("Specials") } }
+                Tile { label: qsTr("Caps (Home)"); TabPill { label: qsTr("Movies"); count: "69"; caps: true; implicitHeight: Theme.controlH; sidePadding: Theme.space(22) } }
+                Tile { label: qsTr("Caps, focus"); TabPill { label: qsTr("Movies"); count: "69"; caps: true; implicitHeight: Theme.controlH; sidePadding: Theme.space(22); sel: true; lit: true } }
             }
 
             Section {
