@@ -323,7 +323,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **Movies, Series and Other are each a full home** with only their own titles: a featured row, tabs and a grid. The app
   starts in the one used last, and each remembers its tab.
 - **A hidden menu at the left** leads to Search, the sections and Settings. There is no Home entry, and a section
-  without titles is left out. View, the menu button and Left on the first title open it, but not a held Left.
+  without titles is left out. View, the menu button and a new press of Left at the left edge open it, but not a held
+  Left.
 - **Rows of the menu look like those of Settings,** on the color of the dialogs. The section you are in has a white name
   and an icon in the accent color, not a dot. Counts are soft badges that turn solid on the focused row.
 - **The menu button is an icon** at the top left. The section's name shows when it is focused or hovered.

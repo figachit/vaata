@@ -560,6 +560,14 @@ private slots:
         QTRY_VERIFY(menu->property("shown").toBool());
         a.press(Qt::Key_Escape);
         QTRY_VERIFY(grid->hasActiveFocus());
+
+        a.press(Qt::Key_Up);
+        hold(Qt::Key_Left);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Movies"));
+        hold(Qt::Key_Left);
+        QVERIFY(!menu->property("shown").toBool());
+        a.press(Qt::Key_Left);
+        QTRY_VERIFY(menu->property("shown").toBool());
     }
 
     void anEmptyLibraryStillLeadsToSettings()

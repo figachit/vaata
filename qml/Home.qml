@@ -515,6 +515,7 @@ FocusScope {
             dimResting: home.browsing
             revealLabel: true
             onActivated: home.openMenu()
+            Keys.onLeftPressed: (e) => { if (!e.isAutoRepeat) home.openMenu() }
             Keys.onRightPressed: if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.topNotice) home.topNotice.forceActiveFocus()
             Keys.onDownPressed: {
                 if (home.browsing) tabsFocus.forceActiveFocus()
