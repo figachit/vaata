@@ -199,10 +199,12 @@ QVariantMap Library::playInfo(int itemId)
         out["code"] = c.value("code");
         out["episodeTitle"] = c.value("episodeTitle");
         out["logo"] = c.value("logo");
+        out["cover"] = QUrl::fromLocalFile(show.value("poster").toString()).toString(QUrl::FullyEncoded);
     } else {
         out["title"] = displayTitle(r);
         out["subtitle"] = displayYear(r) > 0 ? QString::number(displayYear(r)) : QString();
         out["logo"] = artOf("items", r, "logo");
+        out["cover"] = QUrl::fromLocalFile(r.value("poster").toString()).toString(QUrl::FullyEncoded);
         out["movieId"] = leadOf(itemId);
         if (!joined.isEmpty()) {
             out["joined"] = true;

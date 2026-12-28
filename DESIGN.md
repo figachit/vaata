@@ -310,6 +310,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **Letting go of a seek jumps at once.** A step that waits for A was tried and dropped.
 - **One can turn round in the middle of a seek.** The picture stays, also for a moment after letting go, so nobody waits
   for it twice. A tap takes it away.
+- **Media keys, the desktop's panel and KDE Connect** control a film or trailer. Vaata is there only while one plays, so
+  the keys go to a music player the rest of the time.
 
 ### Trailers
 

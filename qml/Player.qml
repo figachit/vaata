@@ -8,6 +8,19 @@ PlaybackOverlay {
     osdAllowed: panel === ""
     awake: !mpv.paused && failure === "" && !finished
     keepOsd: nextCard.hasFocus
+    media: exiting || failure !== "" || finished ? null
+         : { id: itemId, title: osd.title, from: info.kind === "episode" ? info.title || "" : "", cover: info.cover || "", next: hasNext, previous: true }
+    onMediaAsked: (action, value) => {
+        unattended = 0
+        switch (action) {
+        case "play": case "pause": case "playPause": pausedAway = false; break
+        case "seek": jump(value); break
+        case "position": jumpTo(value); break
+        case "next": playNext(); break
+        case "previous": jumpTo(0); break
+        case "stop": exit(); break
+        }
+    }
     onScrubCancelled: cancelScrub()
     onVideoClicked: {
         if (player.panel === "subs") subPanel.close()

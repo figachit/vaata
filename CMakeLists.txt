@@ -120,6 +120,7 @@ add_library(vaata_app STATIC
     src/ArtImageProvider.cpp
     src/FrameMeter.cpp
     src/LayoutAudit.cpp
+    src/MediaControls.cpp
     src/ScreenInhibitor.cpp
     src/ScriptRunner.cpp
     src/SingleInstance.cpp
@@ -335,7 +336,7 @@ set_tests_properties(tst_mpvitem PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscree
 
 # On a bus of its own, not the desktop's.
 find_program(DBUS_RUN_SESSION dbus-run-session)
-foreach(t tst_singleinstance tst_updates)
+foreach(t tst_singleinstance tst_updates tst_mediacontrols)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_app Qt6::Test)
     vaata_dev_options(${t})

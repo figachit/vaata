@@ -19,6 +19,7 @@
 
 #include "About.h"
 #include "ArtImageProvider.h"
+#include "MediaControls.h"
 #include "ScreenInhibitor.h"
 #include "ScriptRunner.h"
 #include "SeekImageProvider.h"
@@ -121,6 +122,7 @@ int main(int argc, char *argv[])
     GamepadSdl gamepad(&keys);
     CecDevice cec(&keys);
     ScreenInhibitor inhibitor;
+    MediaControls mediaControls;
     OpenSubtitlesClient opensubs(&settings);
     TrailerResolver trailers;
     SeekFrames seekFrames;
@@ -170,6 +172,7 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("keyInjector", &keys);
     ctx->setContextProperty("sounds", &sounds);
     ctx->setContextProperty("inhibitor", &inhibitor);
+    ctx->setContextProperty("mediaControls", &mediaControls);
     ctx->setContextProperty("opensubs", &opensubs);
     ctx->setContextProperty("trailers", &trailers);
     ctx->setContextProperty("seekFrames", &seekFrames);

@@ -55,6 +55,8 @@ passwords. The library folders must have the same paths there.
 
 **A drive that is unplugged** hides its titles. They come back with it.
 
+**Media keys, the KDE panel and KDE Connect** on a phone can play, pause and seek while a video plays.
+
 **Reporting a bug:** add the file from Settings, About, Problem report.
 
 ## Build it yourself
