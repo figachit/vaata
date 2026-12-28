@@ -243,6 +243,10 @@ class TstScreens : public QObject {
         write(m_media->path(), "Dark/Season 1/Dark.S01E01.mkv", '1');
         write(m_media->path(), "Dark/Season 1/Dark.S01E02.mkv", '2');
         write(m_media->path(), "Dark/Season 2/Dark.S02E01.mkv", '3');
+        useMedia();
+    }
+    void useMedia() const
+    {
         AppSettings s;
         s.addRoot(m_media->path(), "auto");
         s.setSetupDone(true);
@@ -327,9 +331,7 @@ private slots:
     {
         for (int i = 0; i < 40; ++i)
             write(m_media->path(), QStringLiteral("Film %1 (19%2).mkv").arg(i).arg(i + 40), char('a' + i));
-        AppSettings s;
-        s.addRoot(m_media->path(), "auto");
-        s.setSetupDone(true);
+        useMedia();
         App a(*m_data);
         a.window->resize(1280, 800);
         QTRY_VERIFY(a.at("Home"));
@@ -722,9 +724,8 @@ private slots:
         for (int i = 1; i < 15; ++i)
             tabs.append(QVariantMap{
                 {"id", QStringLiteral("t%1").arg(i)}, {"name", QString(i * 3, 'w')}, {"opts", QVariantMap{{"under", 60}}}});
-        AppSettings s;
-        s.setTabs("movies", tabs);
-        s.setTextSize("largest");
+        AppSettings().setTabs("movies", tabs);
+        AppSettings().setTextSize("largest");
         App a(*m_data);
         a.window->resize(1280, 800);
         QTRY_VERIFY(a.at("Home"));

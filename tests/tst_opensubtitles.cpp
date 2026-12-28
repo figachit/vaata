@@ -120,10 +120,8 @@ private slots:
     {
         FakeService service;
         QTemporaryDir dir;
-        AppSettings settings;
-        settings.setOsApiKey("my-key");
+        account("my-key", {}, {});
         const QString saved = download(dir);
-        settings.setOsApiKey({});
         QCOMPARE(saved, QStringLiteral("Movie.en.srt"));
         QCOMPARE(service.requests.size(), 2);
         QVERIFY(service.requests.at(0).toLower().contains("api-key: my-key"));

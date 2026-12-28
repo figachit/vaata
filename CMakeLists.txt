@@ -88,6 +88,7 @@ add_library(vaata_core STATIC
     src/core/LibraryUpkeep.cpp
     src/core/LibraryVersions.cpp
     src/core/AppSettings.cpp
+    src/core/SettingsFile.cpp
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
     src/core/BlackBorders.cpp

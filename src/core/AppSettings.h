@@ -1,10 +1,10 @@
 #pragma once
 
 #include <QObject>
-#include <QSettings>
 #include <QVariant>
 
 #include "Scanner.h"
+#include "SettingsFile.h"
 
 #define KZ_SETTING(Type, name, Name, key, def)                                                                                   \
     Q_PROPERTY(Type name READ name WRITE set##Name NOTIFY name##Changed)                                                         \
@@ -116,5 +116,5 @@ signals:
 private:
     QVariantMap oldFilter(const QString &category) const;
 
-    mutable QSettings m_s; // reading an array moves its group cursor
+    SettingsFile m_s;
 };

@@ -1,10 +1,14 @@
+#include <QElapsedTimer>
 #include <QFile>
+#include <QLockFile>
 #include <QMetaProperty>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QThread>
+#include <memory>
 
 #include "core/AppSettings.h"
 
@@ -31,15 +35,42 @@ private slots:
                 QVERIFY(f.open(QIODevice::WriteOnly));
                 QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadGroup | QFile::ReadOther));
             }
-            AppSettings s;
-            QVERIFY(!(QFile::permissions(file) & others));
-            s.setOsPassword("pass");
-            QSettings().sync();
+            {
+                AppSettings s;
+                QVERIFY(!(QFile::permissions(file) & others));
+                s.setOsPassword("pass");
+            }
             QFile f(file);
             QVERIFY(f.open(QIODevice::ReadOnly));
             QVERIFY(f.readAll().contains("pass"));
             QVERIFY(!(QFile::permissions(file) & others));
         }
+    }
+
+    void aSlowDiskHoldsNobodyUp()
+    {
+        const QString file = QSettings().fileName();
+        QElapsedTimer t;
+        {
+            AppSettings s;
+            QLockFile busy(file + ".lock");
+            QVERIFY(busy.lock());
+            const std::unique_ptr<QThread> disk(QThread::create([&busy]() {
+                QThread::sleep(1);
+                busy.unlock();
+            }));
+            disk->start();
+            t.start();
+            for (const char *k : {"movies", "other", "shows"}) {
+                s.setHomeSection(k);
+                QCoreApplication::processEvents();
+                QCOMPARE(s.homeSection(), QLatin1String(k));
+            }
+            const qint64 took = t.elapsed();
+            disk->wait();
+            QVERIFY2(took < 500, qPrintable(QString::number(took) + " ms"));
+        }
+        QCOMPARE(QSettings().value("ui/homeSection").toString(), QStringLiteral("shows"));
     }
 
     void foldersAreChangedAndRemoved()
@@ -64,6 +95,23 @@ private slots:
         QCOMPARE(folders(), (QStringList{"/m/a auto", "/m/b shows"}));
         s.removeRoot(1);
         QCOMPARE(folders(), QStringList{"/m/a auto"});
+    }
+
+    void removedFoldersLeaveTheFile()
+    {
+        {
+            AppSettings s;
+            for (const char *path : {"/m/a", "/m/b", "/m/c"})
+                QVERIFY(s.addRoot(path, "auto"));
+        }
+        AppSettings().removeRoot(0);
+        const QStringList keys = QSettings().allKeys().filter("library/roots");
+        QCOMPARE(keys.size(), 5);
+        QCOMPARE(AppSettings().roots().size(), 2);
+        QSettings raw;
+        QCOMPARE(raw.beginReadArray("library/roots"), 2);
+        raw.setArrayIndex(1);
+        QCOMPARE(raw.value("path").toString(), QStringLiteral("/m/c"));
     }
 
     void everySecretIsListed()

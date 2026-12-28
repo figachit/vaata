@@ -2,6 +2,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QSettings>
 #include <QStandardPaths>
 #include <algorithm>
 
@@ -32,35 +33,32 @@ AppSettings::AppSettings(QObject *parent)
         m_s.remove("subs/pos");
     }
     // Holds a password and keys. QSettings makes a new file readable by all, so make it first.
-    m_s.sync();
-    if (!QFile::setPermissions(m_s.fileName(), QFile::ReadOwner | QFile::WriteOwner))
+    m_s.waitForWrites();
+    if (!QFile::setPermissions(QSettings().fileName(), QFile::ReadOwner | QFile::WriteOwner))
         qWarning() << "Cannot make the settings file private";
 }
 
 QVariantList AppSettings::roots() const
 {
     QVariantList out;
-    const int n = m_s.beginReadArray("library/roots");
-    for (int i = 0; i < n; ++i) {
-        m_s.setArrayIndex(i);
-        out.append(QVariantMap{{"path", m_s.value("path")}, {"kind", m_s.value("kind", "auto")}});
+    const int n = m_s.value("library/roots/size").toInt();
+    for (int i = 1; i <= n; ++i) {
+        const QString root = QStringLiteral("library/roots/%1/").arg(i);
+        out.append(QVariantMap{{"path", m_s.value(root + "path")}, {"kind", m_s.value(root + "kind", "auto")}});
     }
-    m_s.endArray();
     return out;
 }
 
 void AppSettings::setRoots(const QVariantList &roots)
 {
     m_s.remove("library/roots");
-    m_s.beginWriteArray("library/roots", roots.size());
+    m_s.setValue("library/roots/size", roots.size());
     for (int i = 0; i < roots.size(); ++i) {
-        m_s.setArrayIndex(i);
+        const QString root = QStringLiteral("library/roots/%1/").arg(i + 1);
         const QVariantMap r = roots[i].toMap();
-        m_s.setValue("path", r.value("path"));
-        m_s.setValue("kind", r.value("kind", "auto"));
+        m_s.setValue(root + "path", r.value("path"));
+        m_s.setValue(root + "kind", r.value("kind", "auto"));
     }
-    m_s.endArray();
-    m_s.sync();
     emit rootsChanged();
 }
 
