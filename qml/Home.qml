@@ -84,11 +84,13 @@ FocusScope {
         gridStale = true
     }
     function refresh() {
-        stale = false
         readSections()
+        const to = sectionToShow()
+        // A panel is about this section, and leaving would take its focus.
+        stale = to !== section && section !== "" && Theme.modalsOpen > 0
+        if (stale) return
         // A scan changes the library every 400 ms.
         if (!library.scanning) absentDrives = library.absentDrives()
-        const to = sectionToShow()
         if (to !== section && !sectionAnim.running) {
             if (browsing) leaveBrowse()
             enterSection(to)
@@ -274,7 +276,12 @@ FocusScope {
     }
     readonly property bool onTop: QQC.StackView.status === QQC.StackView.Active
     property bool stale: false
-    onOnTopChanged: if (onTop && stale) refresh()
+    function catchUp() { if (onTop && stale && goingTo === "") refresh() }
+    onOnTopChanged: catchUp()
+    Connections {
+        target: Theme
+        function onModalsOpenChanged() { if (Theme.modalsOpen === 0) Qt.callLater(home.catchUp) }
+    }
     Connections {
         target: library
         function onRevisionChanged() { if (home.onTop) home.refresh(); else home.stale = true }
