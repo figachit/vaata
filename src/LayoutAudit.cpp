@@ -129,7 +129,9 @@ struct Audit {
             in.clip &= item->mapRectToItem(root, QRectF(0, 0, item->width(), item->height()));
         if (item->inherits("QQuickAbstractButton"))
             in.control = item;
-        if (item->inherits("QQuickFlickable") && item->property("contentWidth").toReal() > item->width() + 1)
+        const auto wide = [item](const char *name) { return item->property(name).toReal(); };
+        if (item->inherits("QQuickFlickable")
+            && wide("contentWidth") + wide("leftMargin") + wide("rightMargin") > item->width() + 1)
             in.scrollsSideways = true;
         const QList<QQuickItem *> children = item->childItems();
         for (QQuickItem *child : children)
