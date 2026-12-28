@@ -136,11 +136,18 @@ FocusScope {
         if (!otherTab) Theme.syncViewKeys(grid, gridKeys, gridItems.keys)
         // An empty tab keeps the last covers, hidden: the next tab uses them again.
         else if (gridItems.count > 0) {
-            Theme.replaceKeyList(gridKeys, gridItems.keys)
+            if (gridKeys.count > 0 || Theme.reduceMotion) Theme.replaceKeyList(gridKeys, gridItems.keys)
             grid.currentIndex = 0
         }
         if (fromTop === true) Theme.toStart(grid)
     }
+    // All the first covers at once would hold up the slide, so a row a frame.
+    function addGridRow() {
+        const rows = Math.floor(gridKeys.count / grid.columns) + 1
+        const filled = rows * grid.cellHeight > grid.height + grid.cacheBuffer
+        Theme.replaceKeyList(gridKeys, filled ? gridItems.keys : gridItems.keys.slice(0, rows * grid.columns))
+    }
+    FrameAnimation { running: home.gridItems !== null && gridKeys.count < home.gridItems.count; onTriggered: home.addGridRow() }
     property var discovered: ({})
     function discover(card) {
         const key = Theme.cardKey(card)

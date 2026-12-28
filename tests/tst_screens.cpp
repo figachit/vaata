@@ -1,3 +1,4 @@
+#include <QAbstractItemModel>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -11,6 +12,7 @@
 #include <QQuickWindow>
 #include <QScopeGuard>
 #include <QSettings>
+#include <QSignalSpy>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QStandardPaths>
@@ -325,6 +327,30 @@ private slots:
         const QStringList loads = a.find("MpvItem")->property("loads").toStringList();
         QCOMPARE(loads.size(), 2);
         QVERIFY(loads.last().contains("S02E01"));
+    }
+
+    void theGridFillsRowByRow_data()
+    {
+        QTest::addColumn<bool>("still");
+        QTest::newRow("while it slides") << false;
+        QTest::newRow("at once with Reduce motion") << true;
+    }
+    void theGridFillsRowByRow()
+    {
+        QFETCH(const bool, still);
+        for (int i = 0; i < 80; ++i)
+            write(m_media->path(), QStringLiteral("Film %1 (19%2).mkv").arg(i).arg(i % 60 + 40), char('a' + i % 26));
+        useMedia();
+        App a(*m_data);
+        a.settings.setReduceMotion(still);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        const QSignalSpy added(value(grid, "model").value<QAbstractItemModel *>(), &QAbstractItemModel::rowsInserted);
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("all")));
+        QTRY_COMPARE(grid->property("count").toInt(), 80);
+        QCOMPARE(added.first().at(2).toInt() + 1, still ? 80 : grid->property("columns").toInt());
+        QCOMPARE(grid->property("currentIndex").toInt(), 0);
     }
 
     void arrowBringsTheFocusedCoverBack()
