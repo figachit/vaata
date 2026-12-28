@@ -556,7 +556,7 @@ FocusScope {
     GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.px(60)
+        height: Theme.hintStrip
         sourceItem: gridSection
         sourceRect: Qt.rect(0, gridSection.height - height, width, height)
         opacity: home.browsing && hints.shown ? 1 : 0
@@ -575,7 +575,7 @@ FocusScope {
     HintBar {
         id: hints
         x: home.browsing ? Theme.gutter : Math.round((parent.width - width) / 2)
-        y: home.browsing ? bottomBar.y + Math.round((Theme.px(60) - height) / 2)
+        y: home.browsing ? bottomBar.y + Math.round((Theme.hintStrip - height) / 2)
            : menuHolder.y + Math.round((Theme.controlH - height) / 2)
         visible: home.browsing || row.activeFocus || (keyInjector.mouseActive && (app.mouseHints.length > 0 || hints.opacity > 0)) ||   // stays while it fades: between two tiles the pointer is over nothing
                 (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible)

@@ -199,6 +199,7 @@ QtObject {
     property real safeX: 0
     property real safeY: 0
     readonly property int gutter: even(Math.max(space(48), safeX))
+    readonly property int hintStrip: px(60)
     readonly property int edgeTop: even(Math.max(space(32), safeY))
     readonly property var shape: ({ xs: px(4), sm: px(8), md: px(12), lg: px(16) })
     readonly property int radius: shape.sm

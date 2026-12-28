@@ -54,6 +54,10 @@ TestCase {
         wait(300)
         compare(rows(), before)
     }
+    function test_theHintsSitWhereTheGridsDo() {
+        const bar = all(menu.card, i => i.inDialog === true)[0]
+        compare(bar.mapToItem(menu.card, 0, 0).y, menu.card.height - Theme.hintStrip + Math.round((Theme.hintStrip - bar.height) / 2))
+    }
     function test_enterSpaceAndAClickChoose() {
         keyClick(Qt.Key_Down)
         keyClick(Qt.Key_Return)

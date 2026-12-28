@@ -409,6 +409,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **An open dialog or menu hides the hints of the page behind it** and shows only its own. The menu shows the key of
   Search only with them.
 - **The hint bar keeps its height** when hidden, so pages never move.
+- **The menu's hints sit at the height of the grid's**, so they don't jump when it opens.
 
 ### Keyboard and text fields
 

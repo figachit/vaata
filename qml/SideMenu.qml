@@ -42,7 +42,7 @@ Modal {
     FocusGroup {
         id: rows
         anchors { fill: parent; leftMargin: Math.max(Theme.pad(14), Theme.safeX - Theme.pad(18)); rightMargin: Theme.pad(14)
-                  topMargin: Theme.edgeTop - Theme.pad(4); bottomMargin: Theme.edgeTop - Theme.pad(4) }
+                  topMargin: Theme.edgeTop - Theme.pad(4) }
         restore: false
         Column {
             width: parent.width
@@ -72,7 +72,7 @@ Modal {
         MenuRow {
             id: settingsRow
             width: parent.width
-            anchors { bottom: hints.top; bottomMargin: Theme.pad(12) }
+            anchors { bottom: parent.bottom; bottomMargin: Theme.hintStrip }
             text: qsTr("Settings")
             icon.name: "settings"
             onActivated: menu.choose("settings")
@@ -81,7 +81,9 @@ Modal {
             id: hints
             inDialog: true
             visible: menu.shown
-            anchors { left: parent.left; leftMargin: Theme.pad(18); bottom: parent.bottom }
+            anchors { left: parent.left; leftMargin: Theme.pad(18) }
+            // As the hints under the grid.
+            y: parent.height - Theme.hintStrip + Math.round((Theme.hintStrip - height) / 2)
             hints: [{ btn: "A", text: qsTr("Open") }, { btn: "B", text: qsTr("Close") }]
         }
     }
