@@ -10,6 +10,7 @@
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRandomGenerator>
 #include <QScopeGuard>
 #include <QSettings>
 #include <QSignalSpy>
@@ -19,6 +20,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
 #include <memory>
 
 #include "About.h"
@@ -348,9 +350,90 @@ private slots:
         const auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
         const QSignalSpy added(value(grid, "model").value<QAbstractItemModel *>(), &QAbstractItemModel::rowsInserted);
         QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("all")));
+        QTRY_VERIFY(!added.isEmpty());
+        // A change in the library meanwhile.
+        QMetaObject::invokeMethod(a.page(), "loadGrid", Q_ARG(QVariant, false));
         QTRY_COMPARE(grid->property("count").toInt(), 80);
-        QCOMPARE(added.first().at(2).toInt() + 1, still ? 80 : grid->property("columns").toInt());
+        const int columns = grid->property("columns").toInt();
+        QCOMPARE(added.first().at(2).toInt() + 1, still ? 80 : columns);
+        if (!still)
+            QCOMPARE(added.at(1).at(2).toInt() + 1, 2 * columns);
         QCOMPARE(grid->property("currentIndex").toInt(), 0);
+    }
+
+    void theTopCoversLoadFirst_data()
+    {
+        QTest::addColumn<bool>("downloaded");
+        QTest::newRow("beside the film") << false;
+        QTest::newRow("from TMDB") << true;
+    }
+    void theTopCoversLoadFirst()
+    {
+        QFETCH(const bool, downloaded);
+        QThreadPool *pool = QThreadPool::globalInstance();
+        const auto threads = qScopeGuard([pool, n = pool->maxThreadCount()]() { pool->setMaxThreadCount(n); });
+        pool->setMaxThreadCount(2);
+        const QString cover = m_data->filePath("cover.jpg"), images = m_data->path() + "/cache/images";
+        // Noise, so it takes a while to decode.
+        QImage noise(800, 1200, QImage::Format_RGB32);
+        QRandomGenerator(1).fillRange(reinterpret_cast<quint32 *>(noise.bits()), noise.sizeInBytes() / 4);
+        QVERIFY(noise.save(cover));
+        QVERIFY(QDir().mkpath(images));
+        for (int i = 0; i < 40; ++i) {
+            const QString name = QStringLiteral("Film %1 (1990)").arg(i, 2, 10, QLatin1Char('0'));
+            write(m_media->path(), name + '/' + name + ".mkv", char('a' + i % 26));
+            QVERIFY(QFile::copy(cover,
+                                downloaded ? QStringLiteral("%1/w342_%2.jpg").arg(images).arg(i)
+                                           : m_media->filePath(name + "/poster.jpg")));
+        }
+        useMedia();
+        App a(*m_data);
+        if (downloaded) {
+            QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+            QVERIFY(
+                q.exec("UPDATE items SET meta_state=1, poster_path='/' || CAST(substr(guess_title, 6) AS INTEGER) || '.jpg'"));
+            a.library.setWatched("movie", card(a.library, "Film 39").value("id").toInt(), true);
+        }
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        QTest::qWait(500);
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("all")));
+        auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        const int columns = grid->property("columns").toInt();
+        QList<int> order;
+        bool loading = false;
+        const auto look = [&]() {
+            loading = false;
+            for (int i = 0; i < 40; ++i) {
+                QQuickItem *cell = nullptr;
+                QMetaObject::invokeMethod(grid, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, cell), Q_ARG(int, i));
+                const auto parts = cell ? cell->findChildren<QQuickItem *>() : QList<QQuickItem *>();
+                for (const QQuickItem *part : parts) {
+                    if (!part->property("shownSource").isValid())
+                        continue;
+                    loading = loading || part->property("status").toInt() == 2;
+                    if (part->property("shown").toBool() && !order.contains(i))
+                        order.append(i);
+                }
+            }
+            return order.size() >= 3 * columns;
+        };
+        QElapsedTimer t;
+        t.start();
+        while (!look() && t.elapsed() < 10000)
+            QTest::qWait(1);
+        QStringList seen;
+        for (const int i : std::as_const(order))
+            seen << QString::number(i);
+        int last = 0;
+        for (int i = 0; i < columns; ++i) {
+            QVERIFY2(order.contains(i), qPrintable(seen.join(' ')));
+            last = qMax(last, int(order.indexOf(i)));
+        }
+        // The threads take the first requests before the rest has come.
+        QVERIFY2(last < columns + 2 * pool->maxThreadCount(), qPrintable(seen.join(' ')));
+        // Closing the app sooner leaks what is still being decoded.
+        QTRY_VERIFY(look() && !loading);
     }
 
     void arrowBringsTheFocusedCoverBack()

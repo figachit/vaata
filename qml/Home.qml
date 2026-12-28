@@ -132,10 +132,14 @@ FocusScope {
         const otherTab = gridTab !== now
         gridTab = now
         gridOptionsNow = tabs.length > 0 ? tabs[tabIndex].opts || {} : {}
+        const filling = gridItems !== null && gridKeys.count < gridItems.count
         gridItems = library.gridList(section, gridOptionsNow)
+        // Still filling: addGridRow brings the new list in.
+        if (!otherTab && filling && gridKeys.count < gridItems.count) return
         if (!otherTab) Theme.syncViewKeys(grid, gridKeys, gridItems.keys)
         // An empty tab keeps the last covers, hidden: the next tab uses them again.
         else if (gridItems.count > 0) {
+            if (gridKeys.count === 0) grid.artTo = 0
             if (gridKeys.count > 0 || Theme.reduceMotion) Theme.replaceKeyList(gridKeys, gridItems.keys)
             grid.currentIndex = 0
         }

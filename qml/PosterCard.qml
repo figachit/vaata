@@ -70,6 +70,7 @@ Item {
     // loadAsync off, or it reloads at each size.
     property real artSourceWidth: Theme.coverDecodeWidth(artWidth, Screen.devicePixelRatio)
     property bool loadAsync: true
+    property bool artHeld: false
     property real artHeight: landscape ? Theme.px(135) : Theme.px(225)
     // Set to None by the user (1 cover, 2 backdrop, 4 still): no stand-in.
     readonly property bool chosenNone: ((card.none || 0) & (!landscape ? 1 : card.type === "episode" ? 4 : 2)) !== 0
@@ -147,7 +148,7 @@ Item {
             failedLook: false
             id: img
             anchors.fill: parent
-            source: root.art
+            source: root.artHeld ? "" : root.art
             sourceWidth: root.artSourceWidth
             asynchronous: root.loadAsync
             cache: true
