@@ -316,6 +316,8 @@ FocusScope {
     readonly property real cornerY: catBar.edgeRoom + (Theme.px(68) - Theme.controlH) / 2
     readonly property Item menuBtn: menuButton
     readonly property Item menuBox: menuHolder
+    // With its text, so the tabs don't move when it opens.
+    readonly property real menuRoom: menuButton.openWidth
     readonly property bool searchable: sections.length > 0
     readonly property CoverGrid grid: gridSection.gridView
     readonly property Item gridHolder: gridSection.holder
@@ -505,10 +507,13 @@ FocusScope {
             text: home.goingTo !== "" ? home.nameOf(home.goingTo) : home.sectionName
             Accessible.name: text !== "" ? qsTr("Menu") + ", " + text : qsTr("Menu")
             icon.name: "menu"
-            hint: "VIEW"
+            iconStroke: 2.4
+            hint: home.browsing ? "" : "VIEW"
             hintOnDemand: true
             quiet: home.browsing
             restFill: Theme.panel(0.45)
+            dimResting: home.browsing
+            revealLabel: true
             onActivated: home.openMenu()
             Keys.onRightPressed: if (home.browsing) tabsFocus.forceActiveFocus(); else if (home.topNotice) home.topNotice.forceActiveFocus()
             Keys.onDownPressed: {

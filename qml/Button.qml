@@ -49,8 +49,9 @@ Pressable {
     Spring { id: dip; target: look === "pressed" || look === "pointerPressed" ? 0.97 : 1; stiffness: Theme.spatialFast.stiffness; damping: Theme.spatialFast.damping }
 
     implicitWidth: iconOnly || collapsed ? implicitHeight
-                 : revealLabel ? row.x + row.implicitWidth + sidePadding
+                 : revealLabel ? openWidth
                  : row.implicitWidth + 2 * sidePadding
+    readonly property real openWidth: row.x + row.implicitWidth + sidePadding
     property real sidePadding: Theme.pad(18)
     property real maxLabelWidth: Infinity
     readonly property alias labelWidth: label.width

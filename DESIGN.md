@@ -324,13 +324,15 @@ Calls the maintainer made. Don't change one without asking. A later call replace
   starts in the one used last, and each remembers its tab.
 - **A hidden menu at the left** leads to Search, the sections and Settings. There is no Home entry, and a section
   without titles is left out. View, the menu button and Left on the first title open it, but not a held Left.
+- **The menu button is an icon** at the top left. The section's name shows when it is focused or hovered.
 - **All always shows everything.** Only its order can change.
 - **The other tabs are the user's own:** filters with a name, to add, change, move and remove. Favorites, Unwatched and
   Under 90 min are there at the start and can be removed. Removing asks nothing.
 - **Favorites shows only while there are favorites**, and has no hearts.
 - **The plus after the tabs** suggests filters that find something, and ends in "Choose filters yourself".
 - **Home's tabs are bold capitals**, as they were before the menu.
-- **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The plus stays.
+- **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The plus stays, and is dim
+  like the tabs until it is focused.
 - **Genre and Decade take several picks.** Genres are listed A to Z, decades newest first.
 - **A filter or sort adds and removes titles** without rebuilding the grid, and starts from the first title. A library
   change keeps the place.

@@ -655,8 +655,16 @@ private slots:
             for (const QQuickItem *pill : row->childItems()) {
                 if (!pill->property("sel").toBool())
                     continue;
-                const double left = pill->x() - view->property("contentX").toDouble();
-                return pill->width() > 0 && left >= -0.5 && left + pill->width() <= view->width() + 0.5;
+                // With the ring of a hold, drawn outside the tab.
+                const auto rings = pill->findChildren<QQuickItem *>();
+                const auto ring = std::find_if(rings.cbegin(), rings.cend(),
+                                               [](const QQuickItem *i) { return i->property("holdTime").isValid(); });
+                if (ring == rings.cend())
+                    return false;
+                const double out = -2 * (*ring)->property("x0").toDouble();
+                const QRectF drawn
+                    = pill->mapRectToItem(view, QRectF(0, 0, pill->width(), pill->height())).adjusted(-out, -out, out, out);
+                return out > 0 && QRectF(-0.5, -0.5, view->width() + 1, view->height() + 1).contains(drawn);
             }
             return false;
         };

@@ -59,14 +59,16 @@ FocusScope {
     }
     readonly property bool glyphsShown: page.browsing && app.hintsShown && !keyInjector.mouseActive
     // The shoulder buttons keep their room, or the row would jump when their hints show.
-    readonly property real leftEdge: page.menuBox.x + page.menuBox.width + leftGlyph.width + 2 * Theme.pad(8)
+    readonly property real leftEdge: page.menuBox.x + page.menuRoom + leftGlyph.width + 2 * Theme.pad(8)
     readonly property real rightEdge: width - Theme.gutter - rightGlyph.width - Theme.pad(8)
     readonly property real plusRoom: Theme.pad(8) + plus.width
+    // The row clips, and the ring of a hold is drawn outside the tab.
+    readonly property int ringRoom: Theme.even(Theme.px(4))
     ButtonGlyph {
         id: leftGlyph
         opacity: catBar.glyphsShown ? 1 : 0
         btn: "LB"
-        anchors { right: tabs.left; rightMargin: Theme.pad(8); verticalCenter: barBody.verticalCenter }
+        anchors { right: tabs.left; rightMargin: Theme.pad(8) - catBar.ringRoom; verticalCenter: barBody.verticalCenter }
     }
     ButtonGlyph {
         id: rightGlyph
@@ -78,11 +80,11 @@ FocusScope {
         id: tabs
         visible: catBar.featuredRow.count > 0
         // Even, so centred it stays on whole pixels.
-        width: Theme.even(Math.min(contentWidth, catBar.rightEdge - catBar.leftEdge - catBar.plusRoom))
-        height: Theme.controlH
-        x: Math.max(catBar.leftEdge, Math.round((catBar.width - width - catBar.plusRoom) / 2))
+        width: Theme.even(Math.min(contentWidth, catBar.rightEdge - catBar.leftEdge - catBar.plusRoom + 2 * catBar.ringRoom))
+        height: Theme.controlH + 2 * catBar.ringRoom
+        x: Math.max(catBar.leftEdge - catBar.ringRoom, Math.round((catBar.width - width - catBar.plusRoom) / 2))
         anchors.verticalCenter: barBody.verticalCenter
-        contentWidth: tabRow.width
+        contentWidth: tabRow.width + 2 * catBar.ringRoom
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
@@ -94,7 +96,8 @@ FocusScope {
             const it = pills.itemAt(catBar.page.tabIndex)
             if (!it) return
             const peek = Math.max(0, Math.min(edges.fade + Theme.px(16), (width - it.width) / 2))
-            const want = Math.max(it.x + it.width + peek - width, Math.min(contentX, it.x - peek))
+            const left = tabRow.x + it.x
+            const want = Math.max(left + it.width + peek - width, Math.min(contentX, left - peek))
             const to = Math.max(0, Math.min(contentWidth - width, want))
             travel.stop()
             if (!glide) { contentX = to; return }
@@ -108,6 +111,8 @@ FocusScope {
 
         Row {
             id: tabRow
+            x: catBar.ringRoom
+            y: catBar.ringRoom
             spacing: Theme.pad(10)
             Repeater {
                 id: pills
@@ -151,10 +156,11 @@ FocusScope {
     Button {
         id: plus
         visible: tabs.visible
-        anchors { left: tabs.right; leftMargin: Theme.pad(8); verticalCenter: barBody.verticalCenter }
+        anchors { left: tabs.right; leftMargin: Theme.pad(8) - catBar.ringRoom; verticalCenter: barBody.verticalCenter }
         accessibleName: qsTr("Add a tab")
         icon.name: "plus"
         quiet: true
+        dimRest: true
         onActivated: catBar.page.openAddTab()
         Keys.onLeftPressed: if (catBar.page.browsing) tabsFocus.forceActiveFocus()
     }
