@@ -84,7 +84,7 @@ Item {
              : qsTr("Nothing matches these filters")
         message: show === "favorites" ? qsTr("Hold A on a title, then choose Add to favorites.")
                : show === "unwatched" && !narrowed ? qsTr("You've watched everything here.") : ""
-        actionText: gridSection.page.tab === "all" ? "" : qsTr("Edit tab")
+        actionText: gridSection.page.tab === "all" ? "" : qsTr("Edit collection")
         Keys.onUpPressed: gridSection.page.tabsFocus.forceActiveFocus()
         Keys.onEscapePressed: gridSection.page.tabsFocus.forceActiveFocus()
         onAction: gridSection.page.openOptions("show")

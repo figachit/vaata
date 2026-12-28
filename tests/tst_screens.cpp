@@ -871,6 +871,38 @@ private slots:
                 QVERIFY(plus->x() >= view->x() + view->width() && plus->x() + plus->width() <= 1280);
             }
     }
+    void theNewCollectionButtonShowsItsName_data()
+    {
+        QTest::addColumn<int>("tabs");
+        for (const int tabs : {1, 4, 6, 14})
+            QTest::newRow(qPrintable(QString::number(tabs))) << tabs;
+    }
+    void theNewCollectionButtonShowsItsName()
+    {
+        QFETCH(const int, tabs);
+        addMedia();
+        QVariantList own{QVariantMap{{"id", "all"}}};
+        for (int i = 1; i < tabs; ++i)
+            own.append(
+                QVariantMap{{"id", QStringLiteral("t%1").arg(i)}, {"name", "Collection"}, {"opts", QVariantMap{{"under", 60}}}});
+        AppSettings().setTabs("movies", own);
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *bar = a.find("CategoryBar");
+        const auto *view = value(bar, "tabsView").value<QQuickItem *>();
+        auto *plus = value(bar, "plusItem").value<QQuickItem *>();
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(a.page()->property("browsing").toBool());
+        QTRY_COMPARE(plus->width(), plus->height());
+        const double x = view->x(), width = view->width();
+        plus->forceActiveFocus();
+        QTRY_COMPARE(plus->width(), plus->property("openWidth").toDouble());
+        QVERIFY(plus->width() > 2 * plus->height());
+        QCOMPARE(view->x(), x);
+        QCOMPARE(view->width(), width);
+        QVERIFY(plus->x() >= view->x() + view->width() && plus->x() + plus->width() <= bar->property("rightEdge").toDouble());
+    }
 
     void detailsButtonsDoWhatTheySay()
     {

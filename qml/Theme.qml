@@ -137,7 +137,7 @@ QtObject {
         if (o.genres && o.genres.length > 0) parts.push(few(o.genres))
         if (o.decades && o.decades.length > 0) parts.push(few(o.decades.map(function(d) { return d + "s" })))
         if (o.under > 0) parts.push(underName(o.under))
-        return parts.length > 0 ? parts.join(", ") : qsTr("New tab")
+        return parts.length > 0 ? parts.join(", ") : qsTr("New collection")
     }
 
     function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }

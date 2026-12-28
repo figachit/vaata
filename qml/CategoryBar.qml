@@ -61,7 +61,9 @@ FocusScope {
     // The shoulder buttons keep their room, or the row would jump when their hints show.
     readonly property real leftEdge: page.menuBox.x + page.menuRoom + leftGlyph.width + 2 * Theme.pad(8)
     readonly property real rightEdge: width - Theme.gutter - rightGlyph.width - Theme.pad(8)
-    readonly property real plusRoom: Theme.pad(8) + plus.width
+    // The tabs stay where they are when the plus shows its name.
+    readonly property real plusRoom: Theme.pad(8) + plus.height
+    readonly property real plusEdge: rightEdge - Theme.pad(8) - plus.openWidth
     // The row clips, and the ring of a hold is drawn outside the tab.
     readonly property int ringRoom: Theme.even(Theme.px(4))
     ButtonGlyph {
@@ -82,9 +84,9 @@ FocusScope {
         opacity: catBar.page.rowIn
         transform: Translate { y: catBar.page.rowStep }
         // Even, so centred it stays on whole pixels.
-        width: Theme.even(Math.min(contentWidth, catBar.rightEdge - catBar.leftEdge - catBar.plusRoom + 2 * catBar.ringRoom))
+        width: Math.min(Theme.even(contentWidth), 2 * Math.floor((catBar.plusEdge - catBar.leftEdge) / 2) + 2 * catBar.ringRoom)
         height: Theme.controlH + 2 * catBar.ringRoom
-        x: Math.max(catBar.leftEdge - catBar.ringRoom, Math.round((catBar.width - width - catBar.plusRoom) / 2))
+        x: Math.max(catBar.leftEdge - catBar.ringRoom, Math.min(Math.round((catBar.width - width - catBar.plusRoom) / 2), Math.floor(catBar.plusEdge + catBar.ringRoom - width)))
         anchors.verticalCenter: barBody.verticalCenter
         contentWidth: tabRow.width + 2 * catBar.ringRoom
         contentHeight: height
@@ -141,7 +143,7 @@ FocusScope {
                         id: tabMouse
                         anchors.fill: parent
                         clickText: qsTr("Show")
-                        holdText: !catBar.page.browsing ? "" : tabPill.tab.id === "all" ? qsTr("Sort") : qsTr("Edit tab")
+                        holdText: !catBar.page.browsing ? "" : tabPill.tab.id === "all" ? qsTr("Sort") : qsTr("Edit collection")
                         function go() {
                             if (!catBar.page.browsing) catBar.page.enterBrowse(tabPill.tab.id)
                             else { catBar.page.setTab(tabPill.tab.id); tabsFocus.forceActiveFocus() }
@@ -160,10 +162,10 @@ FocusScope {
         opacity: tabs.opacity
         transform: Translate { y: catBar.page.rowStep }
         anchors { left: tabs.right; leftMargin: Theme.pad(8) - catBar.ringRoom; verticalCenter: barBody.verticalCenter }
-        accessibleName: qsTr("Add a tab")
-        icon.name: "plus"
+        text: qsTr("New collection")
+        icon.name: "libraryPlus"
         quiet: true
-        dimRest: true
+        revealLabel: true
         onActivated: catBar.page.openAddTab()
         Keys.onLeftPressed: if (catBar.page.browsing) tabsFocus.forceActiveFocus()
     }

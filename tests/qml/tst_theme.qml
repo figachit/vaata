@@ -219,7 +219,7 @@ TestCase {
             { tag: "length", tab: { opts: { show: "watched", under: 90 } }, name: "Watched, Under 90 min" },
             { tag: "shorts", tab: { opts: { under: 40 } }, name: "Shorts" },
             { tag: "typed", tab: { name: "Date <b>night</b>", opts: { under: 90 } }, name: "Date <b>night</b>" },
-            { tag: "nothing yet", tab: { id: "t1" }, name: "New tab" },
+            { tag: "nothing yet", tab: { id: "t1" }, name: "New collection" },
         ]
     }
     function test_tabNames(row) { compare(Theme.tabName(row.tab), row.name) }

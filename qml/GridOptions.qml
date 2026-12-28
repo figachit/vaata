@@ -119,11 +119,11 @@ Modal {
         { id: "decade", label: qsTr("Decade"), chevron: panel.decades.length > 0, value: function() { return panel.decadeText() } },
         { id: "under", label: qsTr("Length"), adjustable: true, value: function() { return panel.under > 0 ? Theme.underName(panel.under) : qsTr("Any") } },
     ].filter(function(r) { return r.id !== "under" || panel.place !== "shows" })
-    readonly property var rootRows: isAll ? sortRows.concat([{ id: "add", label: qsTr("Add a tab"), detail: qsTr("All shows everything. A tab can have filters.") }])
+    readonly property var rootRows: isAll ? sortRows.concat([{ id: "add", label: qsTr("New collection"), detail: qsTr("All shows everything. A collection can have filters.") }])
         : filterRows.concat(sortRows, [
             { id: "place", label: qsTr("Position"), adjustable: true,
               value: function() { return qsTr("%1 of %2").arg(panel.order.indexOf(panel.tab.id) + 1).arg(panel.order.length) } },
-            { id: "remove", label: qsTr("Remove tab") }])
+            { id: "remove", label: qsTr("Remove collection") }])
     // A pick stays listed when its last title is gone, so it can be taken back.
     function withPicked(listed, picked) { return listed.concat(picked.filter(function(p) { return listed.indexOf(p) < 0 })) }
     readonly property var genres: withPicked(facets.genres.map(function(g) { return g.name }), pickedGenres)
@@ -149,7 +149,7 @@ Modal {
         id: pages
         inline: true
         open: panel.shown
-        title: panel.isAll ? qsTr("Sort") : qsTr("Edit tab")
+        title: panel.isAll ? qsTr("Sort") : qsTr("Edit collection")
         hintRoom: boxHints.shown ? boxHints.height + Theme.px(12) : 0
         bodyHeight: pageHeight + hintRoom
         onPageChanged: Qt.callLater(panel.focusPage)

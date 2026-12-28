@@ -5,7 +5,7 @@ Modal {
     property var ideas: []
     property Item returnFocus: null
     signal picked(var opts)
-    accessibleName: qsTr("Add a tab")
+    accessibleName: qsTr("New collection")
     cardWidth: Theme.px(420)
     cardHeight: body.height
 
@@ -25,7 +25,7 @@ Modal {
         id: body
         inline: true
         open: panel.shown
-        title: qsTr("Add a tab")
+        title: qsTr("New collection")
         hintRoom: hints.shown ? hints.height + Theme.px(12) : 0
         bodyHeight: pageHeight + hintRoom
         PanelPage {
