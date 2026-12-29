@@ -27,6 +27,8 @@ TestCase {
         for (let id = 1; id <= 4; ++id) answer(id)
         library.calls = []
         opensubs.calls = []
+        seekFrames.close()
+        seekFrames.wants = []
         app.backs = 0
         app.volume = 100
         app.muted = false
@@ -72,6 +74,64 @@ TestCase {
         const q = open(1)
         q.video.tracks = twoSubs
         compare(q.video.commands, ["sub-add /m/1.en.srt select"])
+    }
+
+    function test_mediaControlsShowWhatPlays() {
+        answer(1, { cover: "file:///c.jpg" })
+        const p = play(open(1), 400)
+        compare(mediaControls.now, { id: 1, title: "S1 E1 · Two", from: "Dark", cover: "file:///c.jpg", next: true, previous: true,
+                                     duration: 1000, paused: false, speed: 1, volume: 1 })
+        compare(mediaControls.position, 400)
+        p.video.paused = true
+        app.muted = true
+        compare([mediaControls.now.paused, mediaControls.now.volume], [true, 0])
+        p.playNext()
+        compare(mediaControls.now.id, 2)
+        ignoreWarning(/Playback failed/)
+        p.video.endFile("error: x")
+        compare(mediaControls.now, {})
+    }
+    function test_mediaControlsPlay() {
+        const p = play(open(1), 400)
+        p.hideOsd()
+        mediaControls.asked("playPause", 0)
+        verify(p.video.paused)
+        mediaControls.asked("play", 0)
+        mediaControls.asked("play", 0)
+        verify(!p.video.paused)
+        mediaControls.asked("pause", 0)
+        verify(p.video.paused)
+        mediaControls.asked("seek", -30)
+        compare(p.video.position, 370)
+        mediaControls.asked("position", 100)
+        mediaControls.asked("seek", 5)
+        compare(p.video.position, 105)
+        mediaControls.asked("volume", 0.62)
+        compare(app.volume, 62)
+        mediaControls.asked("previous", 0)
+        compare(p.video.position, 0)
+        mediaControls.asked("seek", 5)
+        compare(p.video.position, 5)
+        mediaControls.asked("next", 0)
+        compare(p.itemId, 2)
+        mediaControls.asked("stop", 0)
+        compare(app.backs, 1)
+        compare(mediaControls.now, {})
+    }
+    // Paused by leaving the window, it plays on when that comes back, unless a button outside the app said otherwise.
+    function test_mediaControlsPauseStays() {
+        const p = play(open(1), 400)
+        p.pausedAway = true
+        mediaControls.asked("seek", 10)
+        verify(p.pausedAway)
+        mediaControls.asked("pause", 0)
+        verify(!p.pausedAway)
+    }
+    function test_mediaControlsCountAsSomebodyThere() {
+        const p = play(open(1), 400)
+        p.unattended = 2
+        mediaControls.asked("volume", 0.5)
+        compare(p.unattended, 0)
     }
 
     function test_leavingSavesOnce() {
@@ -200,6 +260,153 @@ TestCase {
         verify(!p.scrubbing)
         compare(p.video.position, row.cancel ? 100 : at)
         compare(app.backs, 0)
+    }
+
+    // Far from the start, with a picture.
+    function seekFar() {
+        const p = play(open(1), 100)
+        p.video.duration = 36000
+        keySender.send(Qt.Key_Right, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Right, true, true)
+        p.scrubPos = 5000
+        p.scrubStart -= 10000
+        keySender.send(Qt.Key_Right, true, true)
+        tryVerify(() => seekFrames.wants.length > 0)
+        seekFrames.source = "image://seek/1"
+        return p
+    }
+    function test_turningWhileHolding() {
+        const p = seekFar(), at = p.scrubPos
+        keySender.send(Qt.Key_Left, true, false)
+        verify(p.scrubbing)
+        compare(p.scrubPos, at)
+        keySender.send(Qt.Key_Right, false, false)
+        verify(p.scrubbing, "the old key came up")
+        compare(p.video.seeks, 0)
+        wait(60)
+        keySender.send(Qt.Key_Right, true, true)
+        compare(p.scrubPos, at)
+        keySender.send(Qt.Key_Left, true, true)
+        verify(p.scrubPos < at && p.scrubPos > at - 100, p.scrubPos - at)
+        const end = p.scrubPos
+        keySender.send(Qt.Key_Left, false, false)
+        verify(!p.scrubbing)
+        compare(p.video.seeks, 1)
+        compare(p.video.position, end)
+    }
+    function test_turningAfterLettingGo_data() { return [{ tag: "back", key: Qt.Key_Left, dir: -1 }, { tag: "on", key: Qt.Key_Right, dir: 1 }] }
+    function test_turningAfterLettingGo(row) {
+        const p = seekFar()
+        keySender.send(Qt.Key_Right, false, false)
+        const at = p.scrubPos, wants = seekFrames.wants.length
+        p.video.position = 100   // mpv still tells the old one
+        wait(100)
+        keySender.send(row.key, true, false)
+        wait(Theme.scrubDelay + 30)
+        compare(seekFrames.source, "image://seek/1")
+        keySender.send(row.key, true, true)
+        wait(60)
+        keySender.send(row.key, true, true)
+        verify(row.dir * (p.scrubPos - at) > 0 && Math.abs(p.scrubPos - at) < 100, p.scrubPos - at)
+        verify(seekFrames.wants.length > wants, "asks for the next one at once")
+        keySender.send(row.key, false, false)
+    }
+    function controls(p) { return p.children.find(c => c.seekPreview !== undefined) }
+    function test_jumpElsewhereRightAfterASeek_data() {
+        return [{ tag: "place on the bar", go: p => controls(p).seekTo(20000), at: 20000 },
+                { tag: "found intro", go: p => p.jumpTo(20000), at: 20000 },
+                { tag: "next chapter", go: p => { p.nextChapter(); p.video.position = 3000 }, at: 3000 },
+                { tag: "start", go: () => keyClick(Qt.Key_MediaPrevious), at: 0 },
+                { tag: "from outside, slow disk", go: p => { mediaControls.asked("position", 20000); p.video.position = 100 }, at: 20000 }]
+    }
+    function test_jumpElsewhereRightAfterASeek(row) {
+        const p = seekFar()
+        p.video.chapters = [{ time: 0 }, { time: 3000 }]
+        p.video.chapter = 0
+        keySender.send(Qt.Key_Right, false, false)
+        wait(200)
+        row.go(p)
+        wait(200)
+        keyClick(Qt.Key_Right)
+        compare(p.video.position, row.at + 10)
+    }
+    function test_seekEndsWhenTheFocusLeavesTheHeldButton() {
+        const p = play(open(1), 100)
+        p.showOsd("controls")
+        keyClick(Qt.Key_Right)
+        keySender.send(Qt.Key_Return, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Return, true, true)
+        verify(p.scrubbing)
+        keyClick(Qt.Key_Left)
+        keySender.send(Qt.Key_Return, false, false)
+        verify(!p.scrubbing)
+        compare(p.video.seeks, 1)
+    }
+    function test_pictureStaysInPlaceOnASlowDisk() {
+        const p = seekFar(), picture = findChild(p, "seekPicture")
+        keySender.send(Qt.Key_Right, false, false)
+        p.video.position = 100   // mpv still tells the old one
+        const x = picture.x
+        verify(x > 0)
+        wait(600)
+        keySender.send(Qt.Key_Right, true, false)
+        wait(500)
+        verify(picture.shown)
+        compare(picture.x, x)
+        keySender.send(Qt.Key_Right, false, false)
+    }
+    function test_aSlowSecondPress() {
+        const p = seekFar()
+        keySender.send(Qt.Key_Right, false, false)
+        const at = p.scrubPos
+        p.video.position = 100   // mpv still tells the old one
+        wait(400)
+        keySender.send(Qt.Key_Left, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Left, true, true)
+        fuzzyCompare(p.scrubPos, at, 100)
+        keySender.send(Qt.Key_Left, false, false)
+    }
+    function test_aTapRightAfterASeek() {
+        const p = seekFar()
+        keySender.send(Qt.Key_Right, false, false)
+        const at = p.scrubPos
+        p.video.position = 100   // mpv still tells the old one
+        keySender.send(Qt.Key_Left, true, false)
+        keySender.send(Qt.Key_Left, false, false)
+        compare(p.video.position, at - 10)
+        verify(!findChild(p, "seekPicture").shown, "it shows another time")
+    }
+    function test_slowerWithAPicture_data() { return [{ tag: "picture", picture: true }, { tag: "none", picture: false }] }
+    function test_slowerWithAPicture(row) {
+        const p = play(open(1), 100)
+        p.video.duration = 36000
+        keySender.send(Qt.Key_Right, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Right, true, true)
+        p.scrubPos = 5000
+        p.scrubStart -= 10000
+        keySender.send(Qt.Key_Right, true, true)
+        tryVerify(() => seekFrames.wants.length > 0)
+        if (row.picture) seekFrames.source = "image://seek/1"
+        keySender.send(Qt.Key_Right, true, true)
+        const at = p.scrubPos, from = Date.now()
+        wait(60)
+        keySender.send(Qt.Key_Right, true, true)
+        const speed = (p.scrubPos - at) / (Date.now() - from) * 1000
+        verify(row.picture ? speed > 200 && speed < 500 : speed > 3000, speed)
+        keySender.send(Qt.Key_Right, false, false)
+        compare(p.video.position, p.scrubPos)
+    }
+    function test_closingDropsThePicture_data() { return [{ tag: "closed", next: false }, { tag: "next episode", next: true }] }
+    function test_closingDropsThePicture(row) {
+        const p = play(open(1), 5)
+        seekFrames.source = "image://seek/1"
+        if (row.next) p.load(2, 0)
+        else p.destroy()
+        tryCompare(seekFrames, "source", "")
     }
 
     function test_creditsStart_data() {

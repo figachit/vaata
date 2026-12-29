@@ -27,6 +27,8 @@
 #include "ArtImageProvider.h"
 #include "FakeTmdb.h"
 #include "LibraryHelpers.h"
+#include "MediaControls.h"
+#include "SeekImageProvider.h"
 #include "core/AppSettings.h"
 #include "core/Backup.h"
 #include "core/DisplayInfo.h"
@@ -129,20 +131,23 @@ public:
     {
         QQmlContext *c = engine.rootContext();
         const QList<QPair<const char *, QObject *>> objects{
-            {"settings", &settings}, {"about", &about},       {"displayInfo", &displayInfo},
-            {"library", &library},   {"phoneEntry", &phone},  {"qr", &qr},
-            {"backup", &backup},     {"gamepad", &gamepad},   {"cec", &cec},
-            {"keyInjector", &keys},  {"sounds", &sounds},     {"inhibitor", &inhibitor},
-            {"opensubs", &opensubs}, {"trailers", &trailers}, {"updates", &updates},
+            {"settings", &settings},     {"about", &about},       {"displayInfo", &displayInfo},
+            {"library", &library},       {"phoneEntry", &phone},  {"qr", &qr},
+            {"backup", &backup},         {"gamepad", &gamepad},   {"cec", &cec},
+            {"keyInjector", &keys},      {"sounds", &sounds},     {"inhibitor", &inhibitor},
+            {"opensubs", &opensubs},     {"trailers", &trailers}, {"updates", &updates},
+            {"seekFrames", &seekFrames},
         };
         for (const auto &[name, object] : objects)
             c->setContextProperty(QLatin1String(name), object);
+        c->setContextProperty("mediaControls", &mediaControls);
         c->setContextProperty("appName", "Vaata");
         c->setContextProperty("appVersion", "1.0");
         c->setContextProperty("gamingMode", gaming);
         for (const char *no : {"startGallery", "startFullScreen", "launchedFromSteam"})
             c->setContextProperty(QLatin1String(no), false);
         engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library));
+        engine.addImageProvider(QStringLiteral("seek"), new SeekImageProvider(&seekFrames));
         engine.addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         scan(library);
         engine.loadFromModule("Vaata", "Main");
@@ -215,6 +220,7 @@ public:
     CecDevice cec;
     OpenSubtitlesClient opensubs;
     TrailerResolver trailers;
+    SeekFrames seekFrames;
     DisplayInfo displayInfo;
     PhoneEntry phone;
     QrCode qr;
@@ -222,6 +228,7 @@ public:
     About about;
     SoundsStub sounds;
     InhibitorStub inhibitor;
+    MediaControls mediaControls{QDBusConnection(QStringLiteral("none"))};
     GamepadStub gamepad;
     UpdatesStub updates;
     QQmlApplicationEngine engine;
@@ -292,6 +299,7 @@ private slots:
         QObject *mpv = a.find("MpvItem");
         QCOMPARE(mpv->property("loads").toStringList(), QStringList{m_media->filePath("Heat (1995).mkv") + " 0"});
         QVERIFY(a.inhibitor.property("active").toBool());
+        QCOMPARE(a.mediaControls.now().value("title").toString(), QStringLiteral("Heat"));
         mpv->setProperty("duration", 1000);
         QMetaObject::invokeMethod(mpv, "fileLoaded");
         mpv->setProperty("position", 400);
@@ -301,6 +309,7 @@ private slots:
         a.press(Qt::Key_Escape);
         QTRY_VERIFY(a.at("Details"));
         QTRY_VERIFY(!a.inhibitor.property("active").toBool());
+        QVERIFY(a.mediaControls.now().isEmpty());
         QCOMPARE(a.library.playInfo(heat).value("position").toDouble(), 400.0);
         QTRY_COMPARE(a.focusText(), QStringLiteral("Resume 6:40"));
     }

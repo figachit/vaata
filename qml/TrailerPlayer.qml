@@ -5,8 +5,14 @@ PlaybackOverlay {
     id: page
     video: mpv
     controls: osd
-    osdAllowed: started && panel === ""
+    osdAllowed: started && error === "" && panel === ""
     awake: !mpv.paused && error === ""
+    media: started && error === "" && !exiting ? { id: "trailer_" + Qt.md5(trailerKey), title: title, from: qsTr("Trailer") } : null
+    onMediaAsked: (action, value) => {
+        if (action === "seek") mpv.seek(value)
+        else if (action === "position") mpv.seek(value, true)
+        else if (action === "stop") leave()
+    }
     onVideoClicked: if (page.started) { mpv.togglePause(); page.showOsd() }
     Binding { target: sounds; property: "suppressed"; value: true }
     property string trailerKey
@@ -44,6 +50,15 @@ PlaybackOverlay {
             if (page.resumePaused) { page.resumePaused = false; mpv.paused = true }
         }
         onEofChanged: if (eof && page.started) page.leave()
+        onEndFile: (reason) => {
+            if (reason.indexOf("error") !== 0 || page.exiting || page.leaving) return
+            console.warn("Trailer failed:", reason)
+            loadTimeout.stop()
+            mpv.stop()   // the sound may go on without the picture
+            if (page.panel !== "") (page.panel === "subs" ? page.subPanel : page.qualityPanel).close()
+            page.hideOsd()
+            page.error = qsTr("Couldn't load the trailer. Check your connection and try again.")
+        }
         onPausedChanged: if (paused) page.showOsd(); else page.restartOsdTimer()
     }
 
@@ -98,7 +113,7 @@ PlaybackOverlay {
         onVisibleChanged: if (visible) forceActiveFocus()
         art: "film"
         error: true
-        title: qsTr("Couldn't load the trailer")
+        title: page.started ? qsTr("Couldn't play the trailer") : qsTr("Couldn't load the trailer")
         message: page.error.indexOf("Couldn't") === 0 ? qsTr("Check your connection and try again.") : page.error
         actionText: qsTr("Back")
         onAction: page.leave()
@@ -125,7 +140,7 @@ PlaybackOverlay {
         onSeekKey: (dir, autoRepeat, step) => { if (!autoRepeat || !step) mpv.seek(dir * (step || 10)) }
         onVolumeStep: (dir) => page.setVolume(app.volume + dir * 5)
         onVolumeSet: (level) => page.setVolume(level)
-        onChapterSeek: (t) => mpv.seek(t, true)
+        onSeekTo: (t) => mpv.seek(t, true)
         onAction: (key) => {
             switch (key) {
             case "pause": mpv.togglePause(); break

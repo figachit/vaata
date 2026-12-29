@@ -22,6 +22,7 @@ TestCase {
         property var seekKeys: []
         property int releases: 0
         function nextChapter() { ++nextChapters }
+        function jumpTo(t) { mpv.seek(t, true) }
         function seekKey(dir, autoRepeat) { seekKeys.push(dir) }
         function seekRelease() { ++releases }
         function showOsd(z) { osd.shown = true; zone = z; osd.forceActiveFocus() }
@@ -29,6 +30,7 @@ TestCase {
             id: osd
             property bool shown: false
             property bool chaptersOpen: false
+            property bool pictureShown: false
             function focusLastButton() { player.zone = "last" }
         }
         SkipIntroButton { id: skip; playback: player; video: mpv; controls: osd }
@@ -44,6 +46,7 @@ TestCase {
         mpv.seeks = 0
         skip.found = ({})
         osd.shown = false
+        osd.pictureShown = false
         osd.focus = false
         player.zone = ""
         player.nextChapters = 0
@@ -54,6 +57,19 @@ TestCase {
         verify(!skip.visible)
     }
 
+    function test_givesWayToTheSeekPicture() {
+        mpv.chapters = [{ title: "Intro", time: 0 }, { title: "Episode", time: 60 }]
+        mpv.chapter = 0
+        tryVerify(function() { return skip.visible && skip.activeFocus })
+        osd.pictureShown = true
+        tryCompare(skip, "opacity", 0)
+        verify(skip.activeFocus, "it still gets the held key")
+        mouseClick(skip)
+        keyClick(Qt.Key_Return)
+        compare(player.nextChapters, 0)
+        osd.pictureShown = false
+        tryCompare(skip, "opacity", 1)
+    }
     function test_chapterIntro() {
         mpv.chapters = [{ title: "Intro", time: 0 }, { title: "Episode", time: 60 }]
         mpv.chapter = 0
