@@ -125,7 +125,7 @@ PlaybackOverlay {
         onSeekKey: (dir, autoRepeat, step) => { if (!autoRepeat || !step) mpv.seek(dir * (step || 10)) }
         onVolumeStep: (dir) => page.setVolume(app.volume + dir * 5)
         onVolumeSet: (level) => page.setVolume(level)
-        onChapterSeek: (t) => mpv.seek(t, true)
+        onSeekTo: (t) => mpv.seek(t, true)
         onAction: (key) => {
             switch (key) {
             case "pause": mpv.togglePause(); break

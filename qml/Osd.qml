@@ -11,16 +11,20 @@ FocusScope {
     property bool muted: false
     property real seekPreview: -1
     readonly property alias pictureShown: barZone.pictureShown
-    function keepPicture() { barZone.picture.keep() }
+    function keepPicture() {
+        if (holdTimer.running) holdTimer.restart()
+        barZone.picture.keep()
+    }
     function dropPicture() { barZone.picture.drop() }
-    // mpv reports the old position while it seeks: keep the target until it is near, or 800 ms.
+    // mpv reports the old position while it seeks: keep the target until it is near, or for a second. The
+    // picture stays with it, so this is the longer one.
     property real seekHeld: -1
     function endPreview(committed) {
         seekHeld = committed ? seekPreview : -1
         seekPreview = -1
         if (seekHeld >= 0) holdTimer.restart()
     }
-    Timer { id: holdTimer; interval: 800; onTriggered: osd.seekHeld = -1 }
+    Timer { id: holdTimer; interval: 1000; onTriggered: osd.seekHeld = -1 }
     Connections {
         target: osd.mpv
         function onPositionChanged() {
@@ -56,7 +60,7 @@ FocusScope {
     readonly property bool volumePopupShown: volumePop.shown
     property bool fill: false
     signal action(string key)
-    signal chapterSeek(real time)
+    signal seekTo(real time)
     signal seekKey(int dir, bool autoRepeat, int step)
     signal seekRelease(int dir)
     signal toggleRemaining()
@@ -151,7 +155,7 @@ FocusScope {
             else if (posItem.activeFocus && canGoto) osd.action("goto")
             else if (durItem.activeFocus) osd.toggleRemaining()
             else if (zone === "chapters" && osd.mpv.chapters[chapterList.currentIndex])
-                osd.chapterSeek(osd.mpv.chapters[chapterList.currentIndex].time)
+                osd.seekTo(osd.mpv.chapters[chapterList.currentIndex].time)
             break
         default:
             return

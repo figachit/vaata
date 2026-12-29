@@ -254,6 +254,50 @@ TestCase {
         verify(seekFrames.wants.length > wants, "asks for the next one at once")
         keySender.send(row.key, false, false)
     }
+    function controls(p) { return p.children.find(c => c.seekPreview !== undefined) }
+    function test_jumpElsewhereRightAfterASeek_data() {
+        return [{ tag: "place on the bar", go: p => controls(p).seekTo(20000), at: 20000 },
+                { tag: "found intro", go: p => p.jumpTo(20000), at: 20000 },
+                { tag: "next chapter", go: p => { p.nextChapter(); p.video.position = 3000 }, at: 3000 },
+                { tag: "start", go: () => keyClick(Qt.Key_MediaPrevious), at: 0 }]
+    }
+    function test_jumpElsewhereRightAfterASeek(row) {
+        const p = seekFar()
+        p.video.chapters = [{ time: 0 }, { time: 3000 }]
+        p.video.chapter = 0
+        keySender.send(Qt.Key_Right, false, false)
+        wait(200)
+        row.go(p)
+        wait(200)
+        keyClick(Qt.Key_Right)
+        compare(p.video.position, row.at + 10)
+    }
+    function test_seekEndsWhenTheFocusLeavesTheHeldButton() {
+        const p = play(open(1), 100)
+        p.showOsd("controls")
+        keyClick(Qt.Key_Right)
+        keySender.send(Qt.Key_Return, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Return, true, true)
+        verify(p.scrubbing)
+        keyClick(Qt.Key_Left)
+        keySender.send(Qt.Key_Return, false, false)
+        verify(!p.scrubbing)
+        compare(p.video.seeks, 1)
+    }
+    function test_pictureStaysInPlaceOnASlowDisk() {
+        const p = seekFar(), picture = findChild(p, "seekPicture")
+        keySender.send(Qt.Key_Right, false, false)
+        p.video.position = 100   // mpv still tells the old one
+        const x = picture.x
+        verify(x > 0)
+        wait(600)
+        keySender.send(Qt.Key_Right, true, false)
+        wait(500)
+        verify(picture.shown)
+        compare(picture.x, x)
+        keySender.send(Qt.Key_Right, false, false)
+    }
     function test_aSlowSecondPress() {
         const p = seekFar()
         keySender.send(Qt.Key_Right, false, false)

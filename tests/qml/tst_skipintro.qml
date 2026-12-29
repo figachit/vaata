@@ -22,6 +22,7 @@ TestCase {
         property var seekKeys: []
         property int releases: 0
         function nextChapter() { ++nextChapters }
+        function jumpTo(t) { mpv.seek(t, true) }
         function seekKey(dir, autoRepeat) { seekKeys.push(dir) }
         function seekRelease() { ++releases }
         function showOsd(z) { osd.shown = true; zone = z; osd.forceActiveFocus() }

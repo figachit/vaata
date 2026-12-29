@@ -204,7 +204,11 @@ Pressable {
         if (root.holdKeys) root.keyHeld(e.isAutoRepeat)
         else if (!e.isAutoRepeat && !root.busy) root.activated()
     }
-    onActiveFocusChanged: if (!activeFocus) keyHeldDown = false
+    onActiveFocusChanged: {
+        if (activeFocus || !keyHeldDown) return
+        keyHeldDown = false
+        if (holdKeys) keyReleased()   // the real release goes to another item
+    }
     // Qt's buttons take Space only.
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
@@ -217,6 +221,7 @@ Pressable {
         if (!e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) root.keyHeldDown = false
         if (e.key === Qt.Key_Space && e.isAutoRepeat && !root.holdKeys) e.accepted = true
         else if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
+            root.keyHeldDown = false
             root.keyReleased()
             e.accepted = true
         }

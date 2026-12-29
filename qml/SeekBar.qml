@@ -143,7 +143,7 @@ FocusScope {
             function frac(m) { return Math.max(0, Math.min(1, m.x / track.width)) }
             onPressed: (m) => { barZone.forceActiveFocus(); barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.activity() }
             onPositionChanged: (m) => { if (pressed) { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.activity() } }
-            onReleased: (m) => { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.mpv.seek(barZone.overlay.seekPreview, true); barZone.overlay.endPreview(true) }
+            onReleased: (m) => { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.seekTo(barZone.overlay.seekPreview); barZone.overlay.endPreview(true) }
             onCanceled: barZone.overlay.endPreview(false)
         }
     }

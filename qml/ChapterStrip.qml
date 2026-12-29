@@ -72,7 +72,7 @@ FocusList {
             TapArea {
                 id: tileMouse
                 anchors.fill: parent
-                onClicked: { chapterList.currentIndex = chapterTile.index; chapterList.overlay.chapterSeek(chapterTile.modelData.time) }
+                onClicked: { chapterList.currentIndex = chapterTile.index; chapterList.overlay.seekTo(chapterTile.modelData.time) }
             }
         }
         Column {

@@ -106,6 +106,7 @@ PlaybackOverlay {
         save()
         endSession(false)
         seekFrames.close()
+        jumpAt = 0
         itemId = id
         info = library.playInfo(id)
         nextDismissed = false
@@ -236,13 +237,13 @@ PlaybackOverlay {
     // lags.
     property real jumpTarget: 0
     property real jumpAt: 0
-    function here() { return Date.now() - jumpAt < 700 ? jumpTarget : mpv.position }
-    function jump(sec) {
-        let now = Date.now()
-        jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, here() + sec))
-        jumpAt = now
-        mpv.seek(jumpTarget, true)
+    function here() { return Date.now() - jumpAt < 800 ? jumpTarget : mpv.position }
+    function jumpTo(t) {
+        jumpTarget = t
+        jumpAt = Date.now()
+        mpv.seek(t, true)
     }
+    function jump(sec) { jumpTo(Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, here() + sec))) }
     function showBar() { showOsd(osd.activeFocus ? undefined : "bar") }
     function seekBy(sec) {
         jump(sec)
@@ -269,7 +270,7 @@ PlaybackOverlay {
             if (scrubbing) commitScrub()
             else flushTap()
             osd.keepPicture()
-            if (now - jumpAt < 700) jumpAt = now
+            if (now - jumpAt < 800) jumpAt = now
             holdStart = now
             tapDir = dir
             tapStep = step || 10
@@ -308,9 +309,7 @@ PlaybackOverlay {
     }
     function commitScrub() {
         scrubbing = false
-        jumpTarget = scrubPos
-        jumpAt = Date.now()
-        mpv.seek(scrubPos, true)
+        jumpTo(scrubPos)
         osd.endPreview(true)
         player.restartOsdTimer()
     }
@@ -324,8 +323,13 @@ PlaybackOverlay {
         else if (skipIntro.visible) skipIntro.forceActiveFocus()
     }
     function nextChapter() {
-        if (mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)
-            mpv.setProp("chapter", mpv.chapter + 1)
+        if (!(mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)) return
+        jumpAt = 0
+        mpv.setProp("chapter", mpv.chapter + 1)
+    }
+    function previousChapter() {
+        jumpAt = 0
+        mpv.command(["add", "chapter", -1])
     }
     function openPanel(name) {
         panelFrom = osd.shown && osd.activeFocus ? name : ""
@@ -536,7 +540,7 @@ PlaybackOverlay {
         isEpisode: player.info.kind === "episode" || player.info.part > 0
         autoplay: settings.autoplayNext
         fill: player.fill
-        onChapterSeek: (t) => { mpv.seek(t, true); player.restartOsdTimer() }
+        onSeekTo: (t) => { player.jumpTo(t); player.restartOsdTimer() }
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
@@ -546,7 +550,7 @@ PlaybackOverlay {
             case "pause": mpv.togglePause(); break
             case "back30": player.jump(-30); break
             case "fwd30": player.jump(30); break
-            case "chapterPrev": mpv.command(["add", "chapter", -1]); break
+            case "chapterPrev": player.previousChapter(); break
             case "chapterNext": player.nextChapter(); break
             case "next": player.playNext(); break
             case "prev": player.playPrev(); break
@@ -625,7 +629,7 @@ ShowEndCard {
     Component {
         id: timeDialogComp
         TimeDialog {
-            onAccepted: (t) => { mpv.seek(t, true); player.closePanel() }
+            onAccepted: (t) => { player.jumpTo(t); player.closePanel() }
             onFinished: player.closePanel()
         }
     }
@@ -646,11 +650,11 @@ ShowEndCard {
         on([Qt.Key_AudioRewind], function() { player.seekBy(-30) })
         on([Qt.Key_AudioForward], function() { player.seekBy(30) })
         on([Qt.Key_PageUp], function() {
-            if (mpv.chapters.length > 1) mpv.command(["add", "chapter", -1]); else mpv.seek(-60, false)
+            if (mpv.chapters.length > 1) player.previousChapter(); else player.jump(-60)
             player.showOsd("bar")
         })
         on([Qt.Key_PageDown], function() {
-            if (mpv.chapters.length > 1) player.nextChapter(); else mpv.seek(60, false)
+            if (mpv.chapters.length > 1) player.nextChapter(); else player.jump(60)
             player.showOsd("bar")
         })
         on([Qt.Key_Up, Qt.Key_Down, Qt.Key_Menu, Qt.Key_Info, Qt.Key_F10], function() { player.showOsd("controls") })
@@ -662,7 +666,7 @@ ShowEndCard {
         on([Qt.Key_F1, Qt.Key_S], function() { player.openPanel("subs") })
         on([Qt.Key_F2, Qt.Key_A], function() { player.openPanel("audio") })
         on([Qt.Key_MediaNext], function() { player.playNext() })
-        on([Qt.Key_MediaPrevious], function() { mpv.seek(0, true); player.showOsd("bar") })
+        on([Qt.Key_MediaPrevious], function() { player.jumpTo(0); player.showOsd("bar") })
         on([Qt.Key_MediaStop], function() { player.exit() })
         on([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace], function() {
             if (osd.shown) player.hideOsd()
