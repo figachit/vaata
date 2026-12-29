@@ -334,14 +334,15 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **The other tabs are the user's own:** filters with a name, to add, change, move and remove. Favorites, Unwatched and
   Under 90 min are there at the start and can be removed. Removing asks nothing.
 - **Favorites shows only while there are favorites**, and has no hearts.
-- **The app calls the user's own tabs collections.** The button after them is a stack with a plus, not a plain plus,
-  which browsers use for an empty tab. Its name shows when it is focused or hovered, and moves no tab.
+- **The app calls the user's own tabs collections.** The button for a new one is a stack with a plus, not a plain
+  plus, which browsers use for an empty tab. Its name shows when it is focused or hovered, and moves no tab.
+- **The button for a new collection is always at the top right**, across from the menu button, and dim until it is
+  focused. It shows only with the grid, not on the featured row.
 - **New collection** suggests filters that find something, and ends in "Choose filters yourself".
 - **Edit collection, Sort and New collection** don't name the section: you open them inside it.
 - **A tab's name shows as it is written**, not in capitals.
-- **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The button for a new one stays,
-  and is dim like the tabs until it is focused. The names and key hints beside the tabs keep their room, also when the
-  tabs could use it.
+- **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The names and key hints
+  beside the tabs keep their room, also when the tabs could use it.
 - **Genre and Decade take several picks.** Genres are listed A to Z, decades newest first.
 - **A filter or sort adds and removes titles** without rebuilding the grid, and starts from the first title. A library
   change keeps the place.

@@ -10,7 +10,6 @@ FocusScope {
     property Item blurSource
     property EmptyState gridEmptyNotice
     readonly property Item tabsItem: tabsFocus
-    readonly property Item plusItem: plus
     readonly property Flickable tabsView: tabs
     z: 2
     width: parent.width
@@ -55,15 +54,12 @@ FocusScope {
         Keys.onEnterPressed: (e) => tabHold.pressed(e)
         Keys.onReleased: (e) => tabHold.keyReleased(e)
         Keys.onLeftPressed: if (catBar.page.tabIndex > 0) catBar.page.stepTab(-1); else catBar.page.menuBtn.forceActiveFocus()
-        Keys.onRightPressed: if (catBar.page.tabIndex < catBar.page.tabs.length - 1) catBar.page.stepTab(1); else plus.forceActiveFocus()
+        Keys.onRightPressed: if (catBar.page.tabIndex < catBar.page.tabs.length - 1) catBar.page.stepTab(1); else if (catBar.page.browsing) catBar.page.newBtn.forceActiveFocus()
     }
     readonly property bool glyphsShown: page.browsing && app.hintsShown && Theme.modalsOpen === 0 && !keyInjector.mouseActive
     // The shoulder buttons keep their room, or the row would jump when their hints show.
     readonly property real leftEdge: page.menuBox.x + page.menuRoom + leftGlyph.width + 2 * Theme.pad(8)
-    readonly property real rightEdge: width - Theme.gutter - rightGlyph.width - Theme.pad(8)
-    // The tabs stay where they are when the plus shows its name.
-    readonly property real plusRoom: Theme.pad(8) + plus.height
-    readonly property real plusEdge: rightEdge - Theme.pad(8) - plus.openWidth
+    readonly property real rightEdge: width - Theme.gutter - page.newRoom - rightGlyph.width - 2 * Theme.pad(8)
     // The row clips, and the ring of a hold is drawn outside the tab.
     readonly property int ringRoom: Theme.even(Theme.px(4))
     ButtonGlyph {
@@ -76,7 +72,7 @@ FocusScope {
         id: rightGlyph
         opacity: catBar.glyphsShown ? 1 : 0
         btn: "RB"
-        anchors { left: plus.right; leftMargin: Theme.pad(8); verticalCenter: barBody.verticalCenter }
+        anchors { left: tabs.right; leftMargin: Theme.pad(8) - catBar.ringRoom; verticalCenter: barBody.verticalCenter }
     }
     Flickable {
         id: tabs
@@ -84,9 +80,9 @@ FocusScope {
         opacity: catBar.page.rowIn
         transform: Translate { y: catBar.page.rowStep }
         // Even, so centred it stays on whole pixels.
-        width: Math.min(Theme.even(contentWidth), 2 * Math.floor((catBar.plusEdge - catBar.leftEdge) / 2) + 2 * catBar.ringRoom)
+        width: Math.min(Theme.even(contentWidth), 2 * Math.floor((catBar.rightEdge - catBar.leftEdge) / 2) + 2 * catBar.ringRoom)
         height: Theme.controlH + 2 * catBar.ringRoom
-        x: Math.max(catBar.leftEdge - catBar.ringRoom, Math.min(Math.round((catBar.width - width - catBar.plusRoom) / 2), Math.floor(catBar.plusEdge + catBar.ringRoom - width)))
+        x: Math.max(catBar.leftEdge - catBar.ringRoom, Math.min(Math.round((catBar.width - width) / 2), Math.floor(catBar.rightEdge + catBar.ringRoom - width)))
         anchors.verticalCenter: barBody.verticalCenter
         contentWidth: tabRow.width + 2 * catBar.ringRoom
         contentHeight: height
@@ -156,19 +152,6 @@ FocusScope {
         }
     }
     EdgeMask { id: edges; view: tabs }
-    Button {
-        id: plus
-        visible: tabs.visible
-        opacity: tabs.opacity
-        transform: Translate { y: catBar.page.rowStep }
-        anchors { left: tabs.right; leftMargin: Theme.pad(8) - catBar.ringRoom; verticalCenter: barBody.verticalCenter }
-        text: qsTr("New collection")
-        icon.name: "libraryPlus"
-        quiet: true
-        revealLabel: true
-        onActivated: catBar.page.openAddTab()
-        Keys.onLeftPressed: if (catBar.page.browsing) tabsFocus.forceActiveFocus()
-    }
     Keys.onUpPressed: {
         if (catBar.page.browsing) catBar.page.leaveBrowse()
         else if (catBar.featuredRow.count > 0) catBar.featuredRow.forceActiveFocus()

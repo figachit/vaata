@@ -43,7 +43,7 @@ def walk(shots):
     look("tab-name")
     go("Escape", "Escape", "Up", "Right", "Right", "Return")
     look("add-tab")
-    go("Escape", "PageUp", "PageUp", "Down", "Return")
+    go("Escape", "PageUp", "PageUp", "Down", "Down", "Return")
     look("title")
     go("Return")
     steps.append("wait 2500")

@@ -308,7 +308,7 @@ FocusScope {
 
     // Rows arrive async, but something must always hold focus.
     function focusContent() {
-        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible) || menuBtn.activeFocus) return
+        if (!home.activeFocus || catBar.activeFocus || grid.activeFocus || gridEmpty.activeFocus || (drivePill.activeFocus && drivePill.visible) || (keyPill.activeFocus && keyPill.visible) || (updatePill.activeFocus && updatePill.visible) || menuBtn.activeFocus || newBtn.activeFocus) return
         if (row.count > 0) { if (!row.activeFocus) row.forceActiveFocus() }
         else if (!emptyState.activeFocus) emptyState.forceActiveFocus()
     }
@@ -356,6 +356,8 @@ FocusScope {
     readonly property Item menuBox: menuHolder
     // With its text, so the tabs don't move when it opens.
     readonly property real menuRoom: menuButton.openWidth
+    readonly property Item newBtn: newButton
+    readonly property real newRoom: newButton.openWidth
     readonly property bool searchable: sections.length > 0
     readonly property CoverGrid grid: gridSection.gridView
     readonly property Item gridHolder: gridSection.holder
@@ -566,6 +568,27 @@ FocusScope {
         }
     }
 
+    Item {
+        z: 3
+        visible: opacity > 0
+        opacity: home.browsing ? 1 : 0
+        Fade on opacity { duration: Theme.dur.fade }
+        x: home.width - Theme.gutter - width
+        y: home.cornerY
+        width: newButton.width
+        height: newButton.height
+        Button {
+            id: newButton
+            text: qsTr("New collection")
+            icon.name: "libraryPlus"
+            quiet: true
+            revealLabel: true
+            onActivated: home.openAddTab()
+            Keys.onLeftPressed: tabsFocus.forceActiveFocus()
+            Keys.onDownPressed: tabsFocus.forceActiveFocus()
+        }
+    }
+
     GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -602,7 +625,7 @@ FocusScope {
                ? [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }]
                : tabsFocus.activeFocus
                ? [{ btn: "A", text: qsTr("Show") }, { btn: "A", text: home.editText, hold: true }, { btn: "B", text: qsTr("Back") }]
-               : catBar.activeFocus
+               : newButton.activeFocus
                ? [{ btn: "A", text: qsTr("New collection") }, { btn: "B", text: qsTr("Back") }]
                : [{ btn: "A", text: qsTr("Open") }, { btn: "A", text: qsTr("More options"), hold: true }, { btn: "☰", text: qsTr("More options") }, { btn: "X", text: home.editText }, { btn: "B", text: qsTr("Back") }]
     }

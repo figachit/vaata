@@ -1029,7 +1029,7 @@ private slots:
         QTRY_VERIFY(a.at("Home"));
         const QObject *home = a.page(), *bar = a.find("CategoryBar");
         const auto *view = value(bar, "tabsView").value<QQuickItem *>();
-        const auto *plus = value(bar, "plusItem").value<QQuickItem *>();
+        const auto *button = value(home, "newBtn").value<QQuickItem *>();
         const auto inView = [&]() {
             const auto *row = value(view, "contentItem").value<QQuickItem *>()->childItems().constFirst();
             for (const QQuickItem *pill : row->childItems()) {
@@ -1057,16 +1057,16 @@ private slots:
                 QCOMPARE(home->property("tabIndex").toInt(), key == Qt::Key_PageDown ? i + 1 : 13 - i);
                 QTRY_VERIFY2(inView(), qPrintable(QString::number(i)));
                 QVERIFY(view->x() >= menu->x() + menu->width());
-                QVERIFY(plus->x() >= view->x() + view->width() && plus->x() + plus->width() <= 1280);
+                QVERIFY(button->mapToScene({}).x() >= view->x() + view->width());
             }
     }
-    void theNewCollectionButtonShowsItsName_data()
+    void theNewCollectionButtonIsInTheCorner_data()
     {
         QTest::addColumn<int>("tabs");
         for (const int tabs : {1, 4, 6, 14})
             QTest::newRow(qPrintable(QString::number(tabs))) << tabs;
     }
-    void theNewCollectionButtonShowsItsName()
+    void theNewCollectionButtonIsInTheCorner()
     {
         QFETCH(const int, tabs);
         addMedia();
@@ -1078,19 +1078,39 @@ private slots:
         App a(*m_data);
         a.window->resize(1280, 800);
         QTRY_VERIFY(a.at("Home"));
-        const QObject *bar = a.find("CategoryBar");
-        const auto *view = value(bar, "tabsView").value<QQuickItem *>();
-        auto *plus = value(bar, "plusItem").value<QQuickItem *>();
+        const auto *view = value(a.find("CategoryBar"), "tabsView").value<QQuickItem *>();
+        const auto *menu = value(a.page(), "menuBox").value<QQuickItem *>();
+        const auto *button = value(a.page(), "newBtn").value<QQuickItem *>();
+        const auto shown = [&]() { return button->isVisible() && button->parentItem()->opacity() == 1; };
+        const auto left = [&]() { return button->mapToScene({}).x(); };
+        const auto inTheCorner = [&]() {
+            return button->mapToScene({}).y() == menu->y() && qAbs(left() + button->width() - (1280 - menu->x())) < 1;
+        };
+        QVERIFY(!button->isVisible());
         a.press(Qt::Key_Down);
-        QTRY_VERIFY(a.page()->property("browsing").toBool());
-        QTRY_COMPARE(plus->width(), plus->height());
+        QTRY_VERIFY(shown());
+        QCOMPARE(button->width(), button->height());
+        QVERIFY(inTheCorner());
         const double x = view->x(), width = view->width();
-        plus->forceActiveFocus();
-        QTRY_COMPARE(plus->width(), plus->property("openWidth").toDouble());
-        QVERIFY(plus->width() > 2 * plus->height());
+        a.press(Qt::Key_Right, tabs);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("New collection"));
+        QTRY_COMPARE(button->width(), button->property("openWidth").toDouble());
+        QVERIFY(button->width() > 2 * button->height());
+        QVERIFY(inTheCorner());
         QCOMPARE(view->x(), x);
         QCOMPARE(view->width(), width);
-        QVERIFY(plus->x() >= view->x() + view->width() && plus->x() + plus->width() <= bar->property("rightEdge").toDouble());
+        QVERIFY(left() >= view->x() + view->width());
+
+        // A scan must not take the focus away.
+        const int before = a.library.revision();
+        a.library.setHidden(QStringLiteral("movie"), 1, true);
+        QTRY_VERIFY(a.library.revision() > before);
+        QTest::qWait(50);
+        QCOMPARE(a.focusText(), QStringLiteral("New collection"));
+        a.press(Qt::Key_Left);
+        QTRY_COMPARE(button->width(), button->height());
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!button->isVisible());
     }
 
     void detailsButtonsDoWhatTheySay()
