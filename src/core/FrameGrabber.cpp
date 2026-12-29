@@ -48,6 +48,9 @@ struct Decoder {
     AVFrame *frame = nullptr;
     SwsContext *sws = nullptr;
     int stream = -1;
+    int need = 1; // packets for one picture: two where each has half the lines
+    int64_t lastTs = AV_NOPTS_VALUE;
+    QImage last;
     ~Decoder()
     {
         sws_freeContext(sws);
@@ -58,16 +61,44 @@ struct Decoder {
     }
 };
 
-QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
+bool seekTo(Decoder &d, double seconds)
 {
     const AVStream *st = d.fmt->streams[d.stream];
     // The stream's clock may start hours in (TV recordings).
     const int64_t start = st->start_time == AV_NOPTS_VALUE ? 0 : st->start_time;
     const int64_t ts = start + av_rescale_q(int64_t(seconds * AV_TIME_BASE), AV_TIME_BASE_Q, st->time_base);
     if (av_seek_frame(d.fmt, d.stream, ts, AVSEEK_FLAG_BACKWARD) < 0)
-        return {};
+        return false;
     avcodec_flush_buffers(d.ctx);
+    return true;
+}
 
+QImage toImage(Decoder &d, int width, bool raw)
+{
+    const int w = width;
+    const int h = std::max(2, int(std::lround(double(width) * d.frame->height / std::max(1, d.frame->width))) & ~1);
+    // One field only, or whatever moves shows a comb.
+    const int step = !raw && (d.frame->flags & AV_FRAME_FLAG_INTERLACED) != 0 && d.frame->height >= 4 ? 2 : 1;
+    const int lines = d.frame->height / step;
+    int from[4];
+    for (int i = 0; i < 4; ++i)
+        from[i] = d.frame->linesize[i] * step;
+    d.sws = sws_getCachedContext(d.sws, d.frame->width, lines, AVPixelFormat(d.frame->format), w, h, AV_PIX_FMT_RGB24,
+                                 SWS_BILINEAR, nullptr, nullptr, nullptr);
+    if (!d.sws)
+        return {};
+    QImage img(w, h, QImage::Format_RGB888);
+    uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
+    int stride[4] = {int(img.bytesPerLine()), 0, 0, 0};
+    sws_scale(d.sws, d.frame->data, from, 0, lines, dst, stride);
+    av_frame_unref(d.frame);
+    return img;
+}
+
+QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
+{
+    if (!seekTo(d, seconds))
+        return {};
     for (int packets = 0; packets < 400 && av_read_frame(d.fmt, d.pkt) >= 0; ++packets) {
         if (d.pkt->stream_index != d.stream) {
             av_packet_unref(d.pkt);
@@ -79,27 +110,40 @@ QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
             continue;
         if (avcodec_receive_frame(d.ctx, d.frame) < 0)
             continue;
-
-        const int w = width;
-        const int h = std::max(2, int(std::lround(double(width) * d.frame->height / std::max(1, d.frame->width))) & ~1);
-        // One field only, or whatever moves shows a comb.
-        const int step = !raw && (d.frame->flags & AV_FRAME_FLAG_INTERLACED) != 0 && d.frame->height >= 4 ? 2 : 1;
-        const int lines = d.frame->height / step;
-        int from[4];
-        for (int i = 0; i < 4; ++i)
-            from[i] = d.frame->linesize[i] * step;
-        d.sws = sws_getCachedContext(d.sws, d.frame->width, lines, AVPixelFormat(d.frame->format), w, h, AV_PIX_FMT_RGB24,
-                                     SWS_BILINEAR, nullptr, nullptr, nullptr);
-        if (!d.sws)
-            return {};
-        QImage img(w, h, QImage::Format_RGB888);
-        uint8_t *dst[4] = {img.bits(), nullptr, nullptr, nullptr};
-        int stride[4] = {int(img.bytesPerLine()), 0, 0, 0};
-        sws_scale(d.sws, d.frame->data, from, 0, lines, dst, stride);
-        av_frame_unref(d.frame);
-        return img;
+        return toImage(d, width, raw);
     }
     return {};
+}
+
+// Decodes that one picture and no more: frameAt waits until the decoder gives one, which takes up to four.
+QImage keyAt(Decoder &d, double seconds, int width)
+{
+    for (int need = d.need; need <= 2; ++need) {
+        if (!seekTo(d, seconds))
+            return {};
+        int64_t ts = AV_NOPTS_VALUE;
+        int sent = 0;
+        for (int packets = 0; packets < 400 && sent < need && av_read_frame(d.fmt, d.pkt) >= 0; ++packets) {
+            if (d.pkt->stream_index == d.stream && (sent > 0 || (d.pkt->flags & AV_PKT_FLAG_KEY) != 0)) {
+                if (sent++ == 0) {
+                    ts = d.pkt->pts == AV_NOPTS_VALUE ? d.pkt->dts : d.pkt->pts;
+                    if (ts != AV_NOPTS_VALUE && ts == d.lastTs && d.last.width() == width) {
+                        av_packet_unref(d.pkt);
+                        return d.last;
+                    }
+                }
+                avcodec_send_packet(d.ctx, d.pkt);
+            }
+            av_packet_unref(d.pkt);
+        }
+        avcodec_send_packet(d.ctx, nullptr);
+        if (avcodec_receive_frame(d.ctx, d.frame) >= 0) {
+            d.need = need;
+            d.lastTs = ts;
+            return d.last = toImage(d, width, false);
+        }
+    }
+    return frameAt(d, seconds, width);
 }
 
 } // namespace
@@ -107,7 +151,7 @@ QImage frameAt(Decoder &d, double seconds, int width, bool raw = false)
 namespace FrameGrabber {
 
 namespace {
-bool open(Decoder &d, const QString &videoPath)
+bool open(Decoder &d, const QString &videoPath, bool single = false)
 {
     av_log_set_level(AV_LOG_QUIET);
     if (avformat_open_input(&d.fmt, videoPath.toUtf8().constData(), nullptr, nullptr) < 0)
@@ -122,6 +166,8 @@ bool open(Decoder &d, const QString &videoPath)
     if (!d.ctx || avcodec_parameters_to_context(d.ctx, d.fmt->streams[d.stream]->codecpar) < 0)
         return false;
     d.ctx->thread_count = 2;
+    if (single)
+        d.ctx->thread_type = FF_THREAD_SLICE; // the others only help from picture to picture
     if (avcodec_open2(d.ctx, codec, nullptr) < 0)
         return false;
     d.pkt = av_packet_alloc();
@@ -147,7 +193,7 @@ struct Reader::Private {
 
 Reader::Reader(const QString &videoPath)
     : d(std::make_unique<Private>())
-    , m_open(open(d->decoder, videoPath))
+    , m_open(open(d->decoder, videoPath, true))
 {
 }
 
@@ -155,7 +201,7 @@ Reader::~Reader() = default;
 
 QImage Reader::at(double seconds, int width)
 {
-    return m_open ? frameAt(d->decoder, seconds, width) : QImage();
+    return m_open ? keyAt(d->decoder, seconds, width) : QImage();
 }
 
 bool grabAt(const QString &videoPath, const QString &jpegPath, double seconds, int width)

@@ -85,6 +85,51 @@ private slots:
         QCOMPARE(changes.size(), 1);
     }
 
+    void theSameKeyPictureIsMadeOnce()
+    {
+        SeekFrames f;
+        const QSignalSpy changes(&f, &SeekFrames::sourceChanged);
+        for (const double at : {40.0, 40.2, 40.4}) {
+            f.want(m_film, at, kSide);
+            QTest::qWait(150);
+        }
+        QCOMPARE(changes.size(), 1);
+        f.clear();
+        f.want(m_film, 40.1, kSide);
+        QTRY_VERIFY(!f.source().isEmpty());
+        QVERIFY(qAbs(secondOf(f.image()) - 40) <= 2);
+        f.want(m_film, 40.3, kSide / 2);
+        QTRY_COMPARE(f.image().width(), kSide / 2);
+    }
+
+    void notMoreThanTheEyeSees()
+    {
+        SeekFrames f;
+        const QSignalSpy changes(&f, &SeekFrames::sourceChanged);
+        for (int i = 0; i < 90; ++i) {
+            f.want(m_film, i, kSide);
+            QTest::qWait(5);
+        }
+        QTRY_VERIFY(qAbs(secondOf(f.image()) - 89) <= 2);
+        QVERIFY2(changes.size() >= 3 && changes.size() <= 12, qPrintable(QString::number(changes.size())));
+    }
+
+    void letsGoOfTheFilm()
+    {
+        const auto isOpen = [this]() {
+            const QFileInfoList files = QDir(QStringLiteral("/proc/self/fd")).entryInfoList(QDir::Files | QDir::System);
+            return std::any_of(files.begin(), files.end(), [this](const QFileInfo &f) { return f.symLinkTarget() == m_film; });
+        };
+        SeekFrames f(nullptr, 200);
+        f.want(m_film, 10, kSide);
+        QTRY_VERIFY(!f.source().isEmpty());
+        QVERIFY(isOpen());
+        QTRY_VERIFY(!isOpen());
+        QVERIFY(!f.source().isEmpty());
+        f.want(m_film, 60, kSide);
+        QTRY_VERIFY(qAbs(secondOf(f.image()) - 60) <= 2);
+    }
+
     void nothingComesAfterClear_data()
     {
         QTest::addColumn<bool>("close");

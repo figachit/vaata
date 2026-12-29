@@ -16,6 +16,7 @@ public:
     explicit Reader(const QString &videoPath);
     ~Reader();
     Q_DISABLE_COPY_MOVE(Reader)
+    // The key picture before it. The same one comes back as the same image.
     QImage at(double seconds, int width);
 
 private:

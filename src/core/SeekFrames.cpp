@@ -5,17 +5,27 @@
 
 #include <QtConcurrentRun>
 
+namespace {
+constexpr int kGapMs = 80;
+}
+
 struct SeekFrames::Film {
     QString path;
     std::unique_ptr<FrameGrabber::Reader> reader;
 };
 
-SeekFrames::SeekFrames(QObject *parent)
+SeekFrames::SeekFrames(QObject *parent, int restMs)
     : QObject(parent)
     , m_film(std::make_shared<Film>())
 {
     m_pool.setMaxThreadCount(1);
+    m_gap.setSingleShot(true);
+    m_gap.setInterval(kGapMs);
+    m_rest.setSingleShot(true);
+    m_rest.setInterval(restMs);
     connect(&m_watcher, &QFutureWatcher<QImage>::finished, this, &SeekFrames::finished);
+    connect(&m_gap, &QTimer::timeout, this, &SeekFrames::next);
+    connect(&m_rest, &QTimer::timeout, this, &SeekFrames::letGo);
 }
 
 QString SeekFrames::source() const
@@ -28,11 +38,8 @@ void SeekFrames::want(const QString &path, double seconds, int width)
     const Wish wish{path, seconds, width};
     if (m_last == wish)
         return;
-    m_last = wish;
-    if (m_busy)
-        m_next = wish;
-    else
-        start(wish);
+    m_last = m_next = wish;
+    next();
 }
 
 void SeekFrames::clear()
@@ -49,12 +56,24 @@ void SeekFrames::clear()
 void SeekFrames::close()
 {
     clear();
+    letGo();
+}
+
+// An open 4K film holds about 170 MB.
+void SeekFrames::letGo()
+{
     (void)QtConcurrent::run(&m_pool, [film = m_film]() { *film = {}; });
 }
 
-void SeekFrames::start(const Wish &wish)
+void SeekFrames::next()
 {
+    if (!m_next || m_busy || m_gap.isActive())
+        return;
+    const Wish wish = *m_next;
+    m_next.reset();
     m_busy = true;
+    m_gap.start();
+    m_rest.start();
     m_watcher.setFuture(QtConcurrent::run(&m_pool, [film = m_film, wish]() {
         if (film->path != wish.path) {
             film->reader = DiscInfo::isDisc(wish.path) ? nullptr : std::make_unique<FrameGrabber::Reader>(wish.path);
@@ -67,12 +86,11 @@ void SeekFrames::start(const Wish &wish)
 void SeekFrames::finished()
 {
     const QImage image = m_watcher.result();
-    if (!m_late && !image.isNull()) {
+    if (!m_late && !image.isNull() && image.cacheKey() != m_image.cacheKey()) {
         m_image = image;
         ++m_number;
         emit sourceChanged();
     }
     m_late = m_busy = false;
-    if (const auto next = std::exchange(m_next, std::nullopt))
-        start(*next);
+    next();
 }
