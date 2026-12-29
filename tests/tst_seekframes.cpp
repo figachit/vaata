@@ -125,6 +125,9 @@ private slots:
         QTest::newRow("text") << write("text.mkv", QByteArray("not a film ").repeated(100));
         QDir(m_dir.path()).mkdir("folder");
         QTest::newRow("folder") << m_dir.filePath("folder");
+        // FFmpeg would read it as one plain film, with other times than the player's.
+        QVERIFY(QFile::copy(m_film, m_dir.filePath("disc.iso")));
+        QTest::newRow("disc") << m_dir.filePath("disc.iso");
     }
     void aBadFileGivesNoPicture()
     {

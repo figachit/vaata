@@ -1,5 +1,6 @@
 #include "SeekFrames.h"
 
+#include "DiscInfo.h"
 #include "FrameGrabber.h"
 
 #include <QtConcurrentRun>
@@ -56,10 +57,10 @@ void SeekFrames::start(const Wish &wish)
     m_busy = true;
     m_watcher.setFuture(QtConcurrent::run(&m_pool, [film = m_film, wish]() {
         if (film->path != wish.path) {
-            film->reader = std::make_unique<FrameGrabber::Reader>(wish.path);
+            film->reader = DiscInfo::isDisc(wish.path) ? nullptr : std::make_unique<FrameGrabber::Reader>(wish.path);
             film->path = wish.path;
         }
-        return film->reader->at(wish.seconds, wish.width);
+        return film->reader ? film->reader->at(wish.seconds, wish.width) : QImage();
     }));
 }
 
