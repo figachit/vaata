@@ -254,7 +254,7 @@ Item {
                 app.confirmDone(d.dialog)
             }
             if (!ok) {
-                app.toast(qsTr("Couldn't delete some files of “%1”. The drive may be locked. Check it and try again.").arg(name), 6000)
+                app.toast(qsTr("Couldn't delete all files of “%1”. Check if the drive is locked.").arg(name), 6000)
                 return
             }
             sounds.play("remove")

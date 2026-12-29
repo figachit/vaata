@@ -413,7 +413,8 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **A dialog that leads to another keeps its backdrop.**
 - **A path is plain faint text**, not on a tile.
 - **B on Home asks before quitting** by default.
-- **A long title in a toast is cut**, so the message stays on one line. One without a title wraps.
+- **A toast is narrow**, for easy reading and so it never covers the buttons at the top. A long title in it is cut to
+  keep one line. A message without a title wraps.
 
 ### Hints
 

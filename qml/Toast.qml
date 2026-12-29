@@ -3,7 +3,8 @@ import QtQuick
 Rectangle {
     id: root
     property string message: ""
-    readonly property real room: parent.width - 2 * Theme.gutter - Theme.px(40)
+    // Clear of the buttons in the top corners.
+    readonly property real room: Math.min(Theme.fs(720, 0.5), parent.width - 2 * (Theme.gutter + Theme.controlH + Theme.pad(12))) - Theme.px(40)
     function show(msg, ms) {
         sounds.notify("info")
         root.message = msg

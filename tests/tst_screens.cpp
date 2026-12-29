@@ -1540,7 +1540,9 @@ private slots:
         QVERIFY2(cut.startsWith("Couldn't delete “A “quoted” long title ") && cut.endsWith("…”. Try again."), qPrintable(cut));
         QVERIFY2(!shown("“" + QStringLiteral("a ").repeated(400) + "” deleted").contains(" …"), "space before the ellipsis");
         QCOMPARE(toast->height(), low);
-        QVERIFY2(toast->x() >= 0 && toast->width() > a.window->width() * 0.8, qPrintable(QString::number(toast->width())));
+        QVERIFY2(toast->width() > a.window->width() * 0.4, qPrintable(QString::number(toast->width())));
+        const auto *menu = a.page()->property("menuBtn").value<QQuickItem *>();
+        QVERIFY(menu->mapToScene({a.page()->property("menuRoom").toReal(), 0}).x() < toast->x());
         const QString full = "“A long title” " + QStringLiteral("and a long rest ").repeated(20);
         QCOMPARE(shown(full), full);
         QVERIFY(toast->height() > low);

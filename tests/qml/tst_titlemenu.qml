@@ -147,7 +147,7 @@ TestCase {
         startDelete()
         library.titleDeleted("movie", 7, false)
         compare([app.confirmClosed, app.backs], ["Delete “Heat” for good?", 0])
-        verify(app.lastToast.startsWith("Couldn't delete some files of “Heat”"), app.lastToast)
+        verify(app.lastToast.startsWith("Couldn't delete all files of “Heat”"), app.lastToast)
     }
     function test_hiddenVersionSaysSoInTheList() {
         setLibrary([uhd, Object.assign({ hidden: true }, hd)])
