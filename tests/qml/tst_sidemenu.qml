@@ -12,6 +12,10 @@ TestCase {
 
     Button { id: opener; text: "Menu" }
     SideMenu { id: menu; sections: [{ k: "movies", t: "Movies", n: 75 }, { k: "shows", t: "Series", n: 8 }]; current: "movies" }
+    Component {
+        id: menuComp
+        SideMenu { sections: [{ k: "movies", t: "Movies", n: 75 }, { k: "shows", t: "Series", n: 8 }]; current: "movies" }
+    }
     SignalSpy { id: chosen; target: menu; signalName: "chosen" }
     Component { id: rowComp; MenuRow { width: 272; text: "Movies"; icon.name: "film"; count: "75" } }
 
@@ -57,6 +61,18 @@ TestCase {
     function test_theHintsSitWhereTheGridsDo() {
         const bar = all(menu.card, i => i.inDialog === true)[0]
         compare(bar.mapToItem(menu.card, 0, 0).y, menu.card.height - Theme.hintStrip + Math.round((Theme.hintStrip - bar.height) / 2))
+    }
+    function test_aKeyBeforeTheFirstFrame() {
+        menu.close()
+        const m = createTemporaryObject(menuComp, tc)
+        const row = name => all(m.card, i => i.here !== undefined && i.text === name)[0]
+        m.open(opener)
+        m.sync()
+        verify(row("Movies").activeFocus)
+        keyClick(Qt.Key_Down)
+        verify(row("Series").activeFocus)
+        m.close()
+        tryVerify(function() { return !m.visible })
     }
     function test_enterSpaceAndAClickChoose() {
         keyClick(Qt.Key_Down)

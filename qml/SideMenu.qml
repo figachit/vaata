@@ -28,6 +28,8 @@ Modal {
     }
     function choose(key) { close(); chosen(key) }
     onDismissed: close()
+    // Its rows get their places with the next frame, and a key may come sooner.
+    onVisibleChanged: if (visible) top.forceLayout()
     // The row in focus may have gone with its last title.
     onSectionsChanged: Qt.callLater(keepFocus)
     function keepFocus() {
@@ -51,6 +53,7 @@ Modal {
         restore: false
         readonly property Item focused: Window.activeFocusItem
         Column {
+            id: top
             width: parent.width
             spacing: Theme.pad(4)
             MenuRow {
