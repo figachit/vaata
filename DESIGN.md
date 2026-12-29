@@ -320,6 +320,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 
 ### Subtitles
 
+- **A download shows a small spinner on its row**, no text. Searching says so.
 - **Downloads never replace a file:** the next one is "Movie.en.2.srt".
 - **OpenSubtitles needs only the API key.** The account stays in Settings.
 

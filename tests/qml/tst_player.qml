@@ -453,7 +453,13 @@ TestCase {
         wait(0)
         keyClick(Qt.Key_Return)
         compare(opensubs.calls[1], "download 7 /m/1.mkv en")
+        opensubs.busy = true
+        compare([p.subPanel.searching, p.subPanel.onlineStatus, p.subPanel.onlineRows[0].busy()], [false, "", true])
+        opensubs.error("Couldn't sign in")
+        compare([p.subPanel.onlineStatus, p.subPanel.onlineRows[0].busy()], ["", true])
+        opensubs.busy = false
         opensubs.downloaded("/m/1.en.srt")
+        verify(!p.subPanel.onlineRows[0].busy())
         compare(p.video.commands, ["sub-add /m/1.en.srt select"])
         p.exit()
         compare(calls("saveTrackPrefs"), ["saveTrackPrefs 1 no no 0 /m/1.en.srt"])
@@ -472,6 +478,9 @@ TestCase {
     function test_subtitleSearchErrors() {
         const p = play(open(1), 100)
         findOnline(p)
+        opensubs.busy = true
+        verify(p.subPanel.searching)
+        opensubs.busy = false
         opensubs.error("Offline")
         compare([p.subPanel.onlineKind, p.subPanel.onlineStatus], ["error", "Offline"])
         p.subPanel.searchOnline()

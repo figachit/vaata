@@ -325,24 +325,27 @@ void OpenSubtitlesClient::doDownload(int fileId, const QString &videoPath, const
         });
         connect(file, &QNetworkReply::finished, this, [this, file, videoPath, name]() {
             file->deleteLater();
-            setBusy(false);
             // A fast download may end before its progress is told.
             if (file->error() != QNetworkReply::NoError || file->bytesAvailable() > kMaxFile) {
+                setBusy(false);
                 emit error(tr("Couldn't download the subtitles. Check your connection, then try again."));
                 return;
             }
-            const QByteArray data = file->readAll();
-            // Read-only media: our cache.
-            const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/subtitles";
-            QDir().mkpath(cache);
-            for (const QDir &dir : {QFileInfo(videoPath).absoluteDir(), QDir(cache)}) {
-                const QString saved = saveBeside(dir, name, data);
-                if (!saved.isEmpty()) {
+            QtConcurrent::run([videoPath, name, data = file->readAll()]() {
+                QString saved = saveBeside(QFileInfo(videoPath).absoluteDir(), name, data);
+                if (!saved.isEmpty())
+                    return saved;
+                // Read-only media: our cache.
+                const QString cache = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/subtitles";
+                QDir().mkpath(cache);
+                return saveBeside(QDir(cache), name, data);
+            }).then(this, [this](const QString &saved) {
+                setBusy(false);
+                if (saved.isEmpty())
+                    emit error(tr("Couldn't save the subtitles. The drive may be full."));
+                else
                     emit downloaded(saved);
-                    return;
-                }
-            }
-            emit error(tr("Couldn't save the subtitles. The drive may be full."));
+            });
         });
     });
 }

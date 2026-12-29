@@ -116,6 +116,22 @@ private slots:
         QCOMPARE(contentOf(dir.filePath("Movie.en.3.srt")), QByteArray("third"));
     }
 
+    void busyUntilTheFileIsThere()
+    {
+        FakeService service;
+        QTemporaryDir dir;
+        AppSettings settings;
+        OpenSubtitlesClient client(&settings);
+        bool there = false;
+        connect(&client, &OpenSubtitlesClient::busyChanged, this, [&]() {
+            if (!client.busy())
+                there = QFile::exists(dir.filePath("Movie.en.srt"));
+        });
+        client.download(1, dir.filePath("Movie.mkv"), "en");
+        QTRY_VERIFY(!client.busy());
+        QVERIFY(there);
+    }
+
     void onlyTheServiceGetsTheKey()
     {
         FakeService service;

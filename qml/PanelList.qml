@@ -71,6 +71,7 @@ FocusScope {
             switchable: r.toggle !== undefined
             on: root.val(r, "toggle", false) === true
             chevron: r.chevron === true
+            busy: root.val(r, "busy", false)
             picked: root.val(r, "selected", false)
             current: ListView.isCurrentItem && list.activeFocus && root.focusable(r)
             onClicked: { list.forceActiveFocus(); list.currentIndex = index; root.activated(r) }
