@@ -41,7 +41,7 @@ Button {
     Fade on opacity { duration: Theme.dur.fade }
     text: qsTr("Skip intro")
     restFill: Theme.panel(0.45)
-    onActivated: skipNow()
+    onActivated: if (!skip.controls.pictureShown) skipNow()
 
     function takeFocus() {
         if (visible && skip.playback.activeFocus && !skip.controls.activeFocus && !activeFocus) forceActiveFocus()

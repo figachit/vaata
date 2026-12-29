@@ -158,12 +158,12 @@ void MediaControls::setNow(const QVariantMap &now)
 {
     if (now == m_now)
         return;
-    m_now = now;
-    emit nowChanged();
-    if (m_now.isEmpty()) {
+    if (now.value("id") != m_now.value("id")) {
         m_position = 0;
         m_positionAge.invalidate();
     }
+    m_now = now;
+    emit nowChanged();
     if (m_now.isEmpty() && m_shown) {
         m_shown = false;
         m_sent.clear();

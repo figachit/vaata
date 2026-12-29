@@ -72,8 +72,16 @@ TestCase {
         tryCompare(card, "opacity", 0)
         verify(card.hasFocus, "it still gets the held key")
         const left = card.countdown
+        const strip = Array.from(card.children).find((c) => c.remaining !== undefined)
+        const remaining = strip.remaining
         wait(1300)
         compare(card.countdown, left)
+        compare(strip.remaining, remaining)
+        keyClick(Qt.Key_Return)
+        keyClick(Qt.Key_Right)
+        keyClick(Qt.Key_Return)
+        keyClick(Qt.Key_Left)
+        compare([player.played, player.nextDismissed], [0, false])
         osd.pictureShown = false
         tryCompare(card, "opacity", 1)
         tryCompare(card, "countdown", left - 1)

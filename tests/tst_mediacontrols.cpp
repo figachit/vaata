@@ -195,8 +195,13 @@ private slots:
         MediaControls controls;
         controls.setNow(episode());
         controls.setPosition(60);
-        controls.setNow({});
+        controls.setNow(episode({{"paused", true}}));
+        QCOMPARE(desktop.get("Position").toLongLong(), 60'000'000);
         controls.setNow(episode({{"id", 8}}));
+        QCOMPARE(desktop.get("Position").toLongLong(), 0);
+        controls.setPosition(60);
+        controls.setNow({});
+        controls.setNow(episode());
         QCOMPARE(desktop.get("Position").toLongLong(), 0);
     }
 

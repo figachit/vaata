@@ -64,6 +64,9 @@ TestCase {
         osd.pictureShown = true
         tryCompare(skip, "opacity", 0)
         verify(skip.activeFocus, "it still gets the held key")
+        mouseClick(skip)
+        keyClick(Qt.Key_Return)
+        compare(player.nextChapters, 0)
         osd.pictureShown = false
         tryCompare(skip, "opacity", 1)
     }
