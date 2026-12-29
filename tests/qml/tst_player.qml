@@ -27,6 +27,8 @@ TestCase {
         for (let id = 1; id <= 4; ++id) answer(id)
         library.calls = []
         opensubs.calls = []
+        seekFrames.close()
+        seekFrames.wants = []
         app.backs = 0
         app.volume = 100
         app.muted = false
@@ -200,6 +202,36 @@ TestCase {
         verify(!p.scrubbing)
         compare(p.video.position, row.cancel ? 100 : at)
         compare(app.backs, 0)
+    }
+
+    function test_slowerWithAPicture_data() { return [{ tag: "picture", picture: true }, { tag: "none", picture: false }] }
+    function test_slowerWithAPicture(row) {
+        const p = play(open(1), 100)
+        p.video.duration = 36000
+        keySender.send(Qt.Key_Right, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Right, true, true)
+        p.scrubPos = 5000
+        p.scrubStart -= 10000
+        keySender.send(Qt.Key_Right, true, true)
+        tryVerify(() => seekFrames.wants.length > 0)
+        if (row.picture) seekFrames.source = "image://seek/1"
+        keySender.send(Qt.Key_Right, true, true)
+        const at = p.scrubPos, from = Date.now()
+        wait(60)
+        keySender.send(Qt.Key_Right, true, true)
+        const speed = (p.scrubPos - at) / (Date.now() - from) * 1000
+        verify(row.picture ? speed > 200 && speed < 500 : speed > 3000, speed)
+        keySender.send(Qt.Key_Right, false, false)
+        compare(p.video.position, p.scrubPos)
+    }
+    function test_closingDropsThePicture_data() { return [{ tag: "closed", next: false }, { tag: "next episode", next: true }] }
+    function test_closingDropsThePicture(row) {
+        const p = play(open(1), 5)
+        seekFrames.source = "image://seek/1"
+        if (row.next) p.load(2, 0)
+        else p.destroy()
+        tryCompare(seekFrames, "source", "")
     }
 
     function test_creditsStart_data() {

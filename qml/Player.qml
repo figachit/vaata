@@ -105,6 +105,7 @@ PlaybackOverlay {
     function load(id, start) {
         save()
         endSession(false)
+        seekFrames.close()
         itemId = id
         info = library.playInfo(id)
         nextDismissed = false
@@ -256,6 +257,7 @@ PlaybackOverlay {
     property bool tapPending: false
     property int tapDir: 0
     property int tapStep: 10
+    readonly property int pictureSpeed: 300   // slow enough to stop near what the picture shows
     function seekKey(dir, autoRepeat, step) {
         let now = Date.now()
         if (!autoRepeat) {
@@ -278,7 +280,8 @@ PlaybackOverlay {
         const held = (now - scrubStart) / 1000
         const dt = Math.min(0.25, (now - lastTick) / 1000)
         lastTick = now
-        const speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))
+        const top = osd.pictureShown ? pictureSpeed : Infinity
+        const speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6), top)
         scrubPos = Math.max(0, Math.min(mpv.duration - 1, scrubPos + dir * speed * dt))
         osd.seekPreview = scrubPos
         showBar()
@@ -344,6 +347,7 @@ PlaybackOverlay {
         load(itemId, Math.max(0, startPosition - 3))   // a little earlier, to pick up the scene
     }
     Component.onDestruction: {
+        seekFrames.close()
         // exit() has saved already: after mpv.stop() the position reads 0.
         if (!exiting) {
             save()

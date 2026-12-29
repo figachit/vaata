@@ -176,6 +176,7 @@ qt_add_qml_module(vaata
         qml/ShowEndCard.qml
         qml/PlaybackOverlay.qml
         qml/SeekBar.qml
+        qml/SeekPicture.qml
         qml/VolumePopup.qml
         qml/ChapterStrip.qml
         qml/SidePanel.qml
@@ -348,7 +349,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # Copies of the real QML files: the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 foreach(f Theme HoldAction CaretBlink CoverGrid CoverGridLayout Icon IconData ButtonGlyph Pressable Spring Spinner FocusGroup Label Checkbox Menu EdgeMask FileInfoDialog DialogActions Dialog ListRow RowControl SettingRow Button IconButton Switch Stepper FormRow FormList HintBar Modal TitleActions TapArea ScrollPane FocusList HoldMouseArea OnScreenKeyboard KeyCap EntryField FieldAction
-        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar)
+        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar SeekPicture)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/AppUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/AppUnderTest/qmldir COPYONLY)

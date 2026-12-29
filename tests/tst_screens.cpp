@@ -19,6 +19,7 @@
 #include "ArtImageProvider.h"
 #include "FakeTmdb.h"
 #include "LibraryHelpers.h"
+#include "SeekImageProvider.h"
 #include "core/AppSettings.h"
 #include "core/Backup.h"
 #include "core/DisplayInfo.h"
@@ -121,11 +122,12 @@ public:
     {
         QQmlContext *c = engine.rootContext();
         const QList<QPair<const char *, QObject *>> objects{
-            {"settings", &settings}, {"about", &about},       {"displayInfo", &displayInfo},
-            {"library", &library},   {"phoneEntry", &phone},  {"qr", &qr},
-            {"backup", &backup},     {"gamepad", &gamepad},   {"cec", &cec},
-            {"keyInjector", &keys},  {"sounds", &sounds},     {"inhibitor", &inhibitor},
-            {"opensubs", &opensubs}, {"trailers", &trailers}, {"updates", &updates},
+            {"settings", &settings},     {"about", &about},       {"displayInfo", &displayInfo},
+            {"library", &library},       {"phoneEntry", &phone},  {"qr", &qr},
+            {"backup", &backup},         {"gamepad", &gamepad},   {"cec", &cec},
+            {"keyInjector", &keys},      {"sounds", &sounds},     {"inhibitor", &inhibitor},
+            {"opensubs", &opensubs},     {"trailers", &trailers}, {"updates", &updates},
+            {"seekFrames", &seekFrames},
         };
         for (const auto &[name, object] : objects)
             c->setContextProperty(QLatin1String(name), object);
@@ -135,6 +137,7 @@ public:
         for (const char *no : {"startGallery", "startFullScreen", "launchedFromSteam"})
             c->setContextProperty(QLatin1String(no), false);
         engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library));
+        engine.addImageProvider(QStringLiteral("seek"), new SeekImageProvider(&seekFrames));
         engine.addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         scan(library);
         engine.loadFromModule("Vaata", "Main");
@@ -207,6 +210,7 @@ public:
     CecDevice cec;
     OpenSubtitlesClient opensubs;
     TrailerResolver trailers;
+    SeekFrames seekFrames;
     DisplayInfo displayInfo;
     PhoneEntry phone;
     QrCode qr;

@@ -489,6 +489,45 @@ public:
     QQuickImageResponse *requestImageResponse(const QString &, const QSize &size) override { return new SlowResponse(size); }
 };
 
+class SeekFramesStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString source MEMBER m_source NOTIFY changed)
+    Q_PROPERTY(QStringList wants MEMBER m_wants NOTIFY changed)
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void want(const QString &path, double seconds, int)
+    {
+        m_wants << QStringLiteral("%1 %2").arg(path).arg(qRound(seconds));
+        emit changed();
+    }
+    Q_INVOKABLE void clear()
+    {
+        m_source.clear();
+        emit changed();
+    }
+    Q_INVOKABLE void close() { clear(); }
+signals:
+    void changed();
+
+private:
+    QString m_source;
+    QStringList m_wants;
+};
+class SeekProvider : public QQuickImageProvider {
+public:
+    SeekProvider()
+        : QQuickImageProvider(Image)
+    {
+    }
+    QImage requestImage(const QString &, QSize *size, const QSize &) override
+    {
+        QImage img(160, 90, QImage::Format_RGB888);
+        img.fill(QColor(40, 120, 200));
+        *size = img.size();
+        return img;
+    }
+};
+
 class AuditStub : public QObject {
     Q_OBJECT
 public:
@@ -512,6 +551,8 @@ public slots:
     {
         engine->addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         engine->addImageProvider(QStringLiteral("slow"), new SlowProvider);
+        engine->addImageProvider(QStringLiteral("seek"), new SeekProvider);
+        engine->rootContext()->setContextProperty(QStringLiteral("seekFrames"), new SeekFramesStub(engine));
         // Without the app's font every golden would fail with no hint why.
         for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"}) {
             const QString path = QStringLiteral(VAATA_FONTS_DIR "/Inter-%1.ttf").arg(QLatin1String(f));

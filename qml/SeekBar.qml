@@ -5,6 +5,9 @@ FocusScope {
     property var overlay
     property var bar
     property Item timesRow
+    readonly property alias picture: picture
+    readonly property alias pictureShown: picture.shown
+    readonly property alias timeBubble: bubble
     x: Theme.gutter
     y: barZone.timesRow.height + Theme.px(8)
     width: parent.width - Theme.gutter * 2
@@ -126,6 +129,12 @@ FocusScope {
                     font.features: { "tnum": 1 }
                 }
             }
+        }
+        SeekPicture {
+            id: picture
+            overlay: barZone.overlay
+            x: Math.max(0, Math.min(track.width - width, Math.round(track.width * track.frac - width / 2)))
+            y: bubble.y - Theme.gap(8) - height
         }
         TapArea {
             id: seekMouse

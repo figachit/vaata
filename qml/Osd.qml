@@ -10,6 +10,7 @@ FocusScope {
     property real volume: 100
     property bool muted: false
     property real seekPreview: -1
+    readonly property alias pictureShown: barZone.pictureShown
     // mpv reports the old position while it seeks: keep the target until it is near, or 800 ms.
     property real seekHeld: -1
     function endPreview(committed) {
