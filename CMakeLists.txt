@@ -90,6 +90,7 @@ add_library(vaata_core STATIC
     src/core/AppSettings.cpp
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
+    src/core/SeekFrames.cpp
     src/core/BlackBorders.cpp
     src/core/IntroFinder.cpp
     src/core/DiscInfo.cpp
@@ -119,6 +120,7 @@ add_library(vaata_app STATIC
     src/ArtImageProvider.cpp
     src/FrameMeter.cpp
     src/LayoutAudit.cpp
+    src/MediaControls.cpp
     src/ScreenInhibitor.cpp
     src/ScriptRunner.cpp
     src/SingleInstance.cpp
@@ -175,6 +177,7 @@ qt_add_qml_module(vaata
         qml/ShowEndCard.qml
         qml/PlaybackOverlay.qml
         qml/SeekBar.qml
+        qml/SeekPicture.qml
         qml/VolumePopup.qml
         qml/ChapterStrip.qml
         qml/SidePanel.qml
@@ -311,7 +314,7 @@ endforeach()
 
 enable_testing()
 foreach(t tst_filenameparser tst_discinfo tst_joinedfilm tst_movieversion tst_versions tst_scanner tst_library tst_libraryart tst_libraryidentify tst_librarylengths tst_matchscore tst_filehash tst_nforeader tst_database
-        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_setup tst_qrcode tst_phoneentry tst_legacymigration tst_backup tst_interruptedscan tst_introfinder)
+        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_seekframes tst_setup tst_qrcode tst_phoneentry tst_legacymigration tst_backup tst_interruptedscan tst_introfinder)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_core Qt6::Test)
     vaata_dev_options(${t})
@@ -325,9 +328,15 @@ foreach(t tst_input tst_player tst_opensubtitles tst_artprovider tst_steamartwor
 endforeach()
 set_tests_properties(tst_artprovider tst_layoutaudit PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
+add_executable(tst_mpvitem tests/tst_mpvitem.cpp src/player/MpvItem.h src/player/MpvItem.cpp)
+target_link_libraries(tst_mpvitem PRIVATE vaata_app Qt6::Test)
+vaata_dev_options(tst_mpvitem)
+add_test(NAME tst_mpvitem COMMAND tst_mpvitem)
+set_tests_properties(tst_mpvitem PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
 # On a bus of its own, not the desktop's.
 find_program(DBUS_RUN_SESSION dbus-run-session)
-foreach(t tst_singleinstance tst_updates)
+foreach(t tst_singleinstance tst_updates tst_mediacontrols)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_app Qt6::Test)
     vaata_dev_options(${t})
@@ -347,7 +356,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # Copies of the real QML files: the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 foreach(f Theme HoldAction CaretBlink CoverGrid CoverGridLayout Icon IconData ButtonGlyph Pressable Spring Spinner FocusGroup Label Checkbox Menu EdgeMask FileInfoDialog DialogActions Dialog ListRow RowControl SettingRow Button IconButton Switch Stepper FormRow FormList HintBar Modal TitleActions TapArea ScrollPane FocusList HoldMouseArea OnScreenKeyboard KeyCap EntryField FieldAction
-        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar)
+        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar SeekPicture)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/AppUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/AppUnderTest/qmldir COPYONLY)

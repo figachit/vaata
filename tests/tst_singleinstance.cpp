@@ -50,13 +50,31 @@ private slots:
         QVERIFY(next.result());
     }
 
+    void theFirstKeepsItsNameForAMoment()
+    {
+        const QString name = QStringLiteral("late");
+        QDBusConnection::connectToBus(QDBusConnection::SessionBus, name);
+        auto first = std::make_unique<SingleInstance>("/tmp/e", QDBusConnection(name));
+        QVERIFY(first->claim());
+        first.reset();
+        const QFuture<bool> next = QtConcurrent::run(&second, "/tmp/e", "", 5000);
+        QTest::qWait(300);
+        QVERIFY(!next.isFinished());
+        QDBusConnection::disconnectFromBus(name);
+        QTRY_VERIFY(next.isFinished());
+        QVERIFY(next.result());
+    }
+
     void theFirstHangs()
     {
         SingleInstance first("/tmp/d");
+        const QSignalSpy activated(&first, &SingleInstance::activated);
         QVERIFY(first.claim());
         QFuture<bool> next = QtConcurrent::run(&second, "/tmp/d", "", 200);
         next.waitForFinished();
         QVERIFY(!next.result());
+        // Qt leaks a message that is still waiting at the end.
+        QTRY_COMPARE(activated.size(), 1);
     }
 };
 

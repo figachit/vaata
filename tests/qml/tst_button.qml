@@ -82,6 +82,22 @@ TestCase {
         compare(acts.count, 0)
     }
 
+    function test_holdEndsWithTheFocus() {
+        make({ text: "Back", holdKeys: true })
+        var released = spy("keyReleased")
+        keyPress(Qt.Key_Return)
+        btn.focus = false
+        compare(released.count, 1)
+        keyRelease(Qt.Key_Return)
+        compare(released.count, 1)
+        btn.forceActiveFocus()
+        keySender.send(Qt.Key_Space, true, false)
+        keySender.send(Qt.Key_Space, false, false)
+        compare(released.count, 2)
+        btn.focus = false
+        compare(released.count, 2, "nothing was held")
+    }
+
     function test_holdKeysTakeSpace() {
         make({ text: "Hold to delete", holdKeys: true })
         var held = spy("keyHeld")

@@ -8,6 +8,19 @@ PlaybackOverlay {
     osdAllowed: panel === ""
     awake: !mpv.paused && failure === "" && !finished
     keepOsd: nextCard.hasFocus
+    media: exiting || failure !== "" || finished ? null
+         : { id: itemId, title: osd.title, from: info.kind === "episode" ? info.title || "" : "", cover: info.cover || "", next: hasNext, previous: true }
+    onMediaAsked: (action, value) => {
+        unattended = 0
+        switch (action) {
+        case "play": case "pause": case "playPause": pausedAway = false; break
+        case "seek": jump(value); break
+        case "position": jumpTo(value); break
+        case "next": playNext(); break
+        case "previous": jumpTo(0); break
+        case "stop": exit(); break
+        }
+    }
     onScrubCancelled: cancelScrub()
     onVideoClicked: {
         if (player.panel === "subs") subPanel.close()
@@ -105,6 +118,8 @@ PlaybackOverlay {
     function load(id, start) {
         save()
         endSession(false)
+        seekFrames.close()
+        jumpAt = 0
         itemId = id
         info = library.playInfo(id)
         nextDismissed = false
@@ -235,13 +250,13 @@ PlaybackOverlay {
     // lags.
     property real jumpTarget: 0
     property real jumpAt: 0
-    function jump(sec) {
-        let now = Date.now()
-        const base = now - jumpAt < 700 ? jumpTarget : mpv.position
-        jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, base + sec))
-        jumpAt = now
-        mpv.seek(jumpTarget, true)
+    function here() { return Date.now() - jumpAt < 800 ? jumpTarget : mpv.position }
+    function jumpTo(t) {
+        jumpTarget = t
+        jumpAt = Date.now()
+        mpv.seek(t, true)
     }
+    function jump(sec) { jumpTo(Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, here() + sec))) }
     function showBar() { showOsd(osd.activeFocus ? undefined : "bar") }
     function seekBy(sec) {
         jump(sec)
@@ -256,34 +271,45 @@ PlaybackOverlay {
     property bool tapPending: false
     property int tapDir: 0
     property int tapStep: 10
+    readonly property int pictureSpeed: 300   // slow enough to stop near what the picture shows
     function seekKey(dir, autoRepeat, step) {
         let now = Date.now()
         if (!autoRepeat) {
+            if (scrubbing && dir !== tapDir) {
+                tapDir = dir
+                scrubStart = lastTick = now
+                return
+            }
             if (scrubbing) commitScrub()
             else flushTap()
+            osd.keepPicture()
+            if (now - jumpAt < 800) jumpAt = now
             holdStart = now
             tapDir = dir
             tapStep = step || 10
             tapPending = true
             return
         }
+        if (dir !== tapDir) return
         if (!scrubbing) {
             if (!tapPending || now - holdStart < Theme.scrubDelay) return
             tapPending = false
             scrubbing = true
-            scrubPos = mpv.position
+            scrubPos = here()
             scrubStart = now
             lastTick = now
         }
         const held = (now - scrubStart) / 1000
         const dt = Math.min(0.25, (now - lastTick) / 1000)
         lastTick = now
-        const speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6))
+        const top = osd.pictureShown ? pictureSpeed : Infinity
+        const speed = Math.min(30 * Math.pow(2, held), Math.max(60, mpv.duration / 6), top)
         scrubPos = Math.max(0, Math.min(mpv.duration - 1, scrubPos + dir * speed * dt))
         osd.seekPreview = scrubPos
         showBar()
     }
-    function seekRelease() {
+    function seekRelease(dir) {
+        if (dir !== tapDir) return
         if (scrubbing) commitScrub()
         else flushTap()
     }
@@ -292,11 +318,11 @@ PlaybackOverlay {
         if (!tapPending) return
         tapPending = false
         if (Date.now() - holdStart < 1000) seekBy(tapDir * tapStep)
+        osd.dropPicture()
     }
     function commitScrub() {
         scrubbing = false
-        jumpAt = 0
-        mpv.seek(scrubPos, true)
+        jumpTo(scrubPos)
         osd.endPreview(true)
         player.restartOsdTimer()
     }
@@ -310,8 +336,13 @@ PlaybackOverlay {
         else if (skipIntro.visible) skipIntro.forceActiveFocus()
     }
     function nextChapter() {
-        if (mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)
-            mpv.setProp("chapter", mpv.chapter + 1)
+        if (!(mpv.chapters.length > 1 && mpv.chapter + 1 < mpv.chapters.length)) return
+        jumpAt = 0
+        mpv.setProp("chapter", mpv.chapter + 1)
+    }
+    function previousChapter() {
+        jumpAt = 0
+        mpv.command(["add", "chapter", -1])
     }
     function openPanel(name) {
         panelFrom = osd.shown && osd.activeFocus ? name : ""
@@ -344,6 +375,7 @@ PlaybackOverlay {
         load(itemId, Math.max(0, startPosition - 3))   // a little earlier, to pick up the scene
     }
     Component.onDestruction: {
+        seekFrames.close()
         // exit() has saved already: after mpv.stop() the position reads 0.
         if (!exiting) {
             save()
@@ -515,13 +547,13 @@ PlaybackOverlay {
             return m
         }
         onSeekKey: (dir, autoRepeat, step) => player.seekKey(dir, autoRepeat, step)
-        onSeekRelease: player.seekRelease()
+        onSeekRelease: (dir) => player.seekRelease(dir)
         videoPath: player.info.path || ""
         files: player.film ? player.film.files : []
         isEpisode: player.info.kind === "episode" || player.info.part > 0
         autoplay: settings.autoplayNext
         fill: player.fill
-        onChapterSeek: (t) => { mpv.seek(t, true); player.restartOsdTimer() }
+        onSeekTo: (t) => { player.jumpTo(t); player.restartOsdTimer() }
         showRemaining: app.showRemaining
         onToggleRemaining: app.showRemaining = !app.showRemaining
         onVolumeStep: (dir) => player.setVolume(app.volume + dir * 5)
@@ -531,7 +563,7 @@ PlaybackOverlay {
             case "pause": mpv.togglePause(); break
             case "back30": player.jump(-30); break
             case "fwd30": player.jump(30); break
-            case "chapterPrev": mpv.command(["add", "chapter", -1]); break
+            case "chapterPrev": player.previousChapter(); break
             case "chapterNext": player.nextChapter(); break
             case "next": player.playNext(); break
             case "prev": player.playPrev(); break
@@ -610,7 +642,7 @@ ShowEndCard {
     Component {
         id: timeDialogComp
         TimeDialog {
-            onAccepted: (t) => { mpv.seek(t, true); player.closePanel() }
+            onAccepted: (t) => { player.jumpTo(t); player.closePanel() }
             onFinished: player.closePanel()
         }
     }
@@ -631,11 +663,11 @@ ShowEndCard {
         on([Qt.Key_AudioRewind], function() { player.seekBy(-30) })
         on([Qt.Key_AudioForward], function() { player.seekBy(30) })
         on([Qt.Key_PageUp], function() {
-            if (mpv.chapters.length > 1) mpv.command(["add", "chapter", -1]); else mpv.seek(-60, false)
+            if (mpv.chapters.length > 1) player.previousChapter(); else player.jump(-60)
             player.showOsd("bar")
         })
         on([Qt.Key_PageDown], function() {
-            if (mpv.chapters.length > 1) player.nextChapter(); else mpv.seek(60, false)
+            if (mpv.chapters.length > 1) player.nextChapter(); else player.jump(60)
             player.showOsd("bar")
         })
         on([Qt.Key_Up, Qt.Key_Down, Qt.Key_Menu, Qt.Key_Info, Qt.Key_F10], function() { player.showOsd("controls") })
@@ -647,7 +679,7 @@ ShowEndCard {
         on([Qt.Key_F1, Qt.Key_S], function() { player.openPanel("subs") })
         on([Qt.Key_F2, Qt.Key_A], function() { player.openPanel("audio") })
         on([Qt.Key_MediaNext], function() { player.playNext() })
-        on([Qt.Key_MediaPrevious], function() { mpv.seek(0, true); player.showOsd("bar") })
+        on([Qt.Key_MediaPrevious], function() { player.jumpTo(0); player.showOsd("bar") })
         on([Qt.Key_MediaStop], function() { player.exit() })
         on([Qt.Key_Escape, Qt.Key_Back, Qt.Key_Backspace], function() {
             if (osd.shown) player.hideOsd()
@@ -681,7 +713,7 @@ ShowEndCard {
     }
     Keys.onReleased: (e) => {
         if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
-            player.seekRelease()
+            player.seekRelease(e.key === Qt.Key_Left ? -1 : 1)
             e.accepted = true
         }
     }

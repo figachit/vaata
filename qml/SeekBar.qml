@@ -5,6 +5,9 @@ FocusScope {
     property var overlay
     property var bar
     property Item timesRow
+    readonly property alias picture: picture
+    readonly property alias pictureShown: picture.shown
+    readonly property alias timeBubble: bubble
     x: Theme.gutter
     y: barZone.timesRow.height + Theme.px(8)
     width: parent.width - Theme.gutter * 2
@@ -19,7 +22,7 @@ FocusScope {
     Accessible.onDecreaseAction: barZone.step(-1)
     function step(dir) {
         barZone.overlay.seekKey(dir, false, 10)
-        barZone.overlay.seekRelease()
+        barZone.overlay.seekRelease(dir)
     }
 
     Item {
@@ -127,13 +130,20 @@ FocusScope {
                 }
             }
         }
+        SeekPicture {
+            id: picture
+            objectName: "seekPicture"
+            overlay: barZone.overlay
+            x: Math.max(0, Math.min(track.width - width, Math.round(track.width * track.frac - width / 2)))
+            y: bubble.y - Theme.gap(8) - height
+        }
         TapArea {
             id: seekMouse
             anchors { fill: parent; topMargin: -Theme.px(12); bottomMargin: -Theme.px(12) }
             function frac(m) { return Math.max(0, Math.min(1, m.x / track.width)) }
             onPressed: (m) => { barZone.forceActiveFocus(); barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.activity() }
             onPositionChanged: (m) => { if (pressed) { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.activity() } }
-            onReleased: (m) => { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.mpv.seek(barZone.overlay.seekPreview, true); barZone.overlay.endPreview(true) }
+            onReleased: (m) => { barZone.overlay.seekPreview = barZone.bar.dur * frac(m); barZone.overlay.seekTo(barZone.overlay.seekPreview); barZone.overlay.endPreview(true) }
             onCanceled: barZone.overlay.endPreview(false)
         }
     }

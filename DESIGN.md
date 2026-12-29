@@ -305,6 +305,13 @@ Calls the maintainer made. Don't change one without asking. A later call replace
   answer.
 - **The TV turning off pauses the video**, and it stays paused.
 - **The back arrow stays** for touch and mouse.
+- **A long seek shows a small picture of the scene** on the bar: after 1 second and more than 2 minutes away, so never on
+  a quick rewind. It then slows down to 5 minutes of film a second. No button and no setting.
+- **Letting go of a seek jumps at once.** A step that waits for A was tried and dropped.
+- **One can turn round in the middle of a seek.** The picture stays, also for a moment after letting go, so nobody waits
+  for it twice. A tap takes it away.
+- **Media keys, the desktop's panel and KDE Connect** control a film or trailer. Vaata is there only while one plays, so
+  the keys go to a music player the rest of the time.
 
 ### Trailers
 
