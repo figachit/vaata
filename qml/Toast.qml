@@ -14,9 +14,9 @@ Rectangle {
     anchors.horizontalCenter: parent.horizontalCenter
     y: Math.max(Theme.px(28), Theme.safeY)
     z: 1000
-    width: label.implicitWidth + Theme.px(40)
-    height: Theme.controlH - Theme.pad(2)
-    radius: height / 2
+    width: label.width + Theme.px(40)
+    height: Theme.controlH - Theme.pad(2) + Theme.even(label.height - label.height / Math.max(1, label.lineCount))
+    radius: (Theme.controlH - Theme.pad(2)) / 2
     color: Theme.surfaceHi
     opacity: 0
     visible: opacity > 0
@@ -28,6 +28,11 @@ Rectangle {
         id: label
         role: "body"
         anchors.centerIn: parent
+        width: Math.min(Math.ceil(implicitWidth), root.parent.width - 2 * Theme.gutter - Theme.px(40))
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+        maximumLineCount: 3
+        elide: Text.ElideRight
     }
     Timer { id: hideTimer; interval: 2600; onTriggered: root.opacity = 0 }
 }

@@ -17,6 +17,42 @@
 #include "core/Library.h"
 #include "core/LibraryInternal.h"
 
+namespace {
+// A series whose second season can't be deleted when locked.
+struct Series {
+    QTemporaryDir data, media;
+    AppSettings settings;
+    std::unique_ptr<Library> lib;
+    int show = 0;
+    Series()
+    {
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        for (const char *f : {"Season 1/Dark.S01E01", "Season 1/Dark.S01E02", "Season 2/Dark.S02E01"})
+            write(media.path(), QStringLiteral("Dark/%1.mkv").arg(QLatin1String(f)), f[14]);
+        write(media.path(), "Heat (1995).mkv", 'h');
+        settings.addRoot(media.path(), "auto");
+        open();
+        show = card(*lib, "Dark").value("id").toInt();
+        lib->setSeasonWatched(show, 2, true);
+    }
+    ~Series() { settings.setRoots({}); }
+    void open()
+    {
+        lib.reset();
+        lib = std::make_unique<Library>(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(*lib);
+    }
+    void lock(bool on) const
+    {
+        QFile::Permissions p = QFile::ReadOwner | QFile::ExeOwner;
+        QFile::setPermissions(media.filePath("Dark/Season 2"), on ? p : p | QFile::WriteOwner);
+    }
+    QStringList paths() const { return lib->removalInfo("show", show).value("paths").toStringList(); }
+    int watched() const { return card(*lib, "Dark").value("watchedCount").toInt(); }
+};
+} // namespace
+
 class TstLibrary : public QObject {
     Q_OBJECT
     QTemporaryDir m_images;
@@ -907,8 +943,8 @@ private slots:
         settings.addRoot(media.path(), "auto");
         Library lib(&settings, data.path() + "/data", data.path() + "/cache");
         scan(lib);
-        QVERIFY(lib.removeTitle("movie", card(lib, "Heat").value("id").toInt(), false));
-        QVERIFY(lib.removeTitle("movie", card(lib, "Alien").value("id").toInt(), false));
+        lib.removeTitle("movie", card(lib, "Heat").value("id").toInt());
+        lib.removeTitle("movie", card(lib, "Alien").value("id").toInt());
         scan(lib);
         QVERIFY(lib.browse("all", "title").isEmpty());
         lib.restorePath(media.filePath("Heat.1995.mkv"));
@@ -1046,7 +1082,7 @@ private slots:
         for (const QString &p : paths)
             QVERIFY2(p.endsWith(".mkv") && p.contains("Lost.S01E0"), qPrintable(p));
 
-        QVERIFY(lib.removeTitle("show", show, true, paths));
+        QVERIFY(deleteTitle(lib, "show", show, paths));
         QVERIFY(QFileInfo::exists(QDir(r).filePath("Downloads/Heat.1995.mkv")));
         QVERIFY(!QFileInfo::exists(QDir(r).filePath("Downloads/Lost.S01E01.mkv")));
     }
@@ -1070,11 +1106,94 @@ private slots:
         obeyPermissions();
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::ExeOwner);
         QVERIFY(!QFile(QDir(dir).filePath("probe")).open(QIODevice::WriteOnly));
-        const bool removed = lib.removeTitle("movie", id, true, lib.removalInfo("movie", id).value("paths").toStringList());
+        const bool removed = deleteTitle(lib, "movie", id, lib.removalInfo("movie", id).value("paths").toStringList());
         QFile::setPermissions(dir, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         QVERIFY(!removed);
         QVERIFY(QFileInfo::exists(QDir(dir).filePath("Alien.1979.mkv")));
         QVERIFY(lib.details("movie", id).value("watched").toBool());
+    }
+
+    void deletingTellsHowFar()
+    {
+        Series s;
+        QVERIFY(s.show > 0);
+        QSignalSpy progress(s.lib.get(), &Library::deleteProgress);
+        QVERIFY(deleteTitle(*s.lib, "show", s.show, s.paths()));
+        QVERIFY(!progress.isEmpty());
+        QCOMPARE(progress.last().at(3).toInt(), 3);
+        QVERIFY(card(*s.lib, "Dark").isEmpty());
+        QVERIFY(!QFileInfo::exists(s.media.filePath("Dark")));
+        QVERIFY(QFileInfo::exists(s.media.filePath("Heat (1995).mkv")));
+    }
+
+    void hiddenTitleComesBackWhenDeletingFails()
+    {
+        Series s;
+        const int episode = s.lib->details("show", s.show).value("playId").toInt();
+        QVERIFY(episode > 0);
+        obeyPermissions();
+        s.lock(true);
+        QSignalSpy done(s.lib.get(), &Library::titleDeleted), returned(s.lib.get(), &Library::titlesReturned);
+        s.lib->deleteTitle("show", s.show, s.paths());
+        s.lib->hideWhileDeleting("show", s.show);
+        QVERIFY(card(*s.lib, "Dark").isEmpty());
+        QVERIFY(!card(*s.lib, "Heat").isEmpty());
+        QVERIFY(done.wait(10000));
+        s.lock(false);
+        QVERIFY(!done.first().at(2).toBool());
+        QTRY_VERIFY(!s.lib->scanning());
+        QVERIFY(returned.isEmpty());
+        QCOMPARE(card(*s.lib, "Dark").value("id").toInt(), s.show);
+        QVERIFY(QFileInfo::exists(s.media.filePath("Dark/Season 2/Dark.S02E01.mkv")));
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec("SELECT watched, missing FROM items WHERE path LIKE '%S02E01.mkv'") && q.next());
+        QCOMPARE(q.value(0).toInt(), 1);
+        QCOMPARE(q.value(1).toInt(), 0);
+    }
+
+    void scanDoesNotBringBackWhatIsDeleted_data()
+    {
+        QTest::addColumn<bool>("before");
+        QTest::newRow("scan started before") << true;
+        QTest::newRow("scan asked for meanwhile") << false;
+    }
+    void scanDoesNotBringBackWhatIsDeleted()
+    {
+        QFETCH(const bool, before);
+        Series s;
+        const QStringList paths = s.paths();
+        if (before) {
+            // Enough that the scan ends after the deleting.
+            for (int i = 0; i < 800; ++i)
+                writeText(s.media.path(), QStringLiteral("Films/%1/Film %1 (1990).mkv").arg(i), "x");
+            s.lib->rescan();
+        }
+        QSignalSpy done(s.lib.get(), &Library::titleDeleted);
+        s.lib->deleteTitle("show", s.show, paths);
+        if (!before) {
+            s.lib->rescan();
+            QVERIFY(!s.lib->scanning());
+        }
+        QVERIFY(done.wait(10000));
+        QTRY_VERIFY(!s.lib->scanning());
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec("SELECT COUNT(*) FROM items WHERE kind='episode'") && q.next());
+        QCOMPARE(q.value(0).toInt(), 0);
+        QVERIFY(!card(*s.lib, "Heat").isEmpty());
+    }
+
+    void closedWhileDeletingKeepsTheRest()
+    {
+        Series s;
+        s.lib->deleteTitle("show", s.show, s.paths());
+        s.lib->hideWhileDeleting("show", s.show);
+        s.lib.reset();
+        write(s.media.path(), "Dark/Season 2/Dark.S02E01.mkv", 'S');
+        s.open();
+        QCOMPARE(card(*s.lib, "Dark").value("id").toInt(), s.show);
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec("SELECT watched FROM items WHERE missing=0 AND path LIKE '%S02E01.mkv'") && q.next());
+        QCOMPARE(q.value(0).toInt(), 1);
     }
 
     void upgradesOldDatabase()

@@ -97,8 +97,10 @@ public:
     Q_INVOKABLE void requestCrop(int itemId);
     Q_INVOKABLE void requestSegments(int itemId);
     Q_INVOKABLE void requestFileInfo(int itemId);
-    // confirmed: the paths the user said yes to. If they changed since, nothing is deleted.
-    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool deleteFiles, const QStringList &confirmed = {});
+    Q_INVOKABLE void removeTitle(const QString &type, int id);
+    // confirmed: the paths the user said yes to. If they changed since, nothing is deleted. Ends with titleDeleted.
+    Q_INVOKABLE void deleteTitle(const QString &type, int id, const QStringList &confirmed);
+    Q_INVOKABLE void hideWhileDeleting(const QString &type, int id);
     Q_INVOKABLE void restorePath(const QString &path);
     Q_INVOKABLE void setCategory(const QString &type, int id, const QString &category);
     Q_INVOKABLE QVariantList convertToMovies(int showId, int tmdbId = 0);
@@ -159,6 +161,8 @@ signals:
     void tmdbKeyStatusChanged();
     void playingChanged();
     void frameTaken(int itemId, const QString &url);
+    void deleteProgress(const QString &type, int id, int done, int total);
+    void titleDeleted(const QString &type, int id, bool ok);
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
     void artworkImported(const QString &kind, const QString &error);
@@ -293,6 +297,7 @@ private:
     QTimer m_metaStatusTimer;
     bool m_scanning = false;
     bool m_rescanPending = false;
+    bool m_scanStale = false;
     QString m_status;
     int m_revision = 0;
     struct CardCache {
@@ -364,6 +369,16 @@ private:
     QStringList moviePaths(const QList<Copy> &copies, bool deleting);
     void keepMarks(const QList<int> &going);
     void forgetItems(const QList<int> &items);
+    QList<int> titleItems(const QString &type, int id);
+    void forgetTitle(const QString &type, int id, const QList<int> &items);
+    void finishDeletion(const QString &type, int id, bool ok);
+    struct Deletion {
+        QString type;
+        int id;
+        QList<int> items;
+        QList<int> hidden;
+    };
+    QList<Deletion> m_deletions;
     int moviesWithout(const QList<int> &items);
     struct FilmProgress {
         bool watched = false, resumable = false;

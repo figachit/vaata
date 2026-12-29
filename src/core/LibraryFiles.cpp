@@ -16,6 +16,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QJsonArray>
+#include <QPromise>
 #include <QScreen>
 #include <QSqlRecord>
 #include <QStandardPaths>
@@ -117,6 +118,45 @@ QStringList discPaths(const QString &folder)
         return parts + loose.values();
     }
     return {folder};
+}
+
+QString idList(const QList<int> &items)
+{
+    QStringList out;
+    for (const int item : items)
+        out << QString::number(item);
+    return out.join(',');
+}
+
+void eraseFiles(QPromise<bool> &promise, const QStringList &paths, const std::atomic_bool *stopping)
+{
+    QStringList files;
+    for (const QString &p : paths) {
+        const QFileInfo fi(p);
+        if (fi.isDir() && !fi.isSymLink()) {
+            QDirIterator it(p, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext())
+                files << it.next();
+        } else if (!fi.isDir() && fi.exists()) {
+            files << sidecars(p) << p;
+        }
+    }
+    promise.setProgressRange(0, int(files.size()));
+    bool ok = true;
+    for (int i = 0; i < files.size() && !*stopping; ++i) {
+        ok &= QFile::remove(files.at(i)) || !QFileInfo::exists(files.at(i));
+        promise.setProgressValue(i + 1);
+    }
+    // The folders, hidden files, and links to what is gone now.
+    for (const QString &p : paths) {
+        if (*stopping)
+            break;
+        if (QFileInfo(p).isDir())
+            ok &= QDir(p).removeRecursively();
+        else if (QFileInfo(p).isSymLink())
+            ok &= QFile::remove(p);
+    }
+    promise.addResult(ok);
 }
 
 } // namespace
@@ -272,10 +312,7 @@ void Library::forgetItems(const QList<int> &items)
     if (items.isEmpty())
         return;
     keepMarks(items);
-    QStringList list;
-    for (const int item : items)
-        list << QString::number(item);
-    m_db.write("DELETE FROM items WHERE id IN (" + list.join(',') + ")");
+    m_db.write("DELETE FROM items WHERE id IN (" + idList(items) + ")");
     dropOwnCopies(QStringLiteral("items"), items);
 }
 
@@ -305,77 +342,118 @@ void Library::keepMarks(const QList<int> &going)
                {stay.first().toInt(), via, via});
 }
 
-bool Library::removeTitle(const QString &type, int id, bool deleteFiles, const QStringList &confirmed)
+void Library::removeTitle(const QString &type, int id)
 {
-    const QVariantMap info = removalInfo(type, id, deleteFiles);
-    QStringList paths = info.value("paths").toStringList();
-    // Something changed while the question was open: nobody said yes to that.
-    if (deleteFiles && (confirmed != paths || info.value("linked").toBool())) {
-        qWarning() << "Not deleted, as these are not the files that were confirmed:" << type << id;
-        return false;
-    }
-    const bool film = type == "movie" || type == "version";
-    // Copies on drives that are away stay, but must not come back.
-    QList<int> items;
-    if (film) {
-        items = type == "movie" ? movieIds(id) : filmParts(id);
-        if (const Movie *movie = type == "movie" ? movieOf(id) : nullptr) {
-            const QList<int> away = movie->away;
-            for (const int item : away)
-                if (deleteFiles)
-                    items.removeOne(item);
-                else
-                    paths << m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString();
-        }
+    QStringList paths = removalInfo(type, id, false).value("paths").toStringList();
+    // Copies on drives that are away must not come back.
+    if (const Movie *movie = type == "movie" ? movieOf(id) : nullptr) {
+        const QList<int> away = movie->away;
+        for (const int item : away)
+            paths << m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString();
     }
     QStringList excluded = m_settings->excludedPaths();
-    bool ok = true;
-    for (const QString &p : paths) {
-        if (deleteFiles) {
-            if (QFileInfo(p).isDir()) {
-                ok &= QDir(p).removeRecursively();
-            } else if (!QFileInfo::exists(p)) {
-                ok &= !QFileInfo(p).isSymLink() || QFile::remove(p);
-            } else {
-                for (const QString &f : sidecars(p))
-                    ok &= QFile::remove(f);
-                ok &= QFile::remove(p);
-            }
-        } else if (!excluded.contains(QDir::cleanPath(p))) {
+    for (const QString &p : std::as_const(paths))
+        if (!excluded.contains(QDir::cleanPath(p)))
             excluded << QDir::cleanPath(p);
-        }
-    }
-    if (!deleteFiles)
-        m_settings->setExcludedPaths(excluded);
-    if (!ok) {
-        // A file that can't be deleted keeps the title and its watch state.
-        qWarning() << "Could not delete all files of" << type << id << paths;
-        if (film && movieOf(id)) {
-            items.removeIf([this](int item) {
-                return QFileInfo::exists(m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString());
-            });
-            forgetItems(items);
-        }
-        rescan();
-        return false;
-    }
+    m_settings->setExcludedPaths(excluded);
+    forgetTitle(type, id, titleItems(type, id));
+}
 
-    if (film) {
+QList<int> Library::titleItems(const QString &type, int id)
+{
+    if (type == "version")
+        return filmParts(id);
+    if (type == "movie")
+        return movieIds(id);
+    QList<int> items;
+    for (const QVariant &e : m_db.rows("SELECT id FROM items WHERE show_id=?", {showIdOf(type, id)}))
+        items << e.toMap().value("id").toInt();
+    return items;
+}
+
+void Library::forgetTitle(const QString &type, int id, const QList<int> &items)
+{
+    if (type == "movie" || type == "version") {
         forgetItems(items);
     } else {
         const int showId = showIdOf(type, id);
-        const QVariantList episodes = m_db.rows("SELECT id FROM items WHERE show_id=?", {showId});
         m_db.write("DELETE FROM items WHERE show_id=?", {showId});
         m_db.write("DELETE FROM seasons WHERE show_id=?", {showId});
         m_db.write("DELETE FROM shows WHERE id=?", {showId});
-        QList<int> gone;
-        for (const QVariant &e : episodes)
-            gone << e.toMap().value("id").toInt();
-        dropOwnCopies(QStringLiteral("items"), gone);
+        dropOwnCopies(QStringLiteral("items"), items);
         dropOwnCopies(QStringLiteral("shows"), {showId});
     }
     scheduleChanged();
-    return true;
+}
+
+void Library::deleteTitle(const QString &type, int id, const QStringList &confirmed)
+{
+    const QVariantMap info = removalInfo(type, id);
+    const QStringList paths = info.value("paths").toStringList();
+    // Something changed while the question was open: nobody said yes to that.
+    if (confirmed != paths || info.value("linked").toBool()) {
+        qWarning() << "Not deleted, as these are not the files that were confirmed:" << type << id;
+        emit titleDeleted(type, id, false);
+        return;
+    }
+    Deletion job{type, id, titleItems(type, id), {}};
+    // Copies on drives that are away stay.
+    if (const Movie *movie = type == "movie" ? movieOf(id) : nullptr)
+        job.items.removeIf([movie](int item) { return movie->away.contains(item); });
+    m_deletions.append(job);
+    // It may have seen the files that go now.
+    m_scanStale = m_scanning;
+    auto *watcher = new QFutureWatcher<bool>(this);
+    connect(watcher, &QFutureWatcherBase::progressValueChanged, this,
+            [this, watcher, type, id](int done) { emit deleteProgress(type, id, done, watcher->progressMaximum()); });
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, type, id]() {
+        finishDeletion(type, id, watcher->result());
+        watcher->deleteLater();
+    });
+    watcher->setFuture(QtConcurrent::run(eraseFiles, paths, &m_stopping));
+}
+
+void Library::hideWhileDeleting(const QString &type, int id)
+{
+    for (Deletion &job : m_deletions) {
+        if (job.type != type || job.id != id)
+            continue;
+        for (const QVariant &r : m_db.rows("SELECT id FROM items WHERE missing=0 AND id IN (" + idList(job.items) + ")"))
+            job.hidden << r.toMap().value("id").toInt();
+        m_db.write("UPDATE items SET missing=1 WHERE id IN (" + idList(job.hidden) + ")");
+        scheduleChanged();
+    }
+}
+
+void Library::finishDeletion(const QString &type, int id, bool ok)
+{
+    const auto it
+        = std::find_if(m_deletions.cbegin(), m_deletions.cend(), [&](const Deletion &d) { return d.type == type && d.id == id; });
+    if (it == m_deletions.cend())
+        return;
+    Deletion job = *it;
+    m_deletions.erase(it);
+    if (!job.hidden.isEmpty())
+        m_db.write("UPDATE items SET missing=0 WHERE id IN (" + idList(job.hidden) + ")");
+    if (ok) {
+        forgetTitle(type, id, job.items);
+    } else {
+        // A file that can't be deleted keeps the title and its watch state.
+        qWarning() << "Could not delete all files of" << type << id;
+        if ((type == "movie" || type == "version") && movieOf(id)) {
+            job.items.removeIf([this](int item) {
+                return QFileInfo::exists(m_db.scalar("SELECT path FROM items WHERE id=?", {item}).toString());
+            });
+            forgetItems(job.items);
+        }
+        m_rescanPending = true;
+        scheduleChanged();
+    }
+    if (m_rescanPending && !m_scanning) {
+        m_rescanPending = false;
+        rescan();
+    }
+    emit titleDeleted(type, id, ok);
 }
 
 void Library::restorePath(const QString &path)

@@ -197,6 +197,7 @@ Window {
 
     TitleActions { id: actions }
     function confirm(title, message, choices, onCancel, opts) { dialog.open(title, message, choices, onCancel, opts) }
+    function confirmDone(title) { if (dialog.shown && dialog.title === title) dialog.close() }
     function openFileInfoLoading(title) { fileInfoDialog.openLoading(title) }
     function openFileInfo(title, info) { if (fileInfoDialog.loading) fileInfoDialog.open(title, info) }
     function focusPage() { if (stack.currentItem) stack.currentItem.forceActiveFocus() }

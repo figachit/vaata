@@ -1465,6 +1465,62 @@ private slots:
         QCOMPARE(a.updates.installs, 0);
     }
 
+    void deletingShowsHowFar()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const int dark = card(a.library, "Dark").value("id").toInt();
+        a.call("openDetails", {"show", dark});
+        QTRY_VERIFY(a.at("Details"));
+        QObject *actions = a.find("TitleActions"), *dialog = a.find("ConfirmDialog");
+        QVERIFY(QMetaObject::invokeMethod(actions, "deleteMenu", QVariant("show"), QVariant(dark), QVariant("Dark")));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Cancel"));
+        QVERIFY(a.pressUntil(Qt::Key_Left, "Hold to delete"));
+
+        QSignalSpy started(a.find("DialogActions", dialog), SIGNAL(picked(QVariant)));
+        QSignalSpy gone(&a.library, &Library::titleDeleted);
+        QTest::keyPress(a.window, Qt::Key_Return);
+        QTRY_COMPARE(started.size(), 1);
+        QTRY_COMPARE(gone.size(), 1);
+        QTRY_VERIFY(!dialog->property("shown").toBool());
+        QTest::keyRelease(a.window, Qt::Key_Return);
+        QVERIFY(gone.first().at(2).toBool());
+        QTRY_VERIFY(a.at("Home"));
+        QVERIFY(!QFileInfo::exists(m_media->filePath("Dark")));
+
+        const int heat = card(a.library, "Heat").value("id").toInt();
+        a.call("openDetails", {"movie", heat});
+        QTRY_VERIFY(a.at("Details"));
+        actions->setProperty("deleting", QVariantMap{{"type", "movie"}, {"id", heat}, {"name", "Heat"}});
+        actions->setProperty("filesTotal", 48);
+        emit a.library.deleteProgress("movie", heat, 12, 48);
+        QVERIFY(QMetaObject::invokeMethod(actions, "showProgress"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Hide"));
+        QCOMPARE(dialog->property("title").toString(), QStringLiteral("Deleting “Heat”"));
+        const QQuickItem *label = nullptr;
+        for (const QQuickItem *i : dialog->findChildren<QQuickItem *>())
+            if (i->property("text").toString() == "12 of 48 files")
+                label = i;
+        QVERIFY(label && label->isVisible());
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(!dialog->property("shown").toBool());
+        QTRY_VERIFY(a.at("Home"));
+    }
+
+    void longMessageFits()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        auto *toast = qobject_cast<QQuickItem *>(a.find("Toast"));
+        a.call("toast", {"Deleted"});
+        const qreal low = toast->height();
+        a.call("toast", {QStringLiteral("A long title ").repeated(20) + QStringLiteral("word").repeated(60)});
+        QVERIFY2(toast->x() >= 0 && toast->width() <= a.window->width(), qPrintable(QString::number(toast->width())));
+        QVERIFY(toast->height() > low);
+    }
+
     void missingVideoSaysSo()
     {
         addMedia();

@@ -18,7 +18,7 @@ the user chooses.
 When two clash, the higher one wins.
 
 1. **Responsive.** Focus and selection answer within one frame, anything else within 100 ms. Slower work shows its
-   likely result (mark watched, favorite, delete), or a loading indicator when that can't be known. Never a half-ready
+   likely result (mark watched, favorite), or a loading indicator when that can't be known. Never a half-ready
    screen: no empty boxes, no text that jumps in, no layout that moves. Prepare what the user is likely to reach next.
 2. **Smooth.** Every frame on time: 16 ms on the Deck LCD, 11 ms on the OLED. Slow work runs off the UI thread, big jobs
    in small pieces, and they wait while a film plays.
@@ -288,6 +288,9 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 ### Deleting
 
 - **The folder goes only when everything in it is the title's own**, else only the title's files.
+- **The question turns into a progress bar** with the number of files when it takes longer than 0.4 s. Hide takes the
+  title out of the library at once, and it comes back if deleting fails.
+- **Closing the app stops deleting.** The files that are left show again at the next start.
 
 ### Skip intro
 
