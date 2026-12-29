@@ -327,6 +327,12 @@ foreach(t tst_input tst_player tst_opensubtitles tst_artprovider tst_steamartwor
 endforeach()
 set_tests_properties(tst_artprovider tst_layoutaudit PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
+add_executable(tst_mpvitem tests/tst_mpvitem.cpp src/player/MpvItem.h src/player/MpvItem.cpp)
+target_link_libraries(tst_mpvitem PRIVATE vaata_app Qt6::Test)
+vaata_dev_options(tst_mpvitem)
+add_test(NAME tst_mpvitem COMMAND tst_mpvitem)
+set_tests_properties(tst_mpvitem PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
 # On a bus of its own, not the desktop's.
 find_program(DBUS_RUN_SESSION dbus-run-session)
 foreach(t tst_singleinstance tst_updates)

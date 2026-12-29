@@ -6,9 +6,19 @@
 #include <QQuickFramebufferObject>
 #include <QVariant>
 #include <QtQml/qqmlregistration.h>
+#include <memory>
 
 struct mpv_handle;
 struct mpv_render_context;
+
+// Held by the item and its renderer. A closed page drops the item first, a closed window the renderer.
+struct MpvCore {
+    Q_DISABLE_COPY_MOVE(MpvCore)
+    MpvCore();
+    ~MpvCore();
+    mpv_handle *mpv = nullptr;
+    mpv_render_context *gl = nullptr;
+};
 
 class MpvItem : public QQuickFramebufferObject {
     Q_OBJECT
@@ -62,10 +72,9 @@ public:
     Q_INVOKABLE static QString languageName(const QString &code);
     Q_INVOKABLE static QString trackName(const QString &lang, const QString &title);
 
-    mpv_handle *handle() const { return m_mpv; }
-    mpv_render_context *renderContext() const { return m_gl; }
+    std::shared_ptr<MpvCore> core() const { return m_core; }
     // On the render thread.
-    void setRenderContext(mpv_render_context *ctx);
+    void renderContextMade(bool ok);
 
 signals:
     void positionChanged();
@@ -94,9 +103,8 @@ private:
     static void onWakeup(void *ctx);
     void handlePropertyChange(const char *name, int format, void *data);
 
-    mpv_handle *m_mpv = nullptr;
-    mpv_render_context *m_gl = nullptr;
-    mutable bool m_rendererCreated = false;
+    std::shared_ptr<MpvCore> m_core = std::make_shared<MpvCore>();
+    mpv_handle *m_mpv = m_core->mpv;
     bool m_renderReady = false;
     // loadFile() before the render context exists would fail to open the VO.
     QString m_pendingPath;
@@ -123,4 +131,17 @@ private:
     QString m_aid;
     double m_subDelay = 0;
     double m_speed = 1;
+};
+
+class MpvRenderer : public QQuickFramebufferObject::Renderer {
+    Q_DISABLE_COPY_MOVE(MpvRenderer)
+public:
+    explicit MpvRenderer(MpvItem *item);
+    ~MpvRenderer() override;
+    QOpenGLFramebufferObject *createFramebufferObject(const QSize &size) override;
+    void render() override;
+
+private:
+    MpvItem *m_item;
+    std::shared_ptr<MpvCore> m_core;
 };
