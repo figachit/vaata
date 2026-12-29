@@ -236,10 +236,10 @@ PlaybackOverlay {
     // lags.
     property real jumpTarget: 0
     property real jumpAt: 0
+    function here() { return Date.now() - jumpAt < 700 ? jumpTarget : mpv.position }
     function jump(sec) {
         let now = Date.now()
-        const base = now - jumpAt < 700 ? jumpTarget : mpv.position
-        jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, base + sec))
+        jumpTarget = Math.max(0, Math.min(mpv.duration > 0 ? mpv.duration - 1 : 1e12, here() + sec))
         jumpAt = now
         mpv.seek(jumpTarget, true)
     }
@@ -261,19 +261,27 @@ PlaybackOverlay {
     function seekKey(dir, autoRepeat, step) {
         let now = Date.now()
         if (!autoRepeat) {
+            if (scrubbing && dir !== tapDir) {
+                tapDir = dir
+                scrubStart = lastTick = now
+                return
+            }
             if (scrubbing) commitScrub()
             else flushTap()
+            osd.keepPicture()
+            if (now - jumpAt < 700) jumpAt = now
             holdStart = now
             tapDir = dir
             tapStep = step || 10
             tapPending = true
             return
         }
+        if (dir !== tapDir) return
         if (!scrubbing) {
             if (!tapPending || now - holdStart < Theme.scrubDelay) return
             tapPending = false
             scrubbing = true
-            scrubPos = mpv.position
+            scrubPos = here()
             scrubStart = now
             lastTick = now
         }
@@ -286,7 +294,8 @@ PlaybackOverlay {
         osd.seekPreview = scrubPos
         showBar()
     }
-    function seekRelease() {
+    function seekRelease(dir) {
+        if (dir !== tapDir) return
         if (scrubbing) commitScrub()
         else flushTap()
     }
@@ -295,10 +304,12 @@ PlaybackOverlay {
         if (!tapPending) return
         tapPending = false
         if (Date.now() - holdStart < 1000) seekBy(tapDir * tapStep)
+        osd.dropPicture()
     }
     function commitScrub() {
         scrubbing = false
-        jumpAt = 0
+        jumpTarget = scrubPos
+        jumpAt = Date.now()
         mpv.seek(scrubPos, true)
         osd.endPreview(true)
         player.restartOsdTimer()
@@ -519,7 +530,7 @@ PlaybackOverlay {
             return m
         }
         onSeekKey: (dir, autoRepeat, step) => player.seekKey(dir, autoRepeat, step)
-        onSeekRelease: player.seekRelease()
+        onSeekRelease: (dir) => player.seekRelease(dir)
         videoPath: player.info.path || ""
         files: player.film ? player.film.files : []
         isEpisode: player.info.kind === "episode" || player.info.part > 0
@@ -685,7 +696,7 @@ ShowEndCard {
     }
     Keys.onReleased: (e) => {
         if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
-            player.seekRelease()
+            player.seekRelease(e.key === Qt.Key_Left ? -1 : 1)
             e.accepted = true
         }
     }

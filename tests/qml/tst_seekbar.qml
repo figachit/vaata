@@ -23,7 +23,8 @@ TestCase {
                 property real seekPreview: -1
                 property int chapterFocus: -1
                 signal seekKey(int dir, bool autoRepeat, int step)
-                signal seekRelease()
+                signal seekRelease(int dir)
+                property real seekHeld: -1
                 function endPreview(committed) { }
                 function activity() { }
             }
@@ -109,9 +110,41 @@ TestCase {
         seekTo(b, 110)
         verify(b.pictureShown)
         compare(seekFrames.wants[1], "/a.mkv 110")
-        b.overlay.seekPreview = -1
+        b.overlay.seekPreview = -1   // cancelled
         verify(!b.pictureShown)
         tryCompare(b.picture, "visible", false)
+    }
+    function letGo(b) { b.overlay.seekHeld = b.overlay.seekPreview; b.overlay.seekPreview = -1 }
+    function test_pictureStaysAMomentAfterLettingGo() {
+        const b = make(50)
+        b.picture.stay = 300
+        seekTo(b, 400)
+        tryCompare(seekFrames, "wants", ["/a.mkv 400"])
+        seekFrames.source = "image://seek/1"
+        letGo(b)
+        wait(150)
+        verify(b.pictureShown)
+        b.picture.keep()
+        wait(200)
+        verify(b.pictureShown, "a press in between")
+        tryVerify(() => !b.pictureShown)
+        compare(seekFrames.wants.length, 1)
+        b.picture.keep()
+        verify(!b.pictureShown, "too late")
+    }
+    function test_seekingOnKeepsThePicture() {
+        const b = make(50)
+        b.picture.stay = 300
+        seekTo(b, 400)
+        tryCompare(seekFrames, "wants", ["/a.mkv 400"])
+        seekFrames.source = "image://seek/1"
+        letGo(b)
+        b.overlay.mpv.position = 400
+        seekTo(b, 390)
+        compare(seekFrames.wants[1], "/a.mkv 390")
+        compare(seekFrames.source, "image://seek/1")
+        wait(400)
+        verify(b.pictureShown)
     }
     function test_theFilmMovesOnWhileSeeking() {
         const b = make(50)

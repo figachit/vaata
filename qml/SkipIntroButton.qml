@@ -68,7 +68,7 @@ Button {
     Keys.onDownPressed: skip.playback.showOsd(skip.controls.shown ? "bar" : "controls")
     Keys.onReleased: (e) => {
         if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
-            skip.playback.seekRelease()
+            skip.playback.seekRelease(e.key === Qt.Key_Left ? -1 : 1)
             e.accepted = true
         }
     }

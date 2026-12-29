@@ -204,6 +204,78 @@ TestCase {
         compare(app.backs, 0)
     }
 
+    // Far from the start, with a picture.
+    function seekFar() {
+        const p = play(open(1), 100)
+        p.video.duration = 36000
+        keySender.send(Qt.Key_Right, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Right, true, true)
+        p.scrubPos = 5000
+        p.scrubStart -= 10000
+        keySender.send(Qt.Key_Right, true, true)
+        tryVerify(() => seekFrames.wants.length > 0)
+        seekFrames.source = "image://seek/1"
+        return p
+    }
+    function test_turningWhileHolding() {
+        const p = seekFar(), at = p.scrubPos
+        keySender.send(Qt.Key_Left, true, false)
+        verify(p.scrubbing)
+        compare(p.scrubPos, at)
+        keySender.send(Qt.Key_Right, false, false)
+        verify(p.scrubbing, "the old key came up")
+        compare(p.video.seeks, 0)
+        wait(60)
+        keySender.send(Qt.Key_Right, true, true)
+        compare(p.scrubPos, at)
+        keySender.send(Qt.Key_Left, true, true)
+        verify(p.scrubPos < at && p.scrubPos > at - 100, p.scrubPos - at)
+        const end = p.scrubPos
+        keySender.send(Qt.Key_Left, false, false)
+        verify(!p.scrubbing)
+        compare(p.video.seeks, 1)
+        compare(p.video.position, end)
+    }
+    function test_turningAfterLettingGo_data() { return [{ tag: "back", key: Qt.Key_Left, dir: -1 }, { tag: "on", key: Qt.Key_Right, dir: 1 }] }
+    function test_turningAfterLettingGo(row) {
+        const p = seekFar()
+        keySender.send(Qt.Key_Right, false, false)
+        const at = p.scrubPos, wants = seekFrames.wants.length
+        p.video.position = 100   // mpv still tells the old one
+        wait(100)
+        keySender.send(row.key, true, false)
+        wait(Theme.scrubDelay + 30)
+        compare(seekFrames.source, "image://seek/1")
+        keySender.send(row.key, true, true)
+        wait(60)
+        keySender.send(row.key, true, true)
+        verify(row.dir * (p.scrubPos - at) > 0 && Math.abs(p.scrubPos - at) < 100, p.scrubPos - at)
+        verify(seekFrames.wants.length > wants, "asks for the next one at once")
+        keySender.send(row.key, false, false)
+    }
+    function test_aSlowSecondPress() {
+        const p = seekFar()
+        keySender.send(Qt.Key_Right, false, false)
+        const at = p.scrubPos
+        p.video.position = 100   // mpv still tells the old one
+        wait(400)
+        keySender.send(Qt.Key_Left, true, false)
+        wait(Theme.scrubDelay + 30)
+        keySender.send(Qt.Key_Left, true, true)
+        fuzzyCompare(p.scrubPos, at, 100)
+        keySender.send(Qt.Key_Left, false, false)
+    }
+    function test_aTapRightAfterASeek() {
+        const p = seekFar()
+        keySender.send(Qt.Key_Right, false, false)
+        const at = p.scrubPos
+        p.video.position = 100   // mpv still tells the old one
+        keySender.send(Qt.Key_Left, true, false)
+        keySender.send(Qt.Key_Left, false, false)
+        compare(p.video.position, at - 10)
+        verify(!findChild(p, "seekPicture").shown, "it shows another time")
+    }
     function test_slowerWithAPicture_data() { return [{ tag: "picture", picture: true }, { tag: "none", picture: false }] }
     function test_slowerWithAPicture(row) {
         const p = play(open(1), 100)

@@ -22,7 +22,7 @@ FocusScope {
     Accessible.onDecreaseAction: barZone.step(-1)
     function step(dir) {
         barZone.overlay.seekKey(dir, false, 10)
-        barZone.overlay.seekRelease()
+        barZone.overlay.seekRelease(dir)
     }
 
     Item {
@@ -132,6 +132,7 @@ FocusScope {
         }
         SeekPicture {
             id: picture
+            objectName: "seekPicture"
             overlay: barZone.overlay
             x: Math.max(0, Math.min(track.width - width, Math.round(track.width * track.frac - width / 2)))
             y: bubble.y - Theme.gap(8) - height
