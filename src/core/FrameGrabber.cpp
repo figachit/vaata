@@ -141,6 +141,23 @@ bool rotated(const AVCodecParameters *par)
 }
 } // namespace
 
+struct Reader::Private {
+    Decoder decoder;
+};
+
+Reader::Reader(const QString &videoPath)
+    : d(std::make_unique<Private>())
+    , m_open(open(d->decoder, videoPath))
+{
+}
+
+Reader::~Reader() = default;
+
+QImage Reader::at(double seconds, int width)
+{
+    return m_open ? frameAt(d->decoder, seconds, width) : QImage();
+}
+
 bool grabAt(const QString &videoPath, const QString &jpegPath, double seconds, int width)
 {
     Decoder d;

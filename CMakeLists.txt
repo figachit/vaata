@@ -90,6 +90,7 @@ add_library(vaata_core STATIC
     src/core/AppSettings.cpp
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
+    src/core/SeekFrames.cpp
     src/core/BlackBorders.cpp
     src/core/IntroFinder.cpp
     src/core/DiscInfo.cpp
@@ -311,7 +312,7 @@ endforeach()
 
 enable_testing()
 foreach(t tst_filenameparser tst_discinfo tst_joinedfilm tst_movieversion tst_versions tst_scanner tst_library tst_libraryart tst_libraryidentify tst_librarylengths tst_matchscore tst_filehash tst_nforeader tst_database
-        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_setup tst_qrcode tst_phoneentry tst_legacymigration tst_backup tst_interruptedscan tst_introfinder)
+        tst_tmdbpicks tst_tmdb tst_imagecache tst_mediaprobe tst_displayinfo tst_blackborders tst_seekframes tst_setup tst_qrcode tst_phoneentry tst_legacymigration tst_backup tst_interruptedscan tst_introfinder)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} PRIVATE vaata_core Qt6::Test)
     vaata_dev_options(${t})
