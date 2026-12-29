@@ -37,6 +37,8 @@ Button {
              && !skip.controls.chaptersOpen
     anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (skip.controls.shown ? Theme.space(200) : Theme.space(48)) + Theme.safeY }
     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
+    opacity: skip.controls.pictureShown ? 0 : 1
+    Fade on opacity { duration: Theme.dur.fade }
     text: qsTr("Skip intro")
     restFill: Theme.panel(0.45)
     onActivated: skipNow()

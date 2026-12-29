@@ -35,6 +35,7 @@ TestCase {
             property bool shown: false
             property bool volumePopupShown: false
             property bool chaptersOpen: false
+            property bool pictureShown: false
             function focusLastButton() { player.zone = "last" }
         }
         UpNextCard { id: card; playback: player; video: mpv; controls: osd }
@@ -43,6 +44,7 @@ TestCase {
     function init() {
         mpv.position = 0
         osd.shown = false
+        osd.pictureShown = false
         osd.focus = false
         player.nextDismissed = false
         player.panel = ""
@@ -61,6 +63,20 @@ TestCase {
         tryVerify(function() { return card.hasFocus })
         keyClick(Qt.Key_Return)
         compare(player.played, 1)
+    }
+    function test_givesWayToTheSeekPicture() {
+        settings.autoplayNext = true
+        mpv.position = 101
+        tryVerify(function() { return card.hasFocus })
+        osd.pictureShown = true
+        tryCompare(card, "opacity", 0)
+        verify(card.hasFocus, "it still gets the held key")
+        const left = card.countdown
+        wait(1300)
+        compare(card.countdown, left)
+        osd.pictureShown = false
+        tryCompare(card, "opacity", 1)
+        tryCompare(card, "countdown", left - 1)
     }
     function test_theSecondButton() {
         mpv.position = 101
