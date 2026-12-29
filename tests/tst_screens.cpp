@@ -1521,6 +1521,31 @@ private slots:
         QVERIFY(toast->height() > low);
     }
 
+    void messageCutsOnlyTheTitle()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        auto *toast = qobject_cast<QQuickItem *>(a.find("Toast"));
+        const auto shown = [&](const QString &message) {
+            a.call("toast", {message});
+            for (const QQuickItem *child : toast->childItems())
+                if (child->property("text").isValid())
+                    return child->property("text").toString();
+            return QString();
+        };
+        QCOMPARE(shown("“Heat” deleted"), "“Heat” deleted");
+        const qreal low = toast->height();
+        const QString cut = shown("Couldn't delete “A “quoted” " + QStringLiteral("long title ").repeated(30) + "”. Try again.");
+        QVERIFY2(cut.startsWith("Couldn't delete “A “quoted” long title ") && cut.endsWith("…”. Try again."), qPrintable(cut));
+        QVERIFY2(!shown("“" + QStringLiteral("a ").repeated(400) + "” deleted").contains(" …"), "space before the ellipsis");
+        QCOMPARE(toast->height(), low);
+        QVERIFY2(toast->x() >= 0 && toast->width() > a.window->width() * 0.8, qPrintable(QString::number(toast->width())));
+        const QString full = "“A long title” " + QStringLiteral("and a long rest ").repeated(20);
+        QCOMPARE(shown(full), full);
+        QVERIFY(toast->height() > low);
+    }
+
     void missingVideoSaysSo()
     {
         addMedia();
