@@ -1113,6 +1113,56 @@ private slots:
         QTRY_VERIFY(!button->isVisible());
     }
 
+    void theNewCollectionButtonTakesEveryKey_data()
+    {
+        QTest::addColumn<int>("key");
+        QTest::addColumn<QString>("focus");
+        QTest::newRow("up") << int(Qt::Key_Up) << "featured";
+        QTest::newRow("escape") << int(Qt::Key_Escape) << "featured";
+        QTest::newRow("down") << int(Qt::Key_Down) << "tabs";
+        QTest::newRow("left") << int(Qt::Key_Left) << "tabs";
+        QTest::newRow("right") << int(Qt::Key_Right) << "button";
+    }
+    void theNewCollectionButtonTakesEveryKey()
+    {
+        QFETCH(const int, key);
+        QFETCH(const QString, focus);
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *button = value(a.page(), "newBtn").value<QQuickItem *>();
+        const auto *tabs = value(a.find("CategoryBar"), "tabsItem").value<QQuickItem *>();
+        const auto *featured = qobject_cast<QQuickItem *>(a.find("ImmersiveRow"));
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(tabs->hasActiveFocus());
+        a.press(Qt::Key_Right, 9);
+        QTRY_VERIFY(button->hasActiveFocus());
+        a.press(Qt::Key(key));
+        QTRY_VERIFY(a.page()->property("browsing").toBool() == (focus != QLatin1String("featured")));
+        QTRY_VERIFY((focus == QLatin1String("featured")   ? featured
+                         : focus == QLatin1String("tabs") ? tabs
+                                                          : button)
+                        ->hasActiveFocus());
+    }
+
+    void theNewCollectionButtonIsOffWhileItFades()
+    {
+        addMedia();
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *button = value(a.page(), "newBtn").value<QQuickItem *>();
+        const auto *featured = qobject_cast<QQuickItem *>(a.find("ImmersiveRow"));
+        a.press(Qt::Key_Down);
+        QTRY_COMPARE(button->parentItem()->opacity(), 1);
+        a.press(Qt::Key_Escape);
+        QVERIFY(button->isVisible());
+        QTest::mouseClick(a.window, Qt::LeftButton, {},
+                          button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint());
+        QTRY_VERIFY(!button->isVisible());
+        QVERIFY(featured->hasActiveFocus());
+    }
+
     void detailsButtonsDoWhatTheySay()
     {
         addMedia();

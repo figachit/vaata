@@ -571,6 +571,7 @@ FocusScope {
     Item {
         z: 3
         visible: opacity > 0
+        enabled: home.browsing
         opacity: home.browsing ? 1 : 0
         Fade on opacity { duration: Theme.dur.fade }
         x: home.width - Theme.gutter - width
@@ -584,6 +585,7 @@ FocusScope {
             quiet: true
             revealLabel: true
             onActivated: home.openAddTab()
+            Keys.onUpPressed: home.leaveBrowse()
             Keys.onLeftPressed: tabsFocus.forceActiveFocus()
             Keys.onDownPressed: tabsFocus.forceActiveFocus()
         }
