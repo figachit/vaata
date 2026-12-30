@@ -18,7 +18,7 @@ the user chooses.
 When two clash, the higher one wins.
 
 1. **Responsive.** Focus and selection answer within one frame, anything else within 100 ms. Slower work shows its
-   likely result (mark watched, favorite, delete), or a loading indicator when that can't be known. Never a half-ready
+   likely result (mark watched, favorite), or a loading indicator when that can't be known. Never a half-ready
    screen: no empty boxes, no text that jumps in, no layout that moves. Prepare what the user is likely to reach next.
 2. **Smooth.** Every frame on time: 16 ms on the Deck LCD, 11 ms on the OLED. Slow work runs off the UI thread, big jobs
    in small pieces, and they wait while a film plays.
@@ -84,7 +84,7 @@ Inter, embedded. Use a role (`Label { role: "body" }`), never a size of your own
 
 ### Space
 
-Space grows with the text, in three steps:
+Space follows the screen size fully, as text does. With the text size setting it grows in three steps:
 
 | Function | For |
 |---|---|
@@ -219,13 +219,18 @@ Motion explains what happened. It never makes you wait. No parallax, no staggere
 - Animate only opacity, scale and position. Blur stays in the glass bars.
 - **Reduce motion** stops what travels (`Theme.move()`). Fades, the hold ring and the loading pulse stay.
 - **Home's backdrop** changes once the focus rests, so holding the D-pad doesn't fade through every title.
-- **Hold:** a ring is drawn round the item until its menu opens.
+- **Hold:** a ring is drawn round the item until its menu opens. It covers the focus ring fully.
 - **Loading:** the title's logo breathes mid-screen, after 0.6 s while a file opens and 1 s during playback. Short
   stalls show nothing.
 
 ## Deliberate choices
 
 Calls the maintainer made. Don't change one without asking. A later call replaces the line.
+
+### Sizes
+
+- **A 4K TV looks like a 1080p TV**, only sharper. It never shows more.
+- **Space grows evenly with the screen**, with no extra room on a TV, for simplicity.
 
 ### Pictures
 
@@ -283,12 +288,15 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 ### Deleting
 
 - **The folder goes only when everything in it is the title's own**, else only the title's files.
+- **The question turns into a progress bar** with the number of files when it takes longer than 0.4 s. Hide takes the
+  title out of the library at once, and it comes back if deleting fails.
+- **Closing the app stops deleting.** The files that are left show again at the next start.
 
 ### Skip intro
 
 - **Found by sound when the file has no named chapters**, by comparing neighboring episodes when one is played, not for
   the whole library.
-- **The button looks like Home's Search and Settings**, stays at the bottom right, has no icon and takes the focus when
+- **The button looks like Home's menu button**, stays at the bottom right, has no icon and takes the focus when
   it appears.
 - **An intro found in only one other episode is never skipped by itself**, and such credits don't move Up next.
 - **The found intro and credits cut the seek bar** as chapters do.
@@ -322,14 +330,36 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 
 ### Subtitles
 
+- **A download shows a small spinner on its row**, no text. Searching says so.
 - **Downloads never replace a file:** the next one is "Movie.en.2.srt".
 - **OpenSubtitles needs only the API key.** The account stays in Settings.
 
 ### Home and library
 
-- **Favorites is the first tab**, only while there are favorites, and has no hearts. Home starts on All.
+- **Movies, Series and Other are each a full home** with only their own titles: a featured row, tabs and a grid. The app
+  starts in the one used last, and each remembers its tab.
+- **A hidden menu at the left** leads to Search, the sections and Settings. There is no Home entry, and a section
+  without titles is left out. View, the menu button and a new press of Left at the left edge open it, but not a held
+  Left.
+- **Rows of the menu look like those of Settings,** on the color of the dialogs. The section you are in has a white name
+  and an icon in the accent color, not a dot. Counts are soft badges that turn solid on the focused row.
+- **A new section arrives with a short step** up or down, in the order of the menu: the title, the row and the tabs move,
+  the backdrop only fades.
+- **The menu button is an icon** at the top left. The section's name shows when it is focused or hovered.
+- **All always shows everything.** Only its order can change.
+- **The other tabs are the user's own:** filters with a name, to add, change, move and remove. Favorites, Unwatched and
+  Under 90 min are there at the start and can be removed. Removing asks nothing.
+- **Favorites shows only while there are favorites**, and has no hearts.
+- **The app calls the user's own tabs collections.** The button for a new one is a stack with a plus, not a plain
+  plus, which browsers use for an empty tab. Its name shows when it is focused or hovered, and moves no tab.
+- **The button for a new collection is always at the top right**, across from the menu button, and dim until it is
+  focused. It shows only with the grid, not on the featured row.
+- **New collection** suggests filters that find something, and ends in "Choose filters yourself".
+- **Edit collection, Sort and New collection** don't name the section: you open them inside it.
+- **A tab's name shows as it is written**, not in capitals.
+- **Tabs that don't fit scroll and fade at the edges**, the chosen one always in view. The names and key hints
+  beside the tabs keep their room, also when the tabs could use it.
 - **Genre and Decade take several picks.** Genres are listed A to Z, decades newest first.
-- **A filtered tab** shows "shown/total".
 - **A filter or sort adds and removes titles** without rebuilding the grid, and starts from the first title. A library
   change keeps the place.
 - **No "Open details" in the title menu:** A already opens the page.
@@ -348,6 +378,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 ### Focus and controls
 
 - **The D-pad finds controls by position**, not wired one by one.
+- **In a panel or page with a title, the text of the rows lines up with the title.** The fill of a row reaches past it.
 - **Button focus is color only**, no growing. **Row focus is a fill**, not a ring or a white bar.
 - **One Button, three tones** (neutral, accent, danger), filled or quiet. Checked is a tint of the tone. Watched and
   Favorite show "on" with the icon alone.
@@ -369,7 +400,7 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **A click selects the row**, and its control changes the value.
 - **Plain actions are plain rows** (on trial), except a folder's red trash button. Left past the first folder type
   reaches it.
-- **Rows are compact on the Deck** and roomier on bigger screens.
+- **Rows are compact on the Deck** and roomier on Desk and Couch, whatever the resolution.
 - **Named choices pop out in a list** under their pill, not in a dialog. It shows 6 rows and scrolls, but never for a
   single row more.
 - **Use defaults** shows only when something differs, and asks first.
@@ -389,13 +420,18 @@ Calls the maintainer made. Don't change one without asking. A later call replace
 - **A dialog that leads to another keeps its backdrop.**
 - **A path is plain faint text**, not on a tile.
 - **B on Home asks before quitting** by default.
+- **A toast is narrow**, for easy reading and so it never covers the buttons at the top. A long title in it is cut to
+  keep one line. A message without a title wraps.
 
 ### Hints
 
 - **For keys always, for the mouse only over an item with a hold action**, and after the pointer rests. Right-click is
   Back.
 - **White labels**, light keys with dark text, "Hold" a notch softer.
+- **An open dialog or menu hides the hints of the page behind it** and shows only its own. The menu shows the key of
+  Search only with them.
 - **The hint bar keeps its height** when hidden, so pages never move.
+- **The menu's hints sit at the height of the grid's**, so they don't jump when it opens.
 
 ### Keyboard and text fields
 

@@ -99,10 +99,10 @@ FocusList {
     Keys.onEnterPressed: (e) => rowHold.pressed(e)
     Keys.onReleased: (e) => rowHold.keyReleased(e)
     Keys.onDownPressed: row.page.enterBrowse()
-    Keys.onUpPressed: (row.page.noticeFocus || row.page.searchBtn).forceActiveFocus()
+    Keys.onUpPressed: (row.page.noticeFocus || row.page.menuBtn).forceActiveFocus()
     Keys.onPressed: (e) => {
         let c = row.page.featured[currentIndex]
-        // Taken here, or it falls through to Settings.
+        // Taken here, or it falls through to the menu.
         if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10) && c) {
             if (c.type !== "more") app.titleMenu(c, false, true)
             e.accepted = true

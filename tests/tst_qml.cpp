@@ -48,14 +48,22 @@ class AppStub : public QObject {
     Q_PROPERTY(bool volumeButton MEMBER m_volumeButton NOTIFY changed)
     Q_PROPERTY(QObject *playbackOwner MEMBER m_playbackOwner NOTIFY changed)
     Q_PROPERTY(QJSValue confirmChoices READ confirmChoices NOTIFY changed)
+    Q_PROPERTY(QJSValue confirmOptions READ confirmOptions NOTIFY changed)
+    Q_PROPERTY(QString confirmClosed MEMBER m_confirmClosed NOTIFY changed)
 public:
     using QObject::QObject;
     Q_INVOKABLE bool hoverAt(QObject *) const { return m_hoverAll; }
     QJSValue confirmChoices() const { return m_confirmChoices; }
+    QJSValue confirmOptions() const { return m_confirmOptions; }
+    Q_INVOKABLE void confirmDone(const QString &title)
+    {
+        m_confirmClosed = title;
+        emit changed();
+    }
     Q_INVOKABLE void keyMissed(const QVariant &) { ++m_missed; }
     Q_INVOKABLE int missed() const { return m_missed; }
     Q_INVOKABLE void resetMissed() { m_missed = 0; }
-    Q_INVOKABLE void toast(const QString &text)
+    Q_INVOKABLE void toast(const QString &text, int = 0)
     {
         m_lastToast = text;
         emit changed();
@@ -89,11 +97,12 @@ public:
     }
     Q_INVOKABLE void leaveTitlePage() { back(); }
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
-                             const QJSValue & = {})
+                             const QJSValue &options = {})
     {
         m_confirmTitle = title;
         m_confirmMessage = message;
         m_confirmChoices = choices;
+        m_confirmOptions = options;
         emit changed();
     }
 signals:
@@ -122,7 +131,8 @@ private:
     int m_missed = 0;
     QString m_confirmTitle;
     QString m_confirmMessage;
-    QJSValue m_confirmChoices;
+    QJSValue m_confirmChoices, m_confirmOptions;
+    QString m_confirmClosed;
 };
 
 class LibraryStub : public QObject {
@@ -210,11 +220,12 @@ public:
     {
         record(QStringLiteral("setHidden %1 %2 %3").arg(type).arg(id).arg(hidden ? "true" : "false"));
     }
-    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool files, const QStringList &confirmed = {})
+    Q_INVOKABLE void removeTitle(const QString &type, int id) { record(key("removeTitle", type, id)); }
+    Q_INVOKABLE void deleteTitle(const QString &type, int id, const QStringList &confirmed)
     {
-        record(QStringLiteral("removeTitle %1 %2 %3 %4").arg(type).arg(id).arg(files ? "true" : "false", confirmed.join(',')));
-        return true;
+        record(key("deleteTitle", type, id) + ' ' + confirmed.join(','));
     }
+    Q_INVOKABLE void hideWhileDeleting(const QString &type, int id) { record(key("hideWhileDeleting", type, id)); }
     Q_INVOKABLE void setWatched(const QString &type, int id, bool watched)
     {
         record(QStringLiteral("setWatched %1 %2 %3").arg(type).arg(id).arg(watched ? "true" : "false"));
@@ -228,6 +239,8 @@ public:
     Q_INVOKABLE void refreshTitle(const QString &type, int id) { record(QStringLiteral("refreshTitle %1 %2").arg(type).arg(id)); }
 signals:
     void changed();
+    void deleteProgress(const QString &type, int id, int done, int total);
+    void titleDeleted(const QString &type, int id, bool ok);
     void fileInfoReady(int itemId, const QVariantMap &info);
     void artworkOptionsReady(const QVariantMap &options);
     void artworkImported(const QString &kind, const QString &error);
@@ -410,7 +423,6 @@ class SettingsStub : public AppSettings {
     Q_OBJECT
 public:
     SettingsStub() { reset(); }
-    Q_INVOKABLE void forgetGridOptions() { QSettings().remove(QStringLiteral("grid")); }
     Q_INVOKABLE void reset()
     {
         QSettings().clear();

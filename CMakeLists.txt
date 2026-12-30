@@ -88,6 +88,7 @@ add_library(vaata_core STATIC
     src/core/LibraryUpkeep.cpp
     src/core/LibraryVersions.cpp
     src/core/AppSettings.cpp
+    src/core/SettingsFile.cpp
     src/core/DisplayInfo.cpp
     src/core/FrameGrabber.cpp
     src/core/SeekFrames.cpp
@@ -160,7 +161,11 @@ qt_add_qml_module(vaata
         qml/HomeNotices.qml
         qml/ImmersiveInfo.qml
         qml/ImmersiveRow.qml
+        qml/AddTab.qml
         qml/CategoryBar.qml
+        qml/TextDialog.qml
+        qml/SideMenu.qml
+        qml/MenuRow.qml
         qml/LibraryGrid.qml
         qml/PosterCard.qml
         qml/CoverGridLayout.qml
@@ -356,7 +361,7 @@ add_test(NAME tst_about COMMAND tst_about)
 # Copies of the real QML files: the app's own module is built into the executable.
 set(QMLTEST_DIR ${CMAKE_BINARY_DIR}/qmltest)
 foreach(f Theme HoldAction CaretBlink CoverGrid CoverGridLayout Icon IconData ButtonGlyph Pressable Spring Spinner FocusGroup Label Checkbox Menu EdgeMask FileInfoDialog DialogActions Dialog ListRow RowControl SettingRow Button IconButton Switch Stepper FormRow FormList HintBar Modal TitleActions TapArea ScrollPane FocusList HoldMouseArea OnScreenKeyboard KeyCap EntryField FieldAction
-        Select GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar SeekPicture)
+        Select MenuRow SideMenu GridOptions SidePanel PanelPage PanelList ArtworkPicker FolderPicker LibraryPage Gallery PosterCard SoftArt DotScreen EdgeProgress Shimmer Fade FocusRing Picture PictureFailed RoundedImage ArtKeeper CapText Badge TabPill HoldRing PixelScale EmptyState Illustration QrView UpNextCard SkipIntroButton Scrim ImmersiveBackdrop SeekBar SeekPicture)
     configure_file(qml/${f}.qml ${QMLTEST_DIR}/AppUnderTest/${f}.qml COPYONLY)
 endforeach()
 configure_file(tests/qml/qmldir ${QMLTEST_DIR}/AppUnderTest/qmldir COPYONLY)

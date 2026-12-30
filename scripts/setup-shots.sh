@@ -31,7 +31,7 @@ wait 4000; $(S 05-tmdb-refused); wait 5000; $(S 06-tmdb-works); key Return; wait
 wait 6000; $(S 07b-subs-saved); key Return; wait 1500; $(S 08-done); key Return; wait 3000; $(S 09-home-after); quit" "$T/log1"
 wait "$PHONE" || true; grep -c "phone entry:" "$T/log1" || true
 
-run "wait 2500; $(S 10-second-start-home); key F3; wait 1200; $(S 11-settings); \
+run "wait 2500; $(S 10-second-start-home); key F3; wait 400; key Down; key Down; key Down; key Return; wait 1200; $(S 11-settings); \
 key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; key PageDown; wait 600; $(S 12-settings-about); \
 key Right; key Down; key Down; key Down; key Down; wait 400; $(S 13-run-setup-again-row); key Return; wait 1000; $(S 14-rerun-welcome); \
 key Return; wait 1500; $(S 15-rerun-distance); key Down; key Return; wait 1500; $(S 16-rerun-folders); \

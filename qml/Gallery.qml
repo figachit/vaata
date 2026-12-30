@@ -75,6 +75,16 @@ FocusScope {
                 Tile { label: qsTr("IconButton"); IconButton { text: qsTr("Settings"); icon.name: "settings"; focusPolicy: Qt.NoFocus } }
                 Tile { label: qsTr("IconButton, focus"); IconButton { text: qsTr("Settings"); icon.name: "settings"; previewState: "focus"; focusPolicy: Qt.NoFocus } }
                 Tile { label: qsTr("IconButton, disabled"); IconButton { text: qsTr("Settings"); icon.name: "settings"; previewState: "disabled"; focusPolicy: Qt.NoFocus } }
+                Repeater {
+                    model: ["rest", "hover", "clickFocus", "focus", "pressed"]
+                    Tile {
+                        id: menuTile
+                        required property string modelData
+                        label: qsTr("Menu row") + ", " + modelData
+                        MenuRow { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; count: "75"; previewState: menuTile.modelData; focusPolicy: Qt.NoFocus }
+                    }
+                }
+                Tile { label: qsTr("Menu row, current"); MenuRow { width: Theme.px(240); text: qsTr("Movies"); icon.name: "film"; count: "75"; here: true; focusPolicy: Qt.NoFocus } }
                 Tile {
                     label: qsTr("Tip (focus)")
                     Item {
@@ -91,7 +101,7 @@ FocusScope {
                 priority: 2
                 why: qsTr("SettingRow (player panels) and FormRow (Settings) are one family: both sit on ListRow for the states and the fill, and on RowControl for the switch, stepper, select and value at the right edge, so they cannot drift apart.")
                 Tile {
-                    label: qsTr("SettingRow: rest, current, selected, adjustable, switch, chevron, header")
+                    label: qsTr("SettingRow: rest, current, selected, adjustable, switch, chevron, busy, header")
                     Column {
                         width: Theme.px(560)
                         SettingRow { width: parent.width; label: qsTr("Rest"); value: qsTr("Value") }
@@ -100,6 +110,7 @@ FocusScope {
                         SettingRow { width: parent.width; label: qsTr("Adjustable, current"); value: page.demoStep + " s"; adjustable: true; current: true; onAdjust: (d) => page.demoStep += d }
                         SettingRow { width: parent.width; label: qsTr("Switch"); switchable: true; on: page.demoOn; onClicked: page.demoOn = !page.demoOn }
                         SettingRow { width: parent.width; label: qsTr("Opens a list"); value: qsTr("English"); chevron: true }
+                        SettingRow { width: parent.width; label: qsTr("Working on it"); value: qsTr("Value"); busy: true }
                         SettingRow { width: parent.width; label: qsTr("Header"); header: true }
                         SettingRow { width: parent.width; label: qsTr("With detail"); detail: qsTr("A line under the label"); value: qsTr("On") }
                     }
@@ -223,8 +234,6 @@ FocusScope {
                 Tile { label: qsTr("Selected, not filled (Home's hero)"); TabPill { label: qsTr("Movies"); count: "69"; sel: true; selFill: false } }
                 Tile { label: qsTr("New episodes"); TabPill { label: qsTr("Season 2"); count: "8"; news: 3 } }
                 Tile { label: qsTr("No count"); TabPill { label: qsTr("Specials") } }
-                Tile { label: qsTr("Caps (Home)"); TabPill { label: qsTr("Movies"); count: "69"; caps: true; implicitHeight: Theme.controlH; sidePadding: Theme.space(22) } }
-                Tile { label: qsTr("Caps, focus"); TabPill { label: qsTr("Movies"); count: "69"; caps: true; implicitHeight: Theme.controlH; sidePadding: Theme.space(22); sel: true; lit: true } }
             }
 
             Section {

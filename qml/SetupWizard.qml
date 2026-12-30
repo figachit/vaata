@@ -650,6 +650,7 @@ Modal {
             HintBar {
                 parent: root.card.parent
                 always: true
+                inDialog: true
                 x: Math.round((parent.width - width) / 2)
                 y: parent.height - height - Theme.space(24)
                 hints: root.name === "done" ? [{ btn: "A", text: qsTr("Select") }]

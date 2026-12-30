@@ -189,13 +189,16 @@ QString sortTitleOf(const QVariantMap &r)
 
 bool passesOptions(const QVariantMap &c, const QVariantMap &opts)
 {
-    QString show = opts.value("show").toString();
-    if (show.isEmpty() && opts.value("hideWatched").toBool())
-        show = QStringLiteral("unwatched");
+    const QString show = opts.value("show").toString();
     const bool watched = c.value("watched").toBool();
     if ((show == QLatin1String("unwatched") && watched) || (show == QLatin1String("watched") && !watched)
         || (show == QLatin1String("favorites") && !c.value("favorite").toBool()))
         return false;
+    if (const int under = opts.value("under").toInt(); under > 0) {
+        const int minutes = c.value("runtimeMin").toInt();
+        if (minutes <= 0 || minutes >= under)
+            return false;
+    }
     const QStringList genres = opts.value("genres").toStringList();
     if (!genres.isEmpty()) {
         const QStringList have = c.value("genres").toString().split(", ");

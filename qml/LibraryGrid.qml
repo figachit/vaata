@@ -46,13 +46,16 @@ Item {
                 model: gridSection.keys
                 items: gridSection.page.gridItems
                 showNew: true
-                showFavorite: gridSection.page.gridCategory !== "favorites"
+                showFavorite: gridSection.page.gridOptionsNow.show !== "favorites"
                 shineActive: gridSection.page.browsing
                 onOpened: (card) => app.openCard(card)
                 onUpFromTop: gridSection.page.tabsFocus.forceActiveFocus()
                 Keys.onPressed: (e) => {
-                    if (e.key === Qt.Key_F2) { gridSection.page.openOptions(2); e.accepted = true }
-                    else if (e.key === Qt.Key_F1) { gridSection.page.openOptions(0); e.accepted = true }
+                    if (e.key === Qt.Key_F2) { gridSection.page.openOptions("show"); e.accepted = true }
+                    else if (e.key === Qt.Key_Left && grid.currentIndex % grid.columns === 0) {
+                        if (!e.isAutoRepeat) gridSection.page.openMenu()
+                        e.accepted = true
+                    }
                 }
             }
             MouseArea {
@@ -72,34 +75,18 @@ Item {
         anchors.verticalCenterOffset: gridSection.bar.height / 2
         visible: grid.titles === 0 && !gridSection.page.switching
         readonly property var opts: gridSection.page.gridOptionsNow
-        readonly property string show: opts.show || (opts.hideWatched ? "unwatched" : "")
-        readonly property bool narrowed: !!(opts.genres && opts.genres.length) || !!(opts.decades && opts.decades.length)
-        readonly property bool filtered: show !== "" || narrowed
-        readonly property string name: gridSection.page.categories[gridSection.page.categoryIndex(gridSection.page.category)].t
-        art: show === "favorites" ? "heart" : filtered ? "search" : "folder"
+        readonly property string show: opts.show || ""
+        readonly property bool narrowed: !!(opts.genres && opts.genres.length) || !!(opts.decades && opts.decades.length) || opts.under > 0
+        readonly property string name: gridSection.page.sectionName
+        art: show === "favorites" ? "heart" : "search"
         title: show === "favorites" ? qsTr("No favorites in %1").arg(name)
              : show === "unwatched" && !narrowed ? qsTr("All caught up in %1").arg(name)
-             : filtered ? qsTr("Nothing matches these filters")
-             : gridSection.page.category === "movies" ? qsTr("No movies yet")
-             : gridSection.page.category === "shows" ? qsTr("No series yet")
-             : qsTr("Nothing in Other yet")
+             : qsTr("Nothing matches these filters")
         message: show === "favorites" ? qsTr("Hold A on a title, then choose Add to favorites.")
-               : show === "unwatched" && !narrowed ? qsTr("You've watched everything here.")
-               : filtered ? ""
-               : gridSection.page.category === "other"
-                 ? qsTr("Hold A on a title, then choose Move to category.\nOr set a folder to Other in Settings.")
-                 : qsTr("Add a folder with videos in Settings.")
-        actionText: filtered ? qsTr("Clear filters") : ""
+               : show === "unwatched" && !narrowed ? qsTr("You've watched everything here.") : ""
+        actionText: gridSection.page.tab === "all" ? "" : qsTr("Edit collection")
         Keys.onUpPressed: gridSection.page.tabsFocus.forceActiveFocus()
         Keys.onEscapePressed: gridSection.page.tabsFocus.forceActiveFocus()
-        onAction: {
-            const o = { sort: opts.sort, reverse: opts.reverse }
-            if (!o.sort) delete o.sort
-            if (!o.reverse) delete o.reverse
-            settings.setGridOptions(gridSection.page.category, o)
-                // Now, not when the options' timer fires.
-            gridSection.page.reloadNow()
-            gridSection.page.tabsFocus.forceActiveFocus()
-        }
+        onAction: gridSection.page.openOptions("show")
     }
 }

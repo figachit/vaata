@@ -1,10 +1,10 @@
 #pragma once
 
 #include <QObject>
-#include <QSettings>
 #include <QVariant>
 
 #include "Scanner.h"
+#include "SettingsFile.h"
 
 #define KZ_SETTING(Type, name, Name, key, def)                                                                                   \
     Q_PROPERTY(Type name READ name WRITE set##Name NOTIFY name##Changed)                                                         \
@@ -58,7 +58,9 @@ class AppSettings : public QObject {
     KZ_SETTING(bool, confirmQuit, ConfirmQuit, "ui/confirmQuit", true)
     KZ_SETTING(bool, developerMode, DeveloperMode, "developer/enabled", false)
     KZ_SETTING(QString, textSize, TextSize, "ui/textSize", QStringLiteral("default"))
-    KZ_SETTING(QString, homeCategory, HomeCategory, "ui/homeCategory", QStringLiteral("all"))
+    // Older versions kept the category here.
+    KZ_SETTING(QString, homeSection, HomeSection, "ui/homeSection", m_s.value("ui/homeCategory").toString())
+    KZ_SETTING(QVariantMap, homeTabs, HomeTabs, "ui/homeTabs", QVariantMap()) // section: tab id
     KZ_SETTING(bool, pauseWhenAway, PauseWhenAway, "playback/pauseWhenAway", true)
     KZ_SETTING(bool, joinParts, JoinParts, "playback/joinParts", true)
     KZ_SETTING(bool, groupVersions, GroupVersions, "library/groupVersions", true)
@@ -101,13 +103,18 @@ public:
     Q_INVOKABLE bool addRoot(const QString &path, const QString &kind);
     Q_INVOKABLE void removeRoot(int index);
     Q_INVOKABLE void setRootKind(int index, const QString &kind);
-    Q_INVOKABLE QVariantMap gridOptions(const QString &category) const;
-    Q_INVOKABLE void setGridOptions(const QString &category, const QVariantMap &options);
-    Q_SIGNAL void gridOptionsChanged();
+    // Each {id, name, opts}; the first is always "all". opts: show, genres, decades, under (minutes), sort, reverse.
+    Q_INVOKABLE QVariantList tabs(const QString &section) const;
+    Q_INVOKABLE void setTabs(const QString &section, const QVariantList &tabs);
+    Q_SIGNAL void tabsChanged();
+    // What the options leave out, in one form, so two can be compared. Not the order.
+    static QVariantMap filterOf(const QVariantMap &options);
 
 signals:
     void rootsChanged();
 
 private:
-    mutable QSettings m_s; // reading an array moves its group cursor
+    QVariantMap oldFilter(const QString &category) const;
+
+    SettingsFile m_s;
 };

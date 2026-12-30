@@ -238,7 +238,7 @@ LibraryPage {
     GlassPanel {
         id: bottomBar
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.px(60)
+        height: Theme.hintStrip
         sourceItem: resultArea
         sourceRect: Qt.rect(0, resultArea.height - height, width, height)
         opacity: hints.shown && grid.count > 0 ? 1 : 0

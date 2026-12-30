@@ -11,6 +11,7 @@
 #include <memory>
 
 #include "FakeTmdb.h"
+#include "LibraryHelpers.h"
 #include "Permissions.h"
 #include "core/AppSettings.h"
 #include "core/Library.h"
@@ -103,7 +104,7 @@ public:
     }
     bool erase(const QString &type, int item)
     {
-        return lib->removeTitle(type, item, true, lib->removalInfo(type, item).value("paths").toStringList());
+        return deleteTitle(*lib, type, item, lib->removalInfo(type, item).value("paths").toStringList());
     }
     QString pathOf(int item) { return of(item, "path").toString(); }
     QVariantList movies() { return lib->browse("all", "title"); }
@@ -616,7 +617,7 @@ private slots:
         c.add("Lost/Season 1/Lost.S01E01.mkv", 300);
         c.add("Lost/contract.pdf", 3);
         c.scan();
-        QVERIFY(c.lib->removeTitle("show", c.sql("SELECT id FROM shows WHERE key<>'none'").toInt(), false));
+        c.lib->removeTitle("show", c.sql("SELECT id FROM shows WHERE key<>'none'").toInt());
         QCOMPARE(c.settings.excludedPaths(), QStringList{c.path("Lost")});
         QVERIFY(QFileInfo::exists(c.path("Lost/Season 1/Lost.S01E01.mkv")));
     }
@@ -645,10 +646,10 @@ private slots:
         const auto [a, b] = c.twoCopies();
         const QString fileA = c.pathOf(a), fileB = c.pathOf(b), gone = "/run/media/nobody/Gone/Movies/Heat.1995.mkv";
         c.sql(QStringLiteral("INSERT INTO items(path, kind, tmdb_id, missing) VALUES('%1', 'movie', 949, 1)").arg(gone));
-        QVERIFY(c.lib->removeTitle("version", a, false));
+        c.lib->removeTitle("version", a);
         c.scan();
         QCOMPARE(ids(c.movies()), QList<int>{b});
-        QVERIFY(c.lib->removeTitle("movie", b, false));
+        c.lib->removeTitle("movie", b);
         c.scan();
         QVERIFY(c.movies().isEmpty());
         QVERIFY(QFileInfo::exists(fileA) && QFileInfo::exists(fileB));
@@ -680,7 +681,7 @@ private slots:
         const auto [a, b] = c.twoCopies();
         const QStringList said = c.lib->removalInfo("movie", a).value("paths").toStringList();
         c.add("Heat (1995)/Holiday.mkv", 220);
-        QVERIFY(!c.lib->removeTitle("movie", a, true, said));
+        QVERIFY(!deleteTitle(*c.lib, "movie", a, said));
         QVERIFY(QFileInfo::exists(c.pathOf(a)) && QFileInfo::exists(c.pathOf(b)));
         QVERIFY(QFileInfo::exists(c.path("Heat (1995)/Holiday.mkv")));
         QCOMPARE(c.movies().size(), 1);
@@ -697,8 +698,8 @@ private slots:
         QCOMPARE(info.value("files").toInt(), 0);
         QVERIFY(QFile::rename(fileA + ".off", fileA) && QFile::rename(fileB + ".off", fileB));
         c.scan();
-        QVERIFY(!c.lib->removeTitle("movie", a, true, info.value("paths").toStringList()));
-        QVERIFY(!c.lib->removeTitle("movie", a, true));
+        QVERIFY(!deleteTitle(*c.lib, "movie", a, info.value("paths").toStringList()));
+        QVERIFY(!deleteTitle(*c.lib, "movie", a, {}));
         QVERIFY(QFileInfo::exists(fileA) && QFileInfo::exists(fileB));
         QCOMPARE(c.movies().size(), 1);
     }

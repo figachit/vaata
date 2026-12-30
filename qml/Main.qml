@@ -46,7 +46,7 @@ Window {
     readonly property bool volumeButton: settings.volumeButton === "on" || (settings.volumeButton !== "off" && distance !== "couch")
     Binding { target: Theme; property: "safeX"; value: app.tvSafe ? app.width * 0.05 : 0 }
     Binding { target: Theme; property: "safeY"; value: app.tvSafe ? app.height * 60 / 1080 : 0 }
-    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close", Theme.scale) }
+    Binding { target: Theme; property: "density"; value: Theme.densityFor(app.distance === "close") }
     Binding { target: Theme; property: "textScale"; value: displayInfo.textScaleFor(app.distance, settings.textSize) }
 
     // An unidentified video has no page worth opening: it plays.
@@ -197,6 +197,7 @@ Window {
 
     TitleActions { id: actions }
     function confirm(title, message, choices, onCancel, opts) { dialog.open(title, message, choices, onCancel, opts) }
+    function confirmDone(title) { if (dialog.shown && dialog.title === title) dialog.close() }
     function openFileInfoLoading(title) { fileInfoDialog.openLoading(title) }
     function openFileInfo(title, info) { if (fileInfoDialog.loading) fileInfoDialog.open(title, info) }
     function focusPage() { if (stack.currentItem) stack.currentItem.forceActiveFocus() }

@@ -51,13 +51,16 @@ Rectangle {
 
     // By the letter's own ink: centring the text's box left an A off centre.
     TextMetrics { id: ink; font: glyphText.font; text: root.label }
+    // A word by its capitals, or the tail of a g pushes it up.
+    readonly property bool isWord: label.toLowerCase() !== label.toUpperCase()
+    TextMetrics { id: rise; font: glyphText.font; text: root.isWord ? "H" : root.label }
     Text {   // own font: sized to the key's shape, not a text role
         id: glyphText
         // A circle's odd half pixel goes right (chosen for the A). A label is measured a little narrow at its left,
         // so it rounds up.
         readonly property real centred: root.width / 2 - (ink.tightBoundingRect.x + ink.tightBoundingRect.width / 2)
         x: root.label.length > 1 ? Math.ceil(centred) : Math.floor(centred)
-        y: Math.round(root.height / 2 - (ink.tightBoundingRect.y + ink.tightBoundingRect.height / 2) - baselineOffset)
+        y: Math.round(root.height / 2 - (rise.tightBoundingRect.y + rise.tightBoundingRect.height / 2) - baselineOffset)
         text: root.label
         color: root.ink
         font.family: Theme.font

@@ -9,6 +9,8 @@ T.Popup {
     property real cardWidth: Theme.px(420)
     property real cardHeight: Theme.px(240)
     property string accessibleName
+    // Along the left edge, as tall as the window.
+    property bool drawer: false
     readonly property int inset: Theme.space(32)
     readonly property int section: Theme.gap(20)
     default property alias content: card.data
@@ -78,13 +80,15 @@ T.Popup {
         }
         Rectangle {
             id: card
-            x: Math.round((parent.width - width) / 2)
-            y: Math.round((parent.height - height) / 2)
+            property real away: modal.shown ? 0 : 1
+            Behavior on away { enabled: modal.drawer; NumberAnimation { duration: Theme.move(modal.shown ? Theme.dur.slide : Theme.dur.exit); easing.type: Theme.enterEasing } }
+            x: modal.drawer ? -Math.round(width * away) : Math.round((parent.width - width) / 2)
+            y: modal.drawer ? 0 : Math.round((parent.height - height) / 2)
             width: Theme.even(modal.cardWidth)
-            height: Theme.even(modal.cardHeight)
-            radius: Theme.shape.lg
+            height: modal.drawer ? parent.height : Theme.even(modal.cardHeight)
+            radius: modal.drawer ? 0 : Theme.shape.lg
             color: Theme.surface
-            scale: cardSpring.value
+            scale: modal.drawer ? 1 : cardSpring.value
             Spring { id: cardSpring; target: modal.shown ? 1 : 0.96; stiffness: Theme.spatial.stiffness; damping: Theme.spatial.damping }
             MouseArea { anchors.fill: parent; onWheel: (w) => w.accepted = true }
         }

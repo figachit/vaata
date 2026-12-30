@@ -13,6 +13,7 @@ ListRow {
     property bool header: false
     property bool separator: false
     property bool chevron: false
+    property bool busy: false
     property bool canPrevious: true
     property bool canNext: true
     readonly property bool plain: header || separator
@@ -60,7 +61,7 @@ ListRow {
     // The value gives way before the label.
     RowControl {
         id: control
-        visible: !root.plain
+        visible: !root.plain && !root.busy
         anchors { right: parent.right; rightMargin: Theme.pad(14); verticalCenter: parent.verticalCenter }
         kind: root.switchable ? "switch" : root.adjustable ? "stepper" : "value"
         label: root.label
@@ -74,6 +75,11 @@ ListRow {
         maxWidth: Math.max(Theme.px(96), root.width - 2 * Theme.pad(14) - Theme.pad(10) - labelText.implicitWidth)
         onToggled: root.clicked()
         onStep: (dir) => root.adjust(dir)
+    }
+    Loader {
+        active: root.busy
+        anchors { right: control.right; verticalCenter: parent.verticalCenter }
+        sourceComponent: Spinner { size: Theme.even(Theme.px(20)) }
     }
     Rectangle {
         visible: root.separator

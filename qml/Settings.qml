@@ -649,37 +649,28 @@ LibraryPage {
     CreditsDialog { id: creditsDialog; z: 10 }
     LogDialog { id: logDialog; z: 10 }
 
-    Modal {
+    TextDialog {
         id: editor
         z: 10
-        property string title
-        accessibleName: title
-        property bool secret: false
-        property var callback: null
         property string phoneKind: ""
         property string mode: "type"
         readonly property string keyStatus: phoneKind === "tmdb" ? library.tmdbKeyStatus : phoneKind === "os" ? opensubs.keyStatus : ""
         readonly property string keyValue: phoneKind === "tmdb" ? settings.tmdbKey : phoneKind === "os" ? settings.osApiKey : ""
-        cardWidth: editCol.width + Theme.px(64)
-        cardHeight: editCol.height + Theme.px(56)
-        onDismissed: finish(false)
+        typing: mode === "type"
+        buttonsShown: mode !== "got"
+        backCloses: mode !== "phone"
+        above: mode === "phone" ? phonePanel.typeButton : phoneBtn.visible ? phoneBtn : board
+        below: phoneBtn.visible ? phoneBtn : saveButton
+        hints: mode === "phone" ? [{ btn: "B", text: qsTr("Type it instead") }]
+             : mode === "got" ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Close") }] : typingHints
+        onBackPressed: typeIt()
         onShownChanged: if (!shown) phoneEntry.stop()
 
         function edit(t, value, cb, isSecret, kind) {
-            title = t
             secret = isSecret === true
-            callback = cb
             phoneKind = kind || ""
             mode = "type"
-            ekb.text = value || ""
-            shown = true
-            ekb.row = 1; ekb.col = 0
-            ekb.forceActiveFocus()
-        }
-        function finish(save) {
-            if (save && callback && mode === "type") callback(ekb.text)
-            shown = false
-            rowList.forceActiveFocus()
+            ask(t, value || "", cb, rowList)
         }
         function usePhone() {
             if (!phoneEntry.start(phoneKind)) { app.toast(qsTr("Connect to Wi-Fi to send the key from your phone")); return }
@@ -689,125 +680,63 @@ LibraryPage {
         function typeIt() {
             phoneEntry.stop()
             mode = "type"
-            ekb.row = 1; ekb.col = 0
-            Qt.callLater(function() { ekb.forceActiveFocus() })
+            Qt.callLater(startTyping)
         }
-        Connections {
-            target: phoneEntry
-            enabled: editor.shown && editor.mode === "phone"
-            function onReceived(tmdb, os) {
-                const v = editor.phoneKind === "tmdb" ? tmdb : os
-                // The page has closed without a key: show a fresh code.
-                if (!v) { phoneEntry.start(editor.phoneKind); return }
-                editor.callback(v)
-                editor.mode = "got"
-                Qt.callLater(function() { doneBtn.forceActiveFocus() })
-            }
+        Button {
+            id: phoneBtn
+            visible: editor.typing && editor.phoneKind !== ""
+            width: editor.board.width
+            text: qsTr("Use my phone")
+            icon.name: "phone"
+            onActivated: editor.usePhone()
+            Keys.onUpPressed: editor.board.forceActiveFocus()
+            KeyNavigation.down: editor.saveButton
         }
-
-        Column {
-            id: editCol
-            anchors.centerIn: parent
-            spacing: Theme.gap(18)
-            Label {
-                role: "title"
-                width: ekb.width
-                horizontalAlignment: Text.AlignHCenter
-                text: editor.title
-            }
-            EntryField {
-                id: efield
-                visible: editor.mode === "type"
-                width: ekb.width
-                board: ekb
-                secret: editor.secret
-                accessibleName: editor.title
-                onButtonDown: if (ekb.shown) ekb.forceActiveFocus(); else (phoneBtn.visible ? phoneBtn : saveBtn).forceActiveFocus()
-            }
-            OnScreenKeyboard {
-                id: ekb
-                visible: editor.mode === "type"
-                onDone: editor.finish(true)
-                onExitDown: (phoneBtn.visible ? phoneBtn : saveBtn).forceActiveFocus()
-                onExitUp: if (shown) efield.button.forceActiveFocus()
-            }
-            Button {
-                id: phoneBtn
-                visible: editor.mode === "type" && editor.phoneKind !== ""
-                width: ekb.width
-                text: qsTr("Use my phone")
-                icon.name: "phone"
-                onActivated: editor.usePhone()
-                Keys.onUpPressed: ekb.forceActiveFocus()
-                KeyNavigation.down: saveBtn
-            }
-            PhonePanel {
-                id: phonePanel
-                visible: editor.mode === "phone"
-                site: editor.phoneKind === "tmdb" ? "themoviedb.org" : "opensubtitles.com"
-                below: cancelBtn
-                onTypeIt: editor.typeIt()
-            }
-            KeyPanel {
-                id: gotPanel
-                visible: editor.mode === "got" && editor.keyStatus === "valid"
-                width: ekb.width
-                label: qsTr("Key works")
-                secret: editor.keyValue
-                below: doneBtn
-                onChange: editor.usePhone()
-            }
-            Label {
-                role: "body"
-                visible: editor.mode === "got" && editor.keyStatus !== "valid"
-                width: ekb.width
-                wrapMode: Text.Wrap
-                text: page.statusText(editor.keyStatus, "", editor.phoneKind === "tmdb" ? qsTr("TMDB didn't accept this key. Check it and try again.")
-                                                                                     : qsTr("OpenSubtitles didn't accept this key. Check it and try again."), qsTr("Key saved"))
-                color: editor.keyStatus === "invalid" ? Theme.danger : Theme.textDim
-            }
-            Button {
-                id: doneBtn
-                visible: editor.mode === "got"
-                width: ekb.width
-                text: editor.keyStatus === "invalid" ? qsTr("Try again") : qsTr("Done")
-                tone: activeFocus ? "accent" : "neutral"
-                onActivated: editor.keyStatus === "invalid" ? editor.usePhone() : editor.finish(false)
-                Keys.onUpPressed: if (gotPanel.visible) gotPanel.changeButton.forceActiveFocus()
-            }
-            Row {
-                visible: editor.mode !== "got"
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: Theme.pad(10)
-                Button {
-                    id: cancelBtn
-                    width: (ekb.width - Theme.pad(10)) / 2
-                    text: qsTr("Cancel")
-                    onActivated: editor.finish(false)
-                    KeyNavigation.right: saveBtn
-                    Keys.onUpPressed: editor.mode === "phone" ? phonePanel.typeButton.forceActiveFocus() : (phoneBtn.visible ? phoneBtn : ekb).forceActiveFocus()
-                }
-                Button {
-                    id: saveBtn
-                    visible: editor.mode === "type"
-                    width: cancelBtn.width
-                    text: qsTr("Save")
-                    tone: activeFocus ? "accent" : "neutral"
-                    onActivated: editor.finish(true)
-                    KeyNavigation.left: cancelBtn
-                    Keys.onUpPressed: (phoneBtn.visible ? phoneBtn : ekb).forceActiveFocus()
-                }
-            }
-            HintBar {
-                hints: editor.mode === "phone" ? [{ btn: "B", text: qsTr("Type it instead") }]
-                     : editor.mode === "got" ? [{ btn: "A", text: qsTr("Select") }, { btn: "B", text: qsTr("Close") }]
-                     : [{ btn: "A", text: qsTr("Type") }, { btn: "LB", text: qsTr("Delete word") }, { btn: "B", text: qsTr("Cancel") }].filter(function(h) { return h.btn !== "A" || (!ekb.shown && launchedFromSteam) })
-            }
+        PhonePanel {
+            id: phonePanel
+            visible: editor.mode === "phone"
+            site: editor.phoneKind === "tmdb" ? "themoviedb.org" : "opensubtitles.com"
+            below: editor.cancelButton
+            onTypeIt: editor.typeIt()
         }
-        onKeyPressed: (e) => {
-            if (e.key !== Qt.Key_Escape) return
-            e.accepted = true
-            if (!e.isAutoRepeat) { if (mode === "phone") typeIt(); else finish(false) }
+        KeyPanel {
+            id: gotPanel
+            visible: editor.mode === "got" && editor.keyStatus === "valid"
+            width: editor.board.width
+            label: qsTr("Key works")
+            secret: editor.keyValue
+            below: doneBtn
+            onChange: editor.usePhone()
+        }
+        Label {
+            role: "body"
+            visible: editor.mode === "got" && editor.keyStatus !== "valid"
+            width: editor.board.width
+            wrapMode: Text.Wrap
+            text: page.statusText(editor.keyStatus, "", editor.phoneKind === "tmdb" ? qsTr("TMDB didn't accept this key. Check it and try again.")
+                                                                                 : qsTr("OpenSubtitles didn't accept this key. Check it and try again."), qsTr("Key saved"))
+            color: editor.keyStatus === "invalid" ? Theme.danger : Theme.textDim
+        }
+        Button {
+            id: doneBtn
+            visible: editor.mode === "got"
+            width: editor.board.width
+            text: editor.keyStatus === "invalid" ? qsTr("Try again") : qsTr("Done")
+            tone: activeFocus ? "accent" : "neutral"
+            onActivated: editor.keyStatus === "invalid" ? editor.usePhone() : editor.finish(false)
+            Keys.onUpPressed: if (gotPanel.visible) gotPanel.changeButton.forceActiveFocus()
+        }
+    }
+    Connections {
+        target: phoneEntry
+        enabled: editor.shown && editor.mode === "phone"
+        function onReceived(tmdb, os) {
+            const v = editor.phoneKind === "tmdb" ? tmdb : os
+            // The page has closed without a key: show a fresh code.
+            if (!v) { phoneEntry.start(editor.phoneKind); return }
+            editor.callback(v)
+            editor.mode = "got"
+            Qt.callLater(function() { doneBtn.forceActiveFocus() })
         }
     }
 

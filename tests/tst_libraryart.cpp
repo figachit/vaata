@@ -615,7 +615,7 @@ private slots:
 
         const QString own = QStringLiteral("%1/items-%2-poster-1.jpg").arg(art).arg(ronin);
         QVERIFY(pic.save(own, "JPG"));
-        QVERIFY(lib.removeTitle("movie", ronin, true, lib.removalInfo("movie", ronin).value("paths").toStringList()));
+        QVERIFY(deleteTitle(lib, "movie", ronin, lib.removalInfo("movie", ronin).value("paths").toStringList()));
         QVERIFY(!QFileInfo::exists(own));
         QCOMPARE(QDir(art).entryList(QDir::Files).size(), 2);
     }

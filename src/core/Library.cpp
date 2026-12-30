@@ -83,10 +83,15 @@ Library::Library(AppSettings *settings, const QString &dataDir, const QString &c
     connect(&m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, [this]() { m_rescanTimer.start(); });
 
     connect(&m_scanWatcher, &QFutureWatcher<ScanResult>::finished, this, [this]() {
-        const ScanResult result = m_scanWatcher.result();
-        m_scannedFolders = result.folders;
-        applyScan(result.entries);
-        cleanCache();
+        if (m_scanStale) {
+            m_scanStale = false;
+            m_rescanPending = true;
+        } else {
+            const ScanResult result = m_scanWatcher.result();
+            m_scannedFolders = result.folders;
+            applyScan(result.entries);
+            cleanCache();
+        }
         m_scanning = false;
         emit scanningChanged();
         if (m_rescanPending) {

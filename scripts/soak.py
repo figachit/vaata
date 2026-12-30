@@ -17,13 +17,14 @@ import sys
 import testapp
 
 LIMIT = 15  # MB: more than rounds differ by on their own
-ROUND_SECONDS = 44
+ROUND_SECONDS = 48
 ROUND = ("hold Right 1500; wait 1700; key Down; wait 500; key Down; wait 500; hold Down 3000; wait 3300; "
          + "key PageDown; wait 700; " * 3 + "key PageUp; wait 700; " * 3
          + "key Return; wait 1200; key Return; wait 5000; key F2; wait 600; key Escape; wait 400; key Escape; wait 1200; "
-         "key Escape; wait 900; key Right; wait 300; key Return; wait 1200; key Escape; wait 900; "
+         "key Escape; wait 900; key F3; wait 500; key Down; key Return; wait 1500; key Return; wait 1200; key Escape; wait 900; "
+         "key F3; wait 500; key Up; key Return; wait 1500; "
          "key /; wait 900; real n; wait 600; real i; wait 600; key Escape; wait 500; key Escape; wait 700; "
-         "key F3; wait 900; " + "key PageDown; wait 300; " * 7 + "key Escape; wait 900; "
+         "key F3; wait 400; key Down; key Down; key Down; key Return; wait 900; " + "key PageDown; wait 300; " * 7 + "key Escape; wait 900; "
          "key Escape; wait 700; key Escape; wait 1500; measure; wait 500; measured round")
 
 

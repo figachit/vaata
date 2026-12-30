@@ -38,6 +38,39 @@ TestCase {
         }
     }
 
+    Component {
+        id: lateComp
+        FocusGroup {
+            id: late
+            property bool ready: false
+            property alias first: first
+            property alias low: low
+            width: 300; height: 300
+            Column {
+                Column {
+                    Button { id: first; text: "first" }
+                    Button { visible: late.ready; text: "middle" }
+                }
+                Row {
+                    Button { id: low; text: "low" }
+                    Button { visible: late.ready; text: "beside" }
+                }
+            }
+        }
+    }
+    function test_aKeyBeforeANewRowHasItsPlace_data() {
+        return [{ tag: "down", from: "first", key: Qt.Key_Down, to: "middle" }, { tag: "up", from: "low", key: Qt.Key_Up, to: "middle" },
+                { tag: "right", from: "low", key: Qt.Key_Right, to: "beside" }]
+    }
+    function test_aKeyBeforeANewRowHasItsPlace(row) {
+        const g = createTemporaryObject(lateComp, tc)
+        g[row.from].forceActiveFocus()
+        wait(50)
+        g.ready = true
+        keyClick(row.key)
+        compare(tc.Window.activeFocusItem.text, row.to)
+    }
+
     function test_arrowsMoveToTheNeighbour() {
         const o = createTemporaryObject(gridComp, tc)
         o.a.forceActiveFocus()

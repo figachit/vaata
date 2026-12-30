@@ -122,6 +122,7 @@ Dialog {
         }
 
         HintBar {
+            inDialog: true
             anchors.horizontalCenter: parent.horizontalCenter
             hints: [{ btn: "▲▼", text: qsTr("Change") }, { btn: "◀▶", text: qsTr("Switch field") }]
         }

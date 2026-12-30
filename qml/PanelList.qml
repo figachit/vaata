@@ -6,6 +6,7 @@ FocusScope {
     property var rows: []
     readonly property real contentHeight: list.contentHeight
     readonly property int count: rows.length
+    readonly property int current: list.currentIndex
     signal activated(var row)
     signal adjusted(var row, int dir, bool fast)
     signal upAtTop()
@@ -70,6 +71,7 @@ FocusScope {
             switchable: r.toggle !== undefined
             on: root.val(r, "toggle", false) === true
             chevron: r.chevron === true
+            busy: root.val(r, "busy", false)
             picked: root.val(r, "selected", false)
             current: ListView.isCurrentItem && list.activeFocus && root.focusable(r)
             onClicked: { list.forceActiveFocus(); list.currentIndex = index; root.activated(r) }

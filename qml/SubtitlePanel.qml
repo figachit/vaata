@@ -13,6 +13,8 @@ SidePanel {
     property bool searchedOnline: false
     property string searchFor: ""
     property string downloadFor: ""
+    property string downloadRow: ""
+    readonly property bool searching: opensubs.busy && downloadFor !== videoFile
     signal closed()
     signal subtitleAdded(string path)
     readonly property string videoFile: info.subtitlesFor || info.path || ""
@@ -178,8 +180,9 @@ SidePanel {
         function onError(message) {
             if (panel.downloadFor !== "") {
                 // While the client is busy it is only a warning: it downloads anonymously.
+                if (opensubs.busy) return
                 panel.onlineStatus = message
-                if (!opensubs.busy) panel.downloadFor = ""
+                panel.downloadFor = ""
                 return
             }
             if (panel.searchFor !== panel.videoFile) return   // a search for the previous video
@@ -196,7 +199,7 @@ SidePanel {
         }
     }
     readonly property var onlineRows: onlineResults.map(function(res, i) {
-        return { id: "r" + i, label: mpv.languageName(res.language) + (res.hashMatch ? "  ★" : ""), detail: res.name,
+        return { id: "r" + i, busy: function() { return panel.downloadFor === panel.videoFile && panel.downloadRow === "r" + i }, label: mpv.languageName(res.language) + (res.hashMatch ? "  ★" : ""), detail: res.name,
                  value: Theme.shortCount(res.downloads) }
     })
 
@@ -211,7 +214,7 @@ SidePanel {
         Column {
             id: keyCard
             visible: panel.onlineKind === "nokey"
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8); rightMargin: Theme.gap(8) }
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
             spacing: Theme.gap(14)
             Label {
                 role: "body"
@@ -275,9 +278,9 @@ SidePanel {
         Label {
             id: statusText
             role: "body"
-            visible: panel.onlineStatus !== "" && (panel.onlineKind === "" || opensubs.busy)
-            anchors { left: parent.left; right: parent.right; leftMargin: Theme.gap(8) }
-            text: opensubs.busy ? qsTr("Searching…") : panel.onlineStatus
+            visible: panel.onlineStatus !== "" && (panel.onlineKind === "" || panel.searching)
+            anchors { left: parent.left; right: parent.right; leftMargin: Theme.pad(14); rightMargin: Theme.pad(14) }
+            text: panel.searching ? qsTr("Searching…") : panel.onlineStatus
             color: Theme.textDim
             wrapMode: Text.Wrap
         }
@@ -292,7 +295,8 @@ SidePanel {
             onActivated: (row) => {
                 const res = panel.onlineResults[panel.onlineRows.indexOf(row)]
                 if (res && !opensubs.busy) {
-                    panel.onlineStatus = qsTr("Downloading subtitles…")
+                    panel.onlineStatus = ""
+                    panel.downloadRow = row.id
                     panel.downloadFor = panel.videoFile
                     opensubs.download(res.fileId, panel.videoFile, res.language)
                 }
@@ -303,7 +307,7 @@ SidePanel {
     HintBar {
         id: hint
         visible: shown
-        anchors { left: parent.left; leftMargin: Theme.pad(8); bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: Theme.pad(14); bottom: parent.bottom }
         hints: panel.page === "root" ? [{ btn: "A", text: qsTr("Choose") }, { btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Close") }]
              : panel.page === "look" ? [{ btn: "◀▶", text: qsTr("Change") }, { btn: "B", text: qsTr("Back") }]
              : panel.page === "online" && panel.onlineRows.length > 0 ? [{ btn: "A", text: qsTr("Download") }, { btn: "B", text: qsTr("Back") }]

@@ -111,9 +111,33 @@ QtObject {
     readonly property var categories: [{ k: "movies", t: qsTr("Movies") }, { k: "shows", t: qsTr("Series") },
                                        { k: "other", t: qsTr("Other") }]
     readonly property var allCategories: [{ k: "all", t: qsTr("All") }].concat(categories)
-    function homeCategories(favorites) {
-        return (favorites ? [{ k: "favorites", t: qsTr("Favorites") }] : [])
-            .concat(allCategories)
+    function countText(section, n) {
+        switch (section) {
+        case "movies": return n === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(n)
+        case "shows": return n === 1 ? qsTr("1 series") : qsTr("%1 series").arg(n)
+        }
+        return n === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(n)
+    }
+    function showName(show) {
+        switch (show) {
+        case "unwatched": return qsTr("Unwatched")
+        case "watched": return qsTr("Watched")
+        case "favorites": return qsTr("Favorites")
+        }
+        return qsTr("All")
+    }
+    function underName(minutes) { return minutes === 40 ? qsTr("Shorts") : qsTr("Under %1 min").arg(minutes) }
+    // Its own name, else one made from its filters.
+    function tabName(tab) {
+        if (tab.id === "all") return qsTr("All")
+        if (tab.name) return tab.name
+        const o = tab.opts || {}, parts = []
+        function few(list) { return list.length > 2 ? list[0] + " +" + (list.length - 1) : list.join(", ") }
+        if (o.show) parts.push(showName(o.show))
+        if (o.genres && o.genres.length > 0) parts.push(few(o.genres))
+        if (o.decades && o.decades.length > 0) parts.push(few(o.decades.map(function(d) { return d + "s" })))
+        if (o.under > 0) parts.push(underName(o.under))
+        return parts.length > 0 ? parts.join(", ") : qsTr("New collection")
     }
 
     function escapeHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
@@ -158,13 +182,13 @@ QtObject {
     // Large text reads too loose at Inter's default: -0.02 em from 22 px up.
     function displaySpacing(size) { return -0.02 * size }
 
-    // pad (inside a control) grows least, space (gutters) as much as the type. All whole, even pixels. `px()` only
-    // follows the screen.
-    readonly property real growth: scale * textScale
+    // All follow the screen fully. With the text size pad (inside a control) grows least, space (gutters) as much as
+    // the type, px() not at all. Whole, even pixels.
     function even(v) { return v <= 0 ? 0 : Math.max(2, 2 * Math.round(v / 2)) }
-    function pad(v) { return even(v * (1 + 0.2 * (growth - 1))) }
-    function gap(v) { return even(v * (1 + 0.6 * (growth - 1))) }
-    function space(v) { return even(v * (1 + (growth - 1))) }
+    function spaced(v, share) { return even(v * scale * (1 + share * (textScale - 1))) }
+    function pad(v) { return spaced(v, 0.2) }
+    function gap(v) { return spaced(v, 0.6) }
+    function space(v) { return spaced(v, 1) }
     readonly property int lineBody: even(fontBody * 1.25)
     readonly property int controlH: lineBody + 2 * pad(12)
     readonly property int tabH: lineBody + 2 * pad(10)
@@ -175,6 +199,7 @@ QtObject {
     property real safeX: 0
     property real safeY: 0
     readonly property int gutter: even(Math.max(space(48), safeX))
+    readonly property int hintStrip: px(60)
     readonly property int edgeTop: even(Math.max(space(32), safeY))
     readonly property var shape: ({ xs: px(4), sm: px(8), md: px(12), lg: px(16) })
     readonly property int radius: shape.sm
@@ -187,11 +212,11 @@ QtObject {
     readonly property color ringRow: Qt.rgba(textDim.r, textDim.g, textDim.b, 0.8)
     readonly property int ringRowWidth: highContrast ? even(px(2)) : 0
     property int density: 0
-    function densityFor(handheld, scale) { return handheld ? 0 : scale < 1.6 ? 1 : 2 }
-    readonly property int formRowMin: controlH + pad([8, 16, 24][density])
-    readonly property int formRowPad: pad([10, 14, 18][density])
-    readonly property int formRowSpacing: pad([2, 4, 4][density])
-    readonly property int navRowH: controlH + pad([2, 10, 16][density])
+    function densityFor(handheld) { return handheld ? 0 : 1 }
+    readonly property int formRowMin: controlH + pad([8, 16][density])
+    readonly property int formRowPad: pad([10, 14][density])
+    readonly property int formRowSpacing: pad([2, 4][density])
+    readonly property int navRowH: controlH + pad([2, 10][density])
     readonly property int anim: 90
     readonly property var dur: ({
         feedback: 90,

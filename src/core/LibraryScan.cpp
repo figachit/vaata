@@ -30,7 +30,8 @@ using namespace LibraryInternal;
 
 void Library::rescan()
 {
-    if (m_scanning) {
+    // Half deleted, a title would come back as new.
+    if (m_scanning || !m_deletions.isEmpty()) {
         m_rescanPending = true;
         return;
     }
