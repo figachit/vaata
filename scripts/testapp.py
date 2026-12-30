@@ -102,7 +102,8 @@ class App:
             env.pop(var, None)
         log = self.home / "app.log"
         inner = self.home / "run.sh"
-        inner.write_text(f'#!/bin/sh\nQT_QPA_PLATFORM=wayland exec "{self.binary}" --script "$VAATA_STEPS" >"{log}" 2>&1\n')
+        inner.write_text(f'#!/bin/sh\necho $$ >"{self.home}/pid"\n'
+                         f'QT_QPA_PLATFORM=wayland exec "{self.binary}" --script "$VAATA_STEPS" >"{log}" 2>&1\n')
         inner.chmod(0o755)
         env.update(self.env, VAATA_STEPS=script)
         log.unlink(missing_ok=True)

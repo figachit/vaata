@@ -22,7 +22,14 @@ what=${1:-all}
 # Without git every file list is empty, and an empty list passes.
 git rev-parse --git-dir >/dev/null || { echo "check.sh: git can't read this checkout, so there is nothing to list" >&2; exit 2; }
 
-cpp_files() { git ls-files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' ':!src/third_party'; }
+# With files not added to git yet, or a new one would pass unseen.
+list_files() { git ls-files --cached --others --exclude-standard "$@"; }
+cpp_files() { list_files 'src/*.cpp' 'src/*.h' 'tests/*.cpp' ':!src/third_party'; }
+changed_files() {
+    since=$(git merge-base "$TIDY_BASE" HEAD 2>/dev/null) || return 1
+    git diff --name-only --diff-filter=d "$since"
+    git ls-files --others --exclude-standard
+}
 
 CLANG_FORMAT_VERSION=23.1.5
 need_clang_format() {
@@ -58,9 +65,9 @@ fix() {
 
 # A changed build file or .clang-tidy can affect any file.
 tidy_files() {
-    all=$(git ls-files 'src/*.cpp' 'tests/*.cpp' ':!src/third_party')
+    all=$(list_files 'src/*.cpp' 'tests/*.cpp' ':!src/third_party')
     [ -n "$TIDY_BASE" ] || { echo "$all"; return; }
-    changed=$(git diff --name-only --diff-filter=d "$TIDY_BASE"...HEAD 2>/dev/null) || { echo "$all"; return; }
+    changed=$(changed_files) || { echo "$all"; return; }
     if echo "$changed" | grep -qE '(^|/)CMakeLists\.txt$|^CMakePresets\.json$|^\.clang-tidy$'; then
         echo "$all"
     else
@@ -102,7 +109,7 @@ tidy() {
     files=$(tidy_files)
     own=
     if [ -n "$TIDY_BASE" ]; then
-        own=$(git diff --name-only --diff-filter=d "$TIDY_BASE"...HEAD 2>/dev/null | grep -E '^(src|tests)/.*\.cpp$' || true)
+        own=$(changed_files | grep -E '^(src|tests)/.*\.cpp$' || true)
     fi
     if [ -n "$own" ]; then
         full=$(echo "$files" | grep -xF "$own" || true)

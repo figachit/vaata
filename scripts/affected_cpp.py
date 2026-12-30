@@ -12,8 +12,9 @@ from pathlib import Path
 INCLUDE = re.compile(r'^\s*#\s*include\s+"([^"]+)"', re.M)
 
 
-def tracked():
-    out = subprocess.run(["git", "ls-files", "src/*", "tests/*"], capture_output=True, text=True, check=True).stdout
+def sources():
+    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "src/*", "tests/*"],
+                         capture_output=True, text=True, check=True).stdout
     return [Path(p) for p in out.split() if p.endswith((".h", ".hpp", ".cpp")) and "third_party" not in p]
 
 
@@ -33,4 +34,4 @@ def affected(changed, files):
 
 
 if __name__ == "__main__":
-    print("\n".join(affected(sys.argv[1:], tracked())))
+    print("\n".join(affected(sys.argv[1:], sources())))

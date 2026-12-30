@@ -24,7 +24,8 @@ def read(p):
 
 
 def repo_sources():
-    out = subprocess.run(["git", "ls-files", "src/*", "tests/*"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "src/*", "tests/*"],
+                         capture_output=True, text=True, check=True).stdout
     by_name = {}
     for p in out.split():
         if p.endswith((".h", ".hpp")) and "third_party" not in p:
