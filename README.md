@@ -8,6 +8,14 @@
 It shows your own movies and series with artwork from TMDB and plays them with **libmpv**. It doesn't download films or
 stream them to other devices.
 
+![Home, with First Blood selected](.github/assets/screenshots/home.png)
+
+| Movies | Movie page |
+|---|---|
+| ![Movie posters in a grid](.github/assets/screenshots/movies.png) | ![Page of Fantastic Mr. Fox](.github/assets/screenshots/movie-page.png) |
+| **Series page** | **Player** |
+| ![Page of Severance with its episodes](.github/assets/screenshots/series-page.png) | ![First Blood playing, with the controls shown](.github/assets/screenshots/player.png) |
+
 ## Install
 
 For x86_64 devices.
