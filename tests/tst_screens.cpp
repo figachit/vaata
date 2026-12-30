@@ -1,24 +1,34 @@
+#include <QAbstractItemModel>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFontDatabase>
 #include <QGuiApplication>
+#include <QImage>
 #include <QJSValue>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRandomGenerator>
 #include <QScopeGuard>
 #include <QSettings>
+#include <QSignalSpy>
+#include <QSqlDatabase>
+#include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThreadPool>
 #include <memory>
 
 #include "About.h"
 #include "ArtImageProvider.h"
 #include "FakeTmdb.h"
 #include "LibraryHelpers.h"
+#include "MediaControls.h"
+#include "SeekImageProvider.h"
 #include "core/AppSettings.h"
 #include "core/Backup.h"
 #include "core/DisplayInfo.h"
@@ -121,20 +131,23 @@ public:
     {
         QQmlContext *c = engine.rootContext();
         const QList<QPair<const char *, QObject *>> objects{
-            {"settings", &settings}, {"about", &about},       {"displayInfo", &displayInfo},
-            {"library", &library},   {"phoneEntry", &phone},  {"qr", &qr},
-            {"backup", &backup},     {"gamepad", &gamepad},   {"cec", &cec},
-            {"keyInjector", &keys},  {"sounds", &sounds},     {"inhibitor", &inhibitor},
-            {"opensubs", &opensubs}, {"trailers", &trailers}, {"updates", &updates},
+            {"settings", &settings},     {"about", &about},       {"displayInfo", &displayInfo},
+            {"library", &library},       {"phoneEntry", &phone},  {"qr", &qr},
+            {"backup", &backup},         {"gamepad", &gamepad},   {"cec", &cec},
+            {"keyInjector", &keys},      {"sounds", &sounds},     {"inhibitor", &inhibitor},
+            {"opensubs", &opensubs},     {"trailers", &trailers}, {"updates", &updates},
+            {"seekFrames", &seekFrames},
         };
         for (const auto &[name, object] : objects)
             c->setContextProperty(QLatin1String(name), object);
+        c->setContextProperty("mediaControls", &mediaControls);
         c->setContextProperty("appName", "Vaata");
         c->setContextProperty("appVersion", "1.0");
         c->setContextProperty("gamingMode", gaming);
         for (const char *no : {"startGallery", "startFullScreen", "launchedFromSteam"})
             c->setContextProperty(QLatin1String(no), false);
         engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library));
+        engine.addImageProvider(QStringLiteral("seek"), new SeekImageProvider(&seekFrames));
         engine.addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         scan(library);
         engine.loadFromModule("Vaata", "Main");
@@ -207,6 +220,7 @@ public:
     CecDevice cec;
     OpenSubtitlesClient opensubs;
     TrailerResolver trailers;
+    SeekFrames seekFrames;
     DisplayInfo displayInfo;
     PhoneEntry phone;
     QrCode qr;
@@ -214,6 +228,7 @@ public:
     About about;
     SoundsStub sounds;
     InhibitorStub inhibitor;
+    MediaControls mediaControls{QDBusConnection(QStringLiteral("none"))};
     GamepadStub gamepad;
     UpdatesStub updates;
     QQmlApplicationEngine engine;
@@ -239,6 +254,10 @@ class TstScreens : public QObject {
         write(m_media->path(), "Dark/Season 1/Dark.S01E01.mkv", '1');
         write(m_media->path(), "Dark/Season 1/Dark.S01E02.mkv", '2');
         write(m_media->path(), "Dark/Season 2/Dark.S02E01.mkv", '3');
+        useMedia();
+    }
+    void useMedia() const
+    {
         AppSettings s;
         s.addRoot(m_media->path(), "auto");
         s.setSetupDone(true);
@@ -280,6 +299,7 @@ private slots:
         QObject *mpv = a.find("MpvItem");
         QCOMPARE(mpv->property("loads").toStringList(), QStringList{m_media->filePath("Heat (1995).mkv") + " 0"});
         QVERIFY(a.inhibitor.property("active").toBool());
+        QCOMPARE(a.mediaControls.now().value("title").toString(), QStringLiteral("Heat"));
         mpv->setProperty("duration", 1000);
         QMetaObject::invokeMethod(mpv, "fileLoaded");
         mpv->setProperty("position", 400);
@@ -289,6 +309,7 @@ private slots:
         a.press(Qt::Key_Escape);
         QTRY_VERIFY(a.at("Details"));
         QTRY_VERIFY(!a.inhibitor.property("active").toBool());
+        QVERIFY(a.mediaControls.now().isEmpty());
         QCOMPARE(a.library.playInfo(heat).value("position").toDouble(), 400.0);
         QTRY_COMPARE(a.focusText(), QStringLiteral("Resume 6:40"));
     }
@@ -319,17 +340,120 @@ private slots:
         QVERIFY(loads.last().contains("S02E01"));
     }
 
+    void theGridFillsRowByRow_data()
+    {
+        QTest::addColumn<bool>("still");
+        QTest::newRow("while it slides") << false;
+        QTest::newRow("at once with Reduce motion") << true;
+    }
+    void theGridFillsRowByRow()
+    {
+        QFETCH(const bool, still);
+        for (int i = 0; i < 80; ++i)
+            write(m_media->path(), QStringLiteral("Film %1 (19%2).mkv").arg(i).arg(i % 60 + 40), char('a' + i % 26));
+        useMedia();
+        App a(*m_data);
+        a.settings.setReduceMotion(still);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        const QSignalSpy added(value(grid, "model").value<QAbstractItemModel *>(), &QAbstractItemModel::rowsInserted);
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("all")));
+        QTRY_VERIFY(!added.isEmpty());
+        // A change in the library meanwhile.
+        QMetaObject::invokeMethod(a.page(), "loadGrid", Q_ARG(QVariant, false));
+        QTRY_COMPARE(grid->property("count").toInt(), 80);
+        const int columns = grid->property("columns").toInt();
+        QCOMPARE(added.first().at(2).toInt() + 1, still ? 80 : columns);
+        if (!still)
+            QCOMPARE(added.at(1).at(2).toInt() + 1, 2 * columns);
+        QCOMPARE(grid->property("currentIndex").toInt(), 0);
+    }
+
+    void theTopCoversLoadFirst_data()
+    {
+        QTest::addColumn<bool>("downloaded");
+        QTest::newRow("beside the film") << false;
+        QTest::newRow("from TMDB") << true;
+    }
+    void theTopCoversLoadFirst()
+    {
+        QFETCH(const bool, downloaded);
+        QThreadPool *pool = QThreadPool::globalInstance();
+        const auto threads = qScopeGuard([pool, n = pool->maxThreadCount()]() { pool->setMaxThreadCount(n); });
+        pool->setMaxThreadCount(2);
+        const QString cover = m_data->filePath("cover.jpg"), images = m_data->path() + "/cache/images";
+        // Noise, so it takes a while to decode.
+        QImage noise(800, 1200, QImage::Format_RGB32);
+        QRandomGenerator(1).fillRange(reinterpret_cast<quint32 *>(noise.bits()), noise.sizeInBytes() / 4);
+        QVERIFY(noise.save(cover));
+        QVERIFY(QDir().mkpath(images));
+        for (int i = 0; i < 40; ++i) {
+            const QString name = QStringLiteral("Film %1 (1990)").arg(i, 2, 10, QLatin1Char('0'));
+            write(m_media->path(), name + '/' + name + ".mkv", char('a' + i % 26));
+            QVERIFY(QFile::copy(cover,
+                                downloaded ? QStringLiteral("%1/w342_%2.jpg").arg(images).arg(i)
+                                           : m_media->filePath(name + "/poster.jpg")));
+        }
+        useMedia();
+        App a(*m_data);
+        if (downloaded) {
+            QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+            QVERIFY(
+                q.exec("UPDATE items SET meta_state=1, poster_path='/' || CAST(substr(guess_title, 6) AS INTEGER) || '.jpg'"));
+            a.library.setWatched("movie", card(a.library, "Film 39").value("id").toInt(), true);
+        }
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        QTest::qWait(500);
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("all")));
+        auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        const int columns = grid->property("columns").toInt();
+        QList<int> order;
+        bool loading = false;
+        const auto look = [&]() {
+            loading = false;
+            for (int i = 0; i < 40; ++i) {
+                QQuickItem *cell = nullptr;
+                QMetaObject::invokeMethod(grid, "itemAtIndex", Q_RETURN_ARG(QQuickItem *, cell), Q_ARG(int, i));
+                const auto parts = cell ? cell->findChildren<QQuickItem *>() : QList<QQuickItem *>();
+                for (const QQuickItem *part : parts) {
+                    if (!part->property("shownSource").isValid())
+                        continue;
+                    loading = loading || part->property("status").toInt() == 2;
+                    if (part->property("shown").toBool() && !order.contains(i))
+                        order.append(i);
+                }
+            }
+            return order.size() >= 3 * columns;
+        };
+        QElapsedTimer t;
+        t.start();
+        while (!look() && t.elapsed() < 10000)
+            QTest::qWait(1);
+        QStringList seen;
+        for (const int i : std::as_const(order))
+            seen << QString::number(i);
+        int last = 0;
+        for (int i = 0; i < columns; ++i) {
+            QVERIFY2(order.contains(i), qPrintable(seen.join(' ')));
+            last = qMax(last, int(order.indexOf(i)));
+        }
+        // The threads take the first requests before the rest has come.
+        QVERIFY2(last < columns + 2 * pool->maxThreadCount(), qPrintable(seen.join(' ')));
+        // Closing the app sooner leaks what is still being decoded.
+        QTRY_VERIFY(look() && !loading);
+    }
+
     void arrowBringsTheFocusedCoverBack()
     {
         for (int i = 0; i < 40; ++i)
             write(m_media->path(), QStringLiteral("Film %1 (19%2).mkv").arg(i).arg(i + 40), char('a' + i));
-        AppSettings s;
-        s.addRoot(m_media->path(), "auto");
-        s.setSetupDone(true);
+        useMedia();
         App a(*m_data);
         a.window->resize(1280, 800);
         QTRY_VERIFY(a.at("Home"));
-        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("movies")));
+        QMetaObject::invokeMethod(a.page(), "enterBrowse", Q_ARG(QVariant, QStringLiteral("all")));
         auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
         QTRY_COMPARE(grid->property("count").toInt(), 40);
         const auto inView = [grid]() {
@@ -434,9 +558,9 @@ private slots:
         QCOMPARE(idOf(home, "focusedCard"), id);
         a.press(Qt::Key_PageDown);
         QTRY_VERIFY(home->property("browsing").toBool());
-        const QString category = home->property("category").toString();
+        QCOMPARE(home->property("tab").toString(), QStringLiteral("all"));
         a.press(Qt::Key_PageDown);
-        QTRY_VERIFY(home->property("category").toString() != category);
+        QTRY_COMPARE(home->property("tab").toString(), QStringLiteral("unwatched"));
         a.press(Qt::Key_Escape);
         QTRY_VERIFY(!home->property("browsing").toBool());
         QObject *dialog = a.find("ConfirmDialog");
@@ -445,6 +569,607 @@ private slots:
         a.press(Qt::Key_Escape);
         QTRY_VERIFY(!dialog->property("shown").toBool());
         QTRY_VERIFY(a.at("Home"));
+    }
+
+    static QStringList titlesInRow(const QObject *home)
+    {
+        QStringList out;
+        for (const QVariant &v : value(home, "featured").toList())
+            if (v.toMap().value("type") != "more")
+                out.append(v.toMap().value("title").toString());
+        out.sort();
+        return out;
+    }
+    static QStringList tabsOf(const QObject *home)
+    {
+        QStringList out;
+        for (const QVariant &v : value(home, "tabs").toList())
+            out.append(v.toMap().value("id").toString());
+        return out;
+    }
+
+    void menuLeadsEverywhere()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page(), *menu = a.find("SideMenu");
+        const auto open = [menu]() { return menu->property("shown").toBool(); };
+        QCOMPARE(home->property("section").toString(), QStringLiteral("movies"));
+        QCOMPARE(titlesInRow(home), (QStringList{"Alien", "Heat"}));
+
+        a.press(Qt::Key_F3);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Movies"));
+        a.press(Qt::Key_Up);
+        QCOMPARE(a.focusText(), QStringLiteral("Search"));
+        a.press(Qt::Key_Down, 2);
+        QCOMPARE(a.focusText(), QStringLiteral("Series"));
+        a.press(Qt::Key_Return);
+        QVERIFY(!open());
+        QTRY_COMPARE(home->property("section").toString(), QStringLiteral("shows"));
+        QCOMPARE(titlesInRow(home), QStringList{"Dark"});
+        QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        QCOMPARE(a.settings.homeSection(), QStringLiteral("shows"));
+
+        a.press(Qt::Key_Left);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Series"));
+        a.press(Qt::Key_Down);
+        QCOMPARE(a.focusText(), QStringLiteral("Settings"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Settings"));
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(a.at("Home"));
+
+        for (const Qt::Key key : {Qt::Key_Escape, Qt::Key_F3, Qt::Key_Right}) {
+            a.press(Qt::Key_F3);
+            QTRY_VERIFY(open());
+            a.press(key);
+            QVERIFY(!open());
+            QTRY_VERIFY(a.at("Home"));
+        }
+        a.press(Qt::Key_F3);
+        QTRY_VERIFY(open());
+        a.press(Qt::Key_F1);
+        QTRY_VERIFY(a.at("Search"));
+    }
+
+    // The steps on the way to a section, and whether its title was there from the start.
+    static QList<int> stepsTo(const App &a, const char *section, bool &titled)
+    {
+        QObject *home = a.page();
+        QMetaObject::invokeMethod(home, "goSection", Q_ARG(QVariant, QString::fromLatin1(section)));
+        QList<int> out;
+        titled = true;
+        for (QElapsedTimer t; !t.isValid() || t.elapsed() < 3000; QTest::qWait(4)) {
+            if (!t.isValid())
+                t.start();
+            const int step = qRound(home->property("rowStep").toReal()), sign = (step > 0) - (step < 0);
+            if (sign != 0 && (out.isEmpty() || out.last() != sign))
+                out.append(sign);
+            const bool there = home->property("section").toString() == QLatin1String(section);
+            if (there && value(home, "infoCard").toMap().isEmpty())
+                titled = false;
+            if (there && home->property("rowIn").toReal() == 1 && step == 0)
+                return out;
+        }
+        out.append(99);
+        return out;
+    }
+    void aSectionStepsInTheOrderOfTheMenu()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        // The title must not wait for a backdrop that takes long to load.
+        const QString big = m_data->filePath("big.png");
+        QVERIFY(QImage(6000, 3400, QImage::Format_RGB32).save(big));
+        QSqlQuery q(QSqlDatabase::database(QStringLiteral("vaata")));
+        QVERIFY(q.exec(QStringLiteral("UPDATE shows SET fanart='%1'").arg(big)));
+        QTRY_VERIFY(idOf(a.page(), "infoCard") > 0);
+        bool titled = false;
+        QCOMPARE(stepsTo(a, "shows", titled), (QList<int>{-1, 1}));
+        QVERIFY(titled);
+        QCOMPARE(stepsTo(a, "movies", titled), (QList<int>{1, -1}));
+        QVERIFY(titled);
+        a.settings.setReduceMotion(true);
+        QCOMPARE(stepsTo(a, "shows", titled), QList<int>{});
+        QVERIFY(titled);
+    }
+
+    void aPressOnTheWayGoesToTheNewSection_data()
+    {
+        QTest::addColumn<int>("wait");
+        for (const int wait : {0, 40, 80, 200})
+            QTest::addRow("%d ms", wait) << wait;
+    }
+    void aPressOnTheWayGoesToTheNewSection()
+    {
+        QFETCH(int, wait);
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page();
+        const auto go = [&a](Qt::Key way, const QString &name) {
+            a.press(Qt::Key_F3);
+            a.press(way);
+            QTRY_COMPARE(a.focusText(), name);
+            a.press(Qt::Key_Return);
+        };
+        // Once there and back: a change in the library would load the covers by itself.
+        go(Qt::Key_Down, QStringLiteral("Series"));
+        QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        QTRY_COMPARE(home->property("section").toString(), QStringLiteral("shows"));
+        QTest::qWait(1500);
+        go(Qt::Key_Up, QStringLiteral("Movies"));
+        QTest::qWait(wait);
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(home->property("browsing").toBool());
+        QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        QCOMPARE(home->property("section").toString(), QStringLiteral("movies"));
+        QCOMPARE(home->property("gridTab").toString(), QStringLiteral("movies/all"));
+    }
+
+    void theMenuKeepsItsFocusWhenTheLibraryChanges()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page(), *menu = a.find("SideMenu");
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        const auto total = [home]() { return home->property("sectionTotal").toInt(); };
+        const int before = total(), film = idOf(home, "focusedCard");
+        a.press(Qt::Key_F3);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Movies"));
+        a.library.setHidden(QStringLiteral("movie"), film, true);
+        QTRY_COMPARE(total(), before - 1);
+        QCOMPARE(a.focusText(), QStringLiteral("Movies"));
+        a.press(Qt::Key_Down);
+        QCOMPARE(a.focusText(), QStringLiteral("Series"));
+
+        const QVariantList shows = a.library.browse(QStringLiteral("shows"), QStringLiteral("title"));
+        for (const QVariant &v : shows)
+            a.library.setHidden(QStringLiteral("show"), v.toMap().value("id").toInt(), true);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Settings"));
+        QVERIFY(menu->property("shown").toBool());
+    }
+
+    static const QObject *panelWithFocus(const App &a)
+    {
+        for (const QQuickItem *i = a.window->activeFocusItem(); i; i = i->parentItem())
+            for (const char *type : {"SideMenu", "GridOptions", "AddTab", "TextDialog", "ConfirmDialog"})
+                if (const QObject *panel = a.find(type); panel && value(panel, "card").value<QQuickItem *>() == i)
+                    return panel;
+        return nullptr;
+    }
+    static void hideMovies(App &a, bool hidden)
+    {
+        for (const int id : {1, 2})
+            a.library.setHidden(QStringLiteral("movie"), id, hidden);
+    }
+    static void openPanel(const App &a, const QString &name)
+    {
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(a.page()->property("browsing").toBool());
+        if (name == "edit" || name == "name")
+            a.press(Qt::Key_Right);
+        if (name == "menu")
+            a.press(Qt::Key_F3);
+        else if (name == "add" || name == "own")
+            QMetaObject::invokeMethod(a.page(), "openAddTab");
+        else if (name == "quit")
+            a.call("confirmQuit");
+        else
+            a.press(Qt::Key_F2);
+        QTRY_VERIFY(panelWithFocus(a));
+        if (name != "own" && name != "name")
+            return;
+        const QObject *first = panelWithFocus(a);
+        a.press(Qt::Key_Up);
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(panelWithFocus(a) && panelWithFocus(a) != first);
+    }
+    void aPanelStaysWhenItsSectionGoes_data()
+    {
+        QTest::addColumn<QString>("name");
+        for (const char *name : {"menu", "sort", "edit", "add", "own", "name", "quit"})
+            QTest::newRow(name) << QString::fromLatin1(name);
+    }
+    void aPanelStaysWhenItsSectionGoes()
+    {
+        QFETCH(const QString, name);
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page();
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        openPanel(a, name);
+        if (QTest::currentTestFailed())
+            return;
+        const QObject *panel = panelWithFocus(a);
+        const auto sections = [home]() { return value(home, "sections").toList().size(); };
+        const auto gone = [&](bool hidden) {
+            hideMovies(a, hidden);
+            QTRY_COMPARE(sections(), hidden ? 1 : 2);
+            QTest::qWait(50);
+            QCOMPARE(panelWithFocus(a), panel);
+            QCOMPARE(home->property("section").toString(), QStringLiteral("movies"));
+        };
+        gone(true);
+        gone(false);
+        gone(true);
+        while (panelWithFocus(a)) {
+            const QObject *top = panelWithFocus(a);
+            a.press(Qt::Key_Escape);
+            QTRY_VERIFY(panelWithFocus(a) != top);
+        }
+        QTRY_COMPARE(home->property("section").toString(), QStringLiteral("shows"));
+        QCOMPARE(titlesInRow(home), QStringList{"Dark"});
+        QVERIFY(!home->property("browsing").toBool());
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        QVERIFY(!a.settings.tabs("movies").last().toMap().value("id").toString().startsWith("t"));
+    }
+    void aPanelStillWorksWhenItsSectionIsGone()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        QObject *home = a.page();
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        const auto section = [home]() { return home->property("section").toString(); };
+        const auto gone = [&](bool hidden) {
+            hideMovies(a, hidden);
+            QTRY_COMPARE(value(home, "sections").toList().size(), hidden ? 1 : 2);
+        };
+        const auto back = [&]() {
+            QTRY_COMPARE(section(), QStringLiteral("shows"));
+            gone(false);
+            QMetaObject::invokeMethod(home, "goSection", Q_ARG(QVariant, QStringLiteral("movies")));
+            QTRY_COMPARE(section(), QStringLiteral("movies"));
+            QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        };
+        const QVariantList shows = a.settings.tabs("shows");
+
+        openPanel(a, "name");
+        gone(true);
+        QObject *dialog = a.find("TextDialog");
+        QVERIFY(value(dialog, "board").value<QObject *>()->setProperty("text", QStringLiteral("Seen")));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "finish", Q_ARG(QVariant, true)));
+        a.press(Qt::Key_Escape);
+        back();
+        const auto named = [&]() {
+            const QVariantList tabs = a.settings.tabs("movies");
+            return std::any_of(tabs.cbegin(), tabs.cend(), [](const QVariant &t) { return t.toMap().value("name") == "Seen"; });
+        };
+        QVERIFY(named());
+
+        a.settings.setTabs(QStringLiteral("movies"), a.settings.tabs("movies").mid(0, 1));
+        openPanel(a, "add");
+        const QObject *panel = a.find("AddTab");
+        const QVariantMap idea = value(panel, "ideas").toList().value(0).toMap();
+        QVERIFY(!idea.isEmpty());
+        gone(true);
+        a.press(Qt::Key_Return);
+        back();
+        QCOMPARE(a.settings.tabs("movies").last().toMap().value("opts").toMap(), idea.value("opts").toMap());
+        QCOMPARE(a.settings.tabs("shows"), shows);
+
+        openPanel(a, "menu");
+        gone(true);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Settings"));
+        a.press(Qt::Key_Up);
+        QCOMPARE(a.focusText(), QStringLiteral("Series"));
+        a.press(Qt::Key_Return);
+        QTRY_COMPARE(section(), QStringLiteral("shows"));
+        QTRY_COMPARE(home->property("rowIn").toReal(), 1.0);
+        QCOMPARE(titlesInRow(home), QStringList{"Dark"});
+    }
+
+    void theMenuHidesHomesHints()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        a.press(Qt::Key_Down, 2);
+        QTRY_VERIFY(a.page()->property("browsing").toBool());
+        const QObject *menu = a.find("SideMenu"), *own = a.find("HintBar", menu), *hints = nullptr;
+        const QList<QObject *> all = a.page()->findChildren<QObject *>();
+        for (const QObject *o : all)
+            if (value(o, "inDialog") == QVariant(false))
+                hints = o;
+        const QObject *tabs = a.find("CategoryBar", a.page());
+        QVERIFY(own && hints && tabs);
+        a.window->setProperty("hintsShown", true);
+        QVERIFY(hints->property("shown").toBool());
+        QVERIFY(tabs->property("glyphsShown").toBool());
+        a.press(Qt::Key_F3);
+        QTRY_VERIFY(menu->property("shown").toBool());
+        QVERIFY(own->property("shown").toBool());
+        QVERIFY(!hints->property("shown").toBool());
+        QVERIFY(!tabs->property("glyphsShown").toBool());
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(hints->property("shown").toBool());
+    }
+
+    void aHeldLeftStopsAtTheFirstTitle()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *menu = a.find("SideMenu");
+        const auto hold = [&a](Qt::Key key) {
+            QKeyEvent e(QEvent::KeyPress, key, Qt::NoModifier, QString(), true);
+            QCoreApplication::sendEvent(a.window, &e);
+        };
+        a.press(Qt::Key_Right);
+        for (int i = 0; i < 4; ++i)
+            hold(Qt::Key_Left);
+        QCOMPARE(a.page()->property("lastRowIndex").toInt(), 0);
+        QVERIFY(!menu->property("shown").toBool());
+        a.press(Qt::Key_Down, 2);
+        auto *grid = qvariant_cast<QQuickItem *>(a.page()->property("grid"));
+        QTRY_VERIFY(grid->hasActiveFocus());
+        hold(Qt::Key_Left);
+        QVERIFY(!menu->property("shown").toBool());
+        a.press(Qt::Key_Left);
+        QTRY_VERIFY(menu->property("shown").toBool());
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(grid->hasActiveFocus());
+
+        a.press(Qt::Key_Up);
+        hold(Qt::Key_Left);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Movies"));
+        hold(Qt::Key_Left);
+        QVERIFY(!menu->property("shown").toBool());
+        a.press(Qt::Key_Left);
+        QTRY_VERIFY(menu->property("shown").toBool());
+    }
+
+    void anEmptyLibraryStillLeadsToSettings()
+    {
+        AppSettings().setSetupDone(true);
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        a.press(Qt::Key_F3);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Settings"));
+        a.press(Qt::Key_Up);
+        QCOMPARE(a.focusText(), QStringLiteral("Settings"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(a.at("Settings"));
+    }
+
+    void aSectionWithoutTitlesGoesAway()
+    {
+        addMedia();
+        AppSettings().setHomeSection("shows");
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page();
+        QCOMPARE(home->property("section").toString(), QStringLiteral("shows"));
+        const int show = card(a.library, "Dark").value("id").toInt();
+        for (const int season : {1, 2})
+            a.library.setSeasonWatched(show, season, true);
+        // Nothing to feature, but it is not an empty library.
+        QTRY_COMPARE(titlesInRow(home), QStringList());
+        QCOMPARE(value(home, "featured").toList().size(), 1);
+        QVERIFY(!a.find("EmptyState")->property("visible").toBool());
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(home->property("browsing").toBool());
+        a.library.setHidden("show", show, true);
+        QTRY_COMPARE(home->property("section").toString(), QStringLiteral("movies"));
+        QVERIFY(!home->property("browsing").toBool());
+        QTRY_VERIFY(idOf(home, "focusedCard") > 0);
+        QCOMPARE(a.settings.homeSection(), QStringLiteral("shows"));
+    }
+
+    void tabsAreAddedChangedAndRemoved()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page();
+        const QStringList start{"all", "unwatched", "short"};
+        QCOMPARE(tabsOf(home), start);
+        a.library.toggleFavorite("movie", card(a.library, "Heat").value("id").toInt());
+        QTRY_COMPARE(tabsOf(home), (QStringList{"all", "favorites", "unwatched", "short"}));
+        a.library.toggleFavorite("movie", card(a.library, "Heat").value("id").toInt());
+        QTRY_COMPARE(tabsOf(home), start);
+
+        const auto openAdd = [&]() {
+            a.press(Qt::Key_Right, 5);
+            a.press(Qt::Key_Return);
+            QTRY_VERIFY(a.find("AddTab")->property("shown").toBool());
+        };
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(home->property("browsing").toBool());
+        openAdd();
+        // Nothing to suggest here: only "Choose filters yourself".
+        a.press(Qt::Key_Return);
+        QObject *panel = a.find("GridOptions");
+        QTRY_VERIFY(panel->property("shown").toBool());
+        QCOMPARE(tabsOf(home), start + QStringList{"t1"});
+        a.press(Qt::Key_Escape);
+        QTRY_COMPARE(tabsOf(home), start);
+        QVERIFY(!panel->property("shown").toBool());
+
+        openAdd();
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(panel->property("shown").toBool());
+        // Favorites has nothing here, but the tab must not go while it is being made.
+        a.press(Qt::Key_Left);
+        QTest::qWait(200);
+        QCOMPARE(tabsOf(home), start + QStringList{"t1"});
+        QCOMPARE(home->property("tab").toString(), QStringLiteral("t1"));
+        a.press(Qt::Key_Left);
+        a.press(Qt::Key_Escape);
+        QTRY_COMPARE(home->property("tab").toString(), QStringLiteral("t1"));
+        QCOMPARE(a.settings.tabs("movies").last().toMap().value("opts").toMap(), (QVariantMap{{"show", "watched"}}));
+
+        a.press(Qt::Key_F2);
+        QTRY_VERIFY(panel->property("shown").toBool());
+        a.press(Qt::Key_Up);
+        a.press(Qt::Key_Return);
+        QObject *dialog = a.find("TextDialog");
+        QTRY_VERIFY(dialog->property("shown").toBool());
+        QObject *board = value(dialog, "board").value<QObject *>();
+        QTRY_COMPARE(board->property("text").toString(), QStringLiteral("Watched"));
+        QVERIFY(board->setProperty("text", QStringLiteral(" Seen ")));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "finish", Q_ARG(QVariant, true)));
+        QTRY_COMPARE(value(home, "tabs").toList().last().toMap().value("name").toString(), QStringLiteral("Seen"));
+        QObject *rows = value(panel, "rowList").value<QObject *>();
+        QMetaObject::invokeMethod(rows, "focusRow", Q_ARG(QVariant, rows->property("count").toInt() - 1));
+        a.press(Qt::Key_Return);
+        QTRY_COMPARE(tabsOf(home), start);
+        QTRY_COMPARE(home->property("tab").toString(), QStringLiteral("short"));
+        QTRY_VERIFY(a.at("Home"));
+    }
+
+    void theChosenTabIsAlwaysInView()
+    {
+        addMedia();
+        QVariantList tabs{QVariantMap{{"id", "all"}}};
+        for (int i = 1; i < 15; ++i)
+            tabs.append(QVariantMap{
+                {"id", QStringLiteral("t%1").arg(i)}, {"name", QString(i * 3, 'w')}, {"opts", QVariantMap{{"under", 60}}}});
+        AppSettings().setTabs("movies", tabs);
+        AppSettings().setTextSize("largest");
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const QObject *home = a.page(), *bar = a.find("CategoryBar");
+        const auto *view = value(bar, "tabsView").value<QQuickItem *>();
+        const auto *button = value(home, "newBtn").value<QQuickItem *>();
+        const auto inView = [&]() {
+            const auto *row = value(view, "contentItem").value<QQuickItem *>()->childItems().constFirst();
+            for (const QQuickItem *pill : row->childItems()) {
+                if (!pill->property("sel").toBool())
+                    continue;
+                // With the ring of a hold, drawn outside the tab.
+                const auto rings = pill->findChildren<QQuickItem *>();
+                const auto ring = std::find_if(rings.cbegin(), rings.cend(),
+                                               [](const QQuickItem *i) { return i->property("holdTime").isValid(); });
+                if (ring == rings.cend())
+                    return false;
+                const double out = -2 * (*ring)->property("x0").toDouble();
+                const QRectF drawn
+                    = pill->mapRectToItem(view, QRectF(0, 0, pill->width(), pill->height())).adjusted(-out, -out, out, out);
+                return out > 0 && QRectF(-0.5, -0.5, view->width() + 1, view->height() + 1).contains(drawn);
+            }
+            return false;
+        };
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(home->property("browsing").toBool());
+        const auto *menu = value(home, "menuBox").value<QQuickItem *>();
+        for (const Qt::Key key : {Qt::Key_PageDown, Qt::Key_PageUp})
+            for (int i = 0; i < 14; ++i) {
+                a.press(key);
+                QCOMPARE(home->property("tabIndex").toInt(), key == Qt::Key_PageDown ? i + 1 : 13 - i);
+                QTRY_VERIFY2(inView(), qPrintable(QString::number(i)));
+                QVERIFY(view->x() >= menu->x() + menu->width());
+                QVERIFY(button->mapToScene({}).x() >= view->x() + view->width());
+            }
+    }
+    void theNewCollectionButtonIsInTheCorner_data()
+    {
+        QTest::addColumn<int>("tabs");
+        for (const int tabs : {1, 4, 6, 14})
+            QTest::newRow(qPrintable(QString::number(tabs))) << tabs;
+    }
+    void theNewCollectionButtonIsInTheCorner()
+    {
+        QFETCH(const int, tabs);
+        addMedia();
+        QVariantList own{QVariantMap{{"id", "all"}}};
+        for (int i = 1; i < tabs; ++i)
+            own.append(
+                QVariantMap{{"id", QStringLiteral("t%1").arg(i)}, {"name", "Collection"}, {"opts", QVariantMap{{"under", 60}}}});
+        AppSettings().setTabs("movies", own);
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *view = value(a.find("CategoryBar"), "tabsView").value<QQuickItem *>();
+        const auto *menu = value(a.page(), "menuBox").value<QQuickItem *>();
+        const auto *button = value(a.page(), "newBtn").value<QQuickItem *>();
+        const auto shown = [&]() { return button->isVisible() && button->parentItem()->opacity() == 1; };
+        const auto left = [&]() { return button->mapToScene({}).x(); };
+        const auto inTheCorner = [&]() {
+            return button->mapToScene({}).y() == menu->y() && qAbs(left() + button->width() - (1280 - menu->x())) < 1;
+        };
+        QVERIFY(!button->isVisible());
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(shown());
+        QCOMPARE(button->width(), button->height());
+        QVERIFY(inTheCorner());
+        const double x = view->x(), width = view->width();
+        a.press(Qt::Key_Right, tabs);
+        QTRY_COMPARE(a.focusText(), QStringLiteral("New collection"));
+        QTRY_COMPARE(button->width(), button->property("openWidth").toDouble());
+        QVERIFY(button->width() > 2 * button->height());
+        QVERIFY(inTheCorner());
+        QCOMPARE(view->x(), x);
+        QCOMPARE(view->width(), width);
+        QVERIFY(left() >= view->x() + view->width());
+
+        // A scan must not take the focus away.
+        const int before = a.library.revision();
+        a.library.setHidden(QStringLiteral("movie"), 1, true);
+        QTRY_VERIFY(a.library.revision() > before);
+        QTest::qWait(50);
+        QCOMPARE(a.focusText(), QStringLiteral("New collection"));
+        a.press(Qt::Key_Left);
+        QTRY_COMPARE(button->width(), button->height());
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!button->isVisible());
+    }
+
+    void theNewCollectionButtonTakesEveryKey_data()
+    {
+        QTest::addColumn<int>("key");
+        QTest::addColumn<QString>("focus");
+        QTest::newRow("up") << int(Qt::Key_Up) << "featured";
+        QTest::newRow("escape") << int(Qt::Key_Escape) << "featured";
+        QTest::newRow("down") << int(Qt::Key_Down) << "tabs";
+        QTest::newRow("left") << int(Qt::Key_Left) << "tabs";
+        QTest::newRow("right") << int(Qt::Key_Right) << "button";
+    }
+    void theNewCollectionButtonTakesEveryKey()
+    {
+        QFETCH(const int, key);
+        QFETCH(const QString, focus);
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *button = value(a.page(), "newBtn").value<QQuickItem *>();
+        const auto *tabs = value(a.find("CategoryBar"), "tabsItem").value<QQuickItem *>();
+        const auto *featured = qobject_cast<QQuickItem *>(a.find("ImmersiveRow"));
+        a.press(Qt::Key_Down);
+        QTRY_VERIFY(tabs->hasActiveFocus());
+        a.press(Qt::Key_Right, 9);
+        QTRY_VERIFY(button->hasActiveFocus());
+        a.press(Qt::Key(key));
+        QTRY_VERIFY(a.page()->property("browsing").toBool() == (focus != QLatin1String("featured")));
+        QTRY_VERIFY((focus == QLatin1String("featured")   ? featured
+                         : focus == QLatin1String("tabs") ? tabs
+                                                          : button)
+                        ->hasActiveFocus());
+    }
+
+    void theNewCollectionButtonIsOffWhileItFades()
+    {
+        addMedia();
+        App a(*m_data);
+        a.window->resize(1280, 800);
+        QTRY_VERIFY(a.at("Home"));
+        const auto *button = value(a.page(), "newBtn").value<QQuickItem *>();
+        const auto *featured = qobject_cast<QQuickItem *>(a.find("ImmersiveRow"));
+        a.press(Qt::Key_Down);
+        QTRY_COMPARE(button->parentItem()->opacity(), 1);
+        a.press(Qt::Key_Escape);
+        QVERIFY(button->isVisible());
+        QTest::mouseClick(a.window, Qt::LeftButton, {},
+                          button->mapToScene(QPointF(button->width() / 2, button->height() / 2)).toPoint());
+        QTRY_VERIFY(!button->isVisible());
+        QVERIFY(featured->hasActiveFocus());
     }
 
     void detailsButtonsDoWhatTheySay()
@@ -479,6 +1204,71 @@ private slots:
         QTRY_VERIFY(a.at("Details"));
         QCOMPARE(a.page()->property("itemId").toInt(), card(a.library, "Alien").value("id").toInt());
         QCOMPARE(a.settings.recentSearches(), QStringList{"ali"});
+    }
+
+    void aSettingIsTypedOrSentByPhone()
+    {
+        addMedia();
+        const auto back = qScopeGuard([]() { qunsetenv("VAATA_TMDB_BASE"); });
+        const FakeTmdb tmdb;
+        qputenv("VAATA_TMDB_BASE", tmdb.base());
+        App a(*m_data);
+        a.call("openSettings");
+        QTRY_VERIFY(a.at("Settings"));
+        QObject *page = a.page(), *dialog = a.find("TextDialog", page), *board = value(dialog, "board").value<QObject *>();
+        const auto *list = qobject_cast<QQuickItem *>(a.find("FormList", page));
+        const auto shown = [dialog]() { return dialog->property("shown").toBool(); };
+        const auto choose = [&](const QString &label) {
+            const QVariantList sections = value(page, "sections").toList();
+            for (int i = 0; i < sections.size(); ++i) {
+                QMetaObject::invokeMethod(page, "goSection", Q_ARG(QVariant, i));
+                const QVariantList rows = value(page, "current").toMap().value("rows").toList();
+                for (int row = 0; row < rows.size(); ++row) {
+                    if (rows[row].toMap().value("label").toString() != label)
+                        continue;
+                    a.press(Qt::Key_Right);
+                    QTRY_VERIFY(list->hasActiveFocus());
+                    a.press(Qt::Key_Down, row - list->property("currentIndex").toInt());
+                    QTRY_COMPARE(list->property("currentIndex").toInt(), row);
+                    a.press(Qt::Key_Return);
+                    return;
+                }
+            }
+        };
+        choose(QStringLiteral("Audio languages"));
+        QTRY_VERIFY(shown());
+        QCOMPARE(board->property("text").toString(), a.settings.audioLanguages());
+        QVERIFY(board->setProperty("text", QStringLiteral("de, en")));
+        a.press(Qt::Key_Escape);
+        QTRY_VERIFY(!shown() && list->hasActiveFocus());
+        QCOMPARE(a.settings.audioLanguages(), QStringLiteral("en,eng"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(shown());
+        QVERIFY(board->setProperty("text", QStringLiteral("de, en")));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "finish", Q_ARG(QVariant, true)));
+        QCOMPARE(a.settings.audioLanguages(), QStringLiteral("de,en"));
+        QTRY_VERIFY(list->hasActiveFocus());
+
+        a.press(Qt::Key_Escape);
+        choose(QStringLiteral("TMDB API key"));
+        QTRY_VERIFY(shown());
+        const auto usePhone = [&]() {
+            dialog->setProperty("mode", QStringLiteral("phone"));
+            QVERIFY(a.phone.startOn(QHostAddress::LocalHost));
+        };
+        usePhone();
+        a.press(Qt::Key_Escape);
+        QCOMPARE(dialog->property("mode").toString(), QStringLiteral("type"));
+        QTRY_VERIFY(qobject_cast<QQuickItem *>(board)->hasActiveFocus());
+        QVERIFY(shown());
+        usePhone();
+        emit a.phone.received(QStringLiteral("0123456789abcdef0123456789abcdef"), {});
+        QCOMPARE(dialog->property("mode").toString(), QStringLiteral("got"));
+        QCOMPARE(a.settings.tmdbKey(), QStringLiteral("0123456789abcdef0123456789abcdef"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Done"));
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(!shown() && list->hasActiveFocus());
+        QCOMPARE(a.settings.tmdbKey(), QStringLiteral("0123456789abcdef0123456789abcdef"));
     }
 
     void everySettingCanBeReached()
@@ -682,6 +1472,89 @@ private slots:
         a.press(Qt::Key_Return);
         QTRY_VERIFY(dialog->property("shown").toBool());
         QCOMPARE(a.updates.installs, 0);
+    }
+
+    void deletingShowsHowFar()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        const int dark = card(a.library, "Dark").value("id").toInt();
+        a.call("openDetails", {"show", dark});
+        QTRY_VERIFY(a.at("Details"));
+        QObject *actions = a.find("TitleActions"), *dialog = a.find("ConfirmDialog");
+        QVERIFY(QMetaObject::invokeMethod(actions, "deleteMenu", QVariant("show"), QVariant(dark), QVariant("Dark")));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Cancel"));
+        QVERIFY(a.pressUntil(Qt::Key_Left, "Hold to delete"));
+
+        QSignalSpy started(a.find("DialogActions", dialog), SIGNAL(picked(QVariant)));
+        QSignalSpy gone(&a.library, &Library::titleDeleted);
+        QTest::keyPress(a.window, Qt::Key_Return);
+        QTRY_COMPARE(started.size(), 1);
+        QTRY_COMPARE(gone.size(), 1);
+        QTRY_VERIFY(!dialog->property("shown").toBool());
+        QTest::keyRelease(a.window, Qt::Key_Return);
+        QVERIFY(gone.first().at(2).toBool());
+        QTRY_VERIFY(a.at("Home"));
+        QVERIFY(!QFileInfo::exists(m_media->filePath("Dark")));
+
+        const int heat = card(a.library, "Heat").value("id").toInt();
+        a.call("openDetails", {"movie", heat});
+        QTRY_VERIFY(a.at("Details"));
+        actions->setProperty("deleting", QVariantMap{{"type", "movie"}, {"id", heat}, {"name", "Heat"}});
+        actions->setProperty("filesTotal", 48);
+        emit a.library.deleteProgress("movie", heat, 12, 48);
+        QVERIFY(QMetaObject::invokeMethod(actions, "showProgress"));
+        QTRY_COMPARE(a.focusText(), QStringLiteral("Hide"));
+        QCOMPARE(dialog->property("title").toString(), QStringLiteral("Deleting “Heat”"));
+        const QQuickItem *label = nullptr;
+        for (const QQuickItem *i : dialog->findChildren<QQuickItem *>())
+            if (i->property("text").toString() == "12 of 48 files")
+                label = i;
+        QVERIFY(label && label->isVisible());
+        a.press(Qt::Key_Return);
+        QTRY_VERIFY(!dialog->property("shown").toBool());
+        QTRY_VERIFY(a.at("Home"));
+    }
+
+    void longMessageFits()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        auto *toast = qobject_cast<QQuickItem *>(a.find("Toast"));
+        a.call("toast", {"Deleted"});
+        const qreal low = toast->height();
+        a.call("toast", {QStringLiteral("A long title ").repeated(20) + QStringLiteral("word").repeated(60)});
+        QVERIFY2(toast->x() >= 0 && toast->width() <= a.window->width(), qPrintable(QString::number(toast->width())));
+        QVERIFY(toast->height() > low);
+    }
+
+    void messageCutsOnlyTheTitle()
+    {
+        addMedia();
+        App a(*m_data);
+        QTRY_VERIFY(a.at("Home"));
+        auto *toast = qobject_cast<QQuickItem *>(a.find("Toast"));
+        const auto shown = [&](const QString &message) {
+            a.call("toast", {message});
+            for (const QQuickItem *child : toast->childItems())
+                if (child->property("text").isValid())
+                    return child->property("text").toString();
+            return QString();
+        };
+        QCOMPARE(shown("“Heat” deleted"), "“Heat” deleted");
+        const qreal low = toast->height();
+        const QString cut = shown("Couldn't delete “A “quoted” " + QStringLiteral("long title ").repeated(30) + "”. Try again.");
+        QVERIFY2(cut.startsWith("Couldn't delete “A “quoted” long title ") && cut.endsWith("…”. Try again."), qPrintable(cut));
+        QVERIFY2(!shown("“" + QStringLiteral("a ").repeated(400) + "” deleted").contains(" …"), "space before the ellipsis");
+        QCOMPARE(toast->height(), low);
+        QVERIFY2(toast->width() > a.window->width() * 0.4, qPrintable(QString::number(toast->width())));
+        const auto *menu = a.page()->property("menuBtn").value<QQuickItem *>();
+        QVERIFY(menu->mapToScene({a.page()->property("menuRoom").toReal(), 0}).x() < toast->x());
+        const QString full = "“A long title” " + QStringLiteral("and a long rest ").repeated(20);
+        QCOMPARE(shown(full), full);
+        QVERIFY(toast->height() > low);
     }
 
     void missingVideoSaysSo()

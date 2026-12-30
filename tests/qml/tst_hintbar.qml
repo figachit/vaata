@@ -33,6 +33,18 @@ TestCase {
 
     function test_hiddenUntilNeeded() { verify(!bar.shown) }
 
+    function test_aDialogHidesTheHintsBehindIt() {
+        app.hintsShown = true
+        verify(bar.shown)
+        Theme.modalsOpen += 1
+        verify(!bar.shown)
+        bar.inDialog = true
+        verify(bar.shown)
+        bar.inDialog = false
+        Theme.modalsOpen -= 1
+        verify(bar.shown)
+    }
+
     function test_heightIsTheSameShownOrHidden() {
         const cases = [[1, 1], [0.6, 1], [1.5, 1], [1, 1.3], [1, 1.6], [0.7, 1.6], [2, 1.3]]
         for (const c of cases) {

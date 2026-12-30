@@ -10,14 +10,21 @@ FocusScope {
     property real volume: 100
     property bool muted: false
     property real seekPreview: -1
-    // mpv reports the old position while it seeks: keep the target until it is near, or 800 ms.
+    readonly property alias pictureShown: barZone.pictureShown
+    function keepPicture() {
+        if (holdTimer.running) holdTimer.restart()
+        barZone.picture.keep()
+    }
+    function dropPicture() { barZone.picture.drop() }
+    // mpv reports the old position while it seeks: keep the target until it is near, or for a second. The
+    // picture stays with it, so this is the longer one.
     property real seekHeld: -1
     function endPreview(committed) {
         seekHeld = committed ? seekPreview : -1
         seekPreview = -1
         if (seekHeld >= 0) holdTimer.restart()
     }
-    Timer { id: holdTimer; interval: 800; onTriggered: osd.seekHeld = -1 }
+    Timer { id: holdTimer; interval: 1000; onTriggered: osd.seekHeld = -1 }
     Connections {
         target: osd.mpv
         function onPositionChanged() {
@@ -53,9 +60,9 @@ FocusScope {
     readonly property bool volumePopupShown: volumePop.shown
     property bool fill: false
     signal action(string key)
-    signal chapterSeek(real time)
+    signal seekTo(real time)
     signal seekKey(int dir, bool autoRepeat, int step)
-    signal seekRelease()
+    signal seekRelease(int dir)
     signal toggleRemaining()
     signal volumeStep(int dir)
     signal volumeSet(real level)
@@ -148,7 +155,7 @@ FocusScope {
             else if (posItem.activeFocus && canGoto) osd.action("goto")
             else if (durItem.activeFocus) osd.toggleRemaining()
             else if (zone === "chapters" && osd.mpv.chapters[chapterList.currentIndex])
-                osd.chapterSeek(osd.mpv.chapters[chapterList.currentIndex].time)
+                osd.seekTo(osd.mpv.chapters[chapterList.currentIndex].time)
             break
         default:
             return
@@ -157,7 +164,7 @@ FocusScope {
     }
     Keys.onReleased: (e) => {
         if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
-            osd.seekRelease()
+            osd.seekRelease(e.key === Qt.Key_Left ? -1 : 1)
             e.accepted = true
         }
     }
@@ -379,7 +386,7 @@ FocusScope {
                         icon.name: "back30"; tip: qsTr("Back 30 s"); holdKeys: true
                         onActivated: osd.action("back30")
                         onKeyHeld: (rep) => { osd.activity(); osd.seekKey(-1, rep, 30) }
-                        onKeyReleased: osd.seekRelease()
+                        onKeyReleased: osd.seekRelease(-1)
                     }
                 }
                 Slot {
@@ -393,7 +400,7 @@ FocusScope {
                         icon.name: "fwd30"; tip: qsTr("Forward 30 s"); holdKeys: true
                         onActivated: osd.action("fwd30")
                         onKeyHeld: (rep) => { osd.activity(); osd.seekKey(1, rep, 30) }
-                        onKeyReleased: osd.seekRelease()
+                        onKeyReleased: osd.seekRelease(1)
                     }
                 }
                 Slot { visible: osd.hasChapters; Button { id: chapterNextBtn; anchors.centerIn: parent; visible: osd.hasChapters; icon.name: "chapterNext"; tip: qsTr("Next chapter"); onActivated: osd.action("chapterNext") } }

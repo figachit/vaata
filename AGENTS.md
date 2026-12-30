@@ -23,6 +23,8 @@ Responsive first, then smooth, then light (`DESIGN.md`, Priorities).
 - A press answers at once. Slow work gets an optimistic result, else a loading indicator. Never a half-ready screen.
 - Nothing slow on the UI thread: files, big queries, decoding and parsing go to a worker (`QtConcurrent`, as in
   `src/core`) and come back by a signal. A worker never touches a QML item or a `QObject` of the UI thread.
+- Saving is slow too: `QSettings` and `QSaveFile` wait for the disk, up to 170 ms. A setting goes through `AppSettings`,
+  which keeps it in memory and saves it in the background. Any other file is saved on a worker.
 - Proposing a feature or a dependency: say what it costs to run, build and maintain, and what it gives.
 - After a change on a screen or a hot path, run `scripts/bench.py`. To find a hitch: the `profile` preset and the
   `qt-qml-profiler` skill.

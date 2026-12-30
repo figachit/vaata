@@ -116,14 +116,28 @@ private slots:
         QCOMPARE(contentOf(dir.filePath("Movie.en.3.srt")), QByteArray("third"));
     }
 
-    void onlyTheServiceGetsTheKey()
+    void busyUntilTheFileIsThere()
     {
         FakeService service;
         QTemporaryDir dir;
         AppSettings settings;
-        settings.setOsApiKey("my-key");
+        OpenSubtitlesClient client(&settings);
+        bool there = false;
+        connect(&client, &OpenSubtitlesClient::busyChanged, this, [&]() {
+            if (!client.busy())
+                there = QFile::exists(dir.filePath("Movie.en.srt"));
+        });
+        client.download(1, dir.filePath("Movie.mkv"), "en");
+        QTRY_VERIFY(!client.busy());
+        QVERIFY(there);
+    }
+
+    void onlyTheServiceGetsTheKey()
+    {
+        FakeService service;
+        QTemporaryDir dir;
+        account("my-key", {}, {});
         const QString saved = download(dir);
-        settings.setOsApiKey({});
         QCOMPARE(saved, QStringLiteral("Movie.en.srt"));
         QCOMPARE(service.requests.size(), 2);
         QVERIFY(service.requests.at(0).toLower().contains("api-key: my-key"));

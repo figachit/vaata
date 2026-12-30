@@ -3,7 +3,9 @@
 #include <QCryptographicHash>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
+#include <QDeadlineTimer>
 #include <QDir>
+#include <QThread>
 
 namespace {
 constexpr QLatin1StringView kPath("/Vaata");
@@ -31,9 +33,16 @@ bool SingleInstance::claim(const QString &token, int timeoutMs)
         qWarning() << "Cannot tell whether the app is open already:" << m_bus.lastError().message();
         return true;
     }
+    const QDeadlineTimer deadline(timeoutMs);
     QDBusMessage call = QDBusMessage::createMethodCall(m_name, kPath, kInterface, QStringLiteral("activate"));
     call.setArguments({token});
     if (m_bus.call(call, QDBus::Block, timeoutMs).type() == QDBusMessage::ReplyMessage)
         return false;
-    return m_bus.registerService(m_name);
+    // One that is closing no longer answers, but keeps the name a moment longer.
+    while (!m_bus.registerService(m_name)) {
+        if (deadline.hasExpired())
+            return false;
+        QThread::msleep(20);
+    }
+    return true;
 }

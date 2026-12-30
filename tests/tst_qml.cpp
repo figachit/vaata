@@ -48,14 +48,22 @@ class AppStub : public QObject {
     Q_PROPERTY(bool volumeButton MEMBER m_volumeButton NOTIFY changed)
     Q_PROPERTY(QObject *playbackOwner MEMBER m_playbackOwner NOTIFY changed)
     Q_PROPERTY(QJSValue confirmChoices READ confirmChoices NOTIFY changed)
+    Q_PROPERTY(QJSValue confirmOptions READ confirmOptions NOTIFY changed)
+    Q_PROPERTY(QString confirmClosed MEMBER m_confirmClosed NOTIFY changed)
 public:
     using QObject::QObject;
     Q_INVOKABLE bool hoverAt(QObject *) const { return m_hoverAll; }
     QJSValue confirmChoices() const { return m_confirmChoices; }
+    QJSValue confirmOptions() const { return m_confirmOptions; }
+    Q_INVOKABLE void confirmDone(const QString &title)
+    {
+        m_confirmClosed = title;
+        emit changed();
+    }
     Q_INVOKABLE void keyMissed(const QVariant &) { ++m_missed; }
     Q_INVOKABLE int missed() const { return m_missed; }
     Q_INVOKABLE void resetMissed() { m_missed = 0; }
-    Q_INVOKABLE void toast(const QString &text)
+    Q_INVOKABLE void toast(const QString &text, int = 0)
     {
         m_lastToast = text;
         emit changed();
@@ -89,11 +97,12 @@ public:
     }
     Q_INVOKABLE void leaveTitlePage() { back(); }
     Q_INVOKABLE void confirm(const QString &title, const QString &message, const QJSValue &choices, const QJSValue & = {},
-                             const QJSValue & = {})
+                             const QJSValue &options = {})
     {
         m_confirmTitle = title;
         m_confirmMessage = message;
         m_confirmChoices = choices;
+        m_confirmOptions = options;
         emit changed();
     }
 signals:
@@ -122,7 +131,8 @@ private:
     int m_missed = 0;
     QString m_confirmTitle;
     QString m_confirmMessage;
-    QJSValue m_confirmChoices;
+    QJSValue m_confirmChoices, m_confirmOptions;
+    QString m_confirmClosed;
 };
 
 class LibraryStub : public QObject {
@@ -210,11 +220,12 @@ public:
     {
         record(QStringLiteral("setHidden %1 %2 %3").arg(type).arg(id).arg(hidden ? "true" : "false"));
     }
-    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool files, const QStringList &confirmed = {})
+    Q_INVOKABLE void removeTitle(const QString &type, int id) { record(key("removeTitle", type, id)); }
+    Q_INVOKABLE void deleteTitle(const QString &type, int id, const QStringList &confirmed)
     {
-        record(QStringLiteral("removeTitle %1 %2 %3 %4").arg(type).arg(id).arg(files ? "true" : "false", confirmed.join(',')));
-        return true;
+        record(key("deleteTitle", type, id) + ' ' + confirmed.join(','));
     }
+    Q_INVOKABLE void hideWhileDeleting(const QString &type, int id) { record(key("hideWhileDeleting", type, id)); }
     Q_INVOKABLE void setWatched(const QString &type, int id, bool watched)
     {
         record(QStringLiteral("setWatched %1 %2 %3").arg(type).arg(id).arg(watched ? "true" : "false"));
@@ -228,6 +239,8 @@ public:
     Q_INVOKABLE void refreshTitle(const QString &type, int id) { record(QStringLiteral("refreshTitle %1 %2").arg(type).arg(id)); }
 signals:
     void changed();
+    void deleteProgress(const QString &type, int id, int done, int total);
+    void titleDeleted(const QString &type, int id, bool ok);
     void fileInfoReady(int itemId, const QVariantMap &info);
     void artworkOptionsReady(const QVariantMap &options);
     void artworkImported(const QString &kind, const QString &error);
@@ -354,6 +367,31 @@ private:
     bool m_active = false;
 };
 
+class TrailersStub : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void resolve(const QString &) { }
+    Q_INVOKABLE void cancel() { }
+signals:
+    void resolved(const QString &key, const QString &video, const QString &audio, const QString &userAgent, const QString &error);
+    void detailsResolved(const QString &key, const QVariantList &captions, const QVariantList &sizes, int height);
+};
+
+class MediaControlsStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QVariantMap now MEMBER m_now)
+    Q_PROPERTY(double position MEMBER m_position)
+public:
+    using QObject::QObject;
+signals:
+    void asked(const QString &action, double value);
+
+private:
+    QVariantMap m_now;
+    double m_position = 0;
+};
+
 class SubtitleServiceStub : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool configured MEMBER m_configured NOTIFY changed)
@@ -385,7 +423,6 @@ class SettingsStub : public AppSettings {
     Q_OBJECT
 public:
     SettingsStub() { reset(); }
-    Q_INVOKABLE void forgetGridOptions() { QSettings().remove(QStringLiteral("grid")); }
     Q_INVOKABLE void reset()
     {
         QSettings().clear();
@@ -489,6 +526,45 @@ public:
     QQuickImageResponse *requestImageResponse(const QString &, const QSize &size) override { return new SlowResponse(size); }
 };
 
+class SeekFramesStub : public QObject {
+    Q_OBJECT
+    Q_PROPERTY(QString source MEMBER m_source NOTIFY changed)
+    Q_PROPERTY(QStringList wants MEMBER m_wants NOTIFY changed)
+public:
+    using QObject::QObject;
+    Q_INVOKABLE void want(const QString &path, double seconds, int)
+    {
+        m_wants << QStringLiteral("%1 %2").arg(path).arg(qRound(seconds));
+        emit changed();
+    }
+    Q_INVOKABLE void clear()
+    {
+        m_source.clear();
+        emit changed();
+    }
+    Q_INVOKABLE void close() { clear(); }
+signals:
+    void changed();
+
+private:
+    QString m_source;
+    QStringList m_wants;
+};
+class SeekProvider : public QQuickImageProvider {
+public:
+    SeekProvider()
+        : QQuickImageProvider(Image)
+    {
+    }
+    QImage requestImage(const QString &, QSize *size, const QSize &) override
+    {
+        QImage img(160, 90, QImage::Format_RGB888);
+        img.fill(QColor(40, 120, 200));
+        *size = img.size();
+        return img;
+    }
+};
+
 class AuditStub : public QObject {
     Q_OBJECT
 public:
@@ -512,6 +588,8 @@ public slots:
     {
         engine->addImportPath(QStringLiteral(VAATA_QMLTEST_DIR));
         engine->addImageProvider(QStringLiteral("slow"), new SlowProvider);
+        engine->addImageProvider(QStringLiteral("seek"), new SeekProvider);
+        engine->rootContext()->setContextProperty(QStringLiteral("seekFrames"), new SeekFramesStub(engine));
         // Without the app's font every golden would fail with no hint why.
         for (const char *f : {"Regular", "Medium", "SemiBold", "Bold"}) {
             const QString path = QStringLiteral(VAATA_FONTS_DIR "/Inter-%1.ttf").arg(QLatin1String(f));
@@ -529,6 +607,8 @@ public slots:
         engine->rootContext()->setContextProperty(QStringLiteral("gamepad"), new GamepadStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("cec"), new CecStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("inhibitor"), new InhibitorStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("mediaControls"), new MediaControlsStub(engine));
+        engine->rootContext()->setContextProperty(QStringLiteral("trailers"), new TrailersStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("opensubs"), new SubtitleServiceStub(engine));
         engine->rootContext()->setContextProperty(QStringLiteral("keySender"), new KeySenderStub(engine));
     }

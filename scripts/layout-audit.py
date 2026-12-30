@@ -15,7 +15,8 @@ import testapp
 # (name, distance, text size, window)
 SETUPS = [("deck-default", "close", "default", (1280, 800)), ("deck-largest", "close", "largest", (1280, 800)),
           ("deck-smaller", "close", "smaller", (1280, 800)), ("tv-default", "couch", "default", (1920, 1080)),
-          ("tv-largest", "couch", "largest", (1920, 1080))]
+          ("tv-largest", "couch", "largest", (1920, 1080)),
+          ("4k-largest", "couch", "largest", (3840, 2160))]
 # The hidden session doesn't have these services.
 NOT_OURS = ("host portal", "Screen saver inhibit failed")
 SECTIONS = 9
@@ -35,11 +36,15 @@ def walk(shots):
     look("grid")
     go("F10")
     look("title-menu")
-    go("Escape", "F1")
-    look("sort-and-filter")
-    go("Escape", "Right", "Return")
-    look("show")
-    go("Escape", "Left", "Return")
+    go("Escape", "F2")
+    look("sort")
+    go("Escape", "PageDown", "F2")
+    look("edit-tab")
+    go("Up", "Return")
+    look("tab-name")
+    go("Escape", "Escape", "Up", "Right", "Right", "Return")
+    look("add-tab")
+    go("Escape", "PageUp", "PageUp", "Down", "Down", "Return")
     look("title")
     go("Return")
     steps.append("wait 2500")
@@ -55,7 +60,15 @@ def walk(shots):
     look("search")
     steps.append("real a")
     look("search-results")
-    go("Escape", "Escape", "F3")
+    go("Escape", "Escape")
+    steps.append("wait 800")
+    go("F3")
+    look("menu")
+    go("Down", "Return")
+    look("series")
+    go("Return")
+    look("show")
+    go("Escape", "F3", "Down", "Down", "Return")
     for i in range(SECTIONS):
         if i:
             go("PageDown")

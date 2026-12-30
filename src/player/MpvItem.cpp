@@ -34,83 +34,80 @@ void onRedraw(void *ctx)
     QMetaObject::invokeMethod(static_cast<MpvItem *>(ctx), "doUpdate", Qt::QueuedConnection);
 }
 
-class MpvRenderer : public QQuickFramebufferObject::Renderer {
-public:
-    explicit MpvRenderer(MpvItem *item)
-        : m_item(item)
-        , m_mpv(item->handle())
-    {
-    }
+} // namespace
 
-    // The renderer owns the core: its context must be freed first, and the item may be gone.
-    ~MpvRenderer() override
-    {
-        if (m_ctx)
-            mpv_render_context_free(m_ctx);
-        mpv_terminate_destroy(m_mpv);
-    }
+MpvCore::MpvCore()
+    : mpv(mpv_create())
+{
+    if (!mpv)
+        qFatal("Could not create mpv context");
+}
 
-    QOpenGLFramebufferObject *createFramebufferObject(const QSize &size) override
-    {
-        if (!m_ctx) {
-            mpv_opengl_init_params glInit{getProcAddress, nullptr};
-            mpv_render_param params[4] = {
-                {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
-                {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &glInit},
-                {MPV_RENDER_PARAM_INVALID, nullptr},
-                {MPV_RENDER_PARAM_INVALID, nullptr},
-            };
-#if defined(QT_FEATURE_xcb) && QT_CONFIG(xcb)
-            if (auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>())
-                params[2] = {MPV_RENDER_PARAM_X11_DISPLAY, x11->display()};
-#endif
-#if QT_CONFIG(wayland)
-            if (auto *wl = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>())
-                params[2] = {MPV_RENDER_PARAM_WL_DISPLAY, wl->display()};
-#endif
-            if (mpv_render_context_create(&m_ctx, m_mpv, params) < 0) {
-                qWarning("Failed to initialise mpv OpenGL render context");
-                m_ctx = nullptr;
-            }
-            m_item->setRenderContext(m_ctx);
-            if (m_ctx)
-                mpv_render_context_set_update_callback(m_ctx, onRedraw, m_item);
-        }
-        return QQuickFramebufferObject::Renderer::createFramebufferObject(size);
-    }
+MpvCore::~MpvCore()
+{
+    mpv_terminate_destroy(mpv);
+}
 
-    void render() override
-    {
-        if (!m_ctx)
-            return;
-        QOpenGLFramebufferObject *fbo = framebufferObject();
-        mpv_opengl_fbo mpfbo{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
-        int flipY = 0;
-        mpv_render_param params[] = {
-            {MPV_RENDER_PARAM_OPENGL_FBO, &mpfbo},
-            {MPV_RENDER_PARAM_FLIP_Y, &flipY},
+MpvRenderer::MpvRenderer(MpvItem *item)
+    : m_item(item)
+    , m_core(item->core())
+{
+}
+
+MpvRenderer::~MpvRenderer()
+{
+    if (m_core->gl)
+        mpv_render_context_free(std::exchange(m_core->gl, nullptr));
+}
+
+QOpenGLFramebufferObject *MpvRenderer::createFramebufferObject(const QSize &size)
+{
+    if (!m_core->gl) {
+        mpv_opengl_init_params glInit{getProcAddress, nullptr};
+        mpv_render_param params[4] = {
+            {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_OPENGL)},
+            {MPV_RENDER_PARAM_OPENGL_INIT_PARAMS, &glInit},
+            {MPV_RENDER_PARAM_INVALID, nullptr},
             {MPV_RENDER_PARAM_INVALID, nullptr},
         };
-        mpv_render_context_render(m_ctx, params);
-        QQuickOpenGLUtils::resetOpenGLState();
+#if defined(QT_FEATURE_xcb) && QT_CONFIG(xcb)
+        if (auto *x11 = qGuiApp->nativeInterface<QNativeInterface::QX11Application>())
+            params[2] = {MPV_RENDER_PARAM_X11_DISPLAY, x11->display()};
+#endif
+#if QT_CONFIG(wayland)
+        if (auto *wl = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>())
+            params[2] = {MPV_RENDER_PARAM_WL_DISPLAY, wl->display()};
+#endif
+        if (mpv_render_context_create(&m_core->gl, m_core->mpv, params) < 0) {
+            qWarning("Failed to initialise mpv OpenGL render context");
+            m_core->gl = nullptr;
+        }
+        m_item->renderContextMade(m_core->gl != nullptr);
+        if (m_core->gl)
+            mpv_render_context_set_update_callback(m_core->gl, onRedraw, m_item);
     }
+    return QQuickFramebufferObject::Renderer::createFramebufferObject(size);
+}
 
-private:
-    MpvItem *m_item;
-    mpv_handle *m_mpv;
-    mpv_render_context *m_ctx = nullptr;
-};
-
-} // namespace
+void MpvRenderer::render()
+{
+    if (!m_core->gl)
+        return;
+    QOpenGLFramebufferObject *fbo = framebufferObject();
+    mpv_opengl_fbo mpfbo{static_cast<int>(fbo->handle()), fbo->width(), fbo->height(), 0};
+    int flipY = 0;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &mpfbo},
+        {MPV_RENDER_PARAM_FLIP_Y, &flipY},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    mpv_render_context_render(m_core->gl, params);
+    QQuickOpenGLUtils::resetOpenGLState();
+}
 
 MpvItem::MpvItem(QQuickItem *parent)
     : QQuickFramebufferObject(parent)
 {
-
-    m_mpv = mpv_create();
-    if (!m_mpv)
-        qFatal("Could not create mpv context");
-
     auto opt = [this](const char *k, const char *v) { mpv_set_option_string(m_mpv, k, v); };
     opt("vo", "libmpv");
     opt("hwdec", "auto-safe");
@@ -165,19 +162,14 @@ MpvItem::MpvItem(QQuickItem *parent)
 MpvItem::~MpvItem()
 {
     mpv_set_wakeup_callback(m_mpv, nullptr, nullptr);
-    if (m_gl)
-        mpv_render_context_set_update_callback(m_gl, nullptr, nullptr);
-    // Else the renderer owns it (see ~MpvRenderer).
-    if (!m_rendererCreated)
-        mpv_terminate_destroy(m_mpv);
-    m_mpv = nullptr;
+    if (m_core->gl)
+        mpv_render_context_set_update_callback(m_core->gl, nullptr, nullptr);
 }
 
 QQuickFramebufferObject::Renderer *MpvItem::createRenderer() const
 {
     window()->setPersistentGraphics(true);
     window()->setPersistentSceneGraph(true);
-    m_rendererCreated = true;
     return new MpvRenderer(const_cast<MpvItem *>(this));
 }
 
@@ -193,7 +185,7 @@ void MpvItem::onWakeup(void *ctx)
 
 void MpvItem::onMpvEvents()
 {
-    while (m_mpv) {
+    while (true) {
         mpv_event *ev = mpv_wait_event(m_mpv, 0);
         if (ev->event_id == MPV_EVENT_NONE)
             break;
@@ -324,10 +316,9 @@ void MpvItem::setPaused(bool p)
     setProp("pause", p);
 }
 
-void MpvItem::setRenderContext(mpv_render_context *ctx)
+void MpvItem::renderContextMade(bool ok)
 {
-    m_gl = ctx;
-    QMetaObject::invokeMethod(this, ctx ? "onRenderReady" : "onRenderFailed", Qt::QueuedConnection);
+    QMetaObject::invokeMethod(this, ok ? "onRenderReady" : "onRenderFailed", Qt::QueuedConnection);
 }
 
 // Without a render context nothing can play: an error, not a black screen forever.

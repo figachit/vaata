@@ -33,7 +33,15 @@ FocusScope {
         return true
     }
     function usable(it) { return it.visible && it.enabled && it.opacity > 0 && it.width > 0 && it.height > 0 && onScreen(it) }
+    // Columns and rows place their items with the next frame, and a key may come sooner. Inner ones first: they set the size.
+    function settle(p) {
+        const kids = p.children
+        for (let i = 0; i < kids.length; ++i)
+            if (kids[i].visible && (kids[i].isFocusGroup === true || !isNode(kids[i]))) settle(kids[i])
+        if (p.positioningComplete !== undefined) p.forceLayout()
+    }
     function nodes() {
+        settle(group)
         const out = []
         function walk(p) {
             const kids = p.children

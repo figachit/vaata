@@ -10,6 +10,23 @@ GridView {
     property bool showNew: false
     property bool showFavorite: true
     property bool shineActive: false
+    // Covers from here on wait with their picture, -1 for none.
+    property int artTo: -1
+    // Qt loads the newest request first, so the next row asks when the last one is there, or when nothing comes.
+    FrameAnimation {
+        property int waited: 0
+        property int pending: 0
+        running: grid.artTo >= 0
+        onTriggered: {
+            grid.forceLayout()   // makes the whole row, or its first cover alone counts
+            waited = ArtKeeper.pending === pending ? waited + 1 : 0
+            pending = ArtKeeper.pending
+            if (pending > 0 && waited < 12) return
+            waited = 0
+            const filled = grid.artTo / grid.columns * grid.cellHeight > grid.height + grid.cacheBuffer
+            grid.artTo = filled ? -1 : grid.artTo + grid.columns
+        }
+    }
     readonly property CoverGridLayout layout: CoverGridLayout { span: grid.span }
     readonly property int columns: layout.columns
     // The model may hold more: Home keeps the last tab's covers behind an empty one.
@@ -82,6 +99,7 @@ GridView {
             showNew: grid.showNew
             showFavorite: grid.showFavorite
             newWord: false
+            artHeld: grid.artTo >= 0 && cell.index >= grid.artTo
             shineActive: grid.shineActive
             shineDelay: Math.min(cell.index, 12) * 50
             opacity: grid.cardOpacity

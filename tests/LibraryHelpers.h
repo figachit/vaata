@@ -46,6 +46,14 @@ inline void scan(Library &lib)
         QVERIFY(spy.wait(10000));
 }
 
+// Waits for the worker. True when all files went.
+inline bool deleteTitle(Library &lib, const QString &type, int id, const QStringList &confirmed)
+{
+    QSignalSpy spy(&lib, &Library::titleDeleted);
+    lib.deleteTitle(type, id, confirmed);
+    return (!spy.isEmpty() || spy.wait(10000)) && spy.first().at(2).toBool();
+}
+
 inline void writeText(const QString &root, const QString &rel, const QByteArray &text)
 {
     const QString path = QDir(root).filePath(rel);

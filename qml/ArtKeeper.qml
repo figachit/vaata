@@ -57,7 +57,7 @@ QtObject {
     function shown(img, w, h) {
         const loading = img.status === Image.Loading
         if (loading !== img.counted) { img.counted = loading; pending += loading ? 1 : -1 }
-        if (img.status === Image.Ready) keep(img.source, w, h, img.fillMode)
+        if (img.status === Image.Ready && img.cache) keep(img.source, w, h, img.fillMode)
     }
     function costed(key, cost) {
         const e = held[key]

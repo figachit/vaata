@@ -51,7 +51,7 @@ public:
     int unmatchedCount();
     int hiddenCount();
 
-    Q_INVOKABLE QVariantList featured(int max);
+    Q_INVOKABLE QVariantList featured(int max, const QString &section = QStringLiteral("all"));
     Q_INVOKABLE QStringList screenSaverBackdrops(int max);
     Q_INVOKABLE QVariantList browse(const QString &what, const QString &sort);
     Q_INVOKABLE QVariantList search(const QString &text, const QString &what = QStringLiteral("all"));
@@ -61,6 +61,10 @@ public:
     Q_INVOKABLE QVariantList browseGrid(const QString &what, const QVariantMap &options);
     Q_INVOKABLE CardList *gridList(const QString &what, const QVariantMap &options);
     Q_INVOKABLE QVariantMap gridCounts(const QVariantMap &optionsByCategory);
+    // {id: how many titles} for tabs as in AppSettings.
+    Q_INVOKABLE QVariantMap tabCounts(const QString &section, const QVariantList &tabs);
+    // Tabs worth adding to these, each {opts, count}.
+    Q_INVOKABLE QVariantList tabIdeas(const QString &section, const QVariantList &tabs);
     Q_INVOKABLE QVariantMap gridFacets(const QString &what);
     Q_INVOKABLE QVariantMap details(const QString &type, int id);
 
@@ -93,8 +97,10 @@ public:
     Q_INVOKABLE void requestCrop(int itemId);
     Q_INVOKABLE void requestSegments(int itemId);
     Q_INVOKABLE void requestFileInfo(int itemId);
-    // confirmed: the paths the user said yes to. If they changed since, nothing is deleted.
-    Q_INVOKABLE bool removeTitle(const QString &type, int id, bool deleteFiles, const QStringList &confirmed = {});
+    Q_INVOKABLE void removeTitle(const QString &type, int id);
+    // confirmed: the paths the user said yes to. If they changed since, nothing is deleted. Ends with titleDeleted.
+    Q_INVOKABLE void deleteTitle(const QString &type, int id, const QStringList &confirmed);
+    Q_INVOKABLE void hideWhileDeleting(const QString &type, int id);
     Q_INVOKABLE void restorePath(const QString &path);
     Q_INVOKABLE void setCategory(const QString &type, int id, const QString &category);
     Q_INVOKABLE QVariantList convertToMovies(int showId, int tmdbId = 0);
@@ -155,6 +161,8 @@ signals:
     void tmdbKeyStatusChanged();
     void playingChanged();
     void frameTaken(int itemId, const QString &url);
+    void deleteProgress(const QString &type, int id, int done, int total);
+    void titleDeleted(const QString &type, int id, bool ok);
     void chapterThumbReady(const QString &videoPath, double seconds, const QString &url);
     void artworkOptionsReady(const QVariantMap &options);
     void artworkImported(const QString &kind, const QString &error);
@@ -289,6 +297,7 @@ private:
     QTimer m_metaStatusTimer;
     bool m_scanning = false;
     bool m_rescanPending = false;
+    bool m_scanStale = false;
     QString m_status;
     int m_revision = 0;
     struct CardCache {
@@ -309,7 +318,8 @@ private:
     const QHash<int, QList<int>> &partGroups();
     QList<QVariantMap> moviesIn(const QString &dir);
     static QList<QPair<int, int>> episodeNumbers(const QList<QVariantMap> &files);
-    void takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add);
+    void takeRows(const QString &sql, int max, const std::function<bool(const QVariantMap &)> &add,
+                  const std::function<bool(int)> &wanted = {});
     QVariantMap filmTile(FeaturedRow &row, int itemId);
     void addResumeTiles(FeaturedRow &row, int max);
     void addRecentTiles(FeaturedRow &row, int max);
@@ -359,6 +369,16 @@ private:
     QStringList moviePaths(const QList<Copy> &copies, bool deleting);
     void keepMarks(const QList<int> &going);
     void forgetItems(const QList<int> &items);
+    QList<int> titleItems(const QString &type, int id);
+    void forgetTitle(const QString &type, int id, const QList<int> &items);
+    void finishDeletion(const QString &type, int id, bool ok);
+    struct Deletion {
+        QString type;
+        int id;
+        QList<int> items;
+        QList<int> hidden;
+    };
+    QList<Deletion> m_deletions;
     int moviesWithout(const QList<int> &items);
     struct FilmProgress {
         bool watched = false, resumable = false;

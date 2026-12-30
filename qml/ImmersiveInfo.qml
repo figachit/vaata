@@ -22,13 +22,7 @@ Item {
         Label {
             role: "body"
             width: parent.width
-            text: {
-                let c = info.page.counts, p = []
-                if (c.movies > 0) p.push(c.movies === 1 ? qsTr("1 movie") : qsTr("%1 movies").arg(c.movies))
-                if (c.shows > 0) p.push(c.shows === 1 ? qsTr("1 series") : qsTr("%1 series").arg(c.shows))
-                if (c.other > 0) p.push(c.other === 1 ? qsTr("1 other video") : qsTr("%1 other videos").arg(c.other))
-                return p.join("   ·   ")
-            }
+            text: Theme.countText(info.page.section, info.page.sectionTotal)
             elide: Text.ElideRight
         }
     }

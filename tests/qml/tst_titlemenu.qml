@@ -69,11 +69,11 @@ TestCase {
         compare(app.confirmTitle, "Remove the 4K HDR version?")
         compare(choices(), ["Remove", "Delete the file…", "Cancel"])
         pick("Remove")
-        compare(library.calls, ["removeTitle version 9 false "])
+        compare(library.calls, ["removeTitle version 9"])
         pick("Delete the file…")
         compare(app.confirmTitle, "Delete the 4K HDR version for good?")
         pick("Hold to delete")
-        compare(library.calls[1], "removeTitle version 9 true /b")
+        compare(library.calls[1], "deleteTitle version 9 /b")
         compare(app.backs, 0)
     }
     function test_deletingFilesNeedsAHold() {
@@ -94,7 +94,7 @@ TestCase {
         pick("4K HDR · 2.0 GB · SanDisk")
         compare(app.confirmTitle, "Delete the 4K HDR version for good?")
         pick("Hold to delete")
-        compare(library.calls, ["removeTitle version 9 true /b"])
+        compare(library.calls, ["deleteTitle version 9 /b"])
         compare(app.backs, 0)
 
         actions.removeMenu("movie", 7, "Heat")
@@ -103,8 +103,51 @@ TestCase {
         compare(app.confirmTitle, "Delete “Heat” for good?")
         verify(app.confirmMessage.indexOf("1 version is on a drive that isn't connected. It stays.") > 0, app.confirmMessage)
         pick("Hold to delete")
-        compare(library.calls[1], "removeTitle movie 7 true /a,/b")
+        compare(library.calls[1], "deleteTitle movie 7 /a,/b")
+        library.titleDeleted("version", 9, true)
+        compare(app.backs, 0)
+        library.titleDeleted("movie", 7, true)
         compare(app.backs, 1)
+    }
+    function startDelete() {
+        setLibrary([hd])
+        app.confirmClosed = ""
+        actions.deleteMenu("movie", 7, "Heat")
+        pick("Hold to delete")
+        verify(app.confirmOptions.stays)
+    }
+    function test_quickDeleteShowsNoProgress() {
+        startDelete()
+        library.titleDeleted("movie", 7, true)
+        compare([app.confirmClosed, app.lastToast, app.backs], ["Delete “Heat” for good?", "“Heat” deleted", 1])
+        wait(450)
+        compare(app.confirmTitle, "Delete “Heat” for good?")
+    }
+    function test_slowDeleteShowsHowFar() {
+        startDelete()
+        tryCompare(app, "confirmTitle", "Deleting “Heat”")
+        compare(choices(), ["Hide"])
+        library.deleteProgress("movie", 8, 5, 9)
+        library.deleteProgress("movie", 7, 1, 2)
+        compare(app.confirmOptions.progress(), { value: 0.5, text: "1 of 2 files" })
+        library.deleteProgress("movie", 7, 1, 1)
+        compare(app.confirmOptions.progress(), { value: -1, text: "1 file" })
+        library.titleDeleted("movie", 7, true)
+        compare([app.confirmClosed, app.lastToast, app.backs], ["Deleting “Heat”", "“Heat” deleted", 1])
+    }
+    function test_hiddenDeleteLeavesThePageAtOnce() {
+        startDelete()
+        tryCompare(app, "confirmTitle", "Deleting “Heat”")
+        pick("Hide")
+        compare([library.calls[1], app.backs], ["hideWhileDeleting movie 7", 1])
+        library.titleDeleted("movie", 7, true)
+        compare([app.confirmClosed, app.lastToast, app.backs], ["", "“Heat” deleted", 1])
+    }
+    function test_failedDeleteStays() {
+        startDelete()
+        library.titleDeleted("movie", 7, false)
+        compare([app.confirmClosed, app.backs], ["Delete “Heat” for good?", 0])
+        verify(app.lastToast.startsWith("Couldn't delete all files of “Heat”"), app.lastToast)
     }
     function test_hiddenVersionSaysSoInTheList() {
         setLibrary([uhd, Object.assign({ hidden: true }, hd)])

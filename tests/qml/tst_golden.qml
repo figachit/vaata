@@ -44,6 +44,7 @@ TestCase {
     Component { id: switchComp; Switch { accessibleName: "Subtitles" } }
     Component { id: stepperComp; Stepper { property string segLook; value: "10 s"; accessibleName: "Skip"; previous.previewState: segLook } }
     Component { id: rowComp; ListRow { width: 420; height: 64; Label { x: 24; anchors.verticalCenter: parent.verticalCenter; text: "Language" } } }
+    Component { id: menuComp; MenuRow { width: 260; text: "Movies"; icon.name: "film"; count: "75" } }
     Component { id: checkComp; Checkbox { label: "Movies"; detail: "/mnt/data" } }
     Component { id: fieldComp; EntryField { id: f; property string typed; width: 420; placeholder: "Search movies and shows"
             board: OnScreenKeyboard { visible: false; text: f.typed } } }
@@ -56,6 +57,7 @@ TestCase {
         match(stepperComp, [{}, { segLook: "hover" }, { segLook: "pressed" }, { canPrevious: false }, { canNext: false }], "stepper")
     }
     function test_listRow() { match(rowComp, states().concat([{ current: true }]), "listrow") }
+    function test_menuRow() { match(menuComp, states().concat(states({ here: true })), "menurow") }
     function test_checkbox() { match(checkComp, states().concat(states({ checked: true })), "checkbox") }
     function test_entryField() {
         match(fieldComp, ["rest", "hover", "disabled"].map(l => ({ previewState: l }))

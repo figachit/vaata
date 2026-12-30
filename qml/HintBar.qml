@@ -4,6 +4,8 @@ Row {
     id: root
     property var hints: []
     property bool always: false
+    property bool inDialog: false
+    readonly property bool covered: !inDialog && Theme.modalsOpen > 0
     readonly property bool mouseMode: keyInjector.mouseActive
     // Between two tiles the pointer is over nothing: keep the last words, so they don't blink.
     property var lastMouseHints: []
@@ -24,7 +26,7 @@ Row {
     }
     Timer { id: mouseRest; interval: Theme.mouseHintDelay; onTriggered: root.mouseReady = true }
     Timer { id: mouseGrace; interval: Theme.mouseHintGrace; onTriggered: root.mouseReady = false }
-    readonly property bool shown: mouseMode ? app.mouseHints.length > 0 && mouseReady : (always || app.hintsShown)
+    readonly property bool shown: covered ? false : mouseMode ? app.mouseHints.length > 0 && mouseReady : (always || app.hintsShown)
     opacity: shown ? 1 : 0
     Fade on opacity { duration: Theme.dur.fade }
     readonly property bool built: shown || opacity > 0

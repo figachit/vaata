@@ -498,6 +498,29 @@ private slots:
         QCOMPARE(QDir(data.path() + "/data/artwork").entryList(QDir::Files).size(), 0);
     }
 
+    void coverOutsideTheApp()
+    {
+        QTemporaryDir data, media;
+        const QString r = media.path();
+        AppSettings settings;
+        settings.setRoots({});
+        settings.setExcludedPaths({});
+        write(r, "My #1/Heat (1995)/Heat.1995.mkv", 'h');
+        write(r, "Alien.1979.mkv", 'a');
+        write(r, "Lost/Season 1/Lost.S01E01.mkv", 'l');
+        for (const char *dir : {"/My #1/Heat (1995)", "/Lost"})
+            QVERIFY(QImage(60, 90, QImage::Format_RGB32).save(r + dir + "/poster.jpg"));
+        settings.addRoot(r, "auto");
+        Library lib(&settings, data.path() + "/data", data.path() + "/cache");
+        scan(lib);
+        auto cover = [&lib](int id) { return lib.playInfo(id).value("cover").toString(); };
+        QTRY_COMPARE(cover(card(lib, "Heat").value("id").toInt()), "file://" + r + "/My%20%231/Heat%20(1995)/poster.jpg");
+        QCOMPARE(cover(card(lib, "Alien").value("id").toInt()), "");
+        const QVariantList seasons = lib.details("show", card(lib, "Lost").value("id").toInt()).value("seasons").toList();
+        const QVariantMap episode = seasons.value(0).toMap().value("episodes").toList().value(0).toMap();
+        QTRY_COMPARE(cover(episode.value("id").toInt()), "file://" + r + "/Lost/poster.jpg");
+    }
+
     void artworkFilesOfYourOwn()
     {
         QTemporaryDir data, media, elsewhere;
@@ -592,7 +615,7 @@ private slots:
 
         const QString own = QStringLiteral("%1/items-%2-poster-1.jpg").arg(art).arg(ronin);
         QVERIFY(pic.save(own, "JPG"));
-        QVERIFY(lib.removeTitle("movie", ronin, true, lib.removalInfo("movie", ronin).value("paths").toStringList()));
+        QVERIFY(deleteTitle(lib, "movie", ronin, lib.removalInfo("movie", ronin).value("paths").toStringList()));
         QVERIFY(!QFileInfo::exists(own));
         QCOMPARE(QDir(art).entryList(QDir::Files).size(), 2);
     }

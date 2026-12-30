@@ -26,7 +26,7 @@ Button {
 
     function skipNow() {
         if (inChapter) skip.playback.nextChapter()
-        else if (inFound) skip.video.seek(skip.found.introEnd, true)
+        else if (inFound) skip.playback.jumpTo(skip.found.introEnd)
     }
     // One intro may follow another (Recap, then Opening): each change skips.
     readonly property string skipping: !(inIntro && skipsByItself) ? "" : inChapter ? "chapter " + skip.video.chapter : "found"
@@ -37,9 +37,11 @@ Button {
              && !skip.controls.chaptersOpen
     anchors { right: parent.right; rightMargin: Theme.gutter; bottom: parent.bottom; bottomMargin: (skip.controls.shown ? Theme.space(200) : Theme.space(48)) + Theme.safeY }
     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.move(Theme.dur.change) } }
+    opacity: skip.controls.pictureShown ? 0 : 1
+    Fade on opacity { duration: Theme.dur.fade }
     text: qsTr("Skip intro")
     restFill: Theme.panel(0.45)
-    onActivated: skipNow()
+    onActivated: if (!skip.controls.pictureShown) skipNow()
 
     function takeFocus() {
         if (visible && skip.playback.activeFocus && !skip.controls.activeFocus && !activeFocus) forceActiveFocus()
@@ -66,7 +68,7 @@ Button {
     Keys.onDownPressed: skip.playback.showOsd(skip.controls.shown ? "bar" : "controls")
     Keys.onReleased: (e) => {
         if ((e.key === Qt.Key_Left || e.key === Qt.Key_Right) && !e.isAutoRepeat) {
-            skip.playback.seekRelease()
+            skip.playback.seekRelease(e.key === Qt.Key_Left ? -1 : 1)
             e.accepted = true
         }
     }

@@ -23,6 +23,8 @@ Rectangle {
     height: Math.max(width * 9 / 16, cardCol.implicitHeight + Theme.px(40) + Theme.px(48)) + (asking ? strip.height : 0)
     radius: Theme.shape.md
     color: "#EE161A21"
+    opacity: nextCard.controls.pictureShown ? 0 : 1
+    Fade on opacity { duration: Theme.dur.fade }
 
     property int countdown: 15
     // Moving between its buttons is input, but the question still needs its answer.
@@ -46,7 +48,7 @@ Rectangle {
     }
     function leave() { nextCard.playback.showOsd("controls"); nextCard.controls.focusLastButton() }
     Timer {
-        running: nextCard.counting && !nextCard.video.paused
+        running: nextCard.counting && !nextCard.video.paused && !nextCard.controls.pictureShown
         interval: 1000
         repeat: true
         onTriggered: if (--nextCard.countdown === 0) nextCard.playback.autoNext()
@@ -136,7 +138,7 @@ Rectangle {
                 hint: "A"
                 hintOnDemand: true
                 text: nextCard.asking ? qsTr("Keep watching") : qsTr("Next episode")
-                onActivated: nextCard.playback.playNext()
+                onActivated: if (!nextCard.controls.pictureShown) nextCard.playback.playNext()
             }
             Button {
                 id: cardCredits
@@ -147,7 +149,7 @@ Rectangle {
                 hint: "B"
                 hintOnDemand: true
                 text: nextCard.asking ? qsTr("Stop") : qsTr("Watch credits")
-                onActivated: nextCard.decline()
+                onActivated: if (!nextCard.controls.pictureShown) nextCard.decline()
             }
         }
     }
@@ -158,7 +160,7 @@ Rectangle {
         property real remaining: 1
         NumberAnimation on remaining {
             running: nextCard.counting
-            paused: running && nextCard.video.paused
+            paused: running && (nextCard.video.paused || nextCard.controls.pictureShown)
             from: 1; to: 0; duration: 15000
         }
         layer.enabled: visible

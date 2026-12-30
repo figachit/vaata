@@ -26,7 +26,9 @@ Shape {
         NumberAnimation { target: ring; property: "progress"; from: 0; to: 1; duration: ring.holdTime - ring.delay }
     }
 
-    readonly property real o: Theme.px(3) / 2
+    // The band of FocusRing, or it shows inside this one.
+    readonly property int band: Theme.px(3) + Theme.px(1)
+    readonly property real o: Theme.px(3) - band / 2
     readonly property real r: Math.min(radius + o, (height + 2 * o) / 2)
     readonly property real x0: -o
     readonly property real y0: -o
@@ -34,7 +36,7 @@ Shape {
     readonly property real y1: height + o
     ShapePath {
         strokeColor: Theme.accent
-        strokeWidth: Theme.px(3)
+        strokeWidth: ring.band
         fillColor: "transparent"
         capStyle: ShapePath.RoundCap
         trim.end: ring.progress

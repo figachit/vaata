@@ -12,7 +12,7 @@ TestCase {
 
     readonly property url src: Qt.resolvedUrl("goldens/button.png")
     Item { id: holder }
-    Component { id: imgComp; Image { property real w; asynchronous: true; sourceSize.width: w; fillMode: Image.PreserveAspectCrop } }
+    Component { id: imgComp; Image { property real w; property bool counted: false; asynchronous: true; sourceSize.width: w; fillMode: Image.PreserveAspectCrop } }
 
     function init() { ArtKeeper.holder = holder; ArtKeeper.budget = 256 * 1024 * 1024; ArtKeeper.clear() }
     function load(w, from) {
@@ -32,6 +32,15 @@ TestCase {
         return ready
     }
 
+    function test_anUncachedPictureIsNotKept() {
+        const i = load(300)
+        i.cache = false
+        ArtKeeper.shown(i, 300, -1)
+        compare(ArtKeeper.count, 0)
+        i.cache = true
+        ArtKeeper.shown(i, 300, -1)
+        compare(ArtKeeper.count, 1)
+    }
     function test_keptShowsAtOnce() {
         load(300).destroy()
         ArtKeeper.keep(src, 300, -1, Image.PreserveAspectCrop)

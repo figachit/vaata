@@ -150,7 +150,7 @@ Item {
         const info = library.removalInfo(type, id)
         const versions = info.choices || []
         let list = [{ text: qsTr("Remove"), action: function() {
-            library.removeTitle(type, id, false)
+            library.removeTitle(type, id)
             sounds.play("remove")
             app.toast(qsTr("“%1” removed from your library").arg(title))
             app.leaveTitlePage()   // don't stay on the page of a title that no longer exists
@@ -178,7 +178,7 @@ Item {
         app.confirm(qsTr("Remove the %1 version?").arg(v.code),
                     qsTr("The other versions stay. The file stays on the drive too, unless you delete it. To bring it back, go to Settings, then Removed titles."), [
             { text: qsTr("Remove"), action: function() {
-                library.removeTitle("version", v.id, false)
+                library.removeTitle("version", v.id)
                 sounds.play("remove")
                 app.toast(qsTr("The %1 version was removed from your library").arg(v.code))
             } },
@@ -202,19 +202,65 @@ Item {
         if (info.away > 0)
             message += "\n" + (info.away === 1 ? qsTr("1 version is on a drive that isn't connected. It stays.")
                                                : qsTr("%1 versions are on drives that aren't connected. They stay.").arg(info.away))
-        app.confirm(one ? qsTr("Delete the %1 version for good?").arg(name) : qsTr("Delete “%1” for good?").arg(name),
-                    message + "\n" + qsTr("You can't undo this."), [
+        const question = one ? qsTr("Delete the %1 version for good?").arg(name) : qsTr("Delete “%1” for good?").arg(name)
+        app.confirm(question, message + "\n" + qsTr("You can't undo this."), [
             { text: qsTr("Cancel"), action: null },
             { text: qsTr("Hold to delete"), danger: true, hold: true, holdTime: 1500, action: function() {
-                if (library.removeTitle(type, id, true, info.paths)) {
-                    sounds.play("remove")
-                    app.toast(one ? qsTr("The %1 version was deleted").arg(name) : qsTr("“%1” deleted").arg(name))
-                    if (!one) app.leaveTitlePage()
-                } else {
-                    app.toast(qsTr("Couldn't delete some files of “%1”. The drive may be locked. Check it and try again.").arg(name))
-                }
+                actions.deletions[type + id] = name
+                actions.deleting = { type: type, id: id, name: name, dialog: question }
+                actions.filesDone = 0
+                actions.filesTotal = info.files
+                slowDelete.restart()
+                library.deleteTitle(type, id, info.paths)
             } },
-        ], null, { plain: true, detailFirst: true, detail: info.paths.join("\n") })
+        ], null, { plain: true, stays: true, detailFirst: true, detail: info.paths.join("\n") })
+    }
+    // Names of all that are being deleted, and the one the dialog is about.
+    property var deletions: ({})
+    property var deleting: null
+    property int filesDone: 0
+    property int filesTotal: 0
+    // A quick one shows no progress.
+    Timer { id: slowDelete; interval: 400; onTriggered: actions.showProgress() }
+    function showProgress() {
+        const d = deleting
+        if (!d) return
+        d.dialog = d.type === "version" ? qsTr("Deleting the %1 version").arg(d.name) : qsTr("Deleting “%1”").arg(d.name)
+        const hide = function() {
+            actions.deleting = null
+            library.hideWhileDeleting(d.type, d.id)
+            if (d.type !== "version") app.leaveTitlePage()
+        }
+        app.confirm(d.dialog, "", [{ text: qsTr("Hide"), action: hide }], hide, { plain: true, progress: function() {
+            return actions.filesTotal > 1 ? { value: actions.filesDone / actions.filesTotal, text: qsTr("%1 of %2 files").arg(actions.filesDone).arg(actions.filesTotal) }
+                                          : { value: -1, text: qsTr("1 file") }
+        } })
+    }
+    Connections {
+        target: library
+        function onDeleteProgress(type, id, done, total) {
+            if (!actions.deleting || actions.deleting.type !== type || actions.deleting.id !== id) return
+            actions.filesDone = done
+            actions.filesTotal = total
+        }
+        function onTitleDeleted(type, id, ok) {
+            const name = actions.deletions[type + id], one = type === "version"
+            delete actions.deletions[type + id]
+            const d = actions.deleting
+            const watched = !!d && d.type === type && d.id === id
+            if (watched) {
+                slowDelete.stop()
+                actions.deleting = null
+                app.confirmDone(d.dialog)
+            }
+            if (!ok) {
+                app.toast(qsTr("Couldn't delete all files of “%1”. Check if the drive is locked.").arg(name), 6000)
+                return
+            }
+            sounds.play("remove")
+            app.toast(one ? qsTr("The %1 version was deleted").arg(name) : qsTr("“%1” deleted").arg(name))
+            if (watched && !one) app.leaveTitlePage()
+        }
     }
     function categoryMenu(type, id, title, current) {
         const cats = [{ k: "", t: qsTr("Automatic") }].concat(Theme.categories)

@@ -1,4 +1,5 @@
 #pragma once
+#include <QThreadPool>
 #include <linux/capability.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -12,4 +13,6 @@ inline void obeyPermissions()
         return;
     data[0].effective &= ~(1U << CAP_DAC_OVERRIDE);
     syscall(SYS_capset, &header, data);
+    // Only for this thread and those it starts: end the old workers.
+    QThreadPool::globalInstance()->waitForDone();
 }

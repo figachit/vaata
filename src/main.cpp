@@ -19,8 +19,10 @@
 
 #include "About.h"
 #include "ArtImageProvider.h"
+#include "MediaControls.h"
 #include "ScreenInhibitor.h"
 #include "ScriptRunner.h"
+#include "SeekImageProvider.h"
 #include "SingleInstance.h"
 #include "SteamArtwork.h"
 #include "UiSounds.h"
@@ -120,8 +122,10 @@ int main(int argc, char *argv[])
     GamepadSdl gamepad(&keys);
     CecDevice cec(&keys);
     ScreenInhibitor inhibitor;
+    MediaControls mediaControls;
     OpenSubtitlesClient opensubs(&settings);
     TrailerResolver trailers;
+    SeekFrames seekFrames;
 
     if (settings.cecEnabled())
         cec.start();
@@ -159,6 +163,7 @@ int main(int argc, char *argv[])
     QObject::connect(&displayInfo, &DisplayInfo::changed, &app, applyTextWeight);
     ctx->setContextProperty("library", &library);
     engine.addImageProvider(QStringLiteral("art"), new ArtImageProvider(&library)); // owned by the engine
+    engine.addImageProvider(QStringLiteral("seek"), new SeekImageProvider(&seekFrames));
     ctx->setContextProperty("phoneEntry", &phoneEntry);
     ctx->setContextProperty("qr", &qr);
     ctx->setContextProperty("backup", &backup);
@@ -167,8 +172,10 @@ int main(int argc, char *argv[])
     ctx->setContextProperty("keyInjector", &keys);
     ctx->setContextProperty("sounds", &sounds);
     ctx->setContextProperty("inhibitor", &inhibitor);
+    ctx->setContextProperty("mediaControls", &mediaControls);
     ctx->setContextProperty("opensubs", &opensubs);
     ctx->setContextProperty("trailers", &trailers);
+    ctx->setContextProperty("seekFrames", &seekFrames);
     ctx->setContextProperty("startFullScreen", !cli.isSet(windowed));
     ctx->setContextProperty("gamingMode", qEnvironmentVariableIsSet("GAMESCOPE_WAYLAND_DISPLAY"));
     ctx->setContextProperty("launchedFromSteam", qEnvironmentVariableIsSet("SteamGameId"));

@@ -49,12 +49,12 @@ Pressable {
     Spring { id: dip; target: look === "pressed" || look === "pointerPressed" ? 0.97 : 1; stiffness: Theme.spatialFast.stiffness; damping: Theme.spatialFast.damping }
 
     implicitWidth: iconOnly || collapsed ? implicitHeight
-                 : revealLabel ? row.x + row.implicitWidth + sidePadding
+                 : revealLabel ? openWidth
                  : row.implicitWidth + 2 * sidePadding
+    readonly property real openWidth: row.x + row.implicitWidth + sidePadding
     property real sidePadding: Theme.pad(18)
     property real maxLabelWidth: Infinity
     readonly property alias labelWidth: label.width
-    property bool caps: false
     property Component trailing: null
     implicitHeight: Theme.controlH
     Behavior on implicitWidth { enabled: root.revealLabel; NumberAnimation { duration: Theme.move(Theme.dur.change); easing.type: Easing.OutCubic } }
@@ -155,8 +155,7 @@ Pressable {
             elide: Text.ElideRight
             color: root.fgNow
             role: "body"
-            font.weight: root.caps ? Font.Bold : Font.DemiBold
-            upper: root.caps
+            font.weight: Font.DemiBold
             anchors.verticalCenter: parent.verticalCenter
         }
         Loader {
@@ -204,7 +203,11 @@ Pressable {
         if (root.holdKeys) root.keyHeld(e.isAutoRepeat)
         else if (!e.isAutoRepeat && !root.busy) root.activated()
     }
-    onActiveFocusChanged: if (!activeFocus) keyHeldDown = false
+    onActiveFocusChanged: {
+        if (activeFocus || !keyHeldDown) return
+        keyHeldDown = false
+        if (holdKeys) keyReleased()   // the real release goes to another item
+    }
     // Qt's buttons take Space only.
     Keys.onReturnPressed: (e) => root.keyDown(e)
     Keys.onEnterPressed: (e) => root.keyDown(e)
@@ -217,6 +220,7 @@ Pressable {
         if (!e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) root.keyHeldDown = false
         if (e.key === Qt.Key_Space && e.isAutoRepeat && !root.holdKeys) e.accepted = true
         else if (root.holdKeys && !e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
+            root.keyHeldDown = false
             root.keyReleased()
             e.accepted = true
         }

@@ -33,6 +33,9 @@ private slots:
         QTest::newRow("scrolls") << QByteArray(
             "Flickable { width: 40; height: 40; clip: true; contentWidth: 300; Text { text: 'Audio track' } }")
                                  << "";
+        QTest::newRow("scrolls by its margins") << QByteArray(
+            "Flickable { width: 40; height: 40; clip: true; contentWidth: 30; leftMargin: 20; Text { text: 'Audio track' } }")
+                                                << "";
         QTest::newRow("out of a button") << QByteArray("T.Button { width: 40; height: 40; Text { text: 'Audio track' } }")
                                          << "sticks out of its control";
         QTest::newRow("caption under a button")
